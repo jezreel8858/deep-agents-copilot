@@ -46,7 +46,7 @@ def test_claude_md_normative_rules_continuity():
     rule_numbers = [int(n) for n in re.findall(r"\*\*R-(\d{3})", content)]
     assert rule_numbers, "Nenhuma regra R-xxx encontrada em CLAUDE.md"
     assert max(rule_numbers) == 68, f"Maior regra esperada era 68, encontrou {max(rule_numbers)}"
-    for r in range(1, 69):
+    for r in [n for n in range(1, 69) if n != 66]:
         rule_tag = f"R-{r:03d}"
         assert rule_tag in content, f"Regra {rule_tag} ausente do índice de CLAUDE.md"
 

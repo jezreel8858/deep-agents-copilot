@@ -12,7 +12,7 @@ Valida:
   plan-template-feature.md, plan-template-refactor.md, plan-template-requirements.md,
   plan-template-test-strategy.md, plan-template-implementation.md, plan-template-bug-triage.md,
   plan-template-governance.md) com os campos obrigatórios de frontmatter R-064 (status, approved,
-  author, plan_type, created_at, allowed_files, related-planning-doc), e conformidade R-066
+  author, plan_type, created_at, allowed_files, related-planning-doc), e orçamento de linhas
   (<= 300 linhas nos SKILL.md das skills de planejamento/governança de planos).
 - CA-03: Os 14 agents planejadores/advisors/triagem/requisitos (feature-planner, refactor-planner,
   tech-solution-architect, test-strategy, bug-triage, requirements-analyst e os 8 *-arch-advisor)
@@ -185,7 +185,7 @@ def test_ca01_all_related_planning_docs_resolve():
 
 
 # ─────────────────────────────────────────────────────────────
-# CA-02: Templates especializados nas skills com frontmatter R-064 e conformidade R-066 (<= 300 linhas)
+# CA-02: Templates especializados nas skills com frontmatter R-064 e orçamento de linhas (<= 300 linhas)
 # ─────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("tpl_name,rel_path", list(SPECIALIZED_TEMPLATES.items()))
@@ -205,13 +205,13 @@ def test_ca02_specialized_templates_exist_and_have_r064_fields(tpl_name: str, re
 
 
 @pytest.mark.parametrize("tpl_name,rel_path", list(SPECIALIZED_TEMPLATES.items()))
-def test_ca02_parent_skills_of_plan_templates_comply_with_r066_line_budget(tpl_name: str, rel_path: str):
-    """CA-02: Todos os SKILL.md das skills detentoras de templates de plano respeitam <= 300 linhas (R-066)."""
+def test_ca02_parent_skills_of_plan_templates_comply_with_skill_line_budget(tpl_name: str, rel_path: str):
+    """CA-02: Todos os SKILL.md das skills detentoras de templates de plano respeitam <= 300 linhas."""
     skill_md = (REPO_ROOT / rel_path).parent.parent / "SKILL.md"
     assert skill_md.is_file(), f"SKILL.md pai não encontrado para {rel_path}"
     line_count = len(skill_md.read_text(encoding="utf-8").splitlines())
     assert line_count <= 300, remediation(
-        f"{skill_md.relative_to(REPO_ROOT).as_posix()} possui {line_count} linhas (teto R-066: <= 300 linhas)",
+        f"{skill_md.relative_to(REPO_ROOT).as_posix()} possui {line_count} linhas (teto: <= 300 linhas)",
         fix_hint=f"Extrair seções detalhadas de {skill_md.relative_to(REPO_ROOT).as_posix()} para references/ mantendo SKILL.md <= 300 linhas.",
     )
 

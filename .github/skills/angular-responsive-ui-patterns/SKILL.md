@@ -9,10 +9,6 @@ triggers:
   - "layout mobile first angular"
   - "breakpoints angular"
   - "container queries angular"
-source_docs:
-  - .github/agents/frontend/angular/angular-router.agent.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 

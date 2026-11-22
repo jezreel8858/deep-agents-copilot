@@ -1,6 +1,6 @@
 # Invariantes de Origem e Evolução de Workflows Canônicos (W-01 a W-08)
 
-> **Escopo e Carregamento Lazy (R-050 / R-055 Q2 / R-064 / R-065 / R-066)**:
+> **Escopo e Carregamento Lazy (R-050 / R-055 Q2 / R-064 / R-065)**:
 > Referência normativa obrigatória para `@governance-factory`, `@governance-maintainer` e `@agent-auditor` sempre que qualquer arquivo de workflow (`.github/agents/workflows.md`, `.github/agents/workflows/*.md` ou seção `workflows:` de `.github/agents/routing-graph.yaml`) for criado, refatorado ou auditado. Mantida como referência lazy (`< 150 linhas`) para preservar a economia de contexto estático sem introduzir um tipo `type: workflow` redundante.
 
 ---

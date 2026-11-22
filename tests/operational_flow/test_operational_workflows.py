@@ -229,7 +229,7 @@ CANONICAL_WORKFLOW_IDS = {
 }
 def test_workflows_specification_file_exists_and_covers_all_five():
     """Valida que workflows.md (+ arquivos fatiados em .github/agents/workflows/,
-    R-066/F3) existe, possui sintaxe válida e cobre os 5 workflows canônicos (R-050)."""
+    fatiamento modular) existe, possui sintaxe válida e cobre os 5 workflows canônicos (R-050)."""
     assert WORKFLOWS_MD_PATH.exists(), f"Arquivo de especificação não encontrado: {WORKFLOWS_MD_PATH}"
     content = read_workflows_full_content(REPO_ROOT)
     for wf_id in CANONICAL_WORKFLOW_IDS:

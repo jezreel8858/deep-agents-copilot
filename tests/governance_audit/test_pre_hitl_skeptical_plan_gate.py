@@ -127,10 +127,6 @@ def test_plan_critic_agent_exists_and_is_read_only():
     tools = set(fm["tools"])
     assert not (tools & FORBIDDEN_TOOLS), f"tools mutativas/terminal proibidas: {tools & FORBIDDEN_TOOLS}"
     assert {"run_subagent", "context-mode/ctx_batch", "ask_questions"} <= tools
-    source_docs = set(fm.get("source_docs") or [])
-    for skill in R067_SKILLS:
-        expected_doc = f".github/skills/{skill}/SKILL.md"
-        assert expected_doc in source_docs, f"skill ausente em source_docs do agent: {expected_doc}"
 
 
 @pytest.mark.parametrize("token", [
@@ -159,12 +155,8 @@ def test_plan_critic_registered_in_catalog():
     assert not (set(entry["tools"]) & FORBIDDEN_TOOLS)
     assert "agent-router" in entry["related_agents"]
     related_skills = set(entry.get("related_skills") or [])
-    source_docs = set(entry.get("source_docs") or [])
     for skill in R067_SKILLS:
         assert skill in related_skills, f"skill ausente em related_skills do catalog.yaml: {skill}"
-        assert f".github/skills/{skill}/SKILL.md" in source_docs, (
-            f"skill ausente em source_docs do catalog.yaml: .github/skills/{skill}/SKILL.md"
-        )
 
 
 def test_plan_critic_registered_in_routing_graph():

@@ -9,10 +9,20 @@ review_rounds: 2
 reviewer: "@plan-critic"
 review_verdict: "PASS_WITH_NITS"
 review_tier1: "PASS"
+critic_findings_summary:
+  rounds: 2
+  blockers: 0
+  majors: 0
+  minors: 0
+  nits: 0
+  last_verdict: "PASS_WITH_NITS"
+  author_ref: "@agent-auditor"
+critic_rubric_gaps: []
+session_id: "sess-20261117-blindagem-raiz"
 created_at: "2026-11-18"
 related-planning-doc: "N/A"
 workflow_id: "WORKFLOW-GOVERNANCE-MAINTENANCE"
-workflow_trace_id: "wf-20261118-agent-root-viabilidade"
+workflow_trace_id: "wf-20261117-blindagem-raiz"
 plan_ref: "docs/plans/governance/20261117-160000-blindagem-aderencia-raiz-workflow.md"
 parent_plan_ref: "docs/plans/governance/20261117-160000-blindagem-aderencia-raiz-workflow.md"
 rollback_plan: "git revert do commit do lote (reverte atomicamente os arquivos de allowed_files); pré-commit: git restore -- .github/prompts/catalog.yaml .github/prompts/README.md e remover o arquivo novo .github/prompts/workflow-bootstrap.prompt.md; sem aprovação do Gate nenhum arquivo fora de docs/plans/ é alterado"

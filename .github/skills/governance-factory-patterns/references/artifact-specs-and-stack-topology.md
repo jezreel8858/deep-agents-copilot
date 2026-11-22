@@ -1,6 +1,6 @@
 # Governance Factory Patterns — Especificações Detalhadas, Exemplos e Topologia de Stacks
 
-> Documento de referência complementar (Progressive Disclosure — R-066) extraído de `.github/skills/governance-factory-patterns/SKILL.md`.
+> Documento de referência complementar extraído de `.github/skills/governance-factory-patterns/SKILL.md`.
 
 # Governance Factory Patterns
 
@@ -60,7 +60,7 @@ Atualizar catálogo(s) + README na MESMA entrega (R-015 — atomicidade obrigat�
     ↓
 [Se tipo = skill — OBRIGATÓRIO] Pós-criação: Varrer catalog.yaml e .github/prompts/ para identificar
   artefatos aptos (agents/prompts com domínio/keywords aderentes) -> Aplicar retrofit em lote de
-  source_docs/source_docs_lazy nos artefatos identificados (R-015/R-055, ver §3.3)
+  `skills:` nos artefatos identificados (R-015/R-055, ver §3.3)
     ↓
 Reportar no Formato de Saída (§4 desta skill)
 ```
@@ -73,9 +73,8 @@ Reportar no Formato de Saída (§4 desta skill)
 | Descrição objetiva (frontmatter) — ≤ 500 caracteres, ver §10 | ✅ | ✅ | ✅ | ✅ (no sub-catálogo e no router) |
 | Tier/Categoria | — | ✅ | — | — |
 | Model | ✅ | — | ✅ (se aplicável) | ✅ (no router e nos especialistas) |
-| Tools (com `run_subagent` obrigatório — R-042; se `run_in_terminal` presente, `terminal-governance` em `source_docs` é obrigatório — R-049) | ✅ | opcional | opcional | ✅ (em todos os agents) |
+| Tools (com `run_subagent` obrigatório — R-042; se `run_in_terminal` presente, `terminal-governance` em `skills` é obrigatório — R-049) | ✅ | opcional | opcional | ✅ (em todos os agents) |
 | Triggers (PT-BR) | — | ✅ | — | — |
-| Source_docs | ✅ obrigatório | ✅ | ✅ obrigatório | ✅ |
 | Registro em índice/catálogo | `catalog.yaml` + `README.md` | `.index.json` + `README.md` | `README.md` de prompts | `catalog.yaml` + `routing-graph.yaml` + `agent-router.agent.md` + `README.md` |
 
 ### 2.1) Agents de Planejamento — Enforcement R-064 (CA-04) e Detecção de Perfil Arch-Advisor / Planejador R-064
@@ -90,7 +89,7 @@ Reportar no Formato de Saída (§4 desta skill)
 | `bug-triage` | `bug-triage` → `docs/plans/bug-triage/` | `code-tracing` |
 | `requirements-analyst` | `requirements` → `docs/plans/requirements/` | `requirements-engineering-patterns` |
 
-Regras mandatórias: (a) perfil 100% Read-Only (sem tools mutativas/`ctx_execute*`); (b) `source_docs` inclui a skill/template com frontmatter R-064 comum; (c) contrato aponta para `docs/plans/<tipo>/`; (d) declara handoff de materialização física `.md` para `@docs-engineer` (ou `@governance-maintainer`); (e) sem terceirizar edição manual ao usuário (R-057).
+Regras mandatórias: (a) perfil 100% Read-Only (sem tools mutativas/`ctx_execute*`); (b) `skills` inclui a skill/template com frontmatter R-064 comum; (c) contrato aponta para `docs/plans/<tipo>/`; (d) declara handoff de materialização física `.md` para `@docs-engineer` (ou `@governance-maintainer`); (e) sem terceirizar edição manual ao usuário (R-057).
 
 
 ## 3) Checklist Genérico de Qualidade Estrutural
@@ -104,9 +103,8 @@ Regras mandatórias: (a) perfil 100% Read-Only (sem tools mutativas/`ctx_execute
 - [ ] Se `agent`: H1 padronizado exclusivamente para `# Perfil Operacional`, sem identificador nominal no título (o nome reside exclusivamente no frontmatter `name:`).
 - [ ] Se `agent`: `run_subagent` presente no frontmatter `tools:` (bloqueante — R-042); seção "Retorno ao Router" declarada; banner "Agente Ativo" presente no Formato de Saída.
 - [ ] Se `agent`: Classificação obrigatória de perfil de ferramentas em `tools:` (Gather-only vs Gather+Process). O agente necessita de (a) agregação computacional entre múltiplos arquivos (percentil, delta, ratio), (b) estrutura derivada de N variável descoberto em runtime (grafo, catálogo inteiro, bounded context map), ou (c) geração/transformação condicional de código-fonte (codegen/mutação)? Se NÃO (Gather-only), declare exclusivamente `context-mode/ctx_batch` (com `ctx_search` e `ctx_index`), OMITINDO `context-mode/ctx_execute` e `context-mode/ctx_execute`. Se SIM (Gather+Process), declare as ferramentas de execução completas.
-- [ ] Se `agent`/`prompt`: `source_docs` presente no frontmatter apontando para as skills/regras que são DEPENDÊNCIA FUNCIONAL REAL do agent (não apenas afinidade temática) — reutilizar o Gate de Autocrítica §3.1 para validar isso.
-- [ ] Se `run_in_terminal` for declarado em `tools:` (agent, prompt ou especialista de stack): inclusão COMPULSÓRIA de `.github/skills/terminal-governance/SKILL.md` em `source_docs:` (ou na seção `skills:` do sub-catálogo local da stack) para assegurar governança de terminal (R-049).
-- [ ] Se `skill`: `tier`, `category`, `triggers` em PT-BR presentes; `source_docs` aponta para arquivos reais (não inventados).
+- [ ] Se `run_in_terminal` for declarado em `tools:` (agent, prompt ou especialista de stack): inclusão COMPULSÓRIA de `.github/skills/terminal-governance/SKILL.md` na seção `skills:` do agent/sub-catálogo local da stack para assegurar governança de terminal (R-049).
+- [ ] Se `skill`: `tier`, `category`, `triggers` em PT-BR presentes.
 - [ ] Se `prompt`: nomenclatura `.prompt.md`, frontmatter mínimo (`description`, `model` quando aplicável), separação de responsabilidade clara com `.instructions.md` (não duplicar regra já coberta por adapter).
 - [ ] Se `stack`: diretório isolado criado em `.github/agents/<camada>/<stack>/` contendo `<stack>-catalog.yaml`, `<stack>-router.agent.md` e pacote canônico de especialistas (.agent.md) — ver §11.
 - [ ] Se `stack`: `<stack>-router.agent.md` implementa R-042, banner de visibilidade de fluxo, e consulta ao `@test-strategy` (Fluxo 2 TDD).
@@ -141,7 +139,7 @@ Toda finalização de CRIAÇÃO de uma nova skill DEVE compulsoriamente mapear e
 
 1. **Varredura**: Varrer `catalog.yaml` (agents) e `.github/prompts/` por aderência temática — domínio, `keywords` e descrição semanticamente correlatos ao propósito da nova skill.
 2. **Identificação**: Selecionar os agents e prompts aptos ao consumo (sobreposição de domínio/escopo funcional).
-3. **Retrofit em lote**: Aplicar imediatamente a inclusão da nova skill em `source_docs` (prompts e agents sem Progressive Disclosure) ou `source_docs_lazy` (agents com R-066 aplicado) dos artefatos identificados, na MESMA entrega (R-015/R-055).
+3. **Retrofit em lote**: Aplicar imediatamente a inclusão da nova skill nas `skills:` dos artefatos identificados, na MESMA entrega (R-015/R-055).
 
 ### 3.4) Protocolo de Avaliação de Pertinência de Importação de Skills (Skill Import Viability & Solution Alternative Gate — R-067, obrigatório em toda importação externa)
 
@@ -206,8 +204,7 @@ Validações:
 - [se agent] run_subagent presente (R-042): ✅/❌
 - [se agent/prompt] Formato de Saída CommonMark-safe (cabeçalhos isolados por linha em branco e metadados consecutivos em lista '- '): ✅/❌
 - [se agent] Seção "Retorno ao Router" presente: ✅/❌
-- [se agent/prompt] source_docs presente e funcionalmente justificado: ✅/❌
-- [se tools contém run_in_terminal] terminal-governance em source_docs/skills (R-049): ✅/❌
+- [se tools contém run_in_terminal] terminal-governance em skills (R-049): ✅/❌
 - [se skill] tier/category/triggers presentes: ✅/❌
 - [se agent/prompt/stack] model: string única, Title Case oficial, validado via get_errors (§9): ✅/❌
 - [se stack] Sub-catálogo local e supervisor configurados (§11): ✅/❌
@@ -233,8 +230,8 @@ Nenhuma criação/revisão de artefato de governança é considerada completa se
 - ❌ Criar especialistas de uma nova stack espalhados na raiz `.github/agents/` em vez de isolados em pasta dedicada com sub-catálogo (causa explosão de nós no catálogo central).
 - ❌ Duplicar artefato existente por não ter buscado por escopo semântico (só buscar por nome exato é insuficiente).
 - ❌ Agent criado sem `run_subagent` no frontmatter (estruturalmente incapaz de cumprir R-042).
-- ❌ Declarar a ferramenta `run_in_terminal` em `tools:` de agent, prompt ou especialista de stack sem vincular compulsoriamente `.github/skills/terminal-governance/SKILL.md` em `source_docs` ou `skills:` (viola R-049).
-- ❌ Skill criada sem `triggers` em PT-BR ou com `source_docs` apontando para arquivo inexistente.
+- ❌ Declarar a ferramenta `run_in_terminal` em `tools:` de agent, prompt ou especialista de stack sem vincular compulsoriamente `.github/skills/terminal-governance/SKILL.md` em `skills:` (viola R-049).
+- ❌ Skill criada sem `triggers` em PT-BR.
 - ❌ Reinventar o fluxo de Decision Tree em vez de referenciar esta skill — risco de drift entre os 4 `type` (agent/skill/prompt/stack) do `governance-factory`.
 - ❌ Registrar referência cruzada a outra skill/agent (ex.: "consumidor de X") sem confirmar dependência funcional real — pular o gate §3.1 e validar só a estrutura (achado real: `deep-search` registrado como consumidor de `reflection-self-critique-patterns` sem uso funcional).
 - ❌ Definir `model:` como array ou como slug kebab-case sem rodar `get_errors` (§9) — achado real: 15+ agents/prompts com `Unknown model` por usar `["a","b"]` ou `claude-haiku-4.5` em vez do display name oficial.
@@ -363,12 +360,11 @@ A criação de um novo ecossistema de stack (ex.: EJB, React, Python FastAPI) se
 
 ### 11.2) Sub-catálogo Local (`<stack>-catalog.yaml`)
 - Define metadados do domínio (`domain: "<camada>-<stack>"`), papel do supervisor (`router: id: "<stack>-router"`) e dicionário dos especialistas (`agents:`).
-- Cada especialista declara: `id`, `model`, `role` (advisory, implementer, fixer, performance, tester), `domain`, `description` (≤ 400 caracteres), `keywords`, `tools` (com `run_subagent`; se `run_in_terminal` presente, `terminal-governance` em `skills`/`source_docs` por R-049) e `skills`.
+- Cada especialista declara: `id`, `model`, `role` (advisory, implementer, fixer, performance, tester), `domain`, `description` (≤ 400 caracteres), `keywords`, `tools` (com `run_subagent`; se `run_in_terminal` presente, `terminal-governance` em `skills` por R-049) e `skills`.
 
 ### 11.3) Supervisor de Domínio (`<stack>-router.agent.md`)
 - Nome: `<stack>-router`
 - Função: Supervisor hierárquico — recebe tarefas do `agent-router` central e despacha para os especialistas locais.
-- Dependências documentais: consolidadas no frontmatter 'source_docs:' (CLAUDE.md, copilot-instructions.md, sub-catálogo e skills).
 - Banner obrigatório: `Agente Ativo: <stack>-router`.
 - Anti-sticky session: regra R-042 com retorno ao `@agent-router` em deriva de intenção.
 - Fluxo 2 TDD: consulta prévia ao `@test-strategy` para requisitos de teste complexos antes de acionar test-writers locais.

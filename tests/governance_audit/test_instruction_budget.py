@@ -2,7 +2,7 @@
 
 Garante que arquivos sempre carregados no contexto do modelo (copilot-instructions,
 fragmento sincronizado de protocolo, agent-root, especialistas e SKILL.md) respeitem
-tetos rigidos de linhas e nao dupliquem schemas YAML ja centralizados em SSOT (R-003/R-066).
+tetos rigidos de linhas e nao dupliquem schemas YAML ja centralizados em SSOT (R-003).
 """
 
 from pathlib import Path
@@ -48,12 +48,10 @@ def test_execution_protocol_fragment_compact_and_well_formed() -> None:
             "<!-- END:CLAUSE_MUTATION -->",
             "<!-- BEGIN:CLAUSE_HANDOFF -->",
             "<!-- END:CLAUSE_HANDOFF -->",
-            "<!-- BEGIN:CLAUSE_LAZY_DOCS -->",
-            "<!-- END:CLAUSE_LAZY_DOCS -->",
     ):
         assert marker in content, f"Marcador obrigatorio ausente no fragmento: {marker}"
 
-    for rule_id in ("R-059", "R-060", "R-068", "R-051", "R-064", "R-042", "R-066"):
+    for rule_id in ("R-059", "R-060", "R-068", "R-051", "R-064", "R-042"):
         assert rule_id in content, f"Identificador normativo {rule_id} ausente no fragmento"
 
     assert SCHEMA_REF in content, (
@@ -90,5 +88,5 @@ def test_agent_files_within_instruction_budget(agent_file: Path) -> None:
 def test_skill_files_respect_progressive_disclosure_budget(skill_file: Path) -> None:
     lines = _line_count(skill_file)
     assert lines <= MAX_SKILL_LINES, (
-        f"{skill_file.relative_to(REPO_ROOT)} excedeu o teto R-066 ({lines} > {MAX_SKILL_LINES} linhas)"
+        f"{skill_file.relative_to(REPO_ROOT)} excedeu o teto de SKILL.md ({lines} > {MAX_SKILL_LINES} linhas)"
     )

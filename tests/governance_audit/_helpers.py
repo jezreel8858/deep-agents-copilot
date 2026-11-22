@@ -40,7 +40,7 @@ def remediation(message: str, *, fix_hint: str) -> str:
 def read_workflows_full_content(repo_root: Path) -> str:
     """Reconstrói o conteúdo completo e equivalente ao antigo `workflows.md`
     monolítico, concatenando o índice raiz + os 9 arquivos de workflow +
-    o arquivo transversal de invariantes/protocolos (R-066 / F3 — fatiamento
+    o arquivo transversal de invariantes/protocolos (fatiamento
     de `.github/agents/workflows.md` em `.github/agents/workflows/`).
     """
     agents_dir = repo_root / ".github" / "agents"

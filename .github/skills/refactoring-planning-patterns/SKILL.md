@@ -14,10 +14,6 @@ triggers:
   - "blast radius refactor"
   - "decomposição de refatoração"
   - "rollback de refatoração"
-source_docs:
-  - .github/agents/refactor-planner.agent.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 

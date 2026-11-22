@@ -13,11 +13,6 @@ triggers:
   - "controller test mockmvc"
   - "jacoco"
   - "mvn test"
-source_docs:
-  - .github/instructions/spring-boot-backend.instructions.md
-  - .github/skills/test-implementation-backend/SKILL.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 

@@ -1,6 +1,6 @@
-# Governance Audit Patterns — Catálogo Detalhado de Smells (2.1 a 2.34 — 35 smells catalogados) e Matrizes
+# Governance Audit Patterns — Catálogo Detalhado de Smells (2.1 a 2.34 — 34 smells catalogados) e Matrizes
 
-> Documento de referência complementar (Progressive Disclosure — R-066) extraído de `.github/skills/governance-audit-patterns/SKILL.md`.
+> Documento de referência complementar extraído de `.github/skills/governance-audit-patterns/SKILL.md`.
 
 # Governance Audit Patterns
 
@@ -49,7 +49,7 @@ Para maximizar a precisão, eliminar alucinações e economizar tokens, a govern
 
 | Campo | Conteúdo |
 |---|---|
-| Sintoma | Agent sem `run_subagent` no frontmatter `tools:` (R-042); sem seção "Retorno ao Router"; sem banner "Agente Ativo" no Formato de Saída; sem `source_docs:` válido no frontmatter (SSOT); sem `version` quando outros agents do mesmo tier já declaram; ou falta de `description` válida (≤ 500 caracteres, conforme §10 de `governance-factory-patterns`) |
+| Sintoma | Agent sem `run_subagent` no frontmatter `tools:` (R-042); sem seção "Retorno ao Router"; sem banner "Agente Ativo" no Formato de Saída; sem `version` quando outros agents do mesmo tier já declaram; ou falta de `description` válida (≤ 500 caracteres, conforme §10 de `governance-factory-patterns`) |
 | Como detectar | Checklist de `agent-contracts/SKILL.md` §9 e `governance-factory-patterns` §3 aplicado retroativamente a todo `.agent.md` existente |
 | Origem (TrustAgent) | Intrínseco — componente "tool"/"brain" do agent incompleto |
 | Severidade | **Bloqueador** (se falta `run_subagent` — R-042 estruturalmente inviável) / **Alta** (demais gaps de perfil) |
@@ -99,10 +99,10 @@ Para maximizar a precisão, eliminar alucinações e economizar tokens, a govern
 
 | Campo | Conteúdo |
 |---|---|
-| Sintoma | Inconsistência entre papel/perfil declarado do agent e as ferramentas ou competências atribuídas: *(a)* agent Read-Only / Advisory contendo tools mutativas de escrita (`create_file`, `insert_edit_into_file`); *(b)* agent ou prompt com `run_in_terminal` sem declarar skill mandatória `terminal-governance` em `source_docs` (ou `skills:` em sub-catálogo) (Tools/Source_Docs Inconsistency — R-049); *(c)* agent com MCP `context-mode/*` sem declarar skill `context-mode`; *(d)* agent implementer/fixer/tester sem ferramentas de validação (`get_errors`); *(e)* agent sem `run_subagent` no frontmatter (viola R-042); *(f)* divergência atômica (R-015) onde `tools:` ou `skills:` do arquivo `.agent.md` divergem do `catalog.yaml` ou `<stack>-catalog.yaml`. |
+| Sintoma | Inconsistência entre papel/perfil declarado do agent e as ferramentas ou competências atribuídas: *(a)* agent Read-Only / Advisory contendo tools mutativas de escrita (`create_file`, `insert_edit_into_file`); *(b)* agent ou prompt com `run_in_terminal` sem declarar skill mandatória `terminal-governance` em `skills:` (agent ou sub-catálogo) (Tools/Skills Inconsistency — R-049); *(c)* agent com MCP `context-mode/*` sem declarar skill `context-mode`; *(d)* agent implementer/fixer/tester sem ferramentas de validação (`get_errors`); *(e)* agent sem `run_subagent` no frontmatter (viola R-042); *(f)* divergência atômica (R-015) onde `tools:` ou `skills:` do arquivo `.agent.md` divergem do `catalog.yaml` ou `<stack>-catalog.yaml`. |
 | Como detectar | Execução da **Matriz Canônica de Conformidade (§2.7.1)** cruzando cada `.agent.md` contra seu catálogo e regras de `agent-contracts/SKILL.md` § 8-9 |
 | Origem (TrustAgent) | Intrínseco — violação de integridade entre contrato do agente (brain/tools) e habilidades declaradas (skills/memory) |
-| Severidade | **Bloqueador** se: tool mutativa em agent read-only; falta de `run_subagent` (R-042); ou uso de terminal sem `terminal-governance` em `source_docs`/`skills` (R-049).<br>**Alta** se: divergência entre `.agent.md` e `catalog.yaml` (R-015); falta de `get_errors` em agent implementer; ou MCP `context-mode` sem skill correspondente.<br>**Sugestão** se: skills de domínio complementares ausentes. |
+| Severidade | **Bloqueador** se: tool mutativa em agent read-only; falta de `run_subagent` (R-042); ou uso de terminal sem `terminal-governance` em `skills` (R-049).<br>**Alta** se: divergência entre `.agent.md` e `catalog.yaml` (R-015); falta de `get_errors` em agent implementer; ou MCP `context-mode` sem skill correspondente.<br>**Sugestão** se: skills de domínio complementares ausentes. |
 | Remediação | `@governance-factory` revisa o `.agent.md` e sincroniza o `catalog.yaml` / sub-catálogo na mesma entrega (R-015) |
 
 ### 2.7.1 — Matriz Canônica de Conformidade (Perfil ↔ Tools ↔ Skills)
@@ -117,8 +117,8 @@ Para maximizar a precisão, eliminar alucinações e economizar tokens, a govern
 | **Analista / Híbrido Documental**<br>*(ex.: `business-rules-extractor`, `requirements-analyst`)* | `read_file`, `grep_search`, `file_search`, `list_dir`, `create_file`, `insert_edit_into_file`, `get_errors`, `ask_questions`, `run_subagent`, `context-mode/*` | ❌ `run_in_terminal`, alteração fora de `docs/` | `agent-contracts`, `efficient-batch-code-modification`, skill de domínio |
 
 #### Invariantes Transversais de Tooling:
-1. **Tool `run_in_terminal` presente** ➔ **OBRIGATÓRIO** declarar a skill `terminal-governance` nas `skills:` e/ou `source_docs:` de `.agent.md`, `.prompt.md` e em `catalog.yaml` / sub-catálogos locais (R-049).
-2. **Tools `context-mode/*` presentes** ➔ **OBRIGATÓRIO** declarar a skill `context-mode` nas `skills:` e `source_docs:` do `.agent.md` e em `catalog.yaml`.
+1. **Tool `run_in_terminal` presente** ➔ **OBRIGATÓRIO** declarar a skill `terminal-governance` nas `skills:` de `.agent.md`, `.prompt.md` e em `catalog.yaml` / sub-catálogos locais (R-049).
+2. **Tools `context-mode/*` presentes** ➔ **OBRIGATÓRIO** declarar a skill `context-mode` nas `skills:` do `.agent.md` e em `catalog.yaml`.
 3. **Tool `run_subagent`** ➔ **OBRIGATÓRIO E BLOQUEANTE** em 100% dos agents (R-042).
 4. **Sincronismo R-015** ➔ As ferramentas declaradas no frontmatter `tools:` e as skills em `skills:` do `.agent.md` DEVEM ser idênticas às declaradas no `catalog.yaml` (ou `<stack>-catalog.yaml`).
 
@@ -148,7 +148,7 @@ Para maximizar a precisão, eliminar alucinações e economizar tokens, a govern
 
 | Campo | Conteúdo |
 |---|---|
-| Sintoma | Arquivo `.prompt.md` que diverge de `.github/prompts/templates/prompt-template.md`: *(a)* ausência de `argument-hint` no frontmatter quando o comando aceita parâmetros dinâmicos; *(b)* uso de variáveis ad-hoc ou incorretas em vez das variáveis nativas do VS Code Copilot (`${file}`, `${selection}`, `${workspaceFolder}`, `${input:param}`); *(c)* ausência do bloco delimitador `## 🛑 CRÍTICO: ESCOPO E NÃO-ESCOPO`; *(d)* ausência de checklist de pré-apresentação ou formato de saída estruturado; *(e)* nomenclatura fora do padrão kebab-case `<verbo>-<objeto>.prompt.md`; *(f)* prompt que declara `run_in_terminal` em `tools:` sem incluir `.github/skills/terminal-governance/SKILL.md` em `source_docs:` (R-049). |
+| Sintoma | Arquivo `.prompt.md` que diverge de `.github/prompts/templates/prompt-template.md`: *(a)* ausência de `argument-hint` no frontmatter quando o comando aceita parâmetros dinâmicos; *(b)* uso de variáveis ad-hoc ou incorretas em vez das variáveis nativas do VS Code Copilot (`${file}`, `${selection}`, `${workspaceFolder}`, `${input:param}`); *(c)* ausência do bloco delimitador `## 🛑 CRÍTICO: ESCOPO E NÃO-ESCOPO`; *(d)* ausência de checklist de pré-apresentação ou formato de saída estruturado; *(e)* nomenclatura fora do padrão kebab-case `<verbo>-<objeto>.prompt.md`; *(f)* prompt que declara `run_in_terminal` em `tools:` sem declarar a skill `terminal-governance` em `skills:` (R-049). |
 | Como detectar | Inspeção do frontmatter e corpo dos prompts em `.github/prompts/*.prompt.md` contra o template canônico |
 | Origem (TrustAgent) | Intrínseco — quebra de compatibilidade com a runtime de prompts do VS Code Copilot |
 | Severidade | **Alta** se ausência de variáveis nativas onde esperado ou falta de escopo estrito; **Sugestão** se falta de `argument-hint` ou detalhamento cosmético |
@@ -169,7 +169,7 @@ Para maximizar a precisão, eliminar alucinações e economizar tokens, a govern
 | Campo | Conteúdo |
 |---|---|
 | Sintoma | Sobreposição de responsabilidade funcional entre um `.agent.md`, uma `SKILL.md` e/ou um `.prompt.md` que tratam do MESMO domínio/ação sem fronteira clara de papel: *(a)* um `.prompt.md` reimplementa lógica de decisão/fluxo que deveria pertencer ao agent (deixando de ser um "alias fino" que apenas invoca `@agent`); *(b)* uma `SKILL.md` contém instruções de orquestração/roteamento/decisão (verbos como "delegar", "rotear", "decidir entre X ou Y") em vez de conhecimento declarativo reutilizável — skills não devem tomar decisão de fluxo; *(c)* um `.agent.md` embute bloco extenso de conhecimento de domínio que deveria estar extraído como skill reutilizável (relacionado mas distinto do smell 2.1, que é duplicação entre agents — aqui é agent carregando peso que é papel de skill); *(d)* dois ou mais artefatos de tipos DIFERENTES (agent + skill, ou agent + prompt, ou skill + prompt) descrevem a MESMA responsabilidade com fronteiras redundantes, deixando ambíguo qual arquivo é a fonte de verdade operacional para aquele domínio. |
-| Como detectar | Cruzar o propósito declarado (`description`) do `.agent.md` contra as skills que ele referencia em `skills:`/`source_docs:` e contra os `.prompt.md` que o invocam (`agent: '<nome>'` no frontmatter do prompt ou lógica duplicada no corpo); `grep_search` por verbos de fluxo/decisão ("delegar", "rotear", "decidir", "classificar intenção") dentro de `SKILL.md` — presença desses verbos como instrução operacional (não como exemplo) é sinal de invasão de papel; comparar percentual de lógica decisória duplicada entre prompt e agent (>30% de sobreposição de fluxo é sinal forte de que o prompt deixou de ser alias fino). |
+| Como detectar | Cruzar o propósito declarado (`description`) do `.agent.md` contra as skills que ele referencia em `skills:` e contra os `.prompt.md` que o invocam (`agent: '<nome>'` no frontmatter do prompt ou lógica duplicada no corpo); `grep_search` por verbos de fluxo/decisão ("delegar", "rotear", "decidir", "classificar intenção") dentro de `SKILL.md` — presença desses verbos como instrução operacional (não como exemplo) é sinal de invasão de papel; comparar percentual de lógica decisória duplicada entre prompt e agent (>30% de sobreposição de fluxo é sinal forte de que o prompt deixou de ser alias fino). |
 | Origem (TrustAgent) | Extrínseco — desenho arquitetural do sistema multi-agent (fronteiras de papel mal definidas entre as 3 camadas de artefato: agent=decisão, skill=conhecimento, prompt=atalho de invocação) |
 | Severidade | **Alta** se a sobreposição ativa gera ambiguidade real sobre qual artefato é a fonte de verdade operacional (2 artefatos podem ser invocados para o mesmo efeito com comportamento potencialmente divergente); **Sugestão** se é apenas duplicação leve de descrição/propósito sem impacto funcional comprovado. |
 | Remediação | `@governance-factory` redefine a fronteira de responsabilidade: prompt volta a ser "alias fino" (apenas invoca o agent, sem lógica própria); skill perde qualquer instrução de fluxo/decisão e vira puro conhecimento declarativo; agent mantém a decisão/orquestração. Consolidar ou remover o artefato redundante quando a sobreposição for total. |
@@ -225,11 +225,11 @@ Para maximizar a precisão, eliminar alucinações e economizar tokens, a govern
 
 | Campo | Conteúdo |
 |---|---|
-| Sintoma | Agent com `insert_edit_into_file` e/ou `replace_string_in_file` no frontmatter `tools:` não referencia `efficient-batch-code-modification` em `source_docs:`/`skills:` — fica sem o guardrail que previne corrupção de arquivo único grande/estruturado e Markdown com seções/âncoras repetidas (R-051) |
-| Como detectar | Para cada `.agent.md` com `insert_edit_into_file` ou `replace_string_in_file` em `tools:`, verificar se `efficient-batch-code-modification` aparece em `source_docs:` ou nas listas `skills:` de sub-catálogos. Ver Tier 1: `test_smell_2_16_mutating_agents_reference_safe_editing_skill` |
+| Sintoma | Agent com `insert_edit_into_file` e/ou `replace_string_in_file` no frontmatter `tools:` não referencia `efficient-batch-code-modification` em `skills:` — fica sem o guardrail que previne corrupção de arquivo único grande/estruturado e Markdown com seções/âncoras repetidas (R-051) |
+| Como detectar | Para cada `.agent.md` com `insert_edit_into_file` ou `replace_string_in_file` em `tools:`, verificar se `efficient-batch-code-modification` aparece nas listas `skills:` de sub-catálogos. Ver Tier 1: `test_smell_2_16_mutating_agents_reference_safe_editing_skill` |
 | Origem (TrustAgent) | Intrínseco — agent herda tool de mutação sem herdar o protocolo de segurança correspondente |
 | Severidade | **Bloqueador** (risco de corrupção documentado em R-051: truncamento por `insert_edit_into_file` em `workflows.md`/`routing-graph.yaml` e corrupção/wiping por `replace_string_in_file` com fuzzy matching em `codegraph-engine.agent.md`) |
-| Remediação | Adicionar `.github/skills/efficient-batch-code-modification/SKILL.md` a `source_docs:` (ou `skills:` no sub-catálogo) do agent afetado via `@governance-maintainer` |
+| Remediação | Adicionar `.github/skills/efficient-batch-code-modification/SKILL.md` a `skills:` (frontmatter ou sub-catálogo) do agent afetado via `@governance-maintainer` |
 
 ### 2.17 — Comando Git Sem Desativação de Pager (Violação R-035)
 
@@ -352,7 +352,7 @@ Para maximizar a precisão, eliminar alucinações e economizar tokens, a govern
 
 | Campo | Conteúdo |
 |---|---|
-| Sintoma | Um teste determinístico (sensor computacional em `tests/governance_audit/` ou equivalente) falha emitindo apenas a descrição do sintoma (ex.: `"[agent.md] Ausência do campo 'source_docs'"`), sem indicar a ação corretiva exata. Isso força uma segunda rodada de raciocínio inferencial (LLM) só para descobrir "o que fazer a seguir", desperdiçando tokens e quebrando o ciclo cibernético de auto-correção descrito em *Harness Engineering for Coding Agent Users* (Böckeler/Fowler, Thoughtworks, 2026) |
+| Sintoma | Um teste determinístico (sensor computacional em `tests/governance_audit/` ou equivalente) falha emitindo apenas a descrição do sintoma (ex.: `"[agent.md] Ausência do campo 'description'"`), sem indicar a ação corretiva exata. Isso força uma segunda rodada de raciocínio inferencial (LLM) só para descobrir "o que fazer a seguir", desperdiçando tokens e quebrando o ciclo cibernético de auto-correção descrito em *Harness Engineering for Coding Agent Users* (Böckeler/Fowler, Thoughtworks, 2026) |
 | Como detectar | (a) Mensagens de `assert` que terminam sem instrução imperativa de correção (sem verbo de ação como "adicione", "remova", "substitua"); (b) Ausência do helper padronizado de remediação (`remediation()` ou equivalente) em testes novos de `tests/governance_audit/`; (c) Sensores customizados (linters, scripts de auditoria) que retornam apenas código de erro sem contexto de arquivo/campo/valor esperado |
 | Origem (TrustAgent) | Intrínseco — o autor do teste otimiza para "detectar a violação" mas não para "fechar o loop de autocorreção do agente consumidor", tratando o sensor como gate humano em vez de sensor agent-first |
 | Severidade | **Alto** (não bloqueia a execução do teste, mas degrada significativamente a eficiência de autocorreção e aumenta o custo de tokens do ciclo feedback → correção) |
@@ -379,19 +379,6 @@ Para maximizar a precisão, eliminar alucinações e economizar tokens, a govern
 | Origem (TrustAgent) | Intrínseco — modelos de turno raiz com acesso direto a ferramentas nativas podem atalhar o custo de roteamento executando a tool solicitada de forma literal e imediata, sem produzir qualquer simulação de persona de agent específico (o que distingue este smell do Smell 2.29, que exige leitura/paráfrase de um `.agent.md` e simulação de papel) |
 | Severidade | **Bloqueador** (bypass estrutural do roteamento obrigatório, mesmo sem impersonation de agent específico) |
 | Remediação | (a) Declarar R-063 (Zero Execução Direta pelo Orquestrador Raiz sem Router / Anti Silent Bypass) em `CLAUDE.md` § 3, complementando R-042; (b) Propagar cláusula em `.github/copilot-instructions.md` §1.1 (diagrama, ramo Não → triagem normal) e §2 (bullet "Sempre"); (c) Adicionar subseção "Zero Execução Direta pelo Orquestrador Raiz (R-063)" em `agent-router.agent.md` e no template canônico `templates/router-agent.md`, propagada aos 7 domain routers; (d) Validar via `tests/governance_audit/test_root_orchestrator_silent_execution_governance.py` e `tests/governance_audit/test_router_agents.py` |
-
----
-
-### 2.31 — Progressive Disclosure Violation / Full-Load Forçado de Documento Lazy (R-066)
-
-| Campo | Conteúdo |
-|---|---|
-| Sintoma | Artefato (`.agent.md`/`SKILL.md`/`*.prompt.md`) declara `CLAUDE.md`, `.github/copilot-instructions.md` ou qualquer documento > 300 linhas dentro de `source_docs:` (camada full-load) em vez de `source_docs_lazy:`; ou um agente executa `read_file` integral de documento classificado como lazy em vez de consultá-lo via `context-mode/ctx_search` |
-| Como detectar | (a) `tests/governance_audit/test_r066_progressive_disclosure_budget.py` — audita o frontmatter declarado (drift determinístico, camada estática/CI); (b) Observação de histórico de tool calls com `read_file` integral de `CLAUDE.md`/`copilot-instructions.md` em sessão de agent especialista (camada observacional, não bloqueante) |
-| Origem (TrustAgent) | Intrínseco — saturação cega da janela de contexto inicial por hábito de full-load indiscriminado de documentação de referência, sem diferenciar metadados (sempre carregados), corpo do agent/skill (carregado no acionamento) e recursos grandes (carregados sob demanda) — padrão de Progressive Disclosure consolidado de mercado (Anthropic Agent Skills) |
-| Severidade | **Alto** (não bloqueador imediato de CI, mas gera custo recorrente de tokens em 100% das sessões/handoffs do agente afetado, agravado em workflows multi-agent com múltiplos `run_subagent`) |
-| Enforcement | **Textual/CI-estático apenas** — `source_docs`/`source_docs_lazy` não são campos reconhecidos nativamente por GitHub Copilot ou Anthropic Agent Skills (confirmado via pesquisa de mercado); não há bloqueio mecânico de runtime, mesma limitação já documentada para R-053/R-062/R-063 |
-| Remediação | (a) Declarar R-066 em `CLAUDE.md` § 3 e espelhar em `copilot-instructions.md`; (b) Rodar `tools/agent_source_docs_sync/sync_required_source_docs.py --apply` para `.agent.md` afetados — nunca editar a chave manualmente; (c) Validar via `tests/governance_audit/test_r066_progressive_disclosure_budget.py` |
 
 ---
 
@@ -435,7 +422,7 @@ Esta skill **reaproveita** (não recria) a taxonomia de `code-review-patterns`:
 | Severidade | Critério Objetivo de Enquadramento |
 |---|---|
 | **Bloqueador** | Gap que impede o funcionamento técnico ou a governança do artefato: falta de `run_subagent` (R-042); `model:` inválido ou desconhecido (`Unknown model`); tool de escrita em agent read-only; uso de terminal sem `terminal-governance`; vazamento de evidência real de projeto (R-044); dessincronização crítica no catálogo (R-015); terceirização manual ao usuário por agent analítico (R-057 / Smell 2.25); MCP tool chaining sequencial no chat / omissão de ctx_batch (Smell 2.26); ou desvio prematuro para implementação e despejo de lacunas arquiteturais em executores de código (R-058 / Smell 2.27). |
-| **Alto** | Gap que gera desperdício severo de tokens/créditos, duplicação de manutenção ou risco de drift: violação de batching (R-046); divergência de templates canônicos (ausência de escopo ✅/❌ ou workflow); falta de variáveis nativas em prompts; código inline > 8 linhas em skills (R-026); sobreposição funcional ativa entre 2 agents; mensagem de sensor sem remediação acionável (Smell 2.28); ou progressive disclosure violation / full-load forçado de documento lazy (Smell 2.31 / R-066). |
+| **Alto** | Gap que gera desperdício severo de tokens/créditos, duplicação de manutenção ou risco de drift: violação de batching (R-046); divergência de templates canônicos (ausência de escopo ✅/❌ ou workflow); falta de variáveis nativas em prompts; código inline > 8 linhas em skills (R-026); sobreposição funcional ativa entre 2 agents; ou mensagem de sensor sem remediação acionável (Smell 2.28). |
 | **Sugestão** | Melhoria técnica não urgente ou cosmética: refinamento de `argument-hint`; ajuste fino de `description` dentro do limite; ou gap taxonômico de categoria intencionalmente não coberta. |
 
 ## 4) Cross-check de Segurança (Referência, Não Duplicação)
@@ -462,13 +449,13 @@ Para riscos de segurança (excessive agency, tool sprawl, goal hijacking), refer
 
 ## 6) Checklist de Conformidade da Auditoria
 
-- [ ] Todo achado classificado estritamente em um dos 35 smells catalogados (2.1 a 2.34, incluindo 2.7.1).
+- [ ] Todo achado classificado estritamente em um dos 34 smells catalogados (2.1 a 2.34, incluindo 2.7.1).
 - [ ] Toda solicitação de importação de skill externa passou pela avaliação de pertinência (R-067 / §2.33) antes de qualquer mutação de arquivo.
 - [ ] Severidade reaproveitada de `code-review-patterns` (Bloqueador/Alto/Sugestão).
 - [ ] Origem classificada como intrínseca ou extrínseca (TrustAgent) quando relevante.
 - [ ] Remediação aponta agent executor real do catálogo (nunca "corrigir diretamente" — agent de auditoria é estritamente read-only).
 - [ ] Achados de segurança cruzados com `agent-safety-guardrails`, não recriados.
-- [ ] Validações de tooling e perfil cruzadas com a Matriz Canônica de Conformidade (§2.7.1) e invariante de terminal em source_docs/skills (R-049).
+- [ ] Validações de tooling e perfil cruzadas com a Matriz Canônica de Conformidade (§2.7.1) e invariante de terminal em skills (R-049).
 - [ ] Protocolo de Single-Turn Batching e limiar de 5 arquivos (R-046) verificado nos executores (§2.8).
 - [ ] Conformidade de templates de Agent (§2.9), Prompt (§2.10) e Skill (§2.11) validada.
 - [ ] Conflito de responsabilidade cross-artefato (agents vs prompts vs skills) verificado — fronteira decisão/conhecimento/atalho respeitada (§2.12).

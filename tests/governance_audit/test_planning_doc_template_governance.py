@@ -3,10 +3,9 @@ test_planning_doc_template_governance.py — Validação determinística de conf
 dos templates de documentação de planejamento e implementação (R-064 / R-051 / R-055).
 
 Valida:
-1. Os 12 agents listados referenciam 'documentation-writing-patterns' em 'source_docs:'.
-2. Os 9 agents de categoria IMPLEMENTAÇÃO mencionam 'related-planning-doc' e '{paralelizavel'/'responsavel}'.
-3. Os 3 agents de categoria PLANEJAMENTO mencionam 'Alternativas Rejeitadas' ou 'related-plan'.
-4. Nenhum agent de categoria IMPLEMENTAÇÃO ainda referencia notações legadas ('[ ] Nó N' ou '[S]'/'[P]').
+1. Os 9 agents de categoria IMPLEMENTAÇÃO mencionam 'related-planning-doc' e '{paralelizavel'/'responsavel}'.
+2. Os 3 agents de categoria PLANEJAMENTO mencionam 'Alternativas Rejeitadas' ou 'related-plan'.
+3. Nenhum agent de categoria IMPLEMENTAÇÃO ainda referencia notações legadas ('[ ] Nó N' ou '[S]'/'[P]').
 """
 from __future__ import annotations
 
@@ -84,20 +83,6 @@ def _parse_frontmatter(content: str) -> tuple[dict, str]:
         return {}, normalized
 
 
-@pytest.mark.parametrize("agent_name", ALL_TWELVE_AGENTS)
-def test_twelve_agents_reference_documentation_writing_patterns(agent_name: str):
-    """1. Os 12 agents listados referenciam 'documentation-writing-patterns' em source_docs:."""
-    path = _find_agent_file(agent_name)
-    content = path.read_text(encoding="utf-8")
-    fm, _ = _parse_frontmatter(content)
-    source_docs = fm.get("source_docs", [])
-    has_pattern_doc = any("documentation-writing-patterns" in str(doc) for doc in source_docs)
-    assert has_pattern_doc, (
-        f"Agente '{agent_name}' ({path.relative_to(REPO_ROOT)}) não referencia "
-        f"'documentation-writing-patterns' em frontmatter.source_docs: {source_docs}"
-    )
-
-
 @pytest.mark.parametrize("agent_name", IMPLEMENTATION_AGENTS)
 def test_nine_implementation_agents_have_frontmatter_and_gfm_checklist(agent_name: str):
     """2. Os 9 agents de IMPLEMENTAÇÃO mencionam front-matter related-planning-doc e {paralelizavel/responsavel}."""
@@ -143,20 +128,6 @@ def test_no_implementation_agent_references_obsolete_checklist_notation(agent_na
     )
     assert not re.search(r"Marcação\s+`?\[[SP]\]`?/`?\[[SP]\]`?", content), (
         f"Agente '{agent_name}' ainda referencia a notação legada '[S]/[P]' no texto explicativo."
-    )
-
-
-@pytest.mark.parametrize("agent_name", ARCH_ADVISOR_AGENTS)
-def test_arch_advisors_reference_security_review_patterns(agent_name: str):
-    """5. Os 7 <stack>-arch-advisors referenciam 'security-review-patterns' em source_docs: (R-046 / R-051)."""
-    path = _find_agent_file(agent_name)
-    agent_content = path.read_text(encoding="utf-8")
-    fm, _ = _parse_frontmatter(agent_content)
-    source_docs = fm.get("source_docs", [])
-    has_sec_review = any("security-review-patterns" in str(doc) for doc in source_docs)
-    assert has_sec_review, (
-        f"Arch advisor '{agent_name}' ({path.relative_to(REPO_ROOT)}) não referencia "
-        f"'security-review-patterns' em frontmatter.source_docs: {source_docs}"
     )
 
 

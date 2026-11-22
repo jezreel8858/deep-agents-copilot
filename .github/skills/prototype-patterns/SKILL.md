@@ -11,10 +11,6 @@ triggers:
   - "POC"
   - "descartável"
   - "HITL rápido"
-source_docs:
-  - .github/skills/prompt-engineering-patterns/SKILL.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 

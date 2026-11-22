@@ -7,10 +7,6 @@ agent: "<agent-alvo-ou-agent-router>"
 model: "Gemini 4 Hydrogen"
 tools: ['grep_search', 'file_search', 'list_dir', 'get_errors', 'run_subagent', 'context-mode/ctx_execute', 'context-mode/ctx_batch', 'context-mode/ctx_index', 'context-mode/ctx_resume', 'context-mode/ctx_search']
 argument-hint: "[caminho-ou-escopo] [--opcoes]"
-# R-066 (Progressive Disclosure): docs <= 300 linhas em source_docs:; docs > 300 linhas em source_docs_lazy:
-source_docs:
-  - .github/skills/<skill-relacionada>/SKILL.md
-  - .github/skills/context-mode/SKILL.md
 ---
 
 # `/<verbo>-<objeto>`

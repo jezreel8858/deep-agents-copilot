@@ -12,10 +12,6 @@ triggers:
   - "requisito funcional"
   - "requisito não-funcional"
   - "escrever requisito"
-source_docs:
-  - .github/agents/requirements-analyst.agent.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 

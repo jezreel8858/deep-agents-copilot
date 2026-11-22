@@ -13,7 +13,7 @@ workflow_trace_id: "wt-20261117-ctx-execute-profile-revisao-01"
 session_id: "sess-20261117-ctx-execute-profile-audit"
 related-planning-doc: "docs/plans/governance/20261003-090000-governance-maintenance-ctx-execute-profile-classification.md"
 parent_plan_ref: "docs/plans/governance/20261003-090000-governance-maintenance-ctx-execute-profile-classification.md"
-review_verdict: "PASS_WITH_WARNINGS"
+review_verdict: "PASS_WITH_NITS"
 review_rounds: 2
 reviewer: "@plan-critic"
 review_tier1: "PASS"
@@ -24,7 +24,7 @@ critic_findings_summary:
   majors: 0
   minors: 1
   nits: 2
-  last_verdict: "PASS_WITH_WARNINGS"
+  last_verdict: "PASS_WITH_NITS"
   author_ref: "@agent-auditor"
 post_exec_review_verdict: "PASS_WITH_WARNINGS"
 post_exec_reviewer: "@agent-auditor"

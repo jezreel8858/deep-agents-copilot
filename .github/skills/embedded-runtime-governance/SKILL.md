@@ -13,11 +13,7 @@ triggers:
   - "DAC_MVN_MODE"
   - "bootstrap uv"
   - "tools.lock"
-tools: ["run_in_terminal"]
-source_docs:
-  - .github/skills/terminal-governance/SKILL.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
+tools: ['run_in_terminal', 'execute']
 ---
 
 # Embedded Runtime Governance

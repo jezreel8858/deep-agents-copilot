@@ -11,11 +11,6 @@ triggers:
   - "ng test jasmine"
   - "migrar jasmine vitest"
   - "angular legacy testing"
-source_docs:
-  - .github/instructions/angular-v21-frontend.instructions.md
-  - .github/skills/test-implementation-frontend/SKILL.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 

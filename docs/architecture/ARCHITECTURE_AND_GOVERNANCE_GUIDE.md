@@ -20,7 +20,7 @@ O `deep-agents-copilot` é uma infraestrutura de governança reutilizável, desa
 
 ### 1.1 Metas de Negócio e Engenharia
 1. **Orquestração Agent-First Determinística**: Substituir prompts genéricos e chatbots monolíticos por uma divisão de trabalho especializada (64 Agents totais / 40 no catálogo raiz), onde cada agente possui papéis, ferramentas e restrições estritamente delimitadas.
-2. **Eficiência e Token Budget**: Eliminar context bloat e desperdício de créditos por meio do paradigma *Think-in-Code* (processamento em sandbox via `context-mode` MCP), *Progressive Disclosure* (`R-066`) e *Artifact Offloading* (`overflow_ref`).
+2. **Eficiência e Token Budget**: Eliminar context bloat e desperdício de créditos por meio do paradigma *Think-in-Code* (processamento em sandbox via `context-mode` MCP), *Progressive Disclosure* e *Artifact Offloading* (`overflow_ref`).
 3. **Resiliência e Contenção de Falhas**: Garantir que agentes nunca entrem em loops infinitos de tentativa e erro ou corrompam o workspace do desenvolvedor (Circuit Breakers com Retry Budget, *Plan Drift Detection* `R-064` e Rollback Atômico).
 4. **Segurança e Menor Privilégio**: Assegurar conformidade com a taxonomia OWASP Agentic AI 2026 e aplicar zoneamento estrito de permissões MCP (separação física entre agentes de consulta e agentes de mutação de código).
 5. **Interoperabilidade Aberta**: Disponibilizar capacidades e identidades via padrão aberto A2A (*Agent-to-Agent* v1.0.0 / Linux Foundation).
@@ -41,7 +41,7 @@ O `deep-agents-copilot` é uma infraestrutura de governança reutilizável, desa
 - **R-043 / R-044 — Isolamento Local e Anonimização**: Dados específicos de projetos corporativos reais vivem exclusivamente em arquivos gitignored (`projects.local.yaml`), vedando commit de caminhos reais no repositório de governança.
 - **R-049 — Governança Compulsória de Terminal**: Vedada a execução de terminal sem vinculação à skill `terminal-governance` e sem o uso obrigatório de comandos não-interativos (`--no-pager`).
 - **R-064 / R-068 — Orquestração Plana, Recibo Estruturado & Plan Drift**: O `agent-root` despacha 1 etapa por vez via `run_subagent`, exige `receipt` + `step_delta` aderente ao `receipt-step-delta-schema.yaml` e bloqueia imediatamente desvios de escopo (`plan_drift_detected`).
-- **R-066 — Orçamento de Instruções (Instruction Budget)**: Prompts sempre carregados (`copilot-instructions.md`, `<execution_protocol>`, `agent-root.agent.md`) permanecem telegráficos, delegando detalhes extensos a `source_docs_lazy:` e `references/` sob guarda determinística (`test_instruction_budget.py`).
+- **Orçamento de Instruções (Instruction Budget)**: Prompts sempre carregados (`copilot-instructions.md`, `<execution_protocol>`, `agent-root.agent.md`) permanecem telegráficos, delegando detalhes extensos a `references/` (leitura sob demanda) sob guarda determinística (`test_instruction_budget.py`).
 
 ---
 
@@ -97,7 +97,7 @@ A arquitetura do `deep-agents-copilot` apoia-se em seis pilares estratégicos va
    - Toda leitura volumosa, agregação ou mutação em lote acontece dentro do sandbox do `context-mode` MCP (`ctx_execute` JS `fs`/`path`, `ctx_batch`, `ctx_search`) sob teto rígido de 5 tool turns por ciclo. Apenas o sumário executivo entra na janela de conversação.
 4. **Isolamento Físico de Execução via Git Worktrees**:
    - Para execuções concorrentes ou explorações paralelas, cada agente mutante opera em um worktree isolado (`.worktrees/<task>`), protegendo lockfiles e compilações contra concorrência destrutiva.
-5. **Context Engineering, Instruction Budget (R-066) e Claim-Check (`overflow_ref`)**:
+5. **Context Engineering, Instruction Budget e Claim-Check (`overflow_ref`)**:
    - Adoção dos 4 pilares (*Write, Select, Compress, Isolate*), sincronização centralizada do `<execution_protocol>` (`tools/agent_protocol_sync/`), limite de **10 itens inline** por lista no `step_delta` (com transbordo via `ctx_index` `wf:<trace>:delta:step-<n>`) e referências tipadas por ponteiro/hash (`tipo: "pointer"`) para artefatos superiores a 2 KB / 50 linhas.
 6. **Alinhamento Normativo Aberto**:
    - Implementação das taxonomias internacionais de segurança (OWASP ASI01..ASI10:2026), MCP Security da NSA e especificação A2A AgentCard da Linux Foundation.
@@ -270,10 +270,10 @@ flowchart LR
 
 ## 8. Conceitos Transversais e Boas Práticas (arc42 §8)
 
-### 8.1 Context Engineering, Instruction Budget (R-066) e Offloading de Artefatos
+### 8.1 Context Engineering, Instruction Budget e Offloading de Artefatos
 - **Os 4 Pilares**:
   1. *Write*: Instruções declarativas concisas sem prosa redundante, governadas por tetos rígidos (`tests/governance_audit/test_instruction_budget.py`) e sincronizadas a partir de `_execution-protocol-fragment.md`.
-  2. *Select*: Consulta de dados pontuais via busca indexada FTS5 (`ctx_search`) e carregamento sob demanda (`source_docs_lazy:`).
+  2. *Select*: Consulta de dados pontuais via busca indexada FTS5 (`ctx_search`) e carregamento sob demanda via `references/`.
   3. *Compress*: Compactação pós-leitura de evidências (`context-compact`) e limite de 10 itens inline no `step_delta` (`overflow_ref`).
   4. *Isolate*: Isolamento de contexto por subagente com transporte explícito de `step_delta`.
 - **Regra dos 2 KB / 50 Linhas**: Artefatos que excedem esse limiar são gravados em arquivo ou indexados no context-mode e trafegam no handoff exclusivamente como ponteiro estruturado:
@@ -320,7 +320,7 @@ A tabela a seguir correlaciona as principais decisões arquiteturais adotadas no
 |---|---|---|---|
 | **ADR-01** | **Orquestração Flat Delegation com `agent-root` & Router Central (R-037/R-042/R-068)** | Loops recursivos descontrolados e consumo exponencial de tokens em subagentes aninhados. | **Anthropic (2026)**: *Agentic Coding Trends Report 2026* & *Building Effective Agents* (Recomendação de orquestrador central com despacho plano para workers especializados). |
 | **ADR-02** | **Máquinas de Estados Finitos para Workflows (R-050)** | Imprevisibilidade e comportamento emergente caótico de agentes sem fluxo determinístico. | **LangChain / LangGraph (2025-2026)**: Paradigma de grafos cíclicos dirigidos com persistência de estado e checkpoints determinísticos. |
-| **ADR-03** | **Think-in-Code via Sandboxing Context Mode & Instruction Budget (R-008/R-066)** | Esgotamento da janela de contexto e diluição de atenção por excesso de prosa nos prompts. | **LangChain (2026)**: *Context Engineering Guide* & Denis Rothman (*Context Engineering for Multi-Agent Systems*, 2026). |
+| **ADR-03** | **Think-in-Code via Sandboxing Context Mode & Instruction Budget (R-008)** | Esgotamento da janela de contexto e diluição de atenção por excesso de prosa nos prompts. | **LangChain (2026)**: *Context Engineering Guide* & Denis Rothman (*Context Engineering for Multi-Agent Systems*, 2026). |
 | **ADR-04** | **Circuit Breakers com Retry Budget e Rollback Atômico** | Agentes que entram em loops infinitos tentando consertar testes quebrados sem intervenção. | **Enterprise MAS Design Patterns (2026)** & **Gartner Top Strategic Technology Trends 2026**: Contenção de falhas em cascata e circuit breakers para IA autônoma. |
 | **ADR-05** | **Isolamento de Agentes Mutantes via Git Worktrees (R-049)** | Conflito em lockfiles (`package.json`, `pom.xml`), concorrência de compilação e travas de git index. | **Augment Code & Cursor (2026)**: Arquiteturas de execução paralela de agentes em worktrees efêmeros com merge controlado. |
 | **ADR-06** | **Taxonomia OWASP Top 10 for Agentic Applications 2026** | Vulnerabilidades específicas de sistemas agênticos autônomos (ASI01 a ASI10:2026). | **OWASP GenAI Security Project (Dez/2025 - 2026)**: *OWASP Top 10 for Agentic Applications 2026* (ratificado para ASI01..ASI10). |
@@ -340,7 +340,7 @@ graph LR
         G2["G2: Router Precedents Gate (casos-roteamento.yaml)"]
         G3["G3: Testing-First Quality Gate (Red-Green TDD)"]
         G3b["G3b: Pre-HITL Skeptical Plan Gate (@plan-critic / R-064)"]
-        G4["G4: Least-Privilege MCP Tool Gate & Instruction Budget (R-066)"]
+        G4["G4: Least-Privilege MCP Tool Gate & Instruction Budget"]
         G5["G5: PR & Governance Release Gate (@pr-gatekeeper)"]
     end
 
@@ -356,7 +356,7 @@ graph LR
 
 | Risco Arquitetural | Severidade | Estratégia de Mitigação Implementada |
 |---|:---:|---|
-| **Esgotamento de Janela de Contexto (Context Bloat / Instruction Budget)** | Alta | Aplicação do limiar de 2 KB / 50 linhas para offloading de artefatos, teto de 10 itens inline no `step_delta` (`overflow_ref`), *Progressive Disclosure* (`R-066`) e sandboxing no `context-mode`. |
+| **Esgotamento de Janela de Contexto (Context Bloat / Instruction Budget)** | Alta | Aplicação do limiar de 2 KB / 50 linhas para offloading de artefatos, teto de 10 itens inline no `step_delta` (`overflow_ref`), *Progressive Disclosure* e sandboxing no `context-mode`. |
 | **Loops de Tentativa de Correção Infinitos** | Alta | Multi-Agent Circuit Breaker desarmando em `state: OPEN` após 2 falhas consecutivas e bloqueio automático de *Plan Drift* (`R-064`). |
 | **Divergência de Modelos entre IDEs (JetBrains vs VS Code)** | Média | Protocolo de Model Awareness no catálogo (`model-profiles.yaml`) e testes agnósticos validados via IDE API e terminal neutro. |
 | **Incompatibilidade em Ferramentas MCP Externas** | Média | Zoneamento formal de ferramentas (Zona 1/2/3) e validação estrita de schemas contra injeção de parâmetros (ASI02). |

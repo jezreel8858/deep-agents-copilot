@@ -4,6 +4,22 @@ Todas as mudanças significativas nesta base de governança são documentadas aq
 
 Formato: [Semantic Versioning](https://semver.org/) | [Conventional Commits](https://www.conventionalcommits.org/)
 
+## [2.62.0] — 2026-11-22
+
+### Removed
+- **Frontmatter `source_docs`/`source_docs_lazy` e regra `R-066`**: removidos de agents, prompts, skills, templates, tools e docs; Progressive Disclosure via `references/` sem enforcement R-066.
+- **Smell `2.31`, `CLAUSE_LAZY_DOCS` e testes `R-066`**: suíte de orçamento e verificações associadas descomissionadas; planos históricos preservados.
+
+## [2.61.0] — 2026-11-21
+
+### Changed
+- **Migração `R-066` em Agents e Prompts** (superada em [2.62.0]): compactação de 6 agents via `references/*-progressive-disclosure.md` e migração `source_docs_lazy`.
+- **Desacoplamento Skill -> Agent (`R-067`)**: remoção de referências diretas a agents em 36 `SKILL.md` e saneamento do catálogo de smells.
+- **Suíte de Orçamento `R-066`** (removida em [2.62.0]): enforcement de Progressive Disclosure para agents, skills e referências.
+
+### Removed
+- **Descomissionamento de `tools/agent_source_docs_sync`**: remoção do sincronizador legado, da etapa em `routing-quality-gate.yml` e de testes obsoletos.
+
 ## [2.60.0] — 2026-11-16
 ### Added
 - **R-055 Q0 (RCA Upstream)**: planos de governança corretivos exigem Origem Upstream, Análise de Escape e Neutralização na Fonte; evolutivos isentos com `N/A` justificado.

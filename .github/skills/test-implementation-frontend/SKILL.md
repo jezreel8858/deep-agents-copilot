@@ -13,10 +13,6 @@ triggers:
   - "e2e test"
   - "testes de interface"
   - "cobertura frontend"
-source_docs:
-  - .github/skills/test-coverage-governance/SKILL.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 

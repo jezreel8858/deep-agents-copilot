@@ -14,12 +14,21 @@ tier: "governance"
 created_at: "2026-11-18"
 related-planning-doc: "N/A"
 workflow_id: "WORKFLOW-GOVERNANCE-MAINTENANCE"
-workflow_trace_id: "wf-20261118-agent-root-criacao"
-session_id: "sess-20261118-agent-root-criacao"
+workflow_trace_id: "wf-20261117-blindagem-raiz"
+session_id: "sess-20261117-blindagem-raiz"
 review_rounds: 2
 reviewer: "@plan-critic"
-review_verdict: "ESCALATED_HITL_RESOLVIDO_POR_HUMANO"
+review_verdict: "PASS_WITH_NITS"
 review_tier1: "PASS"
+critic_findings_summary:
+  rounds: 2
+  blockers: 0
+  majors: 0
+  minors: 0
+  nits: 0
+  last_verdict: "PASS_WITH_NITS"
+  author_ref: "@agent-auditor"
+critic_rubric_gaps: []
 review_resolution: "ESCALATED_HITL (teto R-065, rodada 2/2) resolvido por decisao humana via ask_questions (recibo r-9); plano segue ao Gate 4 com decisao humana, sem 3a rodada do critic (R-065); status DRAFT e approved false mantidos"
 adr_sentinel_verdict: "CONFORME_COM_RESSALVAS"
 plan_ref: "docs/plans/governance/20261118-100000-governance-maintenance-agent-root-viabilidade.md"

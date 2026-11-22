@@ -43,13 +43,6 @@ agents:
     - handoff-governance
     - confidence-fallback-policy
     - agent-observability-otel
-    source_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/README.md
-    - .github/agents/catalog.yaml
-    - .github/agents/routing-graph.yaml
-    - .github/agents/evals/casos-roteamento.yaml
     estimated_time_minutes: 15
   agent-root:
     id: agent-root
@@ -81,11 +74,6 @@ agents:
     related_skills:
     - agent-contracts
     - handoff-governance
-    source_docs:
-    - .github/copilot-instructions.md
-    - .github/agents/workflows/invariantes-e-protocolos.md
-    - .github/skills/agent-contracts/SKILL.md
-    - .github/skills/handoff-governance/SKILL.md
     estimated_time_minutes: 15
   prompt-structuring:
     id: prompt-structuring
@@ -118,15 +106,6 @@ agents:
     - agent-contracts
     - confidence-fallback-policy
     - efficient-batch-code-modification
-    source_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/prompt-structuring.agent.md
-    - .github/agents/agent-router.agent.md
-    - .github/skills/prompt-engineering-patterns/SKILL.md
-    - .github/skills/efficient-batch-code-modification/SKILL.md
-    - .github/agents/routing-graph.yaml
-    - .github/agents/evals/casos-roteamento.yaml
     estimated_time_minutes: 5
   bug-triage:
     id: bug-triage
@@ -177,18 +156,6 @@ agents:
     - confidence-fallback-policy
     - agent-evals-lab
     - jira-mcp
-    source_docs:
-    - .github/skills/jira-mcp/SKILL.md
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/bug-triage.agent.md
-    - .github/skills/terminal-governance/SKILL.md
-    - .github/skills/context-mode/SKILL.md
-    - .github/skills/code-tracing/SKILL.md
-    - .github/skills/structured-intake-patterns/SKILL.md
-    - .github/skills/refactoring-planning-patterns/SKILL.md
-    - .github/skills/business-rules-governance/SKILL.md
-    - .github/skills/efficient-batch-code-modification/SKILL.md
     estimated_time_minutes: 25
   test-strategy:
     id: test-strategy
@@ -230,10 +197,6 @@ agents:
     - test-coverage-governance
     - test-implementation-backend
     - test-implementation-frontend
-    source_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/test-strategy.agent.md
     estimated_time_minutes: 25
   refactor-planner:
     id: refactor-planner
@@ -294,23 +257,6 @@ agents:
     - business-rules-governance
     - integration-contract-analysis
     - socratic-grilling-patterns
-    source_docs:
-    - .github/skills/documentation-writing-patterns/SKILL.md
-    - .github/skills/security-review-patterns/SKILL.md
-    - .github/skills/refactoring-planning-patterns/SKILL.md
-    - .github/skills/task-decomposition-patterns/SKILL.md
-    - .github/skills/business-rules-governance/SKILL.md
-    - .github/skills/context-mode/SKILL.md
-    - .github/skills/integration-contract-analysis/SKILL.md
-    - .github/skills/efficient-batch-code-modification/SKILL.md
-    - .github/skills/socratic-grilling-patterns/SKILL.md
-    - .github/skills/handoff-governance/SKILL.md
-    - .github/skills/agent-contracts/SKILL.md
-    - .github/skills/code-tracing/SKILL.md
-    - .github/skills/design-pattern-selection-patterns/SKILL.md
-    - .github/skills/jira-mcp/SKILL.md
-    - CLAUDE.md
-    - .github/copilot-instructions.md
     estimated_time_minutes: 30
   deep-search:
     id: deep-search
@@ -366,14 +312,6 @@ agents:
     - agent-contracts
     - handoff-governance
     - confidence-fallback-policy
-    source_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/deep-search.agent.md
-    - .github/skills/tavily/SKILL.md
-    - .github/skills/context-mode/SKILL.md
-    - .github/skills/terminal-governance/SKILL.md
-    - .github/skills/prompt-engineering-patterns/SKILL.md
     estimated_time_minutes: 25
   tech-solution-architect:
     id: tech-solution-architect
@@ -450,27 +388,6 @@ agents:
     - socratic-grilling-patterns
     - figma-mcp
     - figma-design-to-code-patterns
-    source_docs:
-    - .github/skills/documentation-writing-patterns/SKILL.md
-    - .github/skills/security-review-patterns/SKILL.md
-    - .github/skills/context-mode/SKILL.md
-    - .github/skills/integration-contract-analysis/SKILL.md
-    - .github/skills/mermaid-diagrams/SKILL.md
-    - .github/skills/task-decomposition-patterns/SKILL.md
-    - .github/skills/efficient-batch-code-modification/SKILL.md
-    - .github/skills/harness-engineering-patterns/SKILL.md
-    - .github/skills/requirements-engineering-patterns/SKILL.md
-    - .github/skills/socratic-grilling-patterns/SKILL.md
-    - .github/skills/handoff-governance/SKILL.md
-    - .github/skills/agent-contracts/SKILL.md
-    - .github/skills/code-tracing/SKILL.md
-    - .github/skills/agent-evals-lab/SKILL.md
-    - .github/skills/design-pattern-selection-patterns/SKILL.md
-    - .github/skills/figma-mcp/SKILL.md
-    - .github/skills/figma-design-to-code-patterns/SKILL.md
-    - .github/skills/jira-mcp/SKILL.md
-    - CLAUDE.md
-    - .github/copilot-instructions.md
     estimated_time_minutes: 45
   agent-auditor:
     id: agent-auditor
@@ -517,16 +434,6 @@ agents:
     - agent-safety-guardrails
     - context-mode
     - handoff-governance
-    source_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/agent-auditor.agent.md
-    - .github/agents/README.md
-    - .github/agents/catalog.yaml
-    - .github/skills/governance-audit-patterns/SKILL.md
-    - .github/skills/agent-contracts/SKILL.md
-    - .github/agents/routing-graph.yaml
-    - .github/agents/evals/casos-roteamento.yaml
     estimated_time_minutes: 30
   governance-factory:
     id: governance-factory
@@ -577,11 +484,6 @@ agents:
     - agent-evals-lab
     - agent-safety-guardrails
     - governance-factory-patterns
-    source_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/governance-factory.agent.md
-    - .github/skills/governance-factory-patterns/SKILL.md
     estimated_time_minutes: 30
   governance-maintainer:
     id: governance-maintainer
@@ -633,12 +535,6 @@ agents:
     - agent-contracts
     - handoff-governance
     - yaml-governance
-    source_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/governance-maintainer.agent.md
-    - .github/skills/efficient-batch-code-modification/SKILL.md
-    - .github/skills/context-mode/SKILL.md
     estimated_time_minutes: 20
   runtime-verifier:
     id: runtime-verifier
@@ -678,16 +574,6 @@ agents:
     - terminal-governance
     - agent-contracts
     - embedded-runtime-governance
-    source_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/skills/git-governance/SKILL.md
-    - .github/skills/context-mode/SKILL.md
-    - .github/skills/efficient-batch-code-modification/SKILL.md
-    - .github/skills/handoff-governance/SKILL.md
-    - .github/skills/agent-contracts/SKILL.md
-    - .github/skills/terminal-governance/SKILL.md
-    - .github/skills/embedded-runtime-governance/SKILL.md
     estimated_time_minutes: 10
   pr-gatekeeper:
     id: pr-gatekeeper
@@ -739,21 +625,6 @@ agents:
     - embedded-runtime-governance
     - jira-mcp
     - jira-writing-patterns
-    source_docs:
-    - .github/skills/git-governance/SKILL.md
-    - .github/skills/git-conflict-resolution-patterns/SKILL.md
-    - .github/skills/efficient-batch-code-modification/SKILL.md
-    - .github/skills/context-mode/SKILL.md
-    - .github/projects.local.yaml
-    - .github/skills/handoff-governance/SKILL.md
-    - .github/skills/agent-contracts/SKILL.md
-    - .github/skills/terminal-governance/SKILL.md
-    - .github/skills/jira-mcp/SKILL.md
-    - .github/skills/jira-writing-patterns/SKILL.md
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/skills/plan-conformance-patterns/SKILL.md
-    - .github/skills/embedded-runtime-governance/SKILL.md
     estimated_time_minutes: 15
   database-specialist:
     id: database-specialist
@@ -797,13 +668,6 @@ agents:
     - confidence-fallback-policy
     - efficient-batch-code-modification
     - terminal-governance
-    source_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/database-specialist.agent.md
-    - .github/instructions/database.instructions.md
-    - .github/skills/efficient-batch-code-modification/SKILL.md
-    - .github/skills/terminal-governance/SKILL.md
     estimated_time_minutes: 35
   ddd-bounded-context-mapper:
     id: ddd-bounded-context-mapper
@@ -852,12 +716,6 @@ agents:
     - agent-contracts
     - handoff-governance
     - refactoring-planning-patterns
-    source_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/ddd-bounded-context-mapper.agent.md
-    - .github/skills/refactoring-planning-patterns/SKILL.md
-    - .github/skills/context-mode/SKILL.md
     estimated_time_minutes: 25
   adr-sentinel:
     id: adr-sentinel
@@ -904,12 +762,6 @@ agents:
     - agent-contracts
     - handoff-governance
     - documentation-writing-patterns
-    source_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/adr-sentinel.agent.md
-    - .github/skills/documentation-writing-patterns/SKILL.md
-    - .github/skills/context-mode/SKILL.md
     estimated_time_minutes: 20
   plan-critic:
     id: plan-critic
@@ -956,18 +808,6 @@ agents:
     - code-review-patterns
     - confidence-fallback-policy
     - governance-audit-patterns
-    source_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/plan-critic.agent.md
-    - .github/skills/plan-conformance-patterns/SKILL.md
-    - .github/skills/plan-conformance-patterns/references/pre-hitl-skeptical-review-rubric.md
-    - .github/skills/context-mode/SKILL.md
-    - .github/skills/agent-safety-guardrails/SKILL.md
-    - .github/skills/security-review-patterns/SKILL.md
-    - .github/skills/code-review-patterns/SKILL.md
-    - .github/skills/confidence-fallback-policy/SKILL.md
-    - .github/skills/governance-audit-patterns/SKILL.md
     estimated_time_minutes: 15
   repo-hygiene-auditor:
     id: repo-hygiene-auditor
@@ -1016,11 +856,6 @@ agents:
     - agent-contracts
     - handoff-governance
     - repository-hygiene-patterns
-    source_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/repo-hygiene-auditor.agent.md
-    - .github/skills/repository-hygiene-patterns/SKILL.md
     estimated_time_minutes: 15
   adapter-generator:
     id: adapter-generator
@@ -1062,13 +897,6 @@ agents:
     - context-mode
     - agent-contracts
     - project-scanner
-    source_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/adapter-generator.agent.md
-    - .github/skills/project-scanner/SKILL.md
-    - .github/agents/catalog.yaml
-    - .github/instructions/README.md
     estimated_time_minutes: 20
     version: 1.0.0
   binding-initializer:
@@ -1112,13 +940,6 @@ agents:
     - context-mode
     - agent-contracts
     - project-scanner
-    source_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/binding-initializer.agent.md
-    - .github/skills/project-scanner/SKILL.md
-    - .github/agents/catalog.yaml
-    - .github/instructions/README.md
     estimated_time_minutes: 10
     version: 1.0.0
   business-rules-extractor:
@@ -1171,19 +992,6 @@ agents:
     - code-tracing
     - mermaid-diagrams
     - context-mode
-    source_docs:
-    - .github/skills/business-rules-governance/SKILL.md
-    - .github/skills/documentation-writing-patterns/SKILL.md
-    - .github/skills/mermaid-diagrams/SKILL.md
-    - .github/skills/structured-intake-patterns/SKILL.md
-    - .github/skills/context-mode/SKILL.md
-    - .github/skills/efficient-batch-code-modification/SKILL.md
-    - .github/skills/handoff-governance/SKILL.md
-    - .github/skills/agent-contracts/SKILL.md
-    - .github/skills/code-tracing/SKILL.md
-    - .github/skills/jira-mcp/SKILL.md
-    - CLAUDE.md
-    - .github/copilot-instructions.md
     estimated_time_minutes: 60
     version: 1.1.0
   codegraph-engine:
@@ -1238,13 +1046,6 @@ agents:
     - terminal-governance
     - agent-contracts
     - handoff-governance
-    source_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/codegraph-engine.agent.md
-    - .github/skills/codegraph-optave-usage/SKILL.md
-    - .github/skills/terminal-governance/SKILL.md
-    - .github/skills/context-mode/SKILL.md
     estimated_time_minutes: 30
   code-review:
     id: code-review
@@ -1288,16 +1089,6 @@ agents:
     - agent-contracts
     - terminal-governance
     - context-mode
-    source_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/code-review.agent.md
-    - .github/agents/README.md
-    - .github/agents/catalog.yaml
-    - .github/skills/code-review-patterns/SKILL.md
-    - .github/skills/terminal-governance/SKILL.md
-    - .github/skills/context-mode/SKILL.md
-    - .github/agents/catalog.yaml
     estimated_time_minutes: 20
     version: 1.0.0
   code-style-enforcer:
@@ -1342,12 +1133,6 @@ agents:
     - code-review-patterns
     - agent-contracts
     - terminal-governance
-    source_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/code-style-enforcer.agent.md
-    - .github/skills/terminal-governance/SKILL.md
-    - .github/agents/catalog.yaml
     estimated_time_minutes: 15
   compliance-guardrails:
     id: compliance-guardrails
@@ -1394,12 +1179,6 @@ agents:
     - agent-contracts
     - confidence-fallback-policy
     - context-mode
-    source_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/compliance-guardrails.agent.md
-    - .github/skills/compliance-governance-patterns/SKILL.md
-    - .github/skills/context-mode/SKILL.md
     estimated_time_minutes: 30
   debugger:
     id: debugger
@@ -1446,13 +1225,6 @@ agents:
     - terminal-governance
     - agent-contracts
     - context-mode
-    source_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/debugger.agent.md
-    - .github/skills/code-tracing/SKILL.md
-    - .github/skills/terminal-governance/SKILL.md
-    - .github/skills/context-mode/SKILL.md
     estimated_time_minutes: 30
   devops-engineer:
     id: devops-engineer
@@ -1496,13 +1268,6 @@ agents:
     - security-review-patterns
     - agent-contracts
     - context-mode
-    source_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/devops-engineer.agent.md
-    - .github/skills/devops-agent-patterns/SKILL.md
-    - .github/skills/context-mode/SKILL.md
-    - .github/instructions/devops.instructions.md
     estimated_time_minutes: 25
   docs-engineer:
     id: docs-engineer
@@ -1547,17 +1312,6 @@ agents:
     - mermaid-diagrams
     - agent-contracts
     - reflection-self-critique-patterns
-    source_docs:
-    - .github/skills/documentation-writing-patterns/SKILL.md
-    - .github/skills/mermaid-diagrams/SKILL.md
-    - .github/skills/efficient-batch-code-modification/SKILL.md
-    - .github/skills/context-mode/SKILL.md
-    - .github/skills/reflection-self-critique-patterns/SKILL.md
-    - docs/agent-context/templates/CONTEXT.template.md
-    - .github/skills/handoff-governance/SKILL.md
-    - .github/skills/agent-contracts/SKILL.md
-    - CLAUDE.md
-    - .github/copilot-instructions.md
     estimated_time_minutes: 25
   feature-planner:
     id: feature-planner
@@ -1609,19 +1363,6 @@ agents:
     - context-mode
     - jira-mcp
     - jira-writing-patterns
-    source_docs:
-    - .github/skills/documentation-writing-patterns/SKILL.md
-    - .github/skills/security-review-patterns/SKILL.md
-    - .github/skills/task-decomposition-patterns/SKILL.md
-    - .github/skills/requirements-engineering-patterns/SKILL.md
-    - .github/skills/context-mode/SKILL.md
-    - .github/skills/efficient-batch-code-modification/SKILL.md
-    - .github/skills/handoff-governance/SKILL.md
-    - .github/skills/agent-contracts/SKILL.md
-    - .github/skills/jira-mcp/SKILL.md
-    - .github/skills/jira-writing-patterns/SKILL.md
-    - CLAUDE.md
-    - .github/copilot-instructions.md
     estimated_time_minutes: 20
   performance-agent:
     id: performance-agent
@@ -1670,13 +1411,6 @@ agents:
     - confidence-fallback-policy
     - terminal-governance
     - context-mode
-    source_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/performance-agent.agent.md
-    - .github/skills/performance-engineering-patterns/SKILL.md
-    - .github/skills/terminal-governance/SKILL.md
-    - .github/skills/context-mode/SKILL.md
     estimated_time_minutes: 25
   requirements-analyst:
     id: requirements-analyst
@@ -1737,22 +1471,6 @@ agents:
     - jira-writing-patterns
     - figma-mcp
     - figma-design-to-code-patterns
-    source_docs:
-    - .github/skills/requirements-engineering-patterns/SKILL.md
-    - .github/skills/structured-intake-patterns/SKILL.md
-    - .github/skills/documentation-writing-patterns/SKILL.md
-    - .github/skills/security-review-patterns/SKILL.md
-    - .github/skills/context-mode/SKILL.md
-    - .github/skills/efficient-batch-code-modification/SKILL.md
-    - .github/skills/socratic-grilling-patterns/SKILL.md
-    - docs/agent-context/templates/stakeholder-questionnaire.md
-    - .github/skills/handoff-governance/SKILL.md
-    - .github/skills/agent-contracts/SKILL.md
-    - .github/skills/jira-mcp/SKILL.md
-    - .github/skills/figma-mcp/SKILL.md
-    - .github/skills/figma-design-to-code-patterns/SKILL.md
-    - CLAUDE.md
-    - .github/copilot-instructions.md
     estimated_time_minutes: 25
   security-reviewer:
     id: security-reviewer
@@ -1803,13 +1521,6 @@ agents:
     - confidence-fallback-policy
     - terminal-governance
     - context-mode
-    source_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/security-reviewer.agent.md
-    - .github/skills/security-review-patterns/SKILL.md
-    - .github/skills/terminal-governance/SKILL.md
-    - .github/skills/context-mode/SKILL.md
     estimated_time_minutes: 25
   angular-router:
     id: angular-router
@@ -1849,9 +1560,6 @@ agents:
     - agent-contracts
     - handoff-governance
     - context-mode
-    source_docs:
-    - .github/agents/frontend/angular/angular-router.agent.md
-    - .github/agents/frontend/angular/angular-catalog.yaml
     estimated_time_minutes: 15
   react-router:
     id: react-router
@@ -1892,9 +1600,6 @@ agents:
     - agent-contracts
     - handoff-governance
     - context-mode
-    source_docs:
-    - .github/agents/frontend/react/react-router.agent.md
-    - .github/agents/frontend/react/react-catalog.yaml
     estimated_time_minutes: 15
   database-router:
     id: database-router
@@ -1936,9 +1641,6 @@ agents:
     - agent-contracts
     - handoff-governance
     - context-mode
-    source_docs:
-    - .github/agents/backend/database/database-router.agent.md
-    - .github/agents/backend/database/database-catalog.yaml
     estimated_time_minutes: 15
   ejb-router:
     id: ejb-router
@@ -1981,9 +1683,6 @@ agents:
     - agent-contracts
     - handoff-governance
     - context-mode
-    source_docs:
-    - .github/agents/backend/ejb/ejb-router.agent.md
-    - .github/agents/backend/ejb/ejb-catalog.yaml
     estimated_time_minutes: 15
   python-router:
     id: python-router
@@ -2030,10 +1729,6 @@ agents:
     - handoff-governance
     - context-mode
     - embedded-runtime-governance
-    source_docs:
-    - .github/agents/backend/python/python-router.agent.md
-    - .github/agents/backend/python/python-catalog.yaml
-    - .github/skills/embedded-runtime-governance/SKILL.md
     estimated_time_minutes: 15
   spring-boot-router:
     id: spring-boot-router
@@ -2073,9 +1768,6 @@ agents:
     - agent-contracts
     - handoff-governance
     - context-mode
-    source_docs:
-    - .github/agents/backend/spring-boot/spring-boot-router.agent.md
-    - .github/agents/backend/spring-boot/spring-boot-catalog.yaml
     estimated_time_minutes: 15
   spring-reactive-router:
     id: spring-reactive-router
@@ -2115,9 +1807,6 @@ agents:
     - agent-contracts
     - handoff-governance
     - context-mode
-    source_docs:
-    - .github/agents/backend/spring-reactive/spring-reactive-router.agent.md
-    - .github/agents/backend/spring-reactive/spring-reactive-catalog.yaml
     estimated_time_minutes: 15
   struts-router:
     id: struts-router
@@ -2158,9 +1847,6 @@ agents:
     - agent-contracts
     - handoff-governance
     - context-mode
-    source_docs:
-    - .github/agents/backend/struts/struts-router.agent.md
-    - .github/agents/backend/struts/struts-catalog.yaml
     estimated_time_minutes: 15
 metadata:
   total_agents: 38

@@ -16,14 +16,6 @@ triggers:
   - "agent memory policy"
   - "memória episódica"
   - "memória semântica"
-source_docs:
-  - .github/skills/context-mode/SKILL.md
-  - .github/skills/agent-safety-guardrails/SKILL.md
-  - .github/skills/agent-observability-otel/SKILL.md
-  - .github/prompts/ctx-checkpoint.prompt.md
-  - .github/skills/terminal-governance/SKILL.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 
@@ -110,7 +102,6 @@ semantica:
     - decisoes_arquiteturais_registradas
 ```
 
-**Atalho**: declarar `source_docs` nos agents do catálogo é a forma mais simples de memória semântica — já é o padrão do ecossistema.
 
 ### 3.1) Pipeline de Consolidação Semântica por Marco (/ctx-checkpoint)
 
@@ -158,7 +149,7 @@ Capacidade mais avançada: o agent atualiza instruções comportamentais com bas
 **Pré-requisitos obrigatórios antes de ativar:**
 
 - [ ] **Rollback definido**: como reverter para versão anterior se o comportamento regredir? (Git tag ou arquivo `SKILL.md.bak`)
-- [ ] **Escopo delimitado**: quais seções do prompt o agent pode modificar? (ex.: apenas `<examples>` e `triggers:`, nunca o bloco `CRÍTICO` ou `source_docs:`)
+- [ ] **Escopo delimitado**: quais seções do prompt o agent pode modificar? (ex.: apenas `<examples>` e `triggers:`, nunca o bloco `CRÍTICO`)
 - [ ] **Aprovação humana obrigatória** (R-027): toda atualização procedimental requer confirmação explícita via `ask_questions` — nunca automática
 - [ ] **Baseline de evals**: ao menos 1 caso no `.github/agents/evals/casos-roteamento.yaml` cobrindo o comportamento atual como ground truth pré-atualização
 
@@ -187,7 +178,6 @@ Monitoramento via agent-observability-otel (span: invoke_agent)
 | `<examples>` no system prompt | Adicionar exemplos de I/O bem-sucedidos |
 | `triggers:` no frontmatter | Adicionar palavras-chave de reconhecimento |
 | Seção "Quando Usar" de skills | Expandir cenários documentados |
-| `source_docs:` de um agent | Adicionar novo documento de referência |
 
 **O que NUNCA pode ser atualizado automaticamente (proibido):**
 
@@ -195,7 +185,6 @@ Monitoramento via agent-observability-otel (span: invoke_agent)
 |---|---|
 | Regras normativas globais em `CLAUDE.md` | Governança global — requer decisão explícita |
 | Bloco `CRÍTICO` de qualquer `.agent.md` | Define escopo do agent — mudança é breaking change |
-| Campo `source_docs:` de agents | Garante rastreabilidade para `CLAUDE.md` e skills normativas |
 | Qualquer regra de segurança ou autonomia | Previne violação de R-010 e `agent-safety-guardrails` |
 
 ---
@@ -219,7 +208,6 @@ Monitoramento via agent-observability-otel (span: invoke_agent)
 - A mudança desejada é uma **regra global** → editar `CLAUDE.md` diretamente com aprovação
 - O caso de uso é **preferência de formatação** (não comportamento) → usar `<examples>` no prompt
 - Não há baseline de evals que capture o comportamento atual → criar baseline primeiro
-- A mudança pode ser feita editando `source_docs:` ou um adapter → usar essa alternativa mais simples
 
 ---
 

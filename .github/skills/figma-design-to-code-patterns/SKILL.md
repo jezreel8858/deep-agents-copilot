@@ -13,9 +13,6 @@ triggers:
   - "implement figma design"
   - "figma to angular"
   - "figma to react"
-source_docs:
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 ---
 
 # Figma Design-to-Code Patterns — Tradução Determinística de Design para UI

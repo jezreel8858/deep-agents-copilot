@@ -8,10 +8,6 @@ triggers:
   - "layout responsivo react"
   - "acessibilidade react"
   - "wcag react"
-source_docs:
-  - .github/agents/frontend/react/react-developer.agent.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 

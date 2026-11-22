@@ -15,10 +15,7 @@ triggers:
   - "analisar classe"
   - "mapear repositorio"
   - "historico da sessao"
-tools: ['context-mode/ctx_search', 'context-mode/ctx_batch', 'context-mode/ctx_execute', 'context-mode/ctx_execute', 'context-mode/ctx_index', 'context-mode/ctx_index', 'context-mode/ctx_stats', 'context-mode/ctx_doctor', 'context-mode/ctx_upgrade', 'context-mode/ctx_purge', 'context-mode/ctx_insight']
-source_docs:
-  - CLAUDE.md
-  - .github/copilot-instructions.md
+tools: ['context-mode/ctx_search', 'context-mode/ctx_batch', 'context-mode/ctx_execute', 'context-mode/ctx_execute', 'context-mode/ctx_index', 'context-mode/ctx_index', 'context-mode/ctx_stats', 'context-mode/ctx_doctor', 'context-mode/ctx_upgrade', 'context-mode/ctx_purge', 'context-mode/ctx_insight', 'context-mode/*']
 ---
 
 # context-mode — Operação de alto rendimento

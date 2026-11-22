@@ -63,7 +63,7 @@ def test_r055_declared_in_copilot_instructions():
 
 
 def test_systemic_reuse_gate_declared_in_workflows():
-    """Valida se workflows.md (fatiado em .github/agents/workflows/, R-066/F3) formaliza
+    """Valida se workflows.md (fatiado em .github/agents/workflows/) formaliza
     o Systemic Reuse Gate no WORKFLOW-GOVERNANCE-MAINTENANCE."""
     content = read_workflows_full_content(REPO_ROOT)
 

@@ -300,7 +300,7 @@ def test_unique_catalog_and_zero_projects_in_shared_files():
 # ─────────────────────────────────────────────────────────────
 
 def test_generic_placeholders_in_workflow_and_router():
-    """Valida que workflows.md (fatiado em .github/agents/workflows/, R-066/F3), agent-router
+    """Valida que workflows.md (fatiado em .github/agents/workflows/), agent-router
     e handoff usam placeholders genéricos padronizados."""
     content_wf = read_workflows_full_content(REPO_ROOT)
     assert "[PROJETO-ALVO]" in content_wf, "workflows.md (ou arquivos fatiados em workflows/) deve usar o placeholder genérico [PROJETO-ALVO]"

@@ -121,7 +121,6 @@ def test_domain_routers_have_all_mandatory_sections():
     2. Decision Tree
     3. Formato de Saída
     4. Retorno ao Router (R-042 — Anti Sticky-Session)
-    Toda dependência documental e de skills deve residir no frontmatter 'source_docs:' (SSOT).
     """
     domain_routers = get_domain_router_agents()
     assert len(domain_routers) >= 5
@@ -271,18 +270,17 @@ def test_central_router_has_run_subagent():
 # ─────────────────────────────────────────────────────────────
 
 def test_routers_declare_mandatory_routing_skills():
-    """Valida se todo router declara agent-contracts e handoff-governance em source_docs."""
+    """Valida se todo router referencia agent-contracts e handoff-governance (corpo/skills)."""
     mandatory_skills = ["agent-contracts", "handoff-governance"]
 
     for router_path in get_all_router_agents():
-        fm = parse_frontmatter(router_path.read_text(encoding="utf-8"))
-        source_docs = fm.get("source_docs", []) or []
+        router_content = router_path.read_text(encoding="utf-8")
         rel_path = router_path.relative_to(REPO_ROOT)
 
         for skill in mandatory_skills:
-            has_skill = any(skill in str(doc) for doc in source_docs)
+            has_skill = skill in router_content
             assert has_skill, (
-                f"[{rel_path}] Router não referencia a skill obrigatória '{skill}' em source_docs"
+                f"[{rel_path}] Router não referencia a skill obrigatória '{skill}' (corpo/skills)"
             )
 
 

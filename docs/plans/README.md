@@ -1,6 +1,6 @@
 # Planos de Workflow e Arquitetura — Taxonomia Unificada `docs/plans/<tipo>/` (R-064)
 
-Diretório canônico central para persistência versionada de **todos os Planos de Planejamento e Implementação** elaborados nos Workflows Canônicos (R-050), conforme a norma **R-064** e o limite de concisão **R-066** (≤ 300 linhas).
+Diretório canônico central para persistência versionada de **todos os Planos de Planejamento e Implementação** elaborados nos Workflows Canônicos (R-050), conforme a norma **R-064**.
 
 ---
 
@@ -78,7 +78,7 @@ allowed_files:
 
 ---
 
-## 5. Template Base de Plano e Micro-Tarefas Atômicas (R-064 / R-066 / R-068)
+## 5. Template Base de Plano e Micro-Tarefas Atômicas (R-064 / R-068)
 
 ### 1. Contexto e Objetivo
 - Problema diagnosticado, motivação técnica/negócio e formulação clara do objetivo.

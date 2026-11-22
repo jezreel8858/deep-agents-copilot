@@ -18,11 +18,6 @@ triggers:
   - "least privilege"
   - "controle de acesso"
   - "evidência de controle"
-source_docs:
-  - .github/skills/agent-safety-guardrails/SKILL.md
-  - .github/skills/security-review-patterns/SKILL.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 

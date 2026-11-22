@@ -1,6 +1,6 @@
 # Template de Plano — `requirements`
 
-> Referência detalhada (lazy) — carregada via `references/` por Progressive Disclosure (R-066).
+> Referência detalhada (lazy) — carregada via `references/`.
 
 ## Frontmatter YAML Comum R-064 (obrigatório)
 

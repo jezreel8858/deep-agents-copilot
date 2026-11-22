@@ -16,12 +16,6 @@ triggers:
 # SSOT e Progressive Disclosure (Anthropic Agent Skills Open Standard):
 # Skills expõem metadados (Nível 1) no frontmatter para descoberta e o blueprint operacional (Nível 2) no corpo.
 # É TERMINANTEMENTE PROIBIDO criar seções de herança, catálogo ou pré-carregamento no corpo markdown.
-# R-066 (Progressive Disclosure): docs <= 300 linhas residem em source_docs: (full-load); apenas documentos
-# volumosos (> 300 linhas) vão em source_docs_lazy: (consulta exclusiva via context-mode/ctx_search sob demanda —
-# ver tools/agent_source_docs_sync/sync_lazy_source_docs.py).
-source_docs:
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 ---
 
 # <Nome Humano da Skill>

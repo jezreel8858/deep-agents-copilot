@@ -9,10 +9,6 @@ triggers:
   - "backend reativo"
   - "reactive streams"
   - "backpressure"
-source_docs:
-  - .github/agents/backend/spring-reactive/spring-reactive-router.agent.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 

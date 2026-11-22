@@ -12,13 +12,6 @@ triggers:
   - "documentação defasada"
   - "código morto em governança"
   - "auditoria periódica"
-source_docs:
-  - .github/skills/repository-hygiene-patterns/SKILL.md
-  - .github/skills/documentation-writing-patterns/SKILL.md
-  - .github/skills/efficient-batch-code-modification/SKILL.md
-  - .github/skills/governance-audit-patterns/SKILL.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 
@@ -68,8 +61,8 @@ Enquanto `governance-audit-patterns` cataloga smells **estruturais** (frontmatte
 - **Remediação**: `@governance-maintainer` sincroniza os 4 artefatos (catálogo, grafo, evals, README) em lote único (R-046).
 
 ### 2.5 — Skill Órfã (Sem Consumidor Declarado)
-- **Sintoma**: Uma `SKILL.md` existe mas nenhum agent a referencia em `source_docs:`.
-- **Detecção determinística**: para cada skill em `.index.json`, verificar se `related_agents` é não-vazio E se pelo menos 1 agent físico realmente cita o caminho da skill em `source_docs:`.
+- **Sintoma**: Uma `SKILL.md` existe mas nenhum agent a referencia.
+- **Detecção determinística**: para cada skill em `.index.json`, verificar se `related_agents` é não-vazio E se pelo menos 1 agent físico realmente cita o caminho da skill.
 - **Remediação**: `@governance-factory` decide se a skill deve ser vinculada a um agent existente, arquivada ou removida (decisão humana via `ask_questions` antes de deletar).
 
 ## 3) Protocolo de Execução (Janitor Run)

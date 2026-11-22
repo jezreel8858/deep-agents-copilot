@@ -13,6 +13,16 @@ review_rounds: 2
 reviewer: "@plan-critic"
 review_verdict: "PASS_WITH_NITS"
 review_tier1: "PASS"
+session_id: "sess-20261117-blindagem-raiz"
+critic_rubric_gaps: []
+critic_findings_summary:
+  rounds: 2
+  blockers: 0
+  majors: 0
+  minors: 0
+  nits: 0
+  last_verdict: "PASS_WITH_NITS"
+  author_ref: "@agent-auditor"
 rollback_plan: "git revert <commit-do-lote> (reverte atomicamente todos os arquivos de allowed_files); pré-commit: git restore -- <cada arquivo de allowed_files>"
 allowed_files:
   - ".github/copilot-instructions.md"

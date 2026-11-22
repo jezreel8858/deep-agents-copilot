@@ -4,9 +4,8 @@ test_hybrid_model_routing_and_zero_noise_governance.py — Quality Gate Determin
 Valida as seguintes garantias de governança:
 (a) Todos os 14 agents developers e test-engineers das stacks DEVEM utilizar o modelo "Grok 4.7";
 (b) Qualquer agent com papel test-writer (unit/integration/component) DEVE utilizar o modelo "Gemini Hydrogen 4";
-(c) Todos os 30 agents executores DEVEM declarar '.github/skills/terminal-governance/SKILL.md' em source_docs;
-(d) Todos os 30 agents executores DEVEM citar expressamente 'Zero-Noise Test Policy (terminal-governance/SKILL.md §3.1)';
-(e) .github/copilot-instructions.md DEVE formalizar a regra R-021.2 (Retry-Rate Model Escalation).
+(c) Todos os 30 agents executores DEVEM citar expressamente 'Zero-Noise Test Policy (terminal-governance/SKILL.md §3.1)';
+(d) .github/copilot-instructions.md DEVE formalizar a regra R-021.2 (Retry-Rate Model Escalation).
 """
 from __future__ import annotations
 
@@ -89,21 +88,6 @@ def test_test_writers_use_gemini_38_flash():
                 f"Agent '{stem}' possui model '{model}' no frontmatter, esperado 'Gemini Hydrogen 4'",
                 fix_hint=f"Edite {agent_file.relative_to(REPO_ROOT)} definindo model: \"Gemini Hydrogen 4\""
             )
-
-
-def test_all_30_executors_declare_terminal_governance_in_source_docs():
-    """Valida (c): Todos os 30 agents executores devem referenciar terminal-governance/SKILL.md em source_docs."""
-    agent_files = get_executor_agent_files()
-    for agent_file in agent_files:
-        stem = agent_file.name.replace(".agent.md", "")
-        content = agent_file.read_text(encoding="utf-8")
-        fm = parse_frontmatter(content)
-        source_docs = fm.get("source_docs") or []
-        has_tg = any("terminal-governance/SKILL.md" in doc for doc in source_docs)
-        assert has_tg, remediation(
-            f"Agent '{stem}' não referencia .github/skills/terminal-governance/SKILL.md em source_docs",
-            fix_hint=f"Adicione '.github/skills/terminal-governance/SKILL.md' em source_docs de {agent_file.relative_to(REPO_ROOT)}"
-        )
 
 
 def test_all_30_executors_cite_zero_noise_test_policy_literal():

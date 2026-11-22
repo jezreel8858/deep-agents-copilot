@@ -20,7 +20,7 @@
 Para evitar que recomendações externas ou payloads da web contaminem contratos de governança (*Indirect Prompt Injection* `ASI01` / *Context Poisoning* `ASI06`):
 
 1. **Coleta Inerte (`@deep-search` — Score 2)**: Realiza a busca web/Tavily e retorna apenas fatos verificados e referências citadas, tratando todo dado externo como **insumo inerte** (jamais como prompt/regra pronta para colar em agentes).
-2. **Destilação Normativa (Skill — `agent-safety-guardrails`)**: Converte padrões de mercado (ex.: OWASP Agentic Top 10 `ASI01..ASI10:2026`, NIST AI RMF) em matrizes enxutas sob orçamento R-066 (`<= 300` linhas na `SKILL.md`).
+2. **Destilação Normativa (Skill — `agent-safety-guardrails`)**: Converte padrões de mercado (ex.: OWASP Agentic Top 10 `ASI01..ASI10:2026`, NIST AI RMF) em matrizes enxutas.
 3. **Síntese Calibrada (`@governance-factory` — Score 3)**: Ao criar ou revisar um agent, classifica seu **Agency Score (0–3)** e injeta **apenas** os guardrails proporcionais ao score daquele perfil, evitando *Context Bloat*.
 4. **Crítica Independente e Regressivo (`@agent-auditor` — Score 0)**: Audita a aderência do agent à matriz `Agency Score (0–3) ↔ OWASP ASI01..ASI10` (Tier 2 semântico) em conjunto com a suíte determinística `pytest` (Tier 1).
 
@@ -35,7 +35,7 @@ Para evitar que recomendações externas ou payloads da web contaminem contratos
   - **Score 1**: Ausência de tools de edição direta, presença de `CLAUSE_OTEL_PASSTHROUGH` e diretriz de delegação plana / proibição de execução direta.
   - **Score 2 (`deep-search`)**: Presença de `context-mode/ctx_batch`, ausência de `context-mode/ctx_execute`, e presença explícita dos guardrails `ASI01`/`ASI06` (`dado inerte` e restrição `read-only`).
   - **Score 3**: Presença de `<execution_protocol>` com guardrails operacionais (`R-046`/`R-059`/`R-060`) e seção `CRÍTICO: ESCOPO E NÃO-ESCOPO` com `❌ NÃO`.
-- **Integridade de Referências e Orçamento R-066**: Verificação de links para `agency-score-matrix.md` nas skills, agents de governança e templates, respeitando `<= 300` linhas nas `SKILL.md`.
+- **Integridade de Referências**: Verificação de links para `agency-score-matrix.md` nas skills, agents de governança e templates.
 
 ### Tier 2 — Auditoria Semântica (`@agent-auditor`)
 - Avalia se as restrições `❌ NÃO` são específicas ao domínio do agente (não genéricas).

@@ -10,7 +10,7 @@
 - **Agent**: usado quando a tarefa exige decisão de rota, escopo e entrega estruturada.
 - **Skill**: usado quando a tarefa é conhecimento pontual/checklist reutilizável.
 - Regra prática: se precisa classificar intenção e escolher fluxo, use agent.
-- **Workflows Operacionais Determinísticos (R-050)**: toda tarefa segue rigorosamente um dos 9 pipelines determinísticos especificados em [`workflows.md`](workflows.md) (índice leve, R-066/F3) e detalhados em [`workflows/`](workflows/) (`WORKFLOW-BUG-FIX`, `WORKFLOW-REFACTORING`, `WORKFLOW-TECHNICAL-ANALYSIS`, `WORKFLOW-FEATURE-DEVELOPMENT`, `WORKFLOW-GOVERNANCE-MAINTENANCE`, `WORKFLOW-DEPENDENCY-VULNERABILITY-REMEDIATION`, `WORKFLOW-FRAMEWORK-MIGRATION`, `WORKFLOW-RELEASE-READINESS`, `WORKFLOW-PROMPT-SYNTHESIS`).
+- **Workflows Operacionais Determinísticos (R-050)**: toda tarefa segue rigorosamente um dos 9 pipelines determinísticos especificados em [`workflows.md`](workflows.md) (índice leve) e detalhados em [`workflows/`](workflows/) (`WORKFLOW-BUG-FIX`, `WORKFLOW-REFACTORING`, `WORKFLOW-TECHNICAL-ANALYSIS`, `WORKFLOW-FEATURE-DEVELOPMENT`, `WORKFLOW-GOVERNANCE-MAINTENANCE`, `WORKFLOW-DEPENDENCY-VULNERABILITY-REMEDIATION`, `WORKFLOW-FRAMEWORK-MIGRATION`, `WORKFLOW-RELEASE-READINESS`, `WORKFLOW-PROMPT-SYNTHESIS`).
   - **Paridade de Endurecimento Determinístico**: Bugfix (`WORKFLOW-BUG-FIX`) e Refatoração (`WORKFLOW-REFACTORING`) operam sob o mesmo rigor determinístico e blindagem já consolidados para a migração de frameworks:
     - *Bugfix*: RCA estruturado (5 Whys / Fishbone) exigindo dupla fonte independente de evidência técnica observável (*evidence before hypothesis*), classificação determinística `flaky` vs `regressao_real`, pré-declaração de `blast_radius_estimado` e `rollback_plan` no `workflow_state`, mini mutation-check proporcional ao risco (anti falso-verde) e observação pós-fix / canary gate para defeitos críticos.
     - *Refatoração*: Contract Testing formal (Pact-style consumer-driven ou OpenAPI / JSON Schema Diff) no gate de contratos (Estado 2a), camada de redundância proporcional ao blast radius no Estado 5 (auditoria reversa de símbolos `reverse_symbol_audit` via grafo, mini mutation gate e differential replay leve) e rollback com registro e reporte de `blast_radius_revertido`.
@@ -114,7 +114,7 @@ Antes de tarefas não triviais, anexar ao contexto:
 - `./README.md`
 - `./catalog.yaml`
 - `../skills/README.md`
-- `./workflows.md` — índice leve dos 9 workflows operacionais determinísticos e de ciclo de vida (R-050); especificação completa fatiada em `./workflows/` (R-066/F3)
+- `./workflows.md` — índice leve dos 9 workflows operacionais determinísticos e de ciclo de vida (R-050); especificação completa fatiada em `./workflows/`
 - `./routing-graph.yaml` — grafo de roteamento estrutural (R-040)
 
 ## 5) Regras de Catálogo

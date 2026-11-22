@@ -110,7 +110,6 @@ def test_t2_planner_preflight_checklist_budget_and_agent_pointers():
 
     for required_token in (
         "*.py",
-        "source_docs_lazy",
         "handoff-governance",
         "agent-contracts",
         "terminal-governance",

@@ -8,17 +8,7 @@ description: >-
   `@optave/codegraph` via MCP Server enxuto (Least-Tools) para consultas
   e CLI local para build/indexação.
 model: "Gemini 4 Carbon"
-tools: ['run_subagent', 'run_in_terminal', 'context-mode/ctx_execute', 'context-mode/ctx_batch', 'context-mode/ctx_index', 'context-mode/ctx_search', 'context-mode/ctx_resume', 'codegraph/query', 'codegraph/module_map', 'codegraph/fn_impact', 'codegraph/find_cycles', 'codegraph/context']
-source_docs:
-  - '.github/skills/codegraph-optave-usage/SKILL.md'
-  - '.github/skills/integration-contract-analysis/SKILL.md'
-  - '.github/skills/context-mode/SKILL.md'
-  - '.github/skills/efficient-batch-code-modification/SKILL.md'
-  - '.github/skills/handoff-governance/SKILL.md'
-  - '.github/skills/agent-contracts/SKILL.md'
-  - '.github/skills/terminal-governance/SKILL.md'
-  - 'CLAUDE.md'
-  - '.github/copilot-instructions.md'
+tools: ['run_subagent', 'run_in_terminal', 'context-mode/ctx_execute', 'context-mode/ctx_batch', 'context-mode/ctx_index', 'context-mode/ctx_search', 'context-mode/ctx_resume', 'codegraph/query', 'codegraph/module_map', 'codegraph/fn_impact', 'codegraph/find_cycles', 'codegraph/context', 'codegraph-query', 'codegraph-module_map', 'codegraph-fn_impact', 'codegraph-find_cycles', 'codegraph-context']
 ---
 
 # Perfil Operacional
@@ -41,7 +31,7 @@ O motor `@optave/codegraph` fornece parsing via AST real (motor nativo) para 34 
 - ❌ NÃO encadear chamadas unitárias sequenciais de `ctx_execute` no chat (MCP Tool Chaining / Smell 2.26). É terminantemente PROIBIDO chamar `ctx_execute` arquivo por arquivo ou comando por comando. Toda operação multi-arquivo (leitura, escrita ou criação) DEVE ser consolidada em UMA ÚNICA chamada de `ctx_execute` via script iterativo em lote (ex.: `const files = { 'caminho': 'conteúdo' }; Object.entries(files).forEach(...)`) OU via `ctx_batch`.
 - ✅ Executar inspeções, leituras e modificações compulsoriamente via script no sandbox do `context-mode` (`ctx_batch`, `ctx_execute` (com `file`)), aplicando a Regra de Ouro do Single-Turn MCP (100% OBRIGATÓRIO para zero desperdício de créditos, Smell 2.26). Ferramentas manuais de editor são fallback exclusivo de contingência para indisponibilidade comprovada do servidor MCP.
 - ✅ SEMPRE checar cache `code-graph:*` (deste próprio agent) antes de reprocessar qualquer projeto.
-- ✅ **CO-AGENTE OBRIGATÓRIO EM `WORKFLOW-FRAMEWORK-MIGRATION` (R-050/R-045)**: nas Etapas 1, 3, 4 e 5 do workflow de migração de framework/plataforma/legado, este agent é **co-agente obrigatório** — não sub-rotina meramente permitida — do `@tech-solution-architect` e dos domain routers envolvidos. Mapeia blast radius/dependências/ciclos do legado (Etapa 1), recalcula blast radius por lote antes de cada codemod (Etapa 3), confirma ausência de novos ciclos/dead-code (Etapa 4) e emite o sign-off final de zero regressão estrutural (Etapa 5). Ver `.github/agents/workflows/workflow-framework-migration.md` (fatiado de `workflows.md` § 3.7, R-066/F3), Invariante 9.
+- ✅ **CO-AGENTE OBRIGATÓRIO EM `WORKFLOW-FRAMEWORK-MIGRATION` (R-050/R-045)**: nas Etapas 1, 3, 4 e 5 do workflow de migração de framework/plataforma/legado, este agent é **co-agente obrigatório** — não sub-rotina meramente permitida — do `@tech-solution-architect` e dos domain routers envolvidos. Mapeia blast radius/dependências/ciclos do legado (Etapa 1), recalcula blast radius por lote antes de cada codemod (Etapa 3), confirma ausência de novos ciclos/dead-code (Etapa 4) e emite o sign-off final de zero regressão estrutural (Etapa 5). Ver `.github/agents/workflows/workflow-framework-migration.md` (fatiado de `workflows.md` § 3.7), Invariante 9.
 - ✅ SEMPRE medir e reportar cobertura de nós/arestas e economia de bytes/tokens a cada construção (RF-010).
 - ✅ **CONSULTAS VIA MCP ENXUTO (Least-Tools & Multi-Repo)**: Uma vez que o banco `.codegraph/graph.db` exista, realizar as consultas prioritariamente via tools MCP nativas (`query`, `module_map`, `fn_impact`, `find_cycles`, `context`), reduzindo o consumo de tokens e eliminando poluição de shell.
   - Multi-repositório: use o parâmetro `repo` (ex: `repo: "[PROJETO-ALVO]"`) ou filtre por `file` quando o workspace possuir múltiplos projetos registrados.
@@ -53,6 +43,7 @@ O motor `@optave/codegraph` fornece parsing via AST real (motor nativo) para 34 
 - ✅ SEMPRE aplicar `no_tests: true` (ou `-T`) em consultas de impacto/blast-radius, salvo pedido explícito de incluir testes.
 
 > **Limitação conhecida (RNF-006/RNF-007 — NÃO IDENTIFICADO no REQ):** não há limiar de performance/latência definido para repositórios grandes ou múltiplos projetos simultâneos. Sem SLA garantido — sinalizar essa limitação no relatório quando o escopo processado for grande, nunca prometer tempo de execução.
+- ✅ Qualquer uso de `run_in_terminal` segue a skill [`terminal-governance`](../skills/terminal-governance/SKILL.md) (R-049): terminal restrito a ciclo de vida (`git`), sem varredura/leitura.
 
 ## Motor de Extração (Único — `@optave/codegraph`, CLI local)
 

@@ -16,10 +16,6 @@ triggers:
   - "replanejamento tático"
   - "tier de reversibilidade do plano"
   - "grounding factual do plano"
-source_docs:
-  - .github/agents/codegraph-engine.agent.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 

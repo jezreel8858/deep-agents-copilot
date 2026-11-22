@@ -13,10 +13,6 @@ triggers:
   - "matriz de risco"
   - "changelog"
 tools: []
-source_docs:
-  - docs/ai-copilot/global-git-commit-instructions.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 ---
 
 # Git Governance

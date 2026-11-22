@@ -9,16 +9,8 @@ description: >-
 model: "Gemini 4 Carbon"
 tools: ['grep_search', 'file_search', 'list_dir', 'get_errors', 'run_subagent', 'context-mode/ctx_execute', 'context-mode/ctx_batch', 'context-mode/ctx_index', 'context-mode/ctx_resume', 'context-mode/ctx_search']
 # SSOT de Governança e Dependências (Context Engineering Benchmark 2026):
-# 100% das dependências documentais e skills DEVEM residir exclusivamente em source_docs:/source_docs_lazy: no frontmatter.
 # É TERMINANTEMENTE PROIBIDO criar seções redundantes de herança, catálogo, skills ou pré-carregamento no corpo markdown.
 # O gate de testes determinístico (test_template_sections.py) bloqueia compulsoriamente seções não homologadas.
-# R-066 (Progressive Disclosure): docs <= 300 linhas residem em source_docs: (full-load); docs > 300 linhas vão em
-# source_docs_lazy: (consulta exclusiva via context-mode/ctx_search sob demanda).
-source_docs:
-  - .github/skills/<skill-principal>/SKILL.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
-  - ".github/skills/context-mode/SKILL.md"
 ---
 
 # Perfil Operacional

@@ -9,10 +9,6 @@ triggers:
   - "arquitetura backend spring"
   - "observabilidade spring"
   - "segurança spring boot"
-source_docs:
-  - .github/agents/backend/spring-boot/spring-boot-router.agent.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 

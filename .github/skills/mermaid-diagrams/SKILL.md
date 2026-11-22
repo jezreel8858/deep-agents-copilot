@@ -20,10 +20,6 @@ triggers:
   - "gantt"
   - "timeline"
   - "mindmap"
-source_docs:
-  - .github/skills/documentation-writing-patterns/SKILL.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 

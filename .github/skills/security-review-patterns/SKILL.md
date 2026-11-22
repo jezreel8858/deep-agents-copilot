@@ -18,11 +18,6 @@ triggers:
   - "sca"
   - "asvs"
   - "auditoria de segurança"
-source_docs:
-  - .github/skills/code-review-patterns/SKILL.md
-  - .github/skills/sonarqube-governance/SKILL.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 

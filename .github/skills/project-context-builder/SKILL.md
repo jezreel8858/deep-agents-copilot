@@ -5,7 +5,7 @@ type: discovery-and-generation
 input_type: path-based
 output_type: structured-artifacts
 
-description: "Define diretrizes e padrões para scanner automático de projetos + Copilot Chat. Detecta stack, padrões e convenções localmente (offline), depois Copilot gera novo_projeto.yaml + xxx.instructions.md usando SEU PRÓPRIO MODELO (sem APIs externas). Funciona via `/add-project-context`. Use quando atuar em /add-project-context, novo projeto, adicionar projeto ao binding. Não use para tarefas fora do escopo de project-context-builder ou implementação direta de código de negócio não relacionado."
+description: "Define diretrizes e padrões para scanner automático de projetos + Copilot Chat. Detecta stack, padrões e convenções localmente (offline), depois Copilot gera novo_projeto.yaml + arquivo local de instruções (.md) usando SEU PRÓPRIO MODELO (sem APIs externas). Funciona via `/add-project-context`. Use quando atuar em /add-project-context, novo projeto, adicionar projeto ao binding. Não use para tarefas fora do escopo de project-context-builder ou implementação direta de código de negócio não relacionado."
 
 triggers:
   - "/add-project-context"
@@ -14,11 +14,6 @@ triggers:
   - "scaffolding automático"
   - "escanear projeto"
 
-source_docs:
-  - .github/instructions/README.md
-  - .github/skills/business-rules-governance/SKILL.md
-  - .github/prompts/add-project-context.prompt.md
-  - .github/agents/adapter-generator.agent.md
 
 capabilities:
   - name: "scan_project_structure"
@@ -31,7 +26,7 @@ capabilities:
     
   - name: "generate_instructions_md"
     input: "scan output + patterns coletados"
-    output: "xxx.instructions.md com conventions do projeto"
+    output: "arquivo local de instruções (.md) com conventions do projeto"
 
 workflow:
   1: "User informa caminho do projeto"
@@ -47,7 +42,7 @@ constraints:
   - "Fallback para atualização manual com preview em caso de falha de tooling"
 
 category: process
-tools: ['read_file', 'create_file', 'list_dir', 'grep_search', 'file_search']
+tools: ['read_file', 'create_file', 'list_dir', 'grep_search', 'file_search', 'read', 'edit', 'search']
 ---
 
 # project-context-builder — Skill de Descoberta de Projeto

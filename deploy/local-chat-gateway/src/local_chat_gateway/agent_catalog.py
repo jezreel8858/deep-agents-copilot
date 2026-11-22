@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, TypedDict
 
@@ -141,36 +142,26 @@ _TOOLS_SHELL_NATIVAS: dict[str, str] = {
     "run_in_terminal": "bash",
 }
 
-#: Skill cuja presenca em `source_docs:` do frontmatter autoriza o agent a
-#: usar tools de shell nativas (regra fixada pelo Security Checkpoint,
-#: Risco #1 -- nao e uma liberacao global para os ~100+ agents).
-_SKILL_TERMINAL_GOVERNANCE = "terminal-governance"
 
-
-def _agent_autorizado_para_shell_nativo(frontmatter: dict[str, Any]) -> bool:
+def _agent_autorizado_para_shell_nativo(frontmatter: Mapping[str, Any]) -> bool:
     """Allowlist deny-by-default p/ tools de shell real (bash/powershell/shell).
 
-    Autoriza SOMENTE quando AMBOS os sinais do frontmatter estao presentes:
-      1. `tools:` ja declarava `run_in_terminal` explicitamente; e
-      2. `source_docs:` referencia a skill `terminal-governance`
-         (R-049).
+    Autoriza SOMENTE quando `tools:` no frontmatter e uma lista que declara
+    `run_in_terminal` explicitamente (`isinstance(tools, list) and
+    "run_in_terminal" in tools`). Sem `tools` lista ou sem essa entrada,
+    nega por padrao (fail-closed).
 
-    Agents puramente consultivos (`<stack>-arch-advisor`, `agent-router`,
-    `governance-maintainer`) mencionam `run_in_terminal` apenas para
-    PROIBI-LO no corpo do prompt e NAO vinculam `terminal-governance` em
-    `source_docs:` -- ficam corretamente FORA da allowlist.
+    Routers e agents puramente consultivos (`<stack>-arch-advisor`,
+    `agent-router`, `governance-maintainer`) mencionam `run_in_terminal`
+    apenas para PROIBI-LO no corpo do prompt e NAO o declaram em `tools:` --
+    ficam corretamente FORA da allowlist.
     """
     tools = frontmatter.get("tools")
-    declara_run_in_terminal = isinstance(tools, list) and "run_in_terminal" in tools
-    source_docs = frontmatter.get("source_docs")
-    vincula_skill = isinstance(source_docs, list) and any(
-        _SKILL_TERMINAL_GOVERNANCE in str(s) for s in source_docs
-    )
-    return declara_run_in_terminal and vincula_skill
+    return isinstance(tools, list) and "run_in_terminal" in tools
 
 
 def _traduzir_tools_para_sdk_headless(
-    tools_brutas: list[Any], *, frontmatter: dict[str, Any] | None = None
+    tools_brutas: list[Any], *, frontmatter: Mapping[str, Any] | None = None
 ) -> list[str]:
     """Aplica `_ALIAS_TOOLS_SDK_HEADLESS` preservando ordem e sem duplicatas.
 

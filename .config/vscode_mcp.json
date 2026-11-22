@@ -29,6 +29,7 @@
     "context-mode": {
       "type": "stdio",
       "command": "cmd.exe",
+      "cwd": "C:\\{WORKSPACE}",
       "args": [
         "/c",
         "npx",
@@ -39,6 +40,7 @@
         "copilot-cli"
       ],
       "env": {
+        "CONTEXT_MODE_PROJECT_DIR": "C:\\{WORKSPACE}",
         "CONTEXT_MODE_DATA_DIR": "${userHome}/.config/vscode/context-mode"
       }
     },

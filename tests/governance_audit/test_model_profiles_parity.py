@@ -111,13 +111,13 @@ def test_default_profile_parity_with_frontmatters():
 
 
 def test_economico_profile_downgrades_orchestration_and_standard_to_haiku():
-    """Valida que o perfil 'economico' rebaixa orchestration para Gemini Hydrogen 4 e tiers operacionais para Claude Haiku 5.5."""
+    """Valida que o perfil 'economico' rebaixa orchestration para Gemini 4 Hydrogen e tiers operacionais para Claude Haiku 5.5."""
     data = load_profiles(REPO_ROOT)
     profiles = data["profiles"]
     resolved_economico = resolve_profile("economico", profiles)
 
-    assert resolved_economico["tiers"]["orchestration"] == "Gemini Hydrogen 4", (
-        f"orchestration em economico deve ser 'Gemini Hydrogen 4', obteve: {resolved_economico['tiers']['orchestration']}"
+    assert resolved_economico["tiers"]["orchestration"] == "Gemini 4 Hydrogen", (
+        f"orchestration em economico deve ser 'Gemini 4 Hydrogen', obteve: {resolved_economico['tiers']['orchestration']}"
     )
     assert resolved_economico["tiers"]["standard"] == "Claude Haiku 5.5", (
         f"standard em economico deve ser 'Claude Haiku 5.5', obteve: {resolved_economico['tiers']['standard']}"
@@ -128,7 +128,7 @@ def test_economico_profile_downgrades_orchestration_and_standard_to_haiku():
     assert resolved_economico["tiers"]["utility"] == "Claude Haiku 5.5", (
         f"utility em economico deve ser 'Claude Haiku 5.5', obteve: {resolved_economico['tiers']['utility']}"
     )
-    assert resolved_economico["tiers"]["stack-arch"] == "Gemini Hydrogen 4"
+    assert resolved_economico["tiers"]["stack-arch"] == "Gemini 4 Hydrogen"
     assert resolved_economico["tiers"]["stack-squad"] == "Claude Haiku 5.5"
     assert resolved_economico["tiers"]["premium"] == "Claude Sonnet 5.5" 
 

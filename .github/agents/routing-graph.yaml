@@ -536,7 +536,7 @@ workflows:
         sincronizacao_quadrupla_r015: true
         sincronizacao_por_tipo:
           agent: ["catalog.yaml", "routing-graph.yaml", "evals/casos-roteamento.yaml", "agent-router.agent.md", "README.md"]
-          skill: [".index.json", "skills/README.md", "source_docs_consumidores"]
+          skill: [".index.json", "skills/README.md"]
           prompt: ["prompts/README.md"]
         max_tentativas_autofix: 3
       - etapa: 5
@@ -676,7 +676,7 @@ workflows:
         nome: "refinement_and_parity_testing"
         agent: "domain-router-stack-destino | <stack>-test-engineer"
         co_agentes: ["domain-router-stack-origem (dual_verification)", "business-rules-extractor (modo validate)", "codegraph-engine (obrigatorio, R-045 - find_cycles e dead-code pos-codemod)"]
-        gate: "dual_verification_gate (golden_master_100 + matriz_de_para_100_resolvida + regras_de_negocio_100_cobertas + zero_ciclos_dead_code_novos, ver .github/agents/workflows/workflow-framework-migration.md § 3.7.1, fatiado de workflows.md R-066/F3)"
+        gate: "dual_verification_gate (golden_master_100 + matriz_de_para_100_resolvida + regras_de_negocio_100_cobertas + zero_ciclos_dead_code_novos, ver .github/agents/workflows/workflow-framework-migration.md § 3.7.1)"
       - etapa: 6
         nome: "baseline_and_quality_gate"
         gate: none
