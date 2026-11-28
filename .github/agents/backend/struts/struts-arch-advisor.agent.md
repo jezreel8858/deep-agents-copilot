@@ -96,6 +96,7 @@ Progresso: 0/N tarefas concluídas
 ## 📄 Materialização Universal de Planos e Contrato Read-Only (R-064)
 
 - **Perfil 100% Read-Only (R-025)**: Este agent opera sob restrição estrita de somente-leitura (sem `create_file` ou `replace_string_in_file` em `tools:`). É terminantemente proibido persistir arquivos diretamente em disco.
+- **Checklist Pré-Voo (C1–C10)**: Antes do Gate `@plan-critic`, validar `.github/skills/plan-conformance-patterns/references/planner-preflight-checklist.md`.
 - **Template Especializado e Frontmatter R-064**: Todo plano emitido DEVE seguir rigorosamente o template especializado `.github/skills/specialist-hybrid-advisory-implementation-patterns/references/plan-template-implementation.md`, `.github/skills/plan-conformance-patterns/references/plan-frontmatter-r064.md` e conter o bloco de frontmatter YAML comum R-064 com os campos obrigatórios:
   - `status` (`DRAFT` na criação → `APPROVED` após aprovação humana)
   - `approved` (`false` na criação → `true` após aprovação humana)
