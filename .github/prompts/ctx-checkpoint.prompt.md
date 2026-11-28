@@ -49,6 +49,7 @@ Invocação via comando slash `/ctx-checkpoint` (sem argumentos obrigatórios), 
 
 ## Quando usar
 
+- Ao aproximar ~20 turnos de ferramentas na sessão ativa (`R-069` / `R-059`-`R-060`), rotacionando proativamente para um novo chat com `/ctx-resume`.
 - Antes de fechar o chat atual e querer continuar em um novo com `/ctx-resume`.
 - Antes de uma pausa longa (risco de compactação automática).
 - Após concluir uma fase importante de trabalho.
@@ -80,13 +81,20 @@ Antes de chamar `ctx_index`, analise a conversa atual e extraia os campos abaixo
 
 > **Budget total do content:** ≤ 600 chars. Se estourar, comprima `completedActions` primeiro, depois `decisions`. Nunca omita `lastStep`, `nextStep` e `summary`.
 
-### Passo 2 — Gravar checkpoint no FTS5 via `ctx_index`
+### Passo 1.5 — Redação Obrigatória Pré-Indexação (`R-069` / `OWASP ASI06` / `R-043`-`R-044`)
 
-O `source` deve conter `task-slug` + data + hora para garantir unicidade entre múltiplos chats/checkpoints do mesmo task:
+Antes de invocar `ctx_index`, sanitize todos os campos extraídos aplicando substituição estrita:
+- **Segredos e credenciais** (tokens, chaves de API, `Bearer`, senhas, connection strings) → `[REDACTED_SECRET]`
+- **PII** (e-mails, documentos pessoais, telefones identificáveis) → `[REDACTED_PII]`
+- **Caminhos locais e bindings privados** (caminhos absolutos de estação Windows/POSIX e referências a `.github/instructions/local/**`) → `<REPO_ROOT>` ou `[PROJETO-ALVO]`
+
+### Passo 2 — Gravar checkpoint v2 no FTS5 via `ctx_index`
+
+O `source` deve seguir o formato **v2** `checkpoint::<task-slug>::<YYYY-MM-DD-HHmm>::<short-id>`, onde `<short-id>` é um sufixo hexadecimal curto `[a-f0-9]{6,8}` (gerado em Node.js, sem invocar `python.exe`), mantendo retrocompatibilidade de leitura no `/ctx-resume` e `/ctx-status` com registros legados **v1** (`checkpoint::<task-slug>::<YYYY-MM-DD-HHmm>`):
 
 ```javascript
 ctx_index({
-  source: "checkpoint::<task-slug>::<YYYY-MM-DD-HHmm>",
+  source: "checkpoint::<task-slug>::<YYYY-MM-DD-HHmm>::<short-id>",
   content: `# CHECKPOINT
 
 **task:** <task-slug>
@@ -115,7 +123,7 @@ ctx_index({
 })
 ```
 
-> **Unicidade:** `checkpoint::<task-slug>::<YYYY-MM-DD-HHmm>` garante que cada checkpoint é identificável individualmente — múltiplos chats trabalhando no mesmo task não se sobrescrevem.
+> **Unicidade v2 e Compatibilidade v1:** `checkpoint::<task-slug>::<YYYY-MM-DD-HHmm>::<short-id>` evita colisão mesmo quando múltiplos chats salvam checkpoints no mesmo minuto; leitores permanecem retrocompatíveis com chaves v1 (`checkpoint::<task-slug>::<YYYY-MM-DD-HHmm>`).
 >
 > **Tags — critérios:** termos que um agente provavelmente usaria em buscas futuras. Exemplos:
 > - Módulo/domínio: `governanca`, `agents`, `skills`, `integracao`
@@ -128,17 +136,17 @@ ctx_index({
 Responda ao usuário confirmando o checkpoint com o `source` completo gerado e instrua como retomar:
 
 ```
-✅ Checkpoint gravado: checkpoint::<task-slug>::<YYYY-MM-DD-HHmm>
+✅ Checkpoint gravado: checkpoint::<task-slug>::<YYYY-MM-DD-HHmm>::<short-id>
 
 Para retomar:
-- Mesmo chat:    /ctx-resume "<task-slug>"
-- Novo chat:     /ctx-resume "<task-slug>"  (após abrir novo chat)
+- Por slug:      /ctx-resume "<task-slug>"
+- Por short-id:  /ctx-resume "<short-id>"  (em mesmo ou novo chat)
 ```
 
 ## Regras
 
-- **Passo 1 é obrigatório** — nunca indexar sem antes analisar e comprimir a sessão.
-- `source` deve ter formato `checkpoint::<task-slug>::<YYYY-MM-DD-HHmm>` — nunca sem data/hora.
+- **Passos 1 e 1.5 são obrigatórios** — nunca indexar sem comprimir a sessão e aplicar redação (`[REDACTED_SECRET]`, `[REDACTED_PII]`, `<REPO_ROOT>` / `[PROJETO-ALVO]`).
+- `source` deve usar o formato v2 `checkpoint::<task-slug>::<YYYY-MM-DD-HHmm>::<short-id>` (`<short-id>` hex `[a-f0-9]{6,8}` sem `python.exe`), preservando compatibilidade documental com v1 `checkpoint::<task-slug>::<YYYY-MM-DD-HHmm>`.
 - Budget total do content: ≤ 600 chars — comprimir `completedActions` primeiro se necessário.
 - O uso de `ctx_index(content: ...)` é permitido aqui apenas para payload curto e estruturado (checkpoint compacto).
 - Não usar `ctx_execute echo` — não persiste cross-session.

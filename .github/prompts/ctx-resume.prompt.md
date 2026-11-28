@@ -5,7 +5,7 @@ agent: 'agent'
 router_bypass: utility
 model: "Gemini 4 Hydrogen"
 tools: ['context-mode/ctx_search', 'ask_questions']
-argument-hint: '[<task-slug>]'
+argument-hint: '<task-slug | short-id> (opcional)'
 ---
 
 # `/ctx-resume`
@@ -19,7 +19,7 @@ Reidrata contexto antes de planejar, implementar ou validar. Cobre: mesmo chat, 
 
 ## 🎯 Invocação e Variáveis Nativas
 
-Invocação via comando slash `/ctx-resume` (argumento: `[<task-slug>]`), com suporte às variáveis nativas do VS Code Copilot:
+Invocação via comando slash `/ctx-resume` (argumento opcional: `<task-slug | short-id>`), aceitando registros **v2** (`checkpoint::<task-slug>::<YYYY-MM-DD-HHmm>::<short-id>`, 4 segmentos) e **v1** legados (`checkpoint::<task-slug>::<YYYY-MM-DD-HHmm>`, 3 segmentos), com suporte às variáveis nativas do VS Code Copilot:
 - `${file}`: Arquivo ativo atualmente aberto e em foco no editor.
 - `${selection}`: Trecho de código ou texto selecionado no editor no momento da chamada.
 - `${workspaceFolder}`: Diretório raiz do workspace ativo na sessão.
@@ -50,8 +50,9 @@ Invocação via comando slash `/ctx-resume` (argumento: `[<task-slug>]`), com su
 ## Sintaxe
 
 ```
-/ctx-resume                     → lista todos os checkpoints disponíveis
-/ctx-resume "<task-slug>"       → resume direto do checkpoint do task especificado
+/ctx-resume                     → lista todos os checkpoints disponíveis (v1 e v2)
+/ctx-resume "<task-slug>"       → resolve por task-slug exato (direto se único; ask_questions R-027 se múltiplos)
+/ctx-resume "<short-id>"        → resolve direto pelo sufixo curto hexadecimal v2 ([a-f0-9]{6,8})
 ```
 
 ## Execução obrigatória
@@ -72,22 +73,29 @@ ctx_search({
 })
 ```
 
-**Passo 1b — `ask_questions` compacto com opção de detalhe:**
+**Passo 1b — Seleção e desambiguação via `ask_questions` (`R-027`):**
 
-> ⚠️ JetBrains: só `question` e `label` renderizam — `description` e `\n` no `question` não funcionam.
-> **Solução:** options compactas para retomar + options `🔍 Detalhar` para ver detalhes em markdown puro no turno seguinte.
+Ordene os candidatos (v2 de 4 segmentos e v1-legacy de 3 segmentos) do mais recente para o mais antigo (2–4 opções reais, `header` ≤ 25 chars, `allowFreeformInput: true`, 1ª opção `(Recomendado)` e `description` no formato `[Consequência prática + Trade-off]`):
 
 ```javascript
 ask_questions({
   questions: [{
-    header: "checkpoint-selector",
-    question: "Checkpoints disponíveis — selecione para retomar ou 🔍 para ver detalhes:",
-    allowFreeformInput: false,
+    header: "Retomar Checkpoint",
+    question: "Qual checkpoint deseja restaurar nesta sessão?",
+    allowFreeformInput: true,
     options: [
-      // --- opções de retomada direta (uma por checkpoint) ---
-      { label: "<task-slug>::<YYYY-MM-DD-HHmm>  ✅ done" },
-      // --- opções de detalhe (uma por checkpoint) ---
-      { label: "🔍 Detalhar: <task-slug>" }
+      {
+        label: "<task-slug>::<YYYY-MM-DD-HHmm>::<short-id> (Recomendado)",
+        description: "Restaura imediatamente o snapshot mais recente deste fluxo; ignora checkpoints anteriores."
+      },
+      {
+        label: "<task-slug>::<YYYY-MM-DD-HHmm> (v1-legacy ou anterior)",
+        description: "Restaura estado anterior compatível com v1/v2; exige revisar deltas mais novos."
+      },
+      {
+        label: "🔍 Detalhar: <task-slug>",
+        description: "Exibe os campos completos do checkpoint em markdown puro antes de confirmar a retomada."
+      }
     ]
   }]
 })
@@ -137,19 +145,21 @@ ctx_search({
 
 ---
 
-### Cenário 2 — Task específico já conhecido (com argumento)
+### Cenário 2 — `task-slug` ou `short-id` informado (com argumento)
 
-**Passo 2a — Buscar diretamente pelo task-slug:**
+**Passo 2a — Resolver por `task-slug` exato ou `short-id` (v1 e v2):**
 
 ```javascript
+// Se argumento for <task-slug>, filtra source "checkpoint::<task-slug>";
+// se for <short-id> ([a-f0-9]{6,8}), busca em source "checkpoint::" e filtra pelo 4º segmento ::<short-id>.
 ctx_search({
   queries: ["task lastStep nextStep files summary"],
-  source: "checkpoint::<task-slug>",
-  limit: 3
+  source: "checkpoint::",
+  limit: 10
 })
 ```
 
-> Se múltiplos checkpoints do mesmo task existirem (datas diferentes), o mais recente aparece primeiro. Use `ask_questions` com cada data como option para que o usuário confirme qual é o correto.
+> **Regra de resolução (`R-069` / `R-027`)**: Se houver **match único** (por `task-slug` em chave v1/v2 ou por `short-id` exato em chave v2), restaure diretamente sem perguntar. Se houver **múltiplos checkpoints candidatos** para o mesmo `slug`/filtro, invoque `ask_questions` em estrita conformidade com `R-027` (`header` ≤ 25 chars, `allowFreeformInput: true`, 2–4 opções ordenadas do mais recente com 1ª opção `(Recomendado)` e `description` no formato `[Consequência prática + Trade-off]`).
 
 ---
 
@@ -172,8 +182,8 @@ Posso seguir com [ação proposta]?
 ## Regras
 
 - **Sem argumento:** `ask_questions` compacto com opções de retomada direta + `🔍 Detalhar` por checkpoint. Se usuário escolher detalhe → próxima resposta é **somente markdown** (sem tool call). Se retomar direto → Passo 1c.
-- **Com argumento:** buscar por `source: "checkpoint::<task-slug>"` direto; se único resultado, prosseguir sem perguntar.
-- **Múltiplos checkpoints** do mesmo task: usar `ask_questions` com as datas como options, aguardar confirmação.
+- **Com argumento (`<task-slug>` ou `<short-id>`):** aceitar transparentemente chaves v1 (3 segmentos `::`) e v2 (4 segmentos `::`); em match único, prosseguir sem perguntar.
+- **Múltiplos checkpoints candidatos:** desambiguar obrigatoriamente via `ask_questions` (`R-027`: `header` ≤ 25 chars, `allowFreeformInput: true`, 1ª opção `(Recomendado)` no mais recente e `description` com consequência + trade-off).
 - **`ask_questions` é obrigatório** para qualquer seleção interativa neste comando.
 - Timeline geral (`sort: "timeline"`) é fallback apenas se `source: "checkpoint::"` retornar vazio.
 - Não executar build/teste automaticamente.

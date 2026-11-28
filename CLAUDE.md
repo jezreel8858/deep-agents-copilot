@@ -12,7 +12,7 @@ Prover ecossistema de governança de IA reutilizável, modular e auditável via 
 6. **`.github/instructions/*.instructions.md`** (adapters de ecossistema/linguagem)
 7. **`.github/instructions/local/*.instructions.md`** (overlay local de projeto — gitignored)
 
-## 3) Regras Normativas (R-001..R-068)
+## 3) Regras Normativas (R-001..R-069)
 Índice normativo condensado. O detalhamento operacional, checklists e anti-padrões residem nas skills canônicas vinculadas:
 
 - **R-001**: Escopo restrito exclusivamente ao solicitado pelo usuário ou plano aprovado. ([governance-audit-patterns](.github/skills/governance-audit-patterns/SKILL.md))
@@ -84,6 +84,7 @@ Prover ecossistema de governança de IA reutilizável, modular e auditável via 
 - **R-065**: Guard de Severidade Arquitetural no Loop de Qualidade — achados bloqueantes impedem promoção de fase em workflows de implementação. ([workflows.md § 1.5](.github/agents/workflows.md#15-loop-de-revisão-de-qualidade) / [agent-safety-guardrails](.github/skills/agent-safety-guardrails/SKILL.md))
 - **R-067**: Protocolo de Avaliação de Pertinência de Importação de Skills — Skill Import Viability & Solution Alternative Gate: em caso de não pertinência na importação de skills externas, deve reportar impacto negativo e propor solução alternativa viável. ([governance-factory-patterns § 3.4](.github/skills/governance-factory-patterns/SKILL.md))
 - **R-068**: Raiz = Executor de Workflow — o orquestrador raiz executa o pipeline emitido pelo `@agent-router` (estado, recibo, gate), sem planejar, reordenar, dispensar etapas nem se autoavaliar. Definição única em [copilot-instructions.md § Raiz = Executor de Workflow](.github/copilot-instructions.md).
+- **R-069**: Gestão do Ciclo de Vida de Sessão e Higiene de Checkpoint — rotacionar sessões extensas (~20 tool turns) via `/ctx-checkpoint` + `/ctx-resume` com chave v2 (`<short-id>`) e redação pré-`ctx_index` de segredos, PII e paths locais, conforme R-059/R-060 e [context-mode](.github/skills/context-mode/SKILL.md).
 
 ### 3.1) Regra de Autoria de Agents
 Ao criar novos agents, respeitar o teto estrito de prompt tokens, o padrão canônico de frontmatter e os templates governados em `.github/agents/templates/` (R-015, R-038).

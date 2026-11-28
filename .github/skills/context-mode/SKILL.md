@@ -228,6 +228,16 @@ Quando conectado a coletores ou dashboards analíticos organizacionais (ex.: Ins
 - **Long-Term (Cross-Session)**: decisões arquiteturais (`ADR`), planos em `docs/plans/` e regras normativas.
 - Matriz comparativa completa em [`references/detailed-patterns-and-examples.md`](references/detailed-patterns-and-examples.md).
 
+### 9.1) Ciclo de Vida de Sessão, Checkpoint v2 e Redação (`R-069`)
+- **Rotação Proativa (~20 tool turns)**: Ao aproximar ~20 turnos de ferramentas (`R-059`/`R-060`), persistir estado com `/ctx-checkpoint` e continuar em novo chat via `/ctx-resume` para conter reenvio quadrático de histórico.
+- **Chave v2 Retrocompatível com v1**: Emitir `source: "checkpoint::<task-slug>::<YYYY-MM-DD-HHmm>::<short-id>"` (`<short-id>` hexadecimal `[a-f0-9]{6,8}` gerado em Node.js, sem invocar `python.exe`); `/ctx-resume` e `/ctx-status` aceitam v2 (4 segmentos `::`) e legado v1 `checkpoint::<task-slug>::<YYYY-MM-DD-HHmm>` (3 segmentos `::`).
+- **Redação Obrigatória Pré-`ctx_index` (`OWASP ASI06` / `R-043`-`R-044`)**:
+  | Categoria | Alvos de Sanitização | Marcador Canônico |
+  |---|---|---|
+  | Segredos | Tokens, chaves de API, `Bearer`, senhas e connection strings | `[REDACTED_SECRET]` |
+  | PII | E-mails, documentos pessoais e telefones identificáveis | `[REDACTED_PII]` |
+  | Paths Locais | Caminhos absolutos de estação (Windows/POSIX) e `.github/instructions/local/**` | `<REPO_ROOT>` ou `[PROJETO-ALVO]` |
+
 ## 10) Trade-offs Arquiteturais e Limitações Conhecidas
 
 A transição de chamadas diretas de ferramentas (tool-calling declarativo) para execução de código intermediada por sandbox impõe compromissos operacionais:
