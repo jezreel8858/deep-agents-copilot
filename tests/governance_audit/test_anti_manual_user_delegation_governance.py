@@ -109,7 +109,7 @@ def test_governance_factory_enforces_anti_manual_user_delegation():
 
 
 def test_workflows_declare_anti_manual_user_delegation_invariant():
-    """Valida se workflows.md (fatiado em .github/agents/workflows/, R-066/F3) declara o
+    """Valida se workflows.md (fatiado em .github/agents/workflows/) declara o
     Invariante de proibição de terceirização de execução ao usuário."""
     content = read_workflows_full_content(REPO_ROOT)
     assert "Invariante de Proibição Estrita de Terceirização ao Usuário" in content or "R-057" in content, (

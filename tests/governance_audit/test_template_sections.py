@@ -318,7 +318,6 @@ def test_homologation_gate_no_unhomologated_sections_in_agents():
     Gate de Homologação: Garante que NENHUM agent (incluindo routers e templates)
     possua seções redundantes ou não homologadas em templates canônicos (ex.: Docs Sempre Anexadas,
     Regras Herdadas, Catálogo / Conhecimento Base, Skills Associadas).
-    Toda dependência documental DEVE residir no frontmatter 'source_docs:' (SSOT).
     Inclusões de novas seções exigem homologação prévia em agent-template.md/operational/research/router-agent.md.
     """
     all_agent_files = [
@@ -341,7 +340,7 @@ def test_homologation_gate_no_unhomologated_sections_in_agents():
     assert not violations, (
         f"Gate de Homologação falhou: {len(violations)} seções não homologadas em agents:\n"
         + "\n".join(violations)
-        + "\n-> Toda dependência documental deve residir no frontmatter 'source_docs:'. "
+        + "\n-> Dependências documentais devem ser referenciadas por skills/corpo. "
         "Novas seções exigem atualização prévia do template canônico correspondente."
     )
 
@@ -350,7 +349,7 @@ def test_homologation_gate_no_unhomologated_sections_in_prompts():
     """
     Gate de Homologação: Garante que nenhum prompt (.prompt.md) possua seções
     não homologadas de pré-carregamento documental (ex.: Source Docs, Docs Sempre Anexadas,
-    Regras Herdadas, Catálogo). Dependências residem exclusivamente no frontmatter 'source_docs:'.
+    Regras Herdadas, Catálogo). Dependências são referenciadas por skills/corpo.
     """
     prompt_files = [p for p in PROMPTS_DIR.glob("*.prompt.md") if "templates" not in p.parts]
     assert len(prompt_files) >= 15
@@ -377,7 +376,7 @@ def test_homologation_gate_no_unhomologated_sections_in_prompts():
     assert not violations, (
         f"Gate de Homologação falhou: {len(violations)} seções não homologadas em prompts:\n"
         + "\n".join(violations)
-        + "\n-> Prompts devem utilizar frontmatter 'source_docs:' e aderir a prompt-template.md."
+        + "\n-> Prompts devem aderir a prompt-template.md."
     )
 
 

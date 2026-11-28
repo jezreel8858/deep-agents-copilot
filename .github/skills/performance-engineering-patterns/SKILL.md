@@ -18,10 +18,6 @@ triggers:
   - "sla"
   - "gargalo"
   - "bottleneck"
-source_docs:
-  - .github/skills/code-review-patterns/SKILL.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 

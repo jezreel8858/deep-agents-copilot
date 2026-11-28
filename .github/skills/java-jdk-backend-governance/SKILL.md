@@ -9,11 +9,6 @@ triggers:
   - "migração java"
   - "compatibilidade jdk"
   - "hardening jvm"
-source_docs:
-  - .github/agents/backend/spring-boot/spring-boot-router.agent.md
-  - .github/agents/backend/spring-reactive/spring-reactive-router.agent.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 

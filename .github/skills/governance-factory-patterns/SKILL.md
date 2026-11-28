@@ -12,10 +12,6 @@ triggers:
   - "factory pattern"
   - "atualizar catálogo"
   - "checklist de criação"
-source_docs:
-  - .github/agents/governance-factory.agent.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 
@@ -33,7 +29,7 @@ Formaliza o fluxo canônico compartilhado pelos 4 tipos de artefatos e subsistem
 
 ### ✅ Quando Usar
 - Criar ou revisar `.agent.md`, `SKILL.md`, `.prompt.md` ou uma nova `stack` de domínio.
-- Sincronizar contratos estruturais de artefatos com os templates SSOT e regras `R-015`, `R-040`, `R-055`, `R-066` e `R-067`.
+- Sincronizar contratos estruturais de artefatos com os templates SSOT e regras `R-015`, `R-040`, `R-055` e `R-067`.
 - Avaliar pertinência de importação de skills externas antes da materialização (`R-067`).
 
 ### ❌ Quando NÃO Usar
@@ -47,7 +43,7 @@ Solicitação (create / update / review de agent | skill | prompt | stack)
   ├─ 1. Gate de Pertinência / Anti-Duplicidade (R-003 / origem = IMPORTAÇÃO EXTERNA -> Gate R-067 §3.4)
   ├─ 2. Classificação de Tipo e Perfil (Router | Analítico/Read-Only/Advisor | Executor/Developer/Test-Engineer)
   ├─ 3. Seleção de Template SSOT (.github/{agents,prompts,skills}/templates/)
-  ├─ 4. Aplicação de Progressive Disclosure (R-066: SKILL.md <= 300 linhas; docs > 300 linhas em source_docs_lazy)
+  ├─ 4. Organização de detalhes extensos em `references/`
   ├─ 5. Gate de Autocrítica Semântica (1 round grounded) + Portão de Reúso Sistêmico (R-055 Q1/Q2/Q3)
   └─ 6. Atualização Atômica de Catálogos (R-015 / R-040) + Validação pytest / get_errors
 ```
@@ -61,11 +57,11 @@ Solicitação (create / update / review de agent | skill | prompt | stack)
   - `Router`: triagem, Decision Tree, delegação via `run_subagent` com banner `R-042`, zero edição direta (`R-062`/`R-063`).
   - `Analítico/Read-Only/Advisor`: diagnóstico e blueprint acionável sem mutar arquivos e sem terceirizar edição manual ao usuário (`R-057`/`R-058`).
   - `Executor/Developer/Test-Engineer`: mutação em lote (`Plan-Then-Batch` / `R-059`), validação `get_errors` (`R-051`) e teto `≤ 5` turnos (`R-060`).
-- **Frontmatter YAML obrigatório**: `name`, `description` (3ª pessoa, `≤ 400` chars), `model` (conforme matriz §9 e `R-021`), `tools` (menor privilégio + `run_subagent`, estritamente em sintaxe inline `tools: ['...']` — proibido formato de lista YAML multilinha `tools:\n  - ...`), `skills`, `source_docs` (docs `≤ 300` linhas) e `source_docs_lazy` (docs `> 300` linhas, `R-066`).
+- **Frontmatter YAML obrigatório**: `name`, `description` (3ª pessoa, `≤ 400` chars), `model` (conforme matriz §9 e `R-021`), `tools` (menor privilégio + `run_subagent`, estritamente em sintaxe inline `tools: ['...']` — proibido formato de lista YAML multilinha `tools:\n  - ...`), `skills`.
 - **Seções canônicas obrigatórias**: `Perfil`, `ESCOPO E NÃO-ESCOPO`, `Diretrizes`, `Quando Delegar`, `Checklist`, `Formato de Saída`, `Anti-padrões`, `Combina Com`, `Retorno ao Router (R-042)` e `<execution_protocol>` (`R-059`/`R-060`).
 
 ### 3.2) `type: prompt` (`.github/prompts/templates/prompt-template.md`)
-- **Frontmatter YAML obrigatório**: `name`, `description`, `agent`, `model`, `tools` (estritamente inline `tools: ['...']`, proibido `tools:\n  - ...`), `argument-hint`, `source_docs`, `source_docs_lazy`.
+- **Frontmatter YAML obrigatório**: `name`, `description`, `agent`, `model`, `tools` (estritamente inline `tools: ['...']`, proibido `tools:\n  - ...`), `argument-hint`.
 - **Seções obrigatórias**: `## 🎯 Invocação e Variáveis Nativas` (`${file}`, `${selection}`, `${workspaceFolder}`), `## 🛑 CRÍTICO: ESCOPO E NÃO-ESCOPO`, `## 📋 Fluxo de Execução Passo a Passo`, `## ✅ Checklist Antes de Apresentar`, `## 📊 Formato de Saída` e `## ⚙️ Protocolo de Execução Obrigatório` (`<execution_protocol>` com `R-059`/`R-060`).
 - [ ] Seção `## Formato de Saída` de novo agent ou prompt validada como CommonMark-safe (linha em branco após `Agente Ativo: <name>`, `[Se aplicável] Handoff: ...`, `[CURRENT_STATE_LOCK: ...]` e separadores, e lista Markdown `- ` para campos consecutivos `Campo: valor`).
 
@@ -74,7 +70,7 @@ Solicitação (create / update / review de agent | skill | prompt | stack)
 ### 3.3) `type: skill` (`.github/skills/templates/skill-template.md`)
 - **Frontmatter YAML obrigatório**: `name` e `description` em 3ª pessoa com gatilhos explícitos (`Fornece/Define... Use quando... Não use para...`, `≤ 400` chars), `tools` (estritamente em sintaxe inline `tools: ['...']` ou `tools: []` — proibido formato multilinha `tools:\n  - ...`), além de metadados de proveniência quando adaptada (`R-067`).
 - **Seções obrigatórias**: `## Quando Usar`, `## Quando NÃO Usar`, `## Diretrizes` / `## Padrões` (com exemplos contrastantes `✅ BOM` vs `❌ RUIM`), `## Checklist` e `## Referências`.
-- **Progressive Disclosure (`R-066`)**: teto estrito de `≤ 300 linhas` no `SKILL.md` principal, extraindo tabelas/catálogos/exemplos extensos para `references/`.
+- **Detalhes extensos**: extrair tabelas/catálogos/exemplos extensos do `SKILL.md` principal para `references/`.
 
 ### 3.6) Enforcement de Agents de Planejamento e Detecção de Perfil Arch-Advisor / Planejador R-064 (CA-04 — mandatório)
 Injetar em todo `<stack>-arch-advisor`, planejador Score 0 e `<stack>-router` a cadeia pós-plano: `motivo: "plano_materializacao_pendente"` → `@docs-engineer` (`status: "DRAFT"`, materializador único das 8 subpastas de `docs/plans/<tipo>/`) → `@plan-critic` (`review_verdict: "PASS" | "PASS_WITH_NITS"`, teto 2x R-065) → Gate Humano (`ask_questions`) → executor (isentando Q&A consultivo puro).
@@ -89,11 +85,11 @@ Revisar o artefato gerado contra escopo negativo, ausência de escopo fantasma e
 ### 3.2) Portão de Reúso e Generalização Sistêmica (R-055 / Anti-Silo Fix — obrigatório em revisões)
 Responder obrigatoriamente antes de concluir:
 - **Q1 (Artefatos Irmãos / Peers)**: outros agents/skills do mesmo perfil possuem a mesma lacuna?
-- **Q2 (Template Canônico / Herança)**: deve ser propagado para `.github/{agents,prompts,skills}/templates/` ou `required_source_docs_rules.json`?
+- **Q2 (Template Canônico / Herança)**: deve ser propagado para `.github/{agents,prompts,skills}/templates/`?
 - **Q3 (Enforcement Determinístico)**: requer teste automatizado em `tests/governance_audit/`?
 
 ### 3.3) Retrofit e Descoberta de Consumidores Pós-Criação de Skill (obrigatório)
-Mapear agents consumidores em `.github/agents/` e registrar a skill em `source_docs:` (se `≤ 300` linhas) ou `source_docs_lazy:` (se `> 300` linhas, `R-066`) e em `.github/skills/.index.json`.
+Mapear agents consumidores em `.github/agents/` e registrar a skill em `.github/skills/.index.json`.
 
 ### 3.4) Protocolo de Avaliação de Pertinência de Importação de Skills (Skill Import Viability & Solution Alternative Gate — R-067, obrigatório em toda importação externa)
 Antes de importar ou adaptar qualquer skill externa (URL, repositório GitHub, marketplace), executar obrigatoriamente os **4 critérios de avaliação**:
@@ -112,7 +108,7 @@ Antes de importar ou adaptar qualquer skill externa (URL, repositório GitHub, m
 ## 5) Formato de Saída — Bloco de Validações ✅/❌ (parametrizável)
 
 - ✅ Template SSOT respeitado (`agent-template.md` / `prompt-template.md` / `skill-template.md`).
-- ✅ Progressive Disclosure (`R-066`): `SKILL.md ≤ 300 linhas` e `source_docs` vs `source_docs_lazy` sincronizados.
+- ✅ `SKILL.md` com detalhes extensos extraídos para `references/`.
 - ✅ Atualização Atômica (`R-015` / `R-040`) e Portão `R-055` (Q1/Q2/Q3) validados.
 - ❌ Anti-padrões bloqueados: criar artefato sem consultar `.index.json`/`catalog.yaml`, omitir `Non-Scope`, exceder 300 linhas em `SKILL.md` ou fixar modelo Opus permanentemente sem exceção formal (`R-021`).
 
@@ -130,7 +126,7 @@ Antes de importar ou adaptar qualquer skill externa (URL, repositório GitHub, m
 
 ## 7) Referências e Documentação Conexa
 
-- `references/artifact-specs-and-stack-topology.md` — Tabelas completas de campos, exemplos antes/depois, validação de modelos e topologia detalhada de stacks (`Progressive Disclosure` / `R-066`).
+- `references/artifact-specs-and-stack-topology.md` — Tabelas completas de campos, exemplos antes/depois, validação de modelos e topologia detalhada de stacks.
 - `references/workflow-invariants.md` — As 8 Regras Invariantes de Origem de Workflow (`W-01`..`W-08`) e Checklist Pré-Commit de Paridade Quádrupla (`R-050` / `R-064` / `R-065`).
 - `.github/agents/templates/agent-template.md`, `operational-agent.md`, `research-agent.md`, `router-agent.md` — Templates SSOT de Agents.
 - `.github/prompts/templates/prompt-template.md` — Template SSOT de Prompts.

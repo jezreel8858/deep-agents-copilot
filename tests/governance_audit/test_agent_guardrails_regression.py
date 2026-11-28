@@ -4,7 +4,7 @@ test_agent_guardrails_regression.py — Suíte Regressiva Determinística de Gua
 Valida que 100% dos agents em .github/agents/**/*.agent.md (64 agents):
 1. São classificados de forma determinística, exaustiva e sem sobreposição em exatamente 1 Agency Score (0, 1, 2 ou 3);
 2. Cumprem os invariantes de ferramentas (tools:) e seções de guardrails obrigatórios do seu Agency Score;
-3. Mantêm integridade referencial com .github/skills/agent-safety-guardrails/references/agency-score-matrix.md e teto R-066 (<= 300 linhas).
+3. Mantêm integridade referencial com .github/skills/agent-safety-guardrails/references/agency-score-matrix.md e orçamento de linhas das skills (<= 300 linhas).
 """
 
 from pathlib import Path
@@ -195,8 +195,8 @@ def test_score_3_executor_guardrails(all_agents):
     assert not violations, "Violações em Score 3:\n" + "\n".join(violations)
 
 
-def test_agency_score_matrix_and_cross_references_and_r066_budget():
-    """Valida a matriz canônica agency-score-matrix.md, referências cruzadas e teto R-066 (<= 300 linhas)."""
+def test_agency_score_matrix_and_cross_references_and_skill_line_budget():
+    """Valida a matriz canônica agency-score-matrix.md, referências cruzadas e orçamento de linhas (<= 300 linhas)."""
     assert MATRIX_PATH.exists(), f"Matriz não encontrada: {MATRIX_PATH}"
     matrix_txt = MATRIX_PATH.read_text(encoding="utf-8")
     for score_label in ("Score 0", "Score 1", "Score 2", "Score 3"):
@@ -204,12 +204,12 @@ def test_agency_score_matrix_and_cross_references_and_r066_budget():
     for asi in ("ASI01", "ASI02", "ASI03", "ASI04", "ASI05", "ASI06", "ASI07", "ASI08", "ASI09", "ASI10"):
         assert asi in matrix_txt, f"{asi} ausente em agency-score-matrix.md"
 
-    # R-066 budget (<= 300 linhas) + referência à matriz nas skills normativas
+    # Orçamento de linhas (<= 300 linhas) + referência à matriz nas skills normativas
     for skill_rel in ("agent-safety-guardrails/SKILL.md", "governance-audit-patterns/SKILL.md"):
         skill_path = SKILLS_DIR / skill_rel
         skill_txt = skill_path.read_text(encoding="utf-8")
         line_count = len(skill_txt.splitlines())
-        assert line_count <= 300, f"{skill_rel} excedeu o teto R-066 de 300 linhas: {line_count}"
+        assert line_count <= 300, f"{skill_rel} excedeu o teto de 300 linhas: {line_count}"
         assert "agency-score-matrix.md" in skill_txt, f"{skill_rel} deve referenciar agency-score-matrix.md"
 
     # Referências nos agents de governança e templates

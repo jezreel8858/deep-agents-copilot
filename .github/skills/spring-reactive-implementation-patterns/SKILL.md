@@ -9,11 +9,6 @@ triggers:
   - "feature reativa nova"
   - "codar pipeline reactor"
   - "stepverifier implementation"
-source_docs:
-  - .github/agents/backend/spring-reactive/spring-reactive-router.agent.md
-  - .github/skills/spring-reactive-webflux-patterns/SKILL.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 

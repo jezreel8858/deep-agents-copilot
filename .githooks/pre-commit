@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # .githooks/pre-commit — Defesa em profundidade para R-043 (Local Overlay Pattern),
-# R-044 (Anonimização), R-064 (Planos Canônicos) e R-066 (Instruction Budget).
+# R-044 (Anonimização), R-064 (Planos Canônicos) e Instruction Budget.
 
 set -euo pipefail
 
@@ -132,7 +132,7 @@ if [ "$has_staged_agent_prompts" -eq 1 ]; then
   fi
 fi
 
-# 8) Boundary Quality Gates P3 (R-064 Planos Canônicos & R-066 Instruction Budget).
+# 8) Boundary Quality Gates P3 (R-064 Planos Canônicos & Instruction Budget).
 staged_plans=$(git -c core.quotepath=off diff --cached --name-only --diff-filter=ACM | grep -E '^docs/plans/[^/]+/[^/]+\.md$' | grep -v '/README\.md$' || true)
 if [ -n "$staged_plans" ]; then
   while IFS= read -r p; do
@@ -161,7 +161,7 @@ if [ -n "$staged_agents" ]; then
     fi
     line_count=$(git show ":$ag" 2>/dev/null | awk 'END {print NR}')
     if [ "${line_count:-0}" -gt "$max_agent_lines" ]; then
-      echo "❌ [R-066] Bloqueado: '$ag' excedeu o orçamento de instruções ($line_count > $max_agent_lines linhas)."
+      echo "❌ [Instruction Budget] Bloqueado: '$ag' excedeu o orçamento de instruções ($line_count > $max_agent_lines linhas)."
       blocked=1
     fi
   done <<< "$staged_agents"
@@ -169,7 +169,7 @@ fi
 
 if [ "$blocked" -ne 0 ]; then
   echo ""
-  echo "Commit abortado — violação de Boundary Quality Gate (R-043/R-044/R-064/R-066)."
+  echo "Commit abortado — violação de Boundary Quality Gate (R-043/R-044/R-064/Instruction Budget)."
   exit 1
 fi
 

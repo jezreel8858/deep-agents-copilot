@@ -21,7 +21,7 @@ def test_clause_otel_passthrough_and_context_hydration_in_ssot_and_agents() -> N
     skill_path = REPO_ROOT / ".github" / "skills" / "handoff-governance" / "SKILL.md"
     skill_text = skill_path.read_text(encoding="utf-8")
     skill_lines = skill_text.splitlines()
-    assert len(skill_lines) <= 300, f"R-066 violado: handoff-governance/SKILL.md tem {len(skill_lines)} linhas (> 300)."
+    assert len(skill_lines) <= 300, f"Orçamento de instruções violado: handoff-governance/SKILL.md tem {len(skill_lines)} linhas (> 300)."
     assert "CLAUSE_OTEL_PASSTHROUGH" in skill_text
     assert "CLAUSE_CONTEXT_HYDRATION" in skill_text
     assert "N/A — pré-plano" in skill_text

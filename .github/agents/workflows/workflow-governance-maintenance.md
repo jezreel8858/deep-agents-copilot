@@ -56,7 +56,7 @@ flowchart TD
    - O `@governance-maintainer` aplica as alterações declarativas (`.github/**` exceto `*.py`, `CLAUDE.md`, `README.md`, `CHANGELOG.md`) em lote único (*Single-Turn Batching*) utilizando o `context-mode` MCP no sandbox para múltiplos arquivos, promovendo o plano em `docs/plans/governance/` para `status: "APPROVED"` e `approved: true`. Quando houver criação/atualização de testes Python (`tests/governance_audit/**/*.py`), a execução é particionada em Onda 4B via handoff para `@python-router` → `@python-arch-advisor` → `@python-test-engineer`.
    - **Sincronização Atômica por Tipo (R-015 — gap corrigido)**: o conjunto de arquivos sincronizados depende do tipo de artefato, nunca uma lista fixa de 4 arquivos:
      - **Novo Agent**: `catalog.yaml` + `routing-graph.yaml` (nós/arestas) + **novo caso em `.github/agents/evals/casos-roteamento.yaml`** (exigência formal de R-040) + `agent-router.agent.md` (Decision Tree, se rota primária) + `README.md`.
-     - **Nova Skill**: `.github/skills/.index.json` + `.github/skills/README.md` + `source_docs:` dos agents consumidores.
+     - **Nova Skill**: `.github/skills/.index.json` + `.github/skills/README.md`.
      - **Novo Prompt**: `.github/prompts/README.md`.
      - **Nova Stack**: todos os itens acima aplicados ao sub-catálogo de domínio (`*-catalog.yaml`) + domain router correspondente.
      - **Workflow**: validar as 8 Invariantes de Origem em `.github/skills/governance-factory-patterns/references/workflow-invariants.md` e paridade quádrupla (`workflows.md` ↔ `workflow-*.md` ↔ `invariantes-e-protocolos.md` ↔ `routing-graph.yaml`).
@@ -85,7 +85,7 @@ workflow_state:
     sintese_diretrizes: "<resumo dos padrões de mercado>"
   plano_manutencao_lote:
     - arquivo: ".github/agents/catalog.yaml"
-      acao: "atualizar_versao_e_source_docs"
+      acao: "atualizar_versao"
   sincronizacao_por_tipo:
     tipo_artefato: "agent | skill | prompt | stack"
     inclui_evals_casos_roteamento: true  # obrigatorio para novo agent/rota (R-040)

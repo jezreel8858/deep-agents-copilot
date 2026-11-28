@@ -12,6 +12,17 @@ review_rounds: 2
 review_verdict: "PASS_WITH_NITS"
 reviewer: "@plan-critic"
 review_tier1: "PASS"
+workflow_trace_id: "wt-20261117-migracao-modelos-deprecated-01"
+session_id: "sess-20261117-migracao-modelos-deprecated"
+critic_rubric_gaps: []
+critic_findings_summary:
+  rounds: 2
+  blockers: 0
+  majors: 0
+  minors: 0
+  nits: 0
+  last_verdict: "PASS_WITH_NITS"
+  author_ref: "@agent-auditor"
 allowed_files:
   - ".a2a/agentcards/adapter-generator.agentcard.json"
   - ".a2a/agentcards/binding-initializer.agentcard.json"

@@ -12,11 +12,6 @@ triggers:
   - "python mock"
   - "pytest fixture"
   - "python test"
-source_docs:
-  - .github/skills/test-implementation-backend/SKILL.md
-  - .github/skills/test-coverage-governance/SKILL.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 

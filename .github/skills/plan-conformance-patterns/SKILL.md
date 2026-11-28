@@ -14,16 +14,6 @@ triggers:
   - "desvio de escopo em relação ao related-planning-doc"
   - "tier de reversibilidade do diff"
   - "mutação T3 sem rollback explícito"
-source_docs:
-  - .github/agents/code-review.agent.md
-  - .github/agents/pr-gatekeeper.agent.md
-  - .github/agents/codegraph-engine.agent.md
-  - docs/plans/README.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
-  - .github/skills/task-decomposition-patterns/SKILL.md
-  - .github/skills/plan-conformance-patterns/references/plan-frontmatter-r064.md
-  - .github/skills/plan-conformance-patterns/references/pre-hitl-skeptical-review-rubric.md
 tools: []
 ---
 
@@ -38,7 +28,7 @@ tools: []
 > **Arquitetura da Skill (Anthropic Open Spec / Progressive Disclosure)**:
 > - **Nível 1 (Metadados)**: Frontmatter com `name`, `description`, `tier`, `category` e `triggers` para descoberta e roteamento rápido.
 > - **Nível 2 (Corpo Operacional)**: Este arquivo `SKILL.md` contendo o Protocolo de Verificação em 3 Níveis, a Classificação de Desvios de Escopo e o Checklist de consumo por `@code-review`/`@pr-gatekeeper`.
-> - **Nível 3 (Recursos Suplementares)**: Diretório `references/` contendo 3 referências suplementares lazy (R-066): `plan-frontmatter-r064.md`, `pre-hitl-skeptical-review-rubric.md` e `planner-preflight-checklist.md` (`C1`–`C10`).
+> - **Nível 3 (Recursos Suplementares)**: Diretório `references/` contendo 3 referências suplementares: `plan-frontmatter-r064.md`, `pre-hitl-skeptical-review-rubric.md` e `planner-preflight-checklist.md` (`C1`–`C10`).
 
 Esta skill formaliza o **Shift-Left Conformance**: verificar a aderência do diff ao escopo aprovado *antes* do merge (no quality gate de `@code-review`/`@pr-gatekeeper`), em vez de descobrir desvios de escopo somente em auditoria pós-hoc ou em incidente de produção. O princípio operacional segue **Plan-Then-Batch** (`governance-factory-patterns` / R-059): toda a verificação em 3 níveis é executada em UMA única chamada consolidada de batch-gather (diff + allowlist do plano + consulta a `@codegraph-engine`), nunca em chamadas sequenciais por arquivo.
 

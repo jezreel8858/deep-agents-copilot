@@ -10,7 +10,6 @@ post_exec_reviewed_at: "2026-11-16T15:30:00Z"
 review_verdict: "PASS_WITH_NITS"
 review_rounds: 2
 review_tier1: "PASS"
-critic_findings_summary: { blocker: 0, high: 0, medium: 0, low: 0, nit: 2 }
 author: "@agent-auditor"
 author_agent: "agent-auditor"
 materialized_by: "docs-engineer"
@@ -105,12 +104,13 @@ workflow_id: "WORKFLOW-GOVERNANCE-MAINTENANCE"
 workflow_trace_id: "wt-20261116-ctx-resume-standardization-01"
 parent_plan_ref: "N/A — plano raiz"
 critic_rubric_gaps: []
-  rounds: 0
+critic_findings_summary:
+  rounds: 2
   blockers: 0
   majors: 0
   minors: 0
-  nits: 0
-  last_verdict: "PENDING"
+  nits: 2
+  last_verdict: "PASS_WITH_NITS"
   author_ref: "@agent-auditor"
 ---
 

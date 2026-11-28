@@ -9,17 +9,8 @@ description: >-
 model: "Claude Sonnet 5.5"
 tools: ['grep_search', 'file_search', 'list_dir', 'run_subagent', 'context-mode/ctx_batch', 'context-mode/ctx_execute', 'context-mode/ctx_index', 'context-mode/ctx_resume', 'context-mode/ctx_search']
 # SSOT de Governança e Dependências (Context Engineering Benchmark 2026):
-# 100% das dependências documentais e skills DEVEM residir exclusivamente em source_docs:/source_docs_lazy: no frontmatter.
 # É TERMINANTEMENTE PROIBIDO criar seções redundantes de herança, catálogo, skills ou pré-carregamento no corpo markdown.
 # O gate de testes determinístico (test_template_sections.py) bloqueia compulsoriamente seções não homologadas.
-# R-066 (Progressive Disclosure): docs <= 300 linhas residem em source_docs: (full-load); docs > 300 linhas vão em
-# source_docs_lazy: (consulta exclusiva via context-mode/ctx_search sob demanda).
-source_docs:
-  - .github/skills/<skill-principal>/SKILL.md
-  - .github/skills/efficient-batch-code-modification/SKILL.md
-  - .github/skills/context-mode/SKILL.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 ---
 
 # Perfil Operacional
@@ -185,8 +176,6 @@ Agente Ativo: <slug-kebab-case>
 **Emissão Obrigatória de Telemetria de Handoff (R-042 / handoff-governance § 2.4)**: a cada chamada real de `run_subagent`, emitir compulsoriamente um evento `telemetry_entry` (tag `[HANDOFF]`) via `ctx_index`, incluindo `session_id` (reaproveitado do `sessionStart` do hook `context-mode`) e `sequence_index` (ordenação determinística dentro da sessão).
 <!-- END:CLAUSE_HANDOFF -->
 
-<!-- BEGIN:CLAUSE_LAZY_DOCS -->
-<!-- END:CLAUSE_LAZY_DOCS -->
 
 <!-- BEGIN:STANDARD -->
 ## ⚙️ Protocolo de Execução Obrigatório

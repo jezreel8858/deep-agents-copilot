@@ -15,10 +15,7 @@ triggers:
   - "alterar múltiplos arquivos"
   - "reduzir tool calls"
   - "token budget"
-tools: ['replace_string_in_file', 'insert_edit_into_file', 'create_file', 'read_file', 'grep_search', 'get_errors', 'context-mode/ctx_execute', 'context-mode/ctx_execute', 'context-mode/ctx_batch']
-source_docs:
-  - CLAUDE.md
-  - .github/copilot-instructions.md
+tools: ['replace_string_in_file', 'insert_edit_into_file', 'create_file', 'read_file', 'grep_search', 'get_errors', 'context-mode/ctx_execute', 'context-mode/ctx_execute', 'context-mode/ctx_batch', 'edit', 'read', 'search', 'context-mode/*']
 ---
 
 # Efficient Batch Code Modification (Edição em Lote com Economia de Tokens)

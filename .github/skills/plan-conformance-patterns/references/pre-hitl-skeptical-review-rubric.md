@@ -1,6 +1,6 @@
 # Rubrica de Revisão Cética Pré-HITL (R-064)
 
-> Referência detalhada (lazy) da skill `plan-conformance-patterns` (R-066). Consumida por `@plan-critic`. ADR: `docs/adr/0014-quality-gate-revisor-cetico-universal-pre-hitl-r064.md`.
+> Referência detalhada (lazy) da skill `plan-conformance-patterns`. Consumida por `@plan-critic`. ADR: `docs/adr/0014-quality-gate-revisor-cetico-universal-pre-hitl-r064.md`.
 
 ## 1. Visão Geral — Two-Tier Hybrid
 | Tier | Natureza | Custo | Executor |

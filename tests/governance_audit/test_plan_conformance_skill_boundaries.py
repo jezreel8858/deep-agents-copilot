@@ -7,10 +7,9 @@ Garante que:
    (name, version, tier 2, category process, triggers em PT-BR).
 2. .github/skills/.index.json registra formalmente a skill plan-conformance-patterns.
 3. .github/skills/README.md referencia a skill plan-conformance-patterns em sua listagem.
-4. @code-review e @pr-gatekeeper declaram o vínculo lazy com a skill em source_docs_lazy.
-5. @adr-sentinel NÃO possui nenhum vínculo com a skill (blindagem contra Smell 2.12 —
+4. @adr-sentinel NÃO possui nenhum vínculo com a skill (blindagem contra Smell 2.12 —
    escopo de @adr-sentinel permanece estritamente restrito a docs/adr/*.md).
-6. A skill segue a estrutura canônica de .github/skills/templates/skill-template.md
+5. A skill segue a estrutura canônica de .github/skills/templates/skill-template.md
    (seções 0 a 4 presentes).
 """
 
@@ -128,32 +127,6 @@ def test_skills_readme_references_plan_conformance():
     assert "`plan-conformance-patterns`" in content, remediation(
         "Skill 'plan-conformance-patterns' não referenciada em .github/skills/README.md.",
         fix_hint="Adicionar linha na tabela de catálogo de skills referenciando 'plan-conformance-patterns'."
-    )
-
-
-def test_code_review_agent_has_lazy_link():
-    """Garante que @code-review declara vínculo lazy com a skill plan-conformance-patterns."""
-    assert CODE_REVIEW_PATH.exists(), remediation(
-        f"Arquivo {CODE_REVIEW_PATH} não encontrado.",
-        fix_hint="Restaurar .github/agents/code-review.agent.md."
-    )
-    content = CODE_REVIEW_PATH.read_text(encoding="utf-8")
-    assert ".github/skills/plan-conformance-patterns/SKILL.md" in content, remediation(
-        "@code-review não declara vínculo com a skill plan-conformance-patterns.",
-        fix_hint="Adicionar '.github/skills/plan-conformance-patterns/SKILL.md' em source_docs_lazy de code-review.agent.md."
-    )
-
-
-def test_pr_gatekeeper_agent_has_lazy_link():
-    """Garante que @pr-gatekeeper declara vínculo lazy com a skill plan-conformance-patterns."""
-    assert PR_GATEKEEPER_PATH.exists(), remediation(
-        f"Arquivo {PR_GATEKEEPER_PATH} não encontrado.",
-        fix_hint="Restaurar .github/agents/pr-gatekeeper.agent.md."
-    )
-    content = PR_GATEKEEPER_PATH.read_text(encoding="utf-8")
-    assert ".github/skills/plan-conformance-patterns/SKILL.md" in content, remediation(
-        "@pr-gatekeeper não declara vínculo com a skill plan-conformance-patterns.",
-        fix_hint="Adicionar '.github/skills/plan-conformance-patterns/SKILL.md' em source_docs_lazy de pr-gatekeeper.agent.md."
     )
 
 

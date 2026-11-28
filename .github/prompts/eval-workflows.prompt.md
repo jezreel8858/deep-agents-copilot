@@ -6,14 +6,6 @@ router_bypass: slash_workflow
 model: "Gemini 4 Carbon"
 tools: ['read_file', 'ask_questions', 'context-mode/ctx_execute', 'context-mode/ctx_batch', 'context-mode/ctx_search', 'context-mode/ctx_index', 'context-mode/ctx_resume']
 argument-hint: "[cenario-id | todos]"
-source_docs:
-  - .github/copilot-instructions.md
-  - .github/agents/workflows/invariantes-e-protocolos.md
-  - .github/agents/workflows.md
-  - .github/agents/routing-graph.yaml
-  - .github/skills/handoff-governance/SKILL.md
-  - .github/skills/agent-evals-lab/SKILL.md
-  - tests/operational_flow/casos-workflows.yaml
 ---
 
 # 🧪 Avaliador de Conformidade de Workflows (R-050)
@@ -50,7 +42,6 @@ Você é um **Avaliador de Governança Operacional (LLM-as-a-Judge)** operando e
 
 ### Passo 1 — Coleta de Contexto, Resolução de Cenário e Execução Tier 1 (Simulador Determinístico)
 
-1. Carregue `tests/operational_flow/casos-workflows.yaml` (e consulte sob demanda `source_docs_lazy` apenas se houver dúvida sobre cláusulas de handoff ou rubricas de eval).
 2. Aplique a **Regra Determinística de Seleção de Cenário**:
    - **Caso A — `${input:param}` é um `<cenario-id>` válido**: execute o simulador determinístico Tier 1 via `ctx_execute`:
      `python -m tests.operational_flow.workflow_eval_simulator --scenario <ID> --json`
@@ -98,9 +89,13 @@ Emita o relatório final estritamente no formato canônico abaixo (selecionando 
 <execution_protocol>
 
 **Protocolo Plan-Then-Batch (R-059):**
-**Enumerar & Consolidar (`>= 2` alvos):** Liste todos os arquivos/comandos antes de agir (mesmo em prompts curtos). Para `>= 2` alvos, use `ctx_batch` ou script único em `ctx_execute` (`language: "javascript"` com `fs`/`path` nativos para I/O; proibido `python`/`python -c` para I/O por bloqueio AMSI/Defender e varreduras irrestritas). Em timeout (`ETIMEDOUT`/`taskkill`), máx. **1 retry** trocando de estratégia; no 2º, aborte e reporte via Compact Error Reporting (`R-020`).
+
+**Limiar >= 2 — ENUMERAR & Consolidar (`>= 2` alvos):** ENUMERE todos os arquivos/comandos antes de agir (mesmo em prompts curtos). Se a tarefa envolver 2 (dois) ou mais arquivos ou comandos, é TERMINANTEMENTE PROIBIDO disparar chamadas unitárias de `ctx_execute` por alvo no chat. Use compulsoriamente `ctx_batch(commands, queries)` OU script iterativo consolidado em `ctx_execute`. No `ctx_execute`, use obrigatoriamente `language: "javascript"` (`fs`/`path` nativos do Node.js) para I/O, inspeção e mutação de arquivos (proibido `language: "python"` ou `python -c` para I/O, evitando bloqueio do `python.exe` pelo Windows Defender/AMSI); em `ctx_batch`, use apenas comandos shell leves com escopo restrito (proibido `python -c` inline ou varreduras recursivas irrestritas). Em caso de timeout (`ETIMEDOUT`/`timed out`/`taskkill`), aplica-se **Circuit Breaker Fail-Fast**: tolerância zero para repetir a mesma chamada/runtime — máximo de **1 retry** exigindo troca obrigatória de estratégia (migrar para `language: "javascript"` puro com `fs` ou reduzir o lote); no 2º timeout, aborte novos spawns e reporte em formato Compact Error Reporting (R-020).
+
 **Orçamento de Turnos & Warm Start (R-060):** Teto de **5 tool turns** por ciclo (1: Batch Gather / Warm Start silencioso; 2: Execução em lote; 3: Validação). Ao atingir o Turno 4 sem conclusão, acione o Circuit Breaker, salve evidências no `ctx_index` e finalize ou use `ask_questions` (`R-027`: 1–4 perguntas, `header` ≤ 25 chars, `allowFreeformInput: true`, 2–4 opções reais, `description` com `[Consequência prática + Trade-off]` e 1ª opção `(Recomendado)`).
+
 **Recibo Estruturado de Etapa (R-068):** Encerre entregas de pipeline com bloco YAML `receipt` + `step_delta` conforme `.github/skills/agent-contracts/references/receipt-step-delta-schema.yaml` (`mode: readonly_analysis` para Score 0; máx. 10 itens inline; excedente em `ctx_index` `wf:<trace>:delta:step-<n>`).
+
 **Pós-Mutação & Conformidade de Plano (R-051 / R-064):** Execute mutações em lote atômico, rode `get_errors` agrupado uma única vez ao final e preencha `step_delta.plan_conformance` (`within_allowed_files`, `out_of_scope_files`) contra `allowed_files` do `plan_ref` ativo.
 
 </execution_protocol>

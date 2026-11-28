@@ -15,10 +15,7 @@ triggers:
   - "breaking change"
   - "regra quebrada"
   - "documentação de código"
-tools: ['read_file', 'grep_search', 'file_search', 'create_file', 'insert_edit_into_file']
-source_docs:
-  - CLAUDE.md
-  - .github/copilot-instructions.md
+tools: ['read_file', 'grep_search', 'file_search', 'create_file', 'insert_edit_into_file', 'read', 'search', 'edit']
 ---
 
 # Business Rules Governance

@@ -13,9 +13,6 @@ triggers:
   - "values.yaml"
   - "config.yaml"
   - "yaml-language-server"
-source_docs:
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 

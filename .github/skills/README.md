@@ -12,7 +12,6 @@ Toda skill deve declarar no topo:
 - `name`
 - `description`
 - `triggers` (PT-BR, quando aplicável)
-- `source_docs` (quando aplicável)
 - `tools` (quando aplicável)
 
 ## 2) Tiers (uso recomendado)
@@ -56,7 +55,7 @@ Toda skill deve declarar no topo:
 | **`test-coverage-governance`** | 🧪 **Tier 2** | Estratégia agnóstica de cobertura por risco, seams pré-acordados (testing-first + refactor fora do loop) e relatórios consolidados |
 | `project-scanner` | Tier 2 | Scanner automático de projetos para detecção de stack e convenções |
 | **`project-context-builder`** | 🏗️ **Tier 2** | Scanner automático de projetos, scaffolding guiado e suporte a Bounded Contexts (`CONTEXT-MAP.md`) |
-| `git-governance` | Tier 2 | SSOT modular (Progressive Disclosure) de git workflow: branch naming, commits A/B, PR com matriz de risco e rollback, guardrail de segredos em camadas e Keep a Changelog — `references/` com 5 módulos |
+| `git-governance` | Tier 2 | SSOT modular de git workflow: branch naming, commits A/B, PR com matriz de risco e rollback, guardrail de segredos em camadas e Keep a Changelog — `references/` com 5 módulos |
 | **`git-conflict-resolution-patterns`** | 🔀 **Tier 2** | ⭐ ***(NEW)*** Protocolo determinístico de 4 passos (diagnóstico, fontes primárias via `git --no-pager log`, resolução semântica hunk-a-hunk, validação por testes/linter) para resolver conflitos de merge/rebase preservando intenção original — base de `pr-gatekeeper` |
 | **`git-worktree-governance`** | 🌲 **Tier 2** | ⭐ ***(NEW)*** Diretrizes de ciclo de vida e isolamento para execução de agentes paralelos e explorações especulativas via Git Worktrees |
 | **`terminal-governance`** | 🔧 **Tier 1** | Boas práticas obrigatórias para uso de `run_in_terminal` — prevenção de poluição de contexto, truncamento de saída, não-interativo, lote, padrões proibidos e watchdog obrigatório (`timeout -k` / `Start-Job`+`Wait-Job`) para comando potencialmente bloqueante |

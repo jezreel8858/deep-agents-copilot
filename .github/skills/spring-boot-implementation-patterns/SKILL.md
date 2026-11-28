@@ -9,12 +9,6 @@ triggers:
   - "feature spring boot nova"
   - "codar endpoint spring"
   - "virtual threads implementation"
-source_docs:
-  - .github/agents/backend/spring-boot/spring-boot-router.agent.md
-  - .github/skills/spring-boot-backend-patterns/SKILL.md
-  - .github/instructions/spring-boot-backend.instructions.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 

@@ -9,10 +9,6 @@ triggers:
   - "server components"
   - "regras de hooks"
   - "arquitetura react"
-source_docs:
-  - .github/agents/frontend/react/react-router.agent.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 

@@ -114,7 +114,7 @@ A governança documental audita e prescreve salvaguardas explícitas para os ris
 Em consonância com o protocolo aberto **Agent2Agent (A2A)** chancelado pela Linux Foundation e a especificação **IETF AgentCard Draft (2026)**, cada agente do ecossistema deve possuir dupla representação:
 
 1. **Representação Operacional (`.agent.md`)**:
-   - Cabeçalho Frontmatter YAML estrito (`name`, `description`, `tier`, `category`, `tools`, `source_docs`).
+   - Cabeçalho Frontmatter YAML estrito (`name`, `description`, `tier`, `category`, `tools`).
    - Seções canônicas: *Contexto de Ativação*, *Diretrizes Inegociáveis*, *Quando Delegar*, *Anti-Padrões* e *Formato de Saída*.
 2. **Representação em Manifesto Máquina-Máquina (`agentcard.json`)**:
    - Validada contra o schema canônico [`docs/schemas/agentcard.schema.json`](../schemas/agentcard.schema.json).

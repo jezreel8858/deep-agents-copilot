@@ -11,34 +11,24 @@ description: >-
 # Exceções estritas de catálogo requerem 'model_exception_reason:' formalizado (ex.: debugger, tech-solution-architect).
 model: "Gemini 4 Carbon"
 # Tools: Princípio de menor privilégio. run_subagent é OBRIGATÓRIO por R-042.
-# Se run_in_terminal for declarado em tools, é OBRIGATÓRIO incluir .github/skills/terminal-governance/SKILL.md em source_docs (R-049).
+# Se run_in_terminal for declarado em tools, é OBRIGATÓRIO incluir .github/skills/terminal-governance/SKILL.md via link inline no corpo (R-049).
 # Operacional: ['read_file', 'insert_edit_into_file', 'create_file', 'grep_search', 'file_search', 'list_dir', 'get_errors', 'run_subagent']
 # Read-Only / Analítico: ['read_file', 'grep_search', 'file_search', 'list_dir', 'run_subagent', 'mcp_context-mode_ctx_search']
 # Herança de Tooling playwright-mcp (R-055 Q2 — Anti-Silo Fix):
 # Agents de frontend com perfil *-developer ou *-test-engineer (Angular/React e stacks futuras equivalentes) DEVEM incluir as tools 'playwright/browser_*'
 # (servidor MCP microsoft/playwright-mcp, ver .config/idea_mcp.json) conforme o tier de privilégio do papel
 # (INSPECT / COMPONENT / FULL: <stack>-developer e <stack>-test-engineer)
-# e referenciar compulsoriamente '.github/skills/playwright-mcp/SKILL.md' em source_docs:. Esta herança é
-# formalizada deterministicamente em tools/agent_source_docs_sync/required_source_docs_rules.json
-# (regra 'playwright_mcp_requires_skill_doc') e detalhada em docs/plans/architecture/20260830-090000-agent-profiles-taxonomy.md (Addendum).
+# via link inline no corpo. Esta herança é
+# (detalhada em docs/plans/architecture/20260830-090000-agent-profiles-taxonomy.md — Addendum).
 tools: ['grep_search', 'file_search', 'list_dir', 'get_errors', 'run_subagent', 'context-mode/ctx_execute', 'context-mode/ctx_batch', 'context-mode/ctx_index', 'context-mode/ctx_resume', 'context-mode/ctx_search']
 # SSOT de Governança e Dependências (Context Engineering Benchmark 2026):
-# 100% das dependências documentais e skills DEVEM residir exclusivamente em source_docs:/source_docs_lazy: no frontmatter.
 # É TERMINANTEMENTE PROIBIDO criar seções redundantes de herança, catálogo, skills ou pré-carregamento no corpo markdown.
 # O gate de testes determinístico (test_template_sections.py) bloqueia compulsoriamente seções não homologadas.
 # PREVENÇÃO DE SMELL 2.12 (SSOT Invertido): É TERMINANTEMENTE PROIBIDO listar arquivos '.prompt.md'
-# em source_docs/source_docs_lazy. Prompts são atalhos/interfaces de usuário; o conhecimento normativo
+# Prompts são atalhos/interfaces de usuário; o conhecimento normativo
 # e padrões técnicos residem compulsoriamente em SKILL.md.
-# R-066 (Progressive Disclosure): docs <= 300 linhas residem em source_docs: (full-load); docs > 300 linhas vão em
-# source_docs_lazy: (consulta exclusiva via context-mode/ctx_search sob demanda — ver tools/agent_source_docs_sync/sync_lazy_source_docs.py).
-# skills: lista opcional/documental de skills primárias associadas ao perfil (R-066: o carregamento real ocorre via source_docs / source_docs_lazy)
 skills:
   - <skill-primaria-kebab-case>
-source_docs:
-  - .github/skills/<skill-principal>/SKILL.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
-  - ".github/skills/context-mode/SKILL.md"
 ---
 
 # Perfil Operacional

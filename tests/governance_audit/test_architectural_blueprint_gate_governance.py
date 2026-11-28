@@ -84,7 +84,7 @@ def test_router_template_declares_r058_and_blueprint_gate():
 
 
 def test_workflows_feature_development_declares_invariant_20():
-    """Valida se workflows.md (fatiado em .github/agents/workflows/, R-066/F3) formaliza
+    """Valida se workflows.md (fatiado em .github/agents/workflows/) formaliza
     o Invariante 20 no WORKFLOW-FEATURE-DEVELOPMENT."""
     content = read_workflows_full_content(REPO_ROOT)
     assert "Invariante de Blueprint Técnico e Decomposição Obrigatórios" in content or "Invariante 20" in content, (

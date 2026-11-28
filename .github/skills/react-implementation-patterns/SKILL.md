@@ -8,10 +8,6 @@ triggers:
   - "criar componente react"
   - "tanstack query zustand"
   - "tdd react"
-source_docs:
-  - .github/agents/frontend/react/react-developer.agent.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 

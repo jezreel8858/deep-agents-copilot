@@ -1,6 +1,6 @@
 # Template de Plano — `implementation` (Gate 2)
 
-> Referência detalhada (lazy) — carregada via `references/` por Progressive Disclosure (R-066).
+> Referência detalhada (lazy) — carregada via `references/`.
 
 ## Frontmatter YAML Comum R-064 (obrigatório)
 
@@ -54,6 +54,22 @@ allowed_files:
 5. Rollback (`tier`: full | light | governance; `rollback_plan`)
 
 
+## Matriz de Micro-Tarefas Atômicas (`T-01` a `T-NN`)
+
+Cada passo executável DEVE ser decomposto em micro-tarefas atômicas (`T-01` a `T-NN`, janela de **2–5 min** por micro-tarefa):
+
+### `T-01` — <Título objetivo da micro-tarefa> (2–5 min)
+- **`owner_agent`**: `@<executor-canônico>`
+- **`depends_on`**: `[]`
+- **`target_files`** (estritamente contidos em `allowed_files`):
+  - `caminho/do/arquivo.ext`
+- **`action`**: <Descrição cirúrgica e determinística da alteração>.
+- **`verification_command`** (binário — falha antes e retorna `EXIT 0` depois):
+```bash
+<comando determinístico de verificação>
+```
+- **`done_criteria`**: <Critério objetivo de conclusão observável>.
+
 ## Parecer do Revisor Cético Pré-HITL (R-064)
 
 - **Tier 1 (Determinístico)**: `PASS | FAIL`
@@ -64,5 +80,6 @@ allowed_files:
 
 - [ ] Frontmatter R-064 completo.
 - [ ] Passos mapeados em `allowed_files`.
+- [ ] Micro-tarefas `T-01`–`T-NN` (2–5 min) com `target_files` contidos em `allowed_files` e `verification_command` binário.
 - [ ] Handoff de materialização para `@docs-engineer` declarado.
 

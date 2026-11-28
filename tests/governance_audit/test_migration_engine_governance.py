@@ -359,7 +359,7 @@ def test_post_migration_verification_redundancy_gate_contract():
 # ── Teste Estrutural de Conformidade do WORKFLOW-FRAMEWORK-MIGRATION ─────────
 
 def test_workflow_7_declares_six_canonical_steps_and_post_migration_invariants():
-    """Valida estaticamente (via workflows.md + .github/agents/workflows/, R-066/F3)
+    """Valida estaticamente (via workflows.md + .github/agents/workflows/)
     que o Workflow 7 possui as 6 etapas canônicas e seus invariantes"""
     content = read_workflows_full_content(REPO_ROOT)
 

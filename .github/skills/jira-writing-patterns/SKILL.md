@@ -11,9 +11,6 @@ triggers:
   - "descricao de bug jira"
   - "subtask jira"
   - "formatar descricao jira"
-source_docs:
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 ---
 
 # Jira Writing Patterns — Estrutura e Formatação de Cards

@@ -11,10 +11,6 @@ triggers:
   - "roteamento downstream"
   - "transferir tarefa"
   - "agent delegation"
-source_docs:
-  - .github/agents/catalog.yaml
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 # Handoff Governance

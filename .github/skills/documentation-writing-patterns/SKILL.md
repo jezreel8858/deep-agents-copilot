@@ -11,9 +11,6 @@ triggers:
   - "documentar decisão técnica"
   - "gerar arquivo .md de documentação"
 tools: []
-source_docs:
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 ---
 
 # Documentation Writing Patterns

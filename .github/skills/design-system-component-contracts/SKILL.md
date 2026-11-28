@@ -9,10 +9,6 @@ triggers:
   - "breaking change em biblioteca UI"
   - "versionamento semver de componentes"
   - "depreciação de API de componente"
-source_docs:
-  - .github/agents/frontend/angular/angular-router.agent.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 

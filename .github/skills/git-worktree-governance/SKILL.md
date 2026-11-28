@@ -10,12 +10,7 @@ triggers:
   - "parallel agent isolation"
   - "branch especulativa"
   - "workspace isolation"
-tools: ['run_in_terminal']
-source_docs:
-  - .github/skills/git-governance/SKILL.md
-  - .github/skills/terminal-governance/SKILL.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
+tools: ['run_in_terminal', 'execute']
 ---
 
 # Git Worktree Governance

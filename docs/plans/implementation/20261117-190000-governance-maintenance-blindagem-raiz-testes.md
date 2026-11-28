@@ -3,6 +3,15 @@ plan_id: "20261117-190000-governance-maintenance-blindagem-raiz-testes"
 plan_type: "implementation"
 title: "Plano de Implementação — Sensores de Teste da Blindagem do Raiz (R-068)"
 status: "APPROVED"
+session_id: "sess-20261117-blindagem-raiz"
+critic_findings_summary:
+  rounds: 1
+  blockers: 0
+  majors: 0
+  minors: 0
+  nits: 0
+  last_verdict: "PASS"
+  author_ref: "@python-arch-advisor"
 approved: true
 author: "@python-arch-advisor"
 created_at: "2026-11-17"

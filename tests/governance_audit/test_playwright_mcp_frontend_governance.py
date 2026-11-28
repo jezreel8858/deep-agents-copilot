@@ -7,9 +7,8 @@ Garante:
    sincronia agent.md x sub-catálogo x AgentCard.
 2. <stack>-arch-advisors e routers permanecem sem tools `playwright/*`; arch-advisors referenciam playwright-mcp e VFL
    e o template de plano possui a seção UI/Layout.
-3. developers/test-engineers referenciam playwright-mcp e VFL em source_docs (paridade angular/react).
-4. Ausência de tag flutuante `@latest` (skills e config do servidor) e versão fixa na skill.
-5. Segredos somente por variável de ambiente (sem valores literais) nos artefatos de governança.
+3. Ausência de tag flutuante `@latest` (skills e config do servidor) e versão fixa na skill.
+4. Segredos somente por variável de ambiente (sem valores literais) nos artefatos de governança.
 """
 from __future__ import annotations
 
@@ -51,7 +50,7 @@ def _frontmatter(path: Path) -> dict:
     match = re.match(r"^---\r?\n(.*?)\r?\n---", text, re.DOTALL)
     assert match, remediation(
         f"[{path.name}] frontmatter YAML ausente",
-        fix_hint="adicionar frontmatter '---' com name/tools/source_docs no topo do arquivo.",
+        fix_hint="adicionar frontmatter '---' com name/tools no topo do arquivo.",
     )
     return yaml.safe_load(match.group(1)) or {}
 
@@ -118,17 +117,6 @@ def test_advisors_and_routers_have_no_playwright_tools(stack: str, role_suffix: 
         f"[{stack}-{role}] não deve declarar tools playwright/*: {offending}",
         fix_hint="remover as tools playwright/* (<stack>-arch-advisor é read-only; router segue baseline R-054).",
     )
-
-
-@pytest.mark.parametrize("stack", STACKS)
-@pytest.mark.parametrize("role_suffix", ["advisor", "developer", "test-engineer"])
-def test_source_docs_reference_playwright_and_vfl(stack: str, role_suffix: str):
-    docs = _frontmatter(_agent_path(stack, role_suffix)).get("source_docs", [])
-    for required in (PLAYWRIGHT_SKILL, VFL_SKILL):
-        assert required in docs, remediation(
-            f"[{stack}-{role}] source_docs sem {required}",
-            fix_hint=f"adicionar '{required}' em source_docs: de {stack}-{role}.agent.md.",
-        )
 
 
 @pytest.mark.parametrize("stack", STACKS)
@@ -211,20 +199,6 @@ def test_ui_layout_workflow_is_auxiliary_and_indexed():
     assert "9 Workflows Determinísticos" in index, remediation(
         "lista de workflows canônicos 1-9 foi alterada",
         fix_hint="manter o título '9 Workflows Determinísticos' (H6: workflow auxiliar não numerado).",
-    )
-
-
-def test_source_docs_rules_cover_visual_feedback_loop():
-    rules_path = REPO_ROOT / "tools" / "agent_source_docs_sync" / "required_source_docs_rules.json"
-    rules = json.loads(rules_path.read_text(encoding="utf-8"))["rules"]
-    covered = any(
-        r.get("condition", {}).get("tools_contains") == "playwright/browser_snapshot"
-        and VFL_SKILL in r.get("required_source_docs", [])
-        for r in rules
-    )
-    assert covered, remediation(
-        "required_source_docs_rules.json sem regra playwright/browser_snapshot -> VFL",
-        fix_hint="adicionar regra com condition.tools_contains=playwright/browser_snapshot e required_source_docs=[VFL] (T10).",
     )
 
 

@@ -60,10 +60,6 @@ def extract_frontmatter_dict(path: Path) -> dict:
                     return data
             except Exception:
                 pass
-        data: dict = {}
-        if re.search(r"^source_docs_lazy:", parts[1], re.MULTILINE):
-            data["source_docs_lazy"] = True
-        return data
     return {}
 
 
@@ -138,7 +134,7 @@ def insert_execution_protocol_block(text: str, full_block: str) -> str:
 def load_canonical_fragments() -> dict[str, str]:
     text = FRAGMENT_PATH.read_text(encoding="utf-8")
     fragments: dict[str, str] = {}
-    sections = ("CORE", "CLAUSE_MUTATION", "CLAUSE_HANDOFF", "CLAUSE_LAZY_DOCS")
+    sections = ("CORE", "CLAUSE_MUTATION", "CLAUSE_HANDOFF")
     for sec in sections:
         pattern = re.compile(
             rf"<!-- BEGIN:{sec} -->\s*\n([\s\S]*?)\n<!-- END:{sec} -->"
@@ -183,7 +179,6 @@ def resolve_consolidate_clause(path: Path, tools: list[str], text: str | None = 
 
 def build_execution_protocol_block(path: Path, fragments: dict[str, str], text: str | None = None) -> str:
     tools = extract_tools(path)
-    fm_data = extract_frontmatter_dict(path)
     content = text if text is not None else path.read_text(encoding="utf-8")
 
     has_mutation = (
@@ -191,7 +186,6 @@ def build_execution_protocol_block(path: Path, fragments: dict[str, str], text: 
             or "context-mode/ctx_execute" in tools
     )
     has_subagent = "run_subagent" in tools
-    has_lazy = bool(fm_data.get("source_docs_lazy"))
 
     clause = resolve_consolidate_clause(path, tools, content)
     core_text = fragments["CORE"].replace(CLAUSE_BATCH_OR_EXEC, clause)
@@ -204,10 +198,8 @@ def build_execution_protocol_block(path: Path, fragments: dict[str, str], text: 
     if has_subagent:
         items.append(fragments["CLAUSE_HANDOFF"])
 
-    if has_lazy:
-        items.append(fragments["CLAUSE_LAZY_DOCS"])
 
-    body = "\n".join(items).strip()
+    body = "\n\n".join(items).strip()
     return f"## ⚙️ Protocolo de Execução Obrigatório\n\n<execution_protocol>\n\n{body}\n\n</execution_protocol>"
 
 

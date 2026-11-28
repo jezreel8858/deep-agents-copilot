@@ -9,12 +9,6 @@ triggers:
   - "modo implementação"
   - "specialist técnico"
   - "novo especialista de stack"
-source_docs:
-  - .github/agents/frontend/angular/angular-router.agent.md
-  - .github/agents/backend/spring-boot/spring-boot-router.agent.md
-  - .github/agents/backend/spring-reactive/spring-reactive-router.agent.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 

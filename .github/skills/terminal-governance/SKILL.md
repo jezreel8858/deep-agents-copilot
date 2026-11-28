@@ -26,10 +26,7 @@ triggers:
   - "subagent fantasma"
   - "delegacao redundante"
   - "cascata de subagent"
-tools: ['run_in_terminal']
-source_docs:
-  - CLAUDE.md
-  - .github/copilot-instructions.md
+tools: ['run_in_terminal', 'execute']
 ---
 
 # Terminal Governance — Governança de Terminal e Execução Segura

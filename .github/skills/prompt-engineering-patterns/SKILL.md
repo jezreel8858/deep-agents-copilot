@@ -11,10 +11,6 @@ triggers:
   - "meta-prompting"
   - "chain-of-thought"
   - "few-shot"
-source_docs:
-  - .github/agents/prompt-structuring.agent.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 

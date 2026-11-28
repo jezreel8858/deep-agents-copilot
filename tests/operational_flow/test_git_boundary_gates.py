@@ -82,7 +82,7 @@ def test_pre_commit_blocks_agent_exceeding_instruction_budget(tmp_path: Path) ->
     res = _run_pre_commit(repo)
     combined = (res.stdout or "") + (res.stderr or "")
     assert res.returncode == 1
-    assert "[R-066]" in combined
+    assert "[Instruction Budget]" in combined
 
 
 @pytest.mark.skipif(GIT_BASH is None, reason="Git Bash não disponível")

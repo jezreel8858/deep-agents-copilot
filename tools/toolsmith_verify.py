@@ -3,7 +3,7 @@
 Encadeia em uma única execução determinística:
 1. Sync & Paridade de Protocolo (`python -m tools.agent_protocol_sync --check`)
 2. Sync & Paridade de Catálogos (`python -m tools.governance_sync --check`)
-3. Audit Estrutural & Orçamento R-066 (`pytest tests/governance_audit/ -q`)
+3. Audit Estrutural (`pytest tests/governance_audit/ -q`)
 4. Evals de Roteamento & Fluxo Operacional (`pytest tests/operational_flow/ -q`)
 
 Modo `--core`: executa verificação rápida de paridade de catálogo + guardas
@@ -47,7 +47,7 @@ DEFAULT_STAGES: tuple[PipelineStage, ...] = (
     ),
     PipelineStage(
         id="governance_audit",
-        label="Governance Audit & Budget R-066 (pytest)",
+        label="Governance Audit (pytest)",
         command=(sys.executable, "-m", "pytest", "tests/governance_audit/", "-q"),
     ),
     PipelineStage(

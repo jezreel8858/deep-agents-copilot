@@ -10,13 +10,6 @@ triggers:
   - "ask_questions estruturado"
   - "intake de bug"
   - "pré-contexto validado"
-source_docs:
-  - .github/agents/test-strategy.agent.md
-  - .github/agents/requirements-analyst.agent.md
-  - .github/agents/bug-triage.agent.md
-  - .github/agents/business-rules-extractor.agent.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: ['ask_questions']
 ---
 

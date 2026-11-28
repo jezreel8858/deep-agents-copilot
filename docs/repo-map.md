@@ -8,7 +8,7 @@
 ## Metadados do Mapa
 - **Última Atualização:** 2026-11-20
 - **Versão:** v2.43.0
-- **Alinhamento Normativo:** R-003 (SSOT), R-015 (Atualização Atômica de Catálogo), R-037/R-040 (Roteamento), R-043 (Overlay Local), R-064 (Duplo Gate Documental), R-066 (Instruction Budget & Progressive Disclosure) e R-068 (Orquestração Plana & `receipt` + `step_delta`)
+- **Alinhamento Normativo:** R-003 (SSOT), R-015 (Atualização Atômica de Catálogo), R-037/R-040 (Roteamento), R-043 (Overlay Local), R-064 (Duplo Gate Documental), Instruction Budget & Progressive Disclosure e R-068 (Orquestração Plana & `receipt` + `step_delta`)
 
 ---
 
@@ -26,7 +26,7 @@ Quando for estritamente necessário buscar por padrão:
 
 | Arquivo | Localização Canônica | Propósito Exclusivo | O que contém |
 |---|---|---|---|
-| **Catálogo de Agents** | `.github/agents/catalog.yaml` | Metadados dos 40 agents no catálogo raiz (64 totais) | Modelos recomendados (Gemini, Claude), prioridades, domínios, related_skills, source_docs |
+| **Catálogo de Agents** | `.github/agents/catalog.yaml` | Metadados dos 40 agents no catálogo raiz (64 totais) | Modelos recomendados (Gemini, Claude), prioridades, domínios, related_skills |
 | **Manifest de Binding e Adapters** | `.github/instructions/README.md` | Carregamento hierárquico e stacks de tecnologia | Lista de adapters canônicos por stack, convenções e regras de binding |
 | **Overlay Local de Projetos** | `.github/projects.local.yaml` | Projetos locais conectados (gitignored, R-043) | Configurações locais privadas de repositórios do desenvolvedor |
 | **Template de Overlay Local** | `.github/projects.local.yaml.example` | Modelo rastreado para novos workspaces | Estrutura de exemplo para configuração local sem vazamento |
@@ -70,7 +70,7 @@ deep-agents-copilot/
 ├── .ignore / .rgignore                          # Whitelist para ripgrep indexar .github/
 │
 ├── .github/
-│   ├── copilot-instructions.md                  # Instruções operacionais Copilot (enxuto — R-066)
+│   ├── copilot-instructions.md                  # Instruções operacionais Copilot (enxuto)
 │   ├── projects.local.yaml                      # Overlay local de projetos (gitignored, R-043)
 │   ├── projects.local.yaml.example              # Template rastreado do overlay local (R-043)
 │   │
@@ -202,7 +202,7 @@ A pasta `docs/` organiza o conhecimento técnico e os artefatos de governança e
 
 | Data | Versão | Modificações Principais |
 |---|---|---|
-| **2026-11-20** | **v2.43.0** | Registro do orquestrador raiz `agent-root.agent.md` (`R-068`), schema SSOT `receipt-step-delta-schema.yaml` (`R-003`), sincronizador `tools/agent_protocol_sync/` e guardrail `tests/governance_audit/test_instruction_budget.py` (`R-066`). |
+| **2026-11-20** | **v2.43.0** | Registro do orquestrador raiz `agent-root.agent.md` (`R-068`), schema SSOT `receipt-step-delta-schema.yaml` (`R-003`), sincronizador `tools/agent_protocol_sync/` e guardrail `tests/governance_audit/test_instruction_budget.py`. |
 | **2026-09-27** | **v2.42.0** | Inclusão das pastas `docs/plans/` e `docs/plans/implementation/` para fechamento de gap da regra **R-064** (Duplo Gate Documental de Planejamento e Implementação). Atualização da árvore física e do Quick File Finder. |
 | **2026-09-11** | **v2.6.0** | Consolidação arquitetural em `.github/`, extinção de catálogos redundantes e unificação do catálogo de agents em `.github/agents/catalog.yaml`. |
 | **2026-09-10** | **v2.5.0** | Publicação inicial do Repo Map como infraestrutura canônica de navegação determinística para agentes de IA (Zero Blind Searches). |

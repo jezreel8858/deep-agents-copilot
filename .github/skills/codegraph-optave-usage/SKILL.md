@@ -12,9 +12,6 @@ triggers:
   - "impacto de mudanca"
   - "dead code"
   - "call graph"
-source_docs:
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 ---
 
 # codegraph-optave-usage — Motor de grafo de conhecimento de código

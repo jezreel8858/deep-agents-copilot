@@ -35,7 +35,7 @@ O ecossistema `deep-agents-copilot` possui mais de 85 agentes especializados, de
 3. **Ausência de Grafo de Backlinks e Integridade Cruzada:** Falta visibilidade estruturada de dependências reversas (backlinks) entre nós heterogêneos do catálogo:
    - Qual agente depende de qual skill?
    - Quais ADRs fundamentam determinado agente ou protocolo operacional?
-   - Há divergência entre as declarações de frontmatter (`source_docs`, `source_docs_lazy`, `tools`) e a existência real dos arquivos no disco?
+   - Há divergência entre as declarações de frontmatter (`tools`, `skills`) e a existência real dos arquivos no disco?
 4. **Inexistência de Biblioteca Pronta no Mercado:** Nenhuma biblioteca off-the-shelf pronta cobre simultaneamente a validação offline rápida de links e a semântica específica de entidades de governança de IA (`agents`, `skills`, `prompts`, `docs`, `ADRs`) e suas arestas de dependência cruzada declaradas no catálogo.
 
 ---
@@ -66,7 +66,7 @@ Uma vez que o `lychee` já cobre de forma completa e instantânea (< 2s) a checa
 1. **Fonte Canônica da Verdade:** O arquivo `catalog.yaml` (em conjunto com `.index.json`) rege as entidades oficiais do ecossistema (R-005, R-015, R-040).
 2. **Modelo de Grafo Determinístico:**
    - **Nós (Nodes):** `agents` (`.github/agents/*.agent.md`), `skills` (`.github/skills/*/SKILL.md`), `prompts` (`.github/prompts/*.prompt.md`), `docs` (`docs/**/*.md`), `ADRs` (`docs/adr/*.md`).
-   - **Arestas (Edges):** Hiperlinks Markdown (`[texto](caminho)`), backlinks bidirecionais computados, metadados estruturados de frontmatter YAML (`source_docs`, `source_docs_lazy`, `tools`), e relações relacionais declaradas em `catalog.yaml` (`agents.<id>.skills`).
+   - **Arestas (Edges):** Hiperlinks Markdown (`[texto](caminho)`), backlinks bidirecionais computados, metadados estruturados de frontmatter YAML (`tools`, `skills`), e relações relacionais declaradas em `catalog.yaml` (`agents.<id>.skills`).
 3. **Contrato de Interface CLI:**
    - Padronizado com o `governance_sync` (ADR-0012): execução sem flags ou com `--check` opera em modo fail-safe (read-only), emitindo exit code `0` para conformidade e exit code `1` em caso de drift referencial, links órfãos ou inconsistência no catálogo.
    - Suporte adicional às flags `--dry-run` e `--apply` para refatorações automáticas seguras de links relativos.

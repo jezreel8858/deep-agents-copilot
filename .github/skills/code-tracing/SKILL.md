@@ -18,10 +18,7 @@ triggers:
   - "grep no código"
   - "busca semântica"
   - "dependência de método"
-tools: ['grep_search', 'file_search', 'read_file', 'run_in_terminal']
-source_docs:
-  - CLAUDE.md
-  - .github/copilot-instructions.md
+tools: ['grep_search', 'file_search', 'read_file', 'run_in_terminal', 'search', 'read', 'execute']
 ---
 
 # Code Tracing

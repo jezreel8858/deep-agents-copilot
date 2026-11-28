@@ -40,7 +40,6 @@ Regras envolvidas: R-062 e R-063 (Router First) e R-068 (zero impersonation). O 
 | R-062 / R-063 | Router First sem autoridade difusa |
 | R-068 | Zero impersonation: o raiz não assume identidade de outros agents |
 | R-047 / R-054 | Topologia plana; roteadores sem hidratação e sem `context-mode` |
-| R-066 | Conformidade com o contrato de execução dos agents |
 | Orçamento M2 | Teto de +2.048 B no kernel; folga de 555 B após a mudança |
 
 ## 3. Alternativas

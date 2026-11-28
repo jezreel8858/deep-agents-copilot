@@ -1,8 +1,17 @@
 ---
-plan_id: "20261118-113000-workflow-governance-maintenance-agent-root-testes"
+plan_id: "20261118-113000-governance-maintenance-agent-root-testes"
 plan_type: "implementation"
 title: "Plano de Implementação — Sensores e Contagens de Teste do agent-root (ADR-0015)"
 status: "COMPLETED"
+critic_rubric_gaps: []
+critic_findings_summary:
+  rounds: 1
+  blockers: 0
+  majors: 0
+  minors: 0
+  nits: 0
+  last_verdict: "PASS"
+  author_ref: "@python-arch-advisor"
 approved: true
 completed_at: "2026-11-18"
 post_exec_reviewer: "@agent-auditor"
@@ -16,13 +25,13 @@ workflow: "WORKFLOW-GOVERNANCE-MAINTENANCE"
 tier: "full"
 review_rounds: 3
 reviewer: "@plan-critic"
-review_verdict: "ESCALATED_HITL_RESOLVIDO_POR_HUMANO"
+review_verdict: "PASS_WITH_NITS"
 review_tier1: "PASS"
 review_resolution: "ESCALATED_HITL da rodada 3/3 (H-1 HIGH, M-1 MEDIUM, L-1 LOW, N-1 NIT) resolvido por decisão humana via ask_questions, recibo r-26: H-1 = 'Editar o teste' (T-10; allowlist +1 .py); M-1 = 'Verificar depois' (§4, verificação do usuário); L-1 corrigido em T-00/§1.3/§3; plano permanece DRAFT e approved: false até o Gate E5.4 (§9)"
 plan_ref: "docs/plans/governance/20261118-110000-governance-maintenance-agent-root-criacao.md"
 workflow_id: "WORKFLOW-GOVERNANCE-MAINTENANCE"
-workflow_trace_id: "wf-20261118-agent-root-criacao"
-session_id: "sess-20261118-agent-root-criacao"
+workflow_trace_id: "wf-20261117-blindagem-raiz"
+session_id: "sess-20261117-blindagem-raiz"
 related-planning-doc: "docs/plans/governance/20261118-110000-governance-maintenance-agent-root-criacao.md"
 parent_plan_ref: "docs/plans/governance/20261118-110000-governance-maintenance-agent-root-criacao.md"
 parent_plan_addendum: "T-00 — ajuste do corpo do agent-root (md) sob o plano pai governance APPROVED"

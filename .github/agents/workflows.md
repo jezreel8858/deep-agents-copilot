@@ -190,10 +190,4 @@ Conteúdo movido para [`workflows/invariantes-e-protocolos.md`](workflows/invari
 - § 9. Rastreamento Multi-Projeto no `workflow_tracking` (R-050.3)
 - § 10. R-064 — Duplo Gate Documental de Planejamento e Implementação
 
-> **Nota de Progressive Disclosure (R-066)**: este arquivo (`workflows.md`) é o índice
-> leve e permanece em `source_docs:` (full-load seguro, <300 linhas). Os 10 arquivos
-> referenciados acima residem em `source_docs_lazy:` e são consultados exclusivamente
-> via `context-mode/ctx_search` sob demanda pelo workflow ativo — nunca via `read_file`
-> integral de todos os workflows de uma vez.
-
 > **Árvore Universal R-064**: Subpastas tipadas canônicas de `docs/plans/<tipo>/`: `docs/plans/feature/`, `docs/plans/refactor/`, `docs/plans/architecture/`, `docs/plans/implementation/`, `docs/plans/test-strategy/`, `docs/plans/bug-triage/`, `docs/plans/requirements/` e `docs/plans/governance/`. O campo `author` registra sempre o `@<agente-planejador>` autor intelectual real (100% Read-Only), a persistência física ocorre via handoff para `@docs-engineer` / `@governance-maintainer`, `@tech-solution-architect` é proibido de materializar documentos no `WORKFLOW-BUG-FIX`, e todo plano exige `plan_type`, `allowed_files`, `status: APPROVED` e `approved: true`. Antes de qualquer checkpoint HITL (`ask_questions`) nos Gates 1 e 2, todo plano `DRAFT` passa pelo Quality Gate Pré-HITL Two-Tier Hybrid via `@plan-critic` (Tier 1 determinístico + Tier 2 cético Read-Only sob Context Firewall, Fast-Pass 1x, teto 2x / 3x em `tier: full`, Noise Budget ≤ 5 `BLOCKER`/`HIGH` sob R-064 § 10.7 e escalada `ESCALATED_HITL`; desambiguação canônica: **R-065** designa exclusivamente o Guard de Severidade Arquitetural no Loop de Qualidade da § 1.5, enquanto a proibição de prefixos `PLAN-`/`REQ-` em arquivos de `docs/plans/` pertence a **R-064 § 10.6**).

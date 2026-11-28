@@ -1,8 +1,17 @@
 ---
-plan_id: "20261118-120000-workflow-feature-development-router-return-sync-isencao-agent-root"
+plan_id: "20261118-120000-feature-development-router-return-sync-isencao-agent-root"
 plan_type: "implementation"
 title: "Plano de Emenda — Isenção do agent-root no sync_router_return.py"
 status: "COMPLETED"
+critic_rubric_gaps: []
+critic_findings_summary:
+  rounds: 1
+  blockers: 0
+  majors: 0
+  minors: 0
+  nits: 0
+  last_verdict: "PASS"
+  author_ref: "@python-arch-advisor"
 approved: true
 completed_at: "2026-11-18"
 post_exec_reviewer: "@agent-auditor"
@@ -13,12 +22,12 @@ allowlist_waiver: "docs/guides/roteiro-teste-host-agent-root.md ratificado como 
 author: "@python-arch-advisor"
 created_at: "2026-11-18"
 workflow_id: "WORKFLOW-FEATURE-DEVELOPMENT"
-workflow_trace_id: "wf-agent-root-router-return-exemption-001"
-session_id: "sess-20261118-router-return-isencao"
+workflow_trace_id: "wf-20261117-blindagem-raiz"
+session_id: "sess-20261117-blindagem-raiz"
 tier: "light"
-plan_ref: "docs/plans/implementation/20261118-113000-workflow-governance-maintenance-agent-root-testes.md"
-related-planning-doc: "docs/plans/implementation/20261118-113000-workflow-governance-maintenance-agent-root-testes.md"
-parent_plan_ref: "docs/plans/implementation/20261118-113000-workflow-governance-maintenance-agent-root-testes.md"
+plan_ref: "docs/plans/implementation/20261118-113000-governance-maintenance-agent-root-testes.md"
+related-planning-doc: "docs/plans/implementation/20261118-113000-governance-maintenance-agent-root-testes.md"
+parent_plan_ref: "docs/plans/implementation/20261118-113000-governance-maintenance-agent-root-testes.md"
 rollback_plan: "Pré-commit: git restore -- tools/agent_router_return_sync/sync_router_return.py e remoção do arquivo tests/governance_audit/test_router_return_sync_exemption.py. Pós-commit: git revert do commit único da emenda."
 review_verdict: "PASS_WITH_NITS"
 review_rounds: 2

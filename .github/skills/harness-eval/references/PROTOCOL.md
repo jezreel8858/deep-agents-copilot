@@ -1,6 +1,6 @@
 # Protocolo de Avaliação de Harness (harness-eval) — 11 Passos
 
-> Procedimento detalhado consumido por `.github/skills/harness-eval/SKILL.md` § 2. Carregado sob demanda (`source_docs_lazy`).
+> Procedimento detalhado consumido por `.github/skills/harness-eval/SKILL.md` § 2. Carregado sob demanda.
 
 ## Passo 1 — Delimitação do Harness-Alvo
 Identificar precisamente o artefato sob avaliação: prompt/system message, tool-set habilitado, hooks ativos e versão exata (hash/commit) do harness-alvo.

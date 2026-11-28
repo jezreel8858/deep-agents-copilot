@@ -13,11 +13,6 @@ triggers:
   - "generational zgc"
   - "spring boot aot cds"
   - "jvm gc tuning"
-source_docs:
-  - .github/skills/performance-engineering-patterns/SKILL.md
-  - .github/agents/backend/spring-boot/spring-boot-router.agent.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 

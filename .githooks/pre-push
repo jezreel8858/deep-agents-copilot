@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# .githooks/pre-push — Boundary Quality Gate pré-push (P3 — R-064 / R-066 / R-068)
+# .githooks/pre-push — Boundary Quality Gate pré-push (P3 — R-064 / Instruction Budget / R-068)
 # Executa os testes determinísticos de Stop-Hook e Instruction Budget antes do push.
 
 set -euo pipefail
@@ -18,7 +18,7 @@ if [ -z "$PYTEST_BIN" ]; then
   exit 0
 fi
 
-echo "🔍 [P3 pre-push] Validando Stop-Hook (R-068) e Instruction Budget (R-066)..."
+echo "🔍 [P3 pre-push] Validando Stop-Hook (R-068) e Instruction Budget..."
 "$PYTEST_BIN" -n0 \
   tests/operational_flow/test_stop_hook_receipt_validator.py \
   tests/governance_audit/test_instruction_budget.py \

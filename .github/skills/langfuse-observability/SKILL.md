@@ -14,11 +14,6 @@ triggers:
   - "score generation"
   - "session tracing agent"
   - "langfuse cli"
-source_docs:
-  - .github/skills/agent-observability-otel/SKILL.md
-  - .github/skills/agent-evals-lab/SKILL.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 

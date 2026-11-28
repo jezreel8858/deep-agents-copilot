@@ -19,10 +19,6 @@ triggers:
   - "agent security"
   - "blast radius"
   - "ações destrutivas"
-source_docs:
-  - .github/agents/README.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 

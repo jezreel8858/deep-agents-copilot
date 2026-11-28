@@ -12,10 +12,6 @@ triggers:
   - "checar gitignore"
   - "verificar licença"
   - "contributing guide"
-source_docs:
-  - .github/agents/repo-hygiene-auditor.agent.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 

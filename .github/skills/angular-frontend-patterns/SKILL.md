@@ -9,10 +9,6 @@ triggers:
   - "standalone angular"
   - "signals e rxjs"
   - "template binding angular"
-source_docs:
-  - .github/agents/frontend/angular/angular-router.agent.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 

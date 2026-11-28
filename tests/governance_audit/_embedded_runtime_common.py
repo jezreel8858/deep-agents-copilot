@@ -23,7 +23,20 @@ MACHINE_PATH = re.compile(
     r"(?<![A-Za-z0-9])[A-Za-z]:[\\/]|/Users/|/home/[a-z]|workspace[\\/]",
     re.I,
 )
-BASH = shutil.which("bash")
+def _resolve_bash() -> str | None:
+    git_bin = shutil.which("git")
+    if git_bin:
+        git_path = Path(git_bin).resolve()
+        for candidate in (
+            git_path.parents[1] / "bin" / "bash.exe",
+            git_path.parents[1] / "usr" / "bin" / "bash.exe",
+        ):
+            if candidate.exists():
+                return str(candidate)
+    return shutil.which("bash")
+
+
+BASH = _resolve_bash()
 def agent_files() -> list[Path]:
     out: list[Path] = []
     base = REPO / ".github" / "agents"

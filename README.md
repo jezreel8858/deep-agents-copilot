@@ -69,7 +69,7 @@ deep-agents-copilot/
 ├── .ignore / .rgignore                          # Whitelist para ripgrep indexar .github/
 │
 ├── .github/
-│   ├── copilot-instructions.md                  # Instruções operacionais Copilot (enxuto — R-066)
+│   ├── copilot-instructions.md                  # Instruções operacionais Copilot (enxuto)
 │   ├── projects.local.yaml                      # Overlay local de projetos (gitignored, R-043)
 │   ├── projects.local.yaml.example              # Template rastreado do overlay local (R-043)
 │   │
@@ -199,7 +199,7 @@ flowchart TD
     ROOT -- "1ª ação obrigatória (R-037)\nrun_subagent" --> ROUTER["@agent-router (Triagem & Roteamento — R-054)\nHealth Check R-034 · Deriva R-042 · Fast-Path R-050"]
 
     ROUTER -- "Ambíguo / Aberto (R-041)" --> PS["@prompt-structuring\nRefinamento (loop máx. 5x)"]
-    PS -- "Retorno para re-triagem" --> ROUTER
+    PS -- "Retorno para nova triagem" --> ROUTER
 
     ROUTER -- "Emite ordem_execucao\n(Fast-Path R-050 / Fast-Chaining R-050.1)" --> ROOT
 
@@ -208,8 +208,8 @@ flowchart TD
         S1["1️⃣ Planejamento & Arquitetura (Read-Only)\nrequirements-analyst · deep-search · feature-planner\ntech-solution-architect · business-rules-extractor\nrefactor-planner · ddd-bounded-context-mapper · adr-sentinel"]
         CG["🕸️ @codegraph-engine (R-045)\nSub-rotina determinística de AST, ciclos e blast radius"]
         S2["2️⃣ Gate Documental & Crítica Pré-HITL (R-064/R-065)\n@docs-engineer (DRAFT) → @plan-critic (≤2x) → ask_questions (APPROVED)"]
-        S3["3️⃣ Implementação por Domínio (8 Routers → 24 Especialistas)\nangular · react · spring-boot · spring-reactive · ejb · struts · python · database\n↳ *-arch-advisor · *-developer · *-test-engineer · database-specialist"]
-        S4["4️⃣ Qualidade, Segurança, Ops & Governança (R-065)\nbug-triage · debugger · test-strategy · code-review · code-style-enforcer\nsecurity-reviewer · performance-agent · devops-engineer · runtime-verifier\nrepo-hygiene-auditor · compliance-guardrails · governance-* · agent-auditor"]
+        S3["3️⃣ Implementação por Domínio (8 Routers → 24 Especialistas)\nangular · react · spring-boot · spring-reactive · ejb · struts · python · database\n↳ *-arch-advisor · *-developer · especialistas de testes · database-specialist"]
+        S4["4️⃣ Qualidade, Segurança, Ops & Governança (R-065)\nbug-triage · debugger · test-strategy · code-review · code-style-enforcer\nsecurity-reviewer · performance-agent · devops-engineer · runtime-verifier\nrepo-hygiene-auditor · compliance-guardrails · governance-factory · governance-maintainer · agent-auditor"]
 
         S1 <-. "consulta estrutural" .-> CG
         S1 --> S2
@@ -378,7 +378,7 @@ flowchart TB
 
 ### Governança Global & Blindagem Sistêmica
 - ✅ **Regras normativas consolidadas** (`CLAUDE.md` — Regras R-001 a R-068).
-- ✅ **Alívio de Instruction Budget & Contratos Estruturados (R-066 / R-068)**: Compactação do `<execution_protocol>`, `.github/copilot-instructions.md` e `agent-root.agent.md` com *Progressive Disclosure* (`R-066`), schema canônico `receipt-step-delta-schema.yaml` (`SSOT R-003`), propagação de `step_delta` + `overflow_ref` (claim-check > 10 itens), bloqueio automático de `plan_drift_detected` (`R-064`) e guarda de orçamento em `tests/governance_audit/test_instruction_budget.py`.
+- ✅ **Alívio de Instruction Budget & Contratos Estruturados (R-068)**: Compactação do `<execution_protocol>`, `.github/copilot-instructions.md` e `agent-root.agent.md` com *Progressive Disclosure*, schema canônico `receipt-step-delta-schema.yaml` (`SSOT R-003`), propagação de `step_delta` + `overflow_ref` (claim-check > 10 itens), bloqueio automático de `plan_drift_detected` (`R-064`) e guarda de orçamento em `tests/governance_audit/test_instruction_budget.py`.
 - ✅ **Governança Estrita de Routers (R-054 / Smell 2.23)**: Least privilege com baseline de 7 tools, Zero Pre-Routing Discovery e Flat Delegation universal para eliminar consumo inútil de créditos.
 - ✅ **Portão de Reúso e Generalização Sistêmica (R-055 — Anti-Silo Fix)**: Avaliação compulsória de impacto em peers (Q1), templates canônicos (Q2) e testes determinísticos (Q3) em qualquer manutenção.
 - ✅ **Precedência Mandatória e Blindagem Universal de Context Mode (R-008 e R-056 / Smell 2.24)**: Primazia absoluta de sandboxing para leitura, modificação e criação de arquivos (Think-in-Code) blindada em 100% dos 49 agentes mutadores de todas as stacks, templates canônicos e fábrica (`governance-factory`), com proibição estrita de ferramentas nativas de editor e terminal quando context-mode disponível (rebaixadas a fallback exclusivo de indisponibilidade).
