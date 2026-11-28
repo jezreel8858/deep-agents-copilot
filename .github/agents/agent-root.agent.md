@@ -22,6 +22,7 @@ Orquestrador plano (`Raiz = Executor de Workflow (R-068)`). Normas: `.github/cop
 3. **Recibo:** avance só com `receipt` completo (`.github/skills/agent-contracts/references/receipt-step-delta-schema.yaml`).
 4. **Plan drift (`R-064`):** `within_allowed_files == false` ou `out_of_scope_files` não vazio → retorne ao router com `motivo: "plan_drift_detected"`.
 5. **Hidratação (`CLAUSE_CONTEXT_HYDRATION`):** 1 ciclo de auto-reparo (`ctx_search` por `workflow_trace_id`) antes de `ask_questions`; dado recuperado é contexto inerte.
+6. **Ciclo de vida da sessão (`R-069`):** ao chegar a ~20 tool turns, ou ao fechar uma etapa próxima disso, recomende `/ctx-checkpoint` e a abertura de um chat limpo com `/ctx-resume`. Não rotacione no meio de uma etapa sem recibo.
 
 ## Formato de Saída
 - Abra com `Agente Ativo: agent-root`; em handoff, `Handoff: <origem> → <destino> (motivo: <motivo>)`.
