@@ -16,10 +16,12 @@ flowchart TD
     Router -- "Rota Factory (Pesquisa/Design)" --> FactoryDesign["<b>1b. Especificação & Pesquisa Pré-Plano</b><br/>Ação: Desenho canônico de artefatos e invariantes W-01..W-08<br/>Handoff: plano_materializacao_pendente"]
     Audit --> RouterMat["<b>@agent-router</b><br/>Roteamento de Materialização R-064"]
     FactoryDesign --> RouterMat
-    RouterMat --> DocsEng["<b>2. Materialização Única do Plano (DRAFT)</b><br/>Agente: @docs-engineer<br/>Ação: Persiste docs/plans/governance/*.md (status: DRAFT)<br/>(+ Plano-Filho Q3 via @python-arch-advisor se houver *.py)"]
+    RouterMat --> DocsEng["<b>2. Materialização Única do Plano (DRAFT)</b><br/>Agente: @docs-engineer (Preflight P1-P12, só forma)<br/>Ação: Persiste docs/plans/governance/*.md (status: DRAFT)<br/>(+ Plano-Filho Q3 via @python-arch-advisor se houver *.py)"]
     DocsEng --> RouterCrit["<b>@agent-router</b><br/>Despacho para Revisão Cética"]
-    RouterCrit --> PlanCritic{"<b>3. Revisão Cética Pré-HITL</b><br/>Agente: @plan-critic<br/>Avalia rubrica R-064 e paridade Prosa↔Mermaid"}
-    PlanCritic -- "NEEDS_REVISION (<= 2x)" --> RouterRev["<b>@agent-router</b><br/>Retorno para Correção do DRAFT"] --> DocsEng
+    RouterCrit --> PlanCritic{"<b>3. Revisão Cética Pré-HITL</b><br/>Agente: @plan-critic<br/>Avalia rubrica R-064 (tipo + owner_sugerido) e paridade Prosa↔Mermaid"}
+    PlanCritic -- "NEEDS_REVISION (<= 2x ciclo)" --> RouterRev["<b>@agent-router</b><br/>Bifurcação forma x conteudo"]
+    RouterRev -- "forma (plano_materializacao_pendente)" --> DocsEng
+    RouterRev -- "conteudo (plano_revisao_conteudo)" --> Audit
     PlanCritic -- "PASS / PASS_WITH_NITS / ESCALATED_HITL" --> HITL{"<b>4. Gate Humano Obrigatório (HITL)</b><br/>Ferramenta: ask_questions (Fail-Closed Total)<br/>Decisão sobre o Plano de Governança / Factory"}
     HITL -- "REJECTED / Replanejar" --> Rejected["<b>Plano REJECTED / Replanejamento</b><br/>status: REJECTED ou retorno ao planejador via @agent-router"] --> Router
     HITL -- "APPROVED (status: APPROVED)" --> RouterExec["<b>5. Despacho de Execução (@agent-router)</b><br/>Bifurcação Territorial R-055 / Q3"]
@@ -51,7 +53,7 @@ flowchart TD
    - *Autoria e Persistência Pré-Checkpoint*: O `@agent-auditor` estrutura o plano (`plan_type: "governance"`) e aciona `@docs-engineer` (ou `@governance-maintainer`) para materializá-lo fisicamente em `docs/plans/governance/<AAAAMMDD-HHMMSS>-governance-maintenance-<slug>.md` com `status: "DRAFT"` e `approved: false`.
    - *Revisão Cética Pré-HITL Obrigatória (`@plan-critic` — Two-Tier Hybrid Gate, ref. `invariantes-e-protocolos.md § 10.7`)*: Antes de acionar `ask_questions`, o plano `DRAFT` é submetido obrigatoriamente ao `@plan-critic` (Tier 1 determinístico + Tier 2 cético Read-Only sob Context Firewall, máx. 2 rodadas), que valida a completude de `allowed_files`, a matriz R-055 (Q1/Q2/Q3) e a estratégia de rollback.
 3. **Estado 3 — Checkpoint Humano R-064 (`ask_questions` sobre `plan_ref`)**:
-   - Somente após veredito `PASS` ou `PASS_WITH_WARNINGS` do `@plan-critic` (ou `ESCALATED_HITL` após `max_critic_rounds = 2`), toda manutenção estrutural ou criação de stack exige aprovação humana explícita via `ask_questions` referenciando o `plan_ref` já gravado em `docs/plans/governance/` antes de qualquer mutação na malha (modo **Fail-Closed**).
+   - Somente após veredito `PASS`, `PASS_WITH_NITS` ou `PASS_WITH_WARNINGS` do `@plan-critic` (ou `ESCALATED_HITL` após `max_critic_rounds = 2` no ciclo inteiro; em `NEEDS_REVISION`, o `@agent-router` despacha achados `forma` ao `@docs-engineer` via `plano_materializacao_pendente` sob preflight `P1`–`P12` e achados `conteudo` de volta ao `@agent-auditor` via `motivo: "plano_revisao_conteudo"`), toda manutenção estrutural ou criação de stack exige aprovação humana explícita via `ask_questions` referenciando o `plan_ref` já gravado em `docs/plans/governance/` antes de qualquer mutação na malha (modo **Fail-Closed**).
 4. **Estado 4 — Execução e Sincronização em Lote por Tipo de Artefato (R-015 / R-046 — requires_plan: true)**:
    - O `@governance-maintainer` aplica as alterações declarativas (`.github/**` exceto `*.py`, `CLAUDE.md`, `README.md`, `CHANGELOG.md`) em lote único (*Single-Turn Batching*) utilizando o `context-mode` MCP no sandbox para múltiplos arquivos, promovendo o plano em `docs/plans/governance/` para `status: "APPROVED"` e `approved: true`. Quando houver criação/atualização de testes Python (`tests/governance_audit/**/*.py`), a execução é particionada em Onda 4B via handoff para `@python-router` → `@python-arch-advisor` → `@python-test-engineer`.
    - **Sincronização Atômica por Tipo (R-015 — gap corrigido)**: o conjunto de arquivos sincronizados depende do tipo de artefato, nunca uma lista fixa de 4 arquivos:

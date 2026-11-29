@@ -36,6 +36,21 @@ Tier 1 FAIL => achados `BLOCKER`, `review_tier1: FAIL`, Tier 2 não é acionado.
 6. **T2-6 (`T2-TEST`)**: Estratégia de testes/validação explícita e executável.
 7. **T2-7 (`T2-SEC`)**: Segurança e rollback considerados proporcionalmente ao Blast Radius.
 
+### Matriz Semântica Pós-Preflight (`M1`..`M12`)
+O preflight determinístico `P1`..`P12` (`materializer-preflight-checklist.md`) resolve a forma `[F]` no `@docs-engineer` antes da gravação; o `@plan-critic` concentra o orçamento cognitivo no mérito (`[C]`):
+- **M1:** título, slug e escopo coerentes com a intenção.
+- **M2:** `plan_type`, `tier` e `intencao_plano` coerentes.
+- **M3:** completude do escopo vs solicitação sem excesso especulativo (YAGNI — dimensão só-conteúdo).
+- **M4:** `parent_plan_ref` e linhagem pai→filho semanticamente corretos.
+- **M5:** substância causal da RCA Upstream (`Q0`).
+- **M6:** `allowed_files` mínimo, suficiente e integralmente coberto por tarefas de mutação.
+- **M7:** micro-tarefas atômicas (2–5 min) com `verification_command` binário e pertinente.
+- **M8:** `rollback_plan` executável e riscos plausíveis.
+- **M9:** segregação `C7` e semântica do fluxo/isolamento territorial.
+- **M10:** fluxos, decisões e números semanticamente corretos.
+- **M11:** histórico de veredito/rodadas e Portão `Q1`/`Q2`/`Q3` substantivos.
+- **M12:** suficiência da estratégia de testes e cobertura de regressão.
+
 ## 5. Adapters de Stack e Projeto Local (R-043)
 - Stack: `.github/instructions/*.instructions.md` (ex.: `angular-v21-frontend`, `spring-boot-backend`, `python-backend`, `react-frontend`, `database`, `devops`).
 - Projeto local ativo: `.github/instructions/local/*.instructions.md` + `projects.local.yaml`.
@@ -75,7 +90,8 @@ Tier 1 FAIL => achados `BLOCKER`, `review_tier1: FAIL`, Tier 2 não é acionado.
 
 ## 9. Convergência e Teto de Iterações
 - **Fast-Pass 1x**: 0 BLOCKER e 0 HIGH => `PASS` ou `PASS_WITH_NITS` em 1 rodada.
-- **Teto 2x**: planos `light`/`governance`/Gate 1. **Teto 3x**: `tier: full` (alinhado a R-050.4 e R-060).
+- **Teto 2x**: planos `light`/`governance`/Gate 1. **Teto 3x**: `tier: full` (alinhado a R-050.4 e R-060). Conta o **teto do ciclo inteiro** (`review_rounds` do `@plan-critic`), somando qualquer rota de `NEEDS_REVISION` (`forma` → `@docs-engineer` via `plano_materializacao_pendente`; `conteudo` → `author` via `plano_revisao_conteudo`; misto → `conteudo` primeiro e depois materialização), sem reiniciar o contador por rota.
+- **Classificação Obrigatória por Finding (`D-02`)**: todo finding declara `tipo` (`forma` | `conteudo`) e `owner_sugerido` (`@docs-engineer` para `forma`; `author` do plano para `conteudo`).
 - **Guard R-065**: severidade arquitetural nunca é rebaixada para convergir.
 - **`ESCALATED_HITL`**: restando BLOCKER/HIGH após o teto, o parecer lista a tabela de divergências (achado, posição do planejador, posição do revisor, evidência) e o humano decide via `ask_questions`.
 
@@ -99,10 +115,10 @@ Tier 1 FAIL => achados `BLOCKER`, `review_tier1: FAIL`, Tier 2 não é acionado.
 - review_verdict: <PASS | PASS_WITH_NITS | NEEDS_REVISION | ESCALATED_HITL>
 - review_rounds: <N> / teto <2|3>
 - reviewer: "@plan-critic" | review_tier1: <PASS | FAIL>
-| # | Severidade | Evidência | Recomendação | Status |
-|---|---|---|---|---|
+| # | Severidade | tipo | owner_sugerido | Evidência | Recomendação | Status |
+|---|---|---|---|---|---|---|
 ```
-Gravação física: `@docs-engineer` ou `@governance-maintainer` (agent `@plan-critic` é Read-Only).
+Gravação física: `@docs-engineer` (só forma `[F]` via `plano_materializacao_pendente`); revisão de mérito/conteúdo `[C]` retorna ao `author` via `@agent-router` com `motivo: "plano_revisao_conteudo"` (agent `@plan-critic` é Read-Only).
 
 ## 12. Guardrails Cognitivos de De-biasing (LLM-as-a-Judge Calibration)
 - **Anti-Verbosity / Length Bias**: julgar exclusivamente a densidade factual, a precisão de `allowed_files` e a cobertura verificável de requisitos; volume de texto não concede crédito.

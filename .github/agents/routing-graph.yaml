@@ -520,7 +520,7 @@ workflows:
         regra: "R-064"
         entregavel: "docs/plans/governance/<AAAAMMDD-HHMMSS>-governance-maintenance-<slug>.md"
         bloqueia_proxima_etapa: true
-        descricao: "Materializacao fisica do Plano R-064 (status: DRAFT) em docs/plans/governance/ por @docs-engineer seguida de revisao cetica pre-HITL obrigatoria por @plan-critic (Two-Tier Hybrid Gate, § 10.7)"
+        descricao: "Materializacao fisica do Plano R-064 (status: DRAFT, preflight P1-P12 so forma) em docs/plans/governance/ por @docs-engineer seguida de revisao cetica pre-HITL obrigatoria por @plan-critic (Two-Tier Hybrid Gate, § 10.7; NEEDS_REVISION roteado via @agent-router por tipo/owner_sugerido: forma -> @docs-engineer via plano_materializacao_pendente, conteudo -> @agent-auditor/author via plano_revisao_conteudo, teto 2x/3x do ciclo inteiro)"
       - etapa: 3
         nome: "human_approval_checkpoint"
         gate: human_explicit

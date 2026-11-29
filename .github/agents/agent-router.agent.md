@@ -225,6 +225,11 @@ Pedido recebido (já refinado por @prompt-structuring ou via Fast-Path)?
 |- É revisão cética pré-HITL de plano R-064 em `docs/plans/<tipo>/`, parecer adversário pré-HITL, crítica de plano ou validação de plano contra os 8 critérios de conformidade antes do gate humano? (Mesmo se o caminho estiver truncado como `docs/pl` ou omitido, NÃO busque arquivos no disco nem faça perguntas — emita imediatamente `Delegado: @plan-critic`)
 |  |- Sim -> @plan-critic
 |  \- Não
+|- É retorno `NEEDS_REVISION` do `@plan-critic` (roteamento por `tipo` e `owner_sugerido`; teto 2x / 3x em `tier: full` no ciclo inteiro via `review_rounds`, sem reiniciar por rota)?
+|  |- Só `forma` -> @docs-engineer (`motivo: "plano_materializacao_pendente"`)
+|  |- Só `conteudo` -> `author` (`owner_sugerido`) via `motivo: "plano_revisao_conteudo"` (no `WORKFLOW-GOVERNANCE-MAINTENANCE` -> @agent-auditor)
+|  |- Misto (`forma` + `conteudo`) -> `author` (`owner_sugerido`) primeiro (`motivo: "plano_revisao_conteudo"`), depois @docs-engineer (`motivo: "plano_materializacao_pendente"`)
+|  \- Não (`ESCALATED_HITL` após o teto com `BLOCKER`/`HIGH` -> `ask_questions`)
 |- É migração de schema (Flyway, Liquibase, Alembic), tuning SQL (EXPLAIN ANALYZE), índice de banco, integridade referencial ou rollback de migração? (Delegue SEMPRE para `@database-specialist` — NUNCA use `@database-router`, que não existe, e NUNCA responda dúvidas técnicas de Flyway/banco diretamente sem emitir `Delegado: @database-specialist`)
 |  |- Sim -> @database-specialist
 |  \- Não

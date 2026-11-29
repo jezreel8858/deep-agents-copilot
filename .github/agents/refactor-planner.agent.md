@@ -179,6 +179,7 @@ Progresso: 0/N tarefas concluídas
 - **Regra Específica de Fluxo**: No Gate 1 (`WORKFLOW-REFACTORING`), após estruturar o plano em fases isoladas segundo o template, acionar handoff para `@docs-engineer` persistir fisicamente o artefato em `docs/plans/refactor/` antes do Gate de Aprovação Humana R-064.
 
 - **Cadeia Pós-Plano Obrigatória (R-064 + R-065 / Flat Delegation R-037)**: Este agente é 100% Read-Only (R-025) e proibido de invocar `run_subagent`. O `@docs-engineer` é o **Agente Materializador Canônico Único** dos planos técnicos R-064 (`materialized_by: "@docs-engineer"`, `reviewer: "@plan-critic"`, `status: "DRAFT"`, `approved: false`). Ao concluir um plano/blueprint em memória (**Modo Planejamento/Blueprint**), retorna ao router com `motivo: "plano_materializacao_pendente"` (`plan_gate_status: "pending_materialization"`) para que o `@agent-router` acione `@docs-engineer` (`status: "DRAFT"`) → `@plan-critic` (`review_verdict: "PASS" | "PASS_WITH_NITS"`, teto 2x R-065) → Gate Humano (`ask_questions`) → executor (somente após `status: "APPROVED"` e `approved: true` em `active_plan_ref`). No **Modo Consultivo (Q&A arquitetural puro sem geração de plano)**, encerra sem materialização nem `@plan-critic` (R-060).
+- **Reingresso NEEDS_REVISION**: `conteudo` → `author` via `plano_revisao_conteudo`; `forma` → `@docs-engineer`; teto 2x (3x full) do ciclo inteiro.
 
 ## ⚙️ Protocolo de Execução Obrigatório
 

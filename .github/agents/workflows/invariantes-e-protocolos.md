@@ -302,9 +302,10 @@ flowchart LR
     RouterChain -- "Bypass @prompt-structuring<br/>com carry_over_state" --> W2["⚡ WORKFLOW-REFACTORING<br/>(Etapa 1 direta com arquivos mapeados)"]
     RouterChain -- "Se for nova feature" --> W4["⚡ WORKFLOW-FEATURE-DEVELOPMENT<br/>(Etapa 2 direta com requisitos da análise)"]
     %% --- R-064 PARITY START ---
-    RouterHub["<b>Hub Central: @agent-router (R-037)</b>"] --> DocsDraft["<b>Materialização DRAFT (@docs-engineer)</b><br/>plano_materializacao_pendente"]
-    DocsDraft --> CriticGate{"<b>Revisão Cética (@plan-critic)</b><br/>NEEDS_REVISION (<= 2x) / ESCALATED_HITL"}
-    CriticGate -- "NEEDS_REVISION" --> DocsDraft
+    RouterHub["<b>Hub Central: @agent-router (R-037)</b>"] --> DocsDraft["<b>Materialização DRAFT (@docs-engineer)</b><br/>plano_materializacao_pendente (Preflight P1-P12)"]
+    DocsDraft --> CriticGate{"<b>Revisão Cética (@plan-critic)</b><br/>NEEDS_REVISION (<= 2x/3x ciclo) / ESCALATED_HITL"}
+    CriticGate -- "NEEDS_REVISION forma (plano_materializacao_pendente)" --> DocsDraft
+    CriticGate -- "NEEDS_REVISION conteudo (plano_revisao_conteudo)" --> AuthorRev["<b>Reingresso Author (owner_sugerido)</b><br/>Via @agent-router: plano_revisao_conteudo"] --> RouterHub
     CriticGate -- "PASS / ESCALATED_HITL" --> GateHITL{"<b>Gate HITL (ask_questions)</b><br/>Fail-Closed R-064"}
     GateHITL -- "REJECTED" --> PlanRej["<b>status: REJECTED</b><br/>Retorno via @agent-router"] --> RouterHub
     GateHITL -- "APPROVED" --> Step5a["<b>Subetapa 5a: Quality Gate & Testes</b>"]
@@ -482,6 +483,7 @@ A autoria do Plano de Implementação pelo `<stack>-arch-advisor` divide-se em d
 
 - **Two-Tier Hybrid Gate antes de `ask_questions` (Gate 1 e Gate 2)**: Todo plano persistido como `DRAFT` nas 8 categorias de `docs/plans/<tipo>/` DEVE passar por: **(Tier 1)** validação estrutural determinística (frontmatter R-064, seções do template, `allowed_files`, isolamento R-043) e **(Tier 2)** revisão cética independente por `@plan-critic` (100% Read-Only sob Context Firewall, recebendo apenas caminho/conteúdo do plano, rubrica `pre-hitl-skeptical-review-rubric.md` e saída do Tier 1).
 - **Política de Iteração e Noise Budget**: Fast-Pass 1x quando Tier 1 = `PASS` e 0 findings `BLOCKER`/`HIGH`; teto máximo de 2 rodadas (3 em `tier: full`); Noise Budget ≤ 5 findings acionáveis (`BLOCKER`/`HIGH` apenas, sob **R-064 § 10.7**; nota de desambiguação: **R-065** designa exclusivamente o **Guard de Severidade Arquitetural no Quality Review Loop** em `workflows.md` § 1.5 / § 10.2, enquanto a proibição de prefixos `PLAN-`/`REQ-` em caminhos de `docs/plans/` integra a convenção de persistência física de **R-064 § 10.6**). Se persistir `BLOCKER` após o teto, marca `review_verdict: ESCALATED_HITL` e apresenta ao humano os bloqueios residuais no `ask_questions`.
+- **Preflight do Materializador (`P1`–`P12`) e Bifurcação `NEEDS_REVISION` (`forma` × `conteudo`)**: Antes de gravar o `DRAFT`, o `@docs-engineer` aplica `.github/skills/plan-conformance-patterns/references/materializer-preflight-checklist.md` (restrito à forma `[F]`, vedada edição de conteúdo `[C]`). Cada finding do `@plan-critic` emite `tipo` (`forma` | `conteudo`) e `owner_sugerido`. Em `NEEDS_REVISION`, o `@agent-router` roteia `forma` → `@docs-engineer` (`motivo: "plano_materializacao_pendente"`), `conteudo` → `author` (`motivo: "plano_revisao_conteudo"`) e misto → `conteudo` primeiro seguido de materialização. O teto de 2x (3x em `tier: full`) conta o **ciclo inteiro** (`review_rounds`), sem reiniciar por rota.
 
 ---
 

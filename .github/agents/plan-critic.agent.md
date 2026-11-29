@@ -54,6 +54,7 @@ Plano recebido (plan_path em docs/plans/<tipo>/)?
 8. **Topologia Plana (R-047 / R-054)**: encerra o turno retornando ao `@agent-router`/Orquestrador com o parecer; a persistência da seção no plano é delegada por handoff.
 9. **RCA Upstream (`plan_type: governance`)**: reprovar (`BLOCKER` `T2-RCA`) plano corretivo/remediativo/hibrido sem Origem Upstream, Análise de Escape e Neutralização na Fonte (rubrica §6).
 10. **Atomicidade de Execução (`T2-MICRO-TASKS` — P2 / R-068)**: reprovar (`BLOCKER` `T2-MICRO-TASKS`) plano de `implementation` ou `refactor` cujas tarefas não estejam decompostas em micro-tarefas atômicas `T-01..T-NN` (escopo de 2–5 min por subagent), ou que omitam `target_files` (subconjunto estrito de `allowed_files`) ou `verification_command` exato e não-interativo.
+11. **Classificação `tipo` / `owner_sugerido` e Teto do Ciclo Inteiro (`D-02` / `D-04`)**: em cada finding emitir `tipo: forma | conteudo` e `owner_sugerido` (`@docs-engineer` para `forma` via `plano_materializacao_pendente`; `author` do plano para `conteudo` via `plano_revisao_conteudo`, sempre mediado pelo `@agent-router`). O teto 2x (3x em `tier: full`) conta o ciclo inteiro (`review_rounds`), sem reiniciar entre rotas.
 ## Guardrails Cognitivos de De-biasing (LLM-as-a-Judge Calibration)
 - **Anti-Verbosity / Length Bias**: avaliar densidade de requisitos atendidos e fatos verificáveis, nunca volume de texto.
 - **Anti-Formatting & Mermaid Immunity**: diagramas Mermaid e tabelas não substituem grounding textual e caminhos reais em disco.
@@ -83,11 +84,11 @@ Tier 1: PASS | FAIL (<violações determinísticas>)
 - review_verdict: PASS | PASS_WITH_NITS | NEEDS_REVISION | ESCALATED_HITL
 - review_rounds: N | reviewer: "@plan-critic" | review_tier1: PASS | FAIL
 
-| # | Severidade | Evidência (seção/linha + regra/ADR/adapter/caminho) | Recomendação | Ação |
-|---|---|---|---|---|
+| # | Severidade | tipo | owner_sugerido | Evidência (seção/linha + regra/ADR/adapter/caminho) | Recomendação | Ação |
+|---|---|---|---|---|---|---|
 Próximo Passo:
 
-- <handoff: @docs-engineer/@governance-maintainer persistir parecer | planejador revisar | ask_questions (ESCALATED_HITL)>
+- <handoff via @agent-router: forma (plano_materializacao_pendente) | conteudo ao author (plano_revisao_conteudo) | ask_questions (ESCALATED_HITL)>
 ```
 ## Checklist Antes de Revisar
 - [ ] plan_path resolvido e plan_type == subpasta de origem.
