@@ -113,6 +113,9 @@ def test_changelog_header_syntax_uniformity(changelog_text: str):
         line.strip() for line in changelog_text.splitlines()
         if line.strip().startswith("## [")
     ]
+    assert h2_release_lines.count('## [Unreleased]') <= 1
+    if '## [Unreleased]' in h2_release_lines:
+        assert h2_release_lines.pop(0) == '## [Unreleased]'
     assert len(h2_release_lines) >= 25
 
     for line in h2_release_lines:

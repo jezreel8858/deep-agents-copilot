@@ -220,7 +220,9 @@ def test_permission_handler_conservador_quando_flag_off(
             )
 
         assert response.status_code == 200
-        assert captured["permission_handler"] is routes_module._conservative_permission_handler
+        handler = captured["permission_handler"]
+        assert not handler("read_file", {})
+        assert not handler("write", {"path": "main.py"})
 
 
 def test_permission_handler_governanca_quando_flag_on(
@@ -251,9 +253,9 @@ def test_permission_handler_governanca_quando_flag_on(
 
         assert response.status_code == 200
         handler = captured["permission_handler"]
-        assert handler is not routes_module._conservative_permission_handler
-        # Leitura continua liberada incondicionalmente (mesma allowlist read-only).
-        assert handler("read_file", {}) is True
+        assert not handler("read_file", {})
+        allowed = settings_on.governance_github_dir / "copilot-instructions.md"
+        assert handler("read_file", {"path": str(allowed.resolve())})
         # Escrita bloqueada em modo read_only (default) -- 4 guardas de PermissionPolicyStub.
         assert handler("write_file", {"path": str(Path(settings_on.projects_root_path or "/workspaces") / "x.py")}) is False
 
@@ -497,3 +499,224 @@ def test_create_app_startup_ok_com_grafo_valido(
         assert application.state.grafo is not None
         assert application.state.tabela_transicao is not None
         assert application.state.catalogo is not None
+
+
+def test_contexto_obrigatorio_acima_do_limite_nao_despacha(
+    fake_settings: Settings,
+    session_store: SessionStore,
+    auth_headers: dict[str, str],
+) -> None:
+    settings = fake_settings.model_copy(update={"governance_context_budget_bytes": 128})
+    application = app_module.create_app(settings=settings)
+    application.dependency_overrides[config_module.get_settings] = lambda: settings
+    application.dependency_overrides[session_store_module.get_session_store] = lambda: session_store
+    with TestClient(application) as client, patch.object(
+        routes_module, "_real_or_stub_completion", new_callable=AsyncMock
+    ) as dispatch:
+        response = client.post(
+            "/v1/chat/completions",
+            json={"model": "deep-agents/router", "messages": [{"role": "user", "content": _PROMPT_BUG}], "stream": False},
+            headers={**auth_headers, "x-session-id": "no-context-budget"},
+        )
+    assert response.status_code == 200
+    assert "orçamento configurado" in response.json()["choices"][0]["message"]["content"]
+    dispatch.assert_not_called()
+    record = session_store.get_session("no-context-budget")
+    assert record is None or record.workflow is None
+
+
+def test_payload_and_permission_handler_share_one_registered_project(
+    tmp_path: Path, fake_settings: Settings, auth_headers: dict[str, str],
+) -> None:
+    from local_chat_gateway.projects_catalog import ProjetoRegistrado
+
+    project = tmp_path / "active"
+    project.mkdir()
+    other = tmp_path / "other"
+    other.mkdir()
+    settings = fake_settings.model_copy(update={"gateway_workspace_dir": str(project)})
+    application = app_module.create_app(settings=settings)
+    application.dependency_overrides[config_module.get_settings] = lambda: settings
+    registered = [
+        ProjetoRegistrado("active", "Active", str(project)),
+        ProjetoRegistrado("other", "Other", str(other)),
+    ]
+    with TestClient(application) as client, patch.object(
+        routes_module, "carregar_projetos", return_value=registered
+    ), patch.object(
+        routes_module, "_real_or_stub_completion", new=AsyncMock(return_value=_stub_completion())
+    ) as dispatch:
+        response = client.post(
+            "/v1/chat/completions",
+            json={"model": "deep-agents/router", "messages": [{"role": "user", "content": _PROMPT_BUG}], "stream": False},
+            headers={**auth_headers, "x-session-id": "single-project-boundary"},
+        )
+    assert response.status_code == 200
+    kwargs = dispatch.call_args.kwargs
+    assert kwargs["additional_directories"] == (str(project.resolve()),)
+    assert kwargs["permission_handler"]("read", {"path": str(project / "README.md")})
+    assert not kwargs["permission_handler"]("read", {"path": str(other / "README.md")})
+
+
+def test_troca_de_projeto_invalida_aprovacao_e_checkpoint_sem_despacho(
+    tmp_path: Path, fake_settings: Settings, auth_headers: dict[str, str],
+) -> None:
+    from local_chat_gateway.projects_catalog import ProjetoRegistrado
+
+    anterior, outro = tmp_path / "anterior", tmp_path / "outro"
+    anterior.mkdir()
+    outro.mkdir()
+    settings = fake_settings.model_copy(update={"gateway_workspace_dir": str(anterior)})
+    application = app_module.create_app(settings=settings)
+    application.dependency_overrides[config_module.get_settings] = lambda: settings
+    registered = [
+        ProjetoRegistrado("anterior", "Anterior", str(anterior)),
+        ProjetoRegistrado("outro", "Outro", str(outro)),
+    ]
+    body = {
+        "model": "deep-agents/router",
+        "messages": [{"role": "user", "content": _PROMPT_BUG}],
+        "stream": False,
+    }
+    session_id = "mudanca-projeto"
+    headers = {**auth_headers, "x-session-id": session_id}
+
+    with TestClient(application) as client, patch.object(
+        routes_module, "carregar_projetos", return_value=registered
+    ), patch.object(
+        routes_module, "_real_or_stub_completion", new=AsyncMock(return_value=_stub_completion())
+    ) as dispatch:
+        assert client.post("/v1/chat/completions", json=body, headers=headers).status_code == 200
+        store = SessionStore(settings.gateway_db_path)
+        store.atualizar_estado_governanca(
+            session_id, None, None, None, None, {"2": True}
+        )
+        store.record_checkpoint("cp-2233", session_id, "Confirmar alteração?")
+        settings.gateway_workspace_dir = str(outro)
+        body["messages"][0]["content"] = "cp-2233 1"
+        resposta = client.post("/v1/chat/completions", json=body, headers=headers)
+
+    assert resposta.status_code == 200
+    assert "O projeto mudou" in resposta.json()["choices"][0]["message"]["content"]
+    assert dispatch.await_count == 1
+    assert not store.is_checkpoint_open(session_id)
+    registro = store.get_session(session_id)
+    assert registro is not None
+    assert registro.fase == "router" and registro.workflow is None
+    assert registro.aprovacoes is None
+    assert registro.projeto_escopo == f"outro:{outro.resolve()}"
+
+
+def test_gateway_entrega_evidencia_apenas_do_projeto_vinculado(
+    tmp_path: Path, fake_settings: Settings, auth_headers: dict[str, str],
+) -> None:
+    from local_chat_gateway.knowledge import KnowledgeContext, KnowledgeRecord
+    from local_chat_gateway.projects_catalog import ProjetoRegistrado
+
+    root = tmp_path / "active"
+    root.mkdir()
+    settings = fake_settings.model_copy(update={"gateway_workspace_dir": str(root)})
+    application = app_module.create_app(settings=settings)
+    application.dependency_overrides[config_module.get_settings] = lambda: settings
+    active = ProjetoRegistrado("active", "Active", str(root))
+    record = KnowledgeRecord(
+        "verified", "active", "repo", "main", "a" * 40, "docs/evidence.md",
+        None, "documentation", "Regra local rastreada.", "git_document", 1, 1,
+    )
+
+    with TestClient(application) as client, patch.object(
+        routes_module, "carregar_projetos", return_value=[active]
+    ), patch.object(
+        routes_module, "retrieve", return_value=KnowledgeContext((record,))
+    ) as search, patch.object(
+        routes_module, "_real_or_stub_completion", new=AsyncMock(return_value=_stub_completion())
+    ) as dispatch:
+        response = client.post(
+            "/v1/chat/completions",
+            json={"model": "deep-agents/router", "messages": [
+                {"role": "user", "content": _PROMPT_BUG}
+            ], "stream": False},
+            headers={**auth_headers, "x-session-id": "knowledge-boundary"},
+        )
+
+    assert response.status_code == 200
+    assert search.call_args.args[1:] == (active, _PROMPT_BUG)
+    assert "Regra local rastreada." in dispatch.call_args.kwargs["system_message"]
+    assert f"docs/evidence.md:1-1@{record.commit}" in dispatch.call_args.kwargs["system_message"]
+
+@pytest.fixture
+def architect_client(fake_settings, session_store):
+    repo = Path(__file__).resolve().parents[4]
+    settings = fake_settings.model_copy(update={
+        "governance_graph_path": repo / ".github" / "agents" / "routing-graph.yaml",
+    })
+    application = app_module.create_app(settings=settings)
+    application.dependency_overrides[config_module.get_settings] = lambda: settings
+    application.dependency_overrides[session_store_module.get_session_store] = lambda: session_store
+    with TestClient(application) as client:
+        yield client
+
+
+@pytest.mark.parametrize(
+    ("message", "workflow", "agent", "approvals", "reroutes"),
+    [
+        ("Preciso implementar a alteração agora", "WORKFLOW-PROMPT-SYNTHESIS",
+         "prompt-structuring", {}, 1),
+        ("continue", "WORKFLOW-TECHNICAL-ANALYSIS",
+         "tech-solution-architect", {"1": True}, 0),
+    ],
+)
+def test_arquitetura_e_retriagem_pelo_gateway(
+    architect_client, session_store, auth_headers, message, workflow, agent, approvals, reroutes,
+):
+    session_id = "architect-drift"
+    session_store.create_session(session_id)
+    session_store.atualizar_estado_governanca(
+        session_id, "em_workflow", "WORKFLOW-TECHNICAL-ANALYSIS", 1,
+        "tech-solution-architect", {"1": True},
+    )
+    with patch.object(governance, "rotear", wraps=governance.rotear) as route, patch.object(
+        routes_module, "_real_or_stub_completion", new=AsyncMock(return_value=_stub_completion())
+    ) as dispatch:
+        response = architect_client.post(
+            "/v1/chat/completions",
+            json={"model": "deep-agents/router", "stream": False,
+                  "messages": [{"role": "user", "content": message}]},
+            headers={**auth_headers, "x-session-id": session_id},
+        )
+    assert response.status_code == 200
+    assert route.call_count == reroutes
+    dispatch.assert_awaited_once()
+    record = session_store.get_session(session_id)
+    assert (record.workflow, record.agente_ativo, record.aprovacoes) == (workflow, agent, approvals)
+
+
+def test_deriva_nao_herda_aprovacao_que_o_destino_exige(
+    architect_client, session_store, auth_headers, monkeypatch,
+):
+    from dataclasses import replace
+
+    session_id = "architect-drift-checkpoint"
+    session_store.create_session(session_id)
+    session_store.atualizar_estado_governanca(
+        session_id, "em_workflow", "WORKFLOW-TECHNICAL-ANALYSIS", 1,
+        "tech-solution-architect", {"1": True},
+    )
+    table = architect_client.app.state.tabela_transicao
+    stage = (governance.Workflow.PROMPT_SYNTHESIS, 1)
+    monkeypatch.setitem(table.etapas, stage, replace(table.etapas[stage], requer_aprovacao=True))
+    with patch.object(routes_module, "_real_or_stub_completion", new_callable=AsyncMock) as dispatch:
+        response = architect_client.post(
+            "/v1/chat/completions",
+            json={"model": "deep-agents/router", "stream": False, "messages": [
+                {"role": "user", "content": "Preciso implementar a alteração agora"}
+            ]},
+            headers={**auth_headers, "x-session-id": session_id},
+        )
+    assert response.status_code == 200
+    assert "exige checkpoint humano" in response.json()["choices"][0]["message"]["content"]
+    dispatch.assert_not_awaited()
+    record = session_store.get_session(session_id)
+    assert (record.workflow, record.agente_ativo, record.aprovacoes) == (
+        "WORKFLOW-TECHNICAL-ANALYSIS", "tech-solution-architect", {"1": True},
+    )

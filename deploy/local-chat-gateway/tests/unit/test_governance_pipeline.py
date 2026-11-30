@@ -410,28 +410,20 @@ def test_montar_contexto_inclui_banner_e_persona() -> None:
     assert "NUCLEO-CONTEUDO" in resultado
 
 
-def test_montar_contexto_trunca_em_32kb_preservando_banner() -> None:
-    # Arrange
-    persona_gigante = "X" * (40 * 1024)
-    leitor = _leitor_fake(
-        {
-            "python-developer.agent.md": persona_gigante,
-            "copilot-instructions.md": "NUCLEO-CONTEUDO",
-        }
+def test_contexto_preserva_unicode_e_falha_quando_nucleo_nao_cabe() -> None:
+    leitor = _leitor_fake({
+        "developer.agent.md": "ação 🌐" * 5000,
+        "copilot-instructions.md": "NUCLEO-CONTEUDO",
+    })
+    with pytest.raises(governance_pipeline.ContextCompilationError, match="required_context_exceeds_budget"):
+        governance_pipeline.montar_contexto(
+            "developer", Workflow.FEATURE_DEVELOPMENT, 1, leitor_arquivo=leitor, budget_bytes=32 * 1024
+        )
+    resposta = governance_pipeline.compilar_contexto(
+        "developer", Workflow.FEATURE_DEVELOPMENT, 1, leitor_arquivo=leitor
     )
-
-    # Act
-    resultado = governance_pipeline.montar_contexto(
-        "python-developer",
-        Workflow.FEATURE_DEVELOPMENT,
-        1,
-        leitor_arquivo=leitor,
-    )
-
-    # Assert
-    assert len(resultado.encode("utf-8")) <= 32 * 1024
-    assert resultado.startswith("Agente Ativo: python-developer")
-    assert "[... truncado por orcamento de contexto ...]" in resultado
+    assert "NUCLEO-CONTEUDO" in resposta.text and "ação 🌐" * 5000 in resposta.text
+    assert resposta.bytes_used == len(resposta.text.encode("utf-8"))
 
 
 def test_montar_contexto_nunca_chama_leitor_para_caminho_com_hooks() -> None:
@@ -531,7 +523,7 @@ def test_montar_contexto_allowlist_respeita_github_dir_customizado(
 # ---------------------------------------------------------------------------
 
 
-def test_preparar_turno_expoe_nivel_score_quando_sessao_sem_workflow() -> None:
+def test_preparar_turno_expoe_nivel_score_e_motivo_quando_sessao_sem_workflow() -> None:
     sessao = _sessao(
         fase=Fase.ROUTER, workflow=None, etapa=0, agente_ativo="agent-router"
     )
@@ -542,6 +534,7 @@ def test_preparar_turno_expoe_nivel_score_quando_sessao_sem_workflow() -> None:
         workflow=Workflow.FEATURE_DEVELOPMENT,
         nivel=NivelRouting.RULE_BASED,
         score=0.95,
+        motivo_workflow="gatilho_declarado",
     )
 
     with (
@@ -557,6 +550,7 @@ def test_preparar_turno_expoe_nivel_score_quando_sessao_sem_workflow() -> None:
 
     assert resultado.nivel == "rule_based"
     assert resultado.score == 0.95
+    assert resultado.motivo_workflow == "gatilho_declarado"
     assert resultado.drift_detectado is False
 
 
@@ -609,6 +603,7 @@ def test_preparar_turno_nivel_score_none_quando_reaproveita_workflow() -> None:
 
     assert resultado.nivel is None
     assert resultado.score is None
+    assert resultado.motivo_workflow is None
     assert resultado.drift_detectado is False
 
 
@@ -639,3 +634,107 @@ def test_avaliar_transicao_falha_expoe_erro_tipo_da_excecao() -> None:
         resultado = governance_pipeline.avaliar_transicao(sessao, evento, tabela)
 
     assert resultado.erro_tipo == "TransicaoInvalidaError"
+
+
+def test_contexto_deduplica_blocos_opcionais_e_registra_omissoes(tmp_path):
+    from governance_runner.routing.stack_context import StackContext
+
+    manifest = tmp_path / "instructions/stack-contexts/python.yaml"
+    skill = tmp_path / "skills/context-mode/SKILL.md"
+    duplicate = tmp_path / "instructions/python.instructions.md"
+    optional = tmp_path / "instructions/large.instructions.md"
+    context = StackContext("demo", tmp_path, "python", "developer", "test-first", manifest, (skill,), (duplicate, optional))
+    reader = _leitor_fake({
+        "developer.agent.md": "PERSONA",
+        "copilot-instructions.md": "NUCLEO",
+        "python.instructions.md": "NUCLEO",
+        "large.instructions.md": "X" * 96000,
+        "SKILL.md": "Conteúdo sob demanda",
+    })
+    result = governance_pipeline.compilar_contexto(
+        "developer", Workflow.FEATURE_DEVELOPMENT, 1, github_dir=tmp_path,
+        leitor_arquivo=reader, stack_context=context, budget_bytes=2048, require_core=True,
+    )
+    assert result.text.count("NUCLEO") == 1
+    assert "Skills elegíveis: context-mode" in result.text
+    assert "Conteúdo sob demanda" not in result.text
+    assert ("instructions/python.instructions.md", "duplicate") in result.omissions
+    assert ("instructions/large.instructions.md", "budget") in result.omissions
+    assert ("skills/context-mode/SKILL.md", "progressive_disclosure") in result.omissions
+
+
+def test_leitura_versionada_reflete_edicao_do_artefato(tmp_path):
+    artifact = tmp_path / "instructions.md"
+    artifact.write_text("versão antiga", encoding="utf-8")
+    assert governance_pipeline._leitor_versionado(artifact) == "versão antiga"
+    artifact.write_text("versão atualizada e maior", encoding="utf-8")
+    assert governance_pipeline._leitor_versionado(artifact) == "versão atualizada e maior"
+
+
+def test_configured_default_preserves_all_repository_core_blocks():
+    from local_chat_gateway.config import DEFAULT_GOVERNANCE_CONTEXT_BUDGET_BYTES
+
+    github = Path(__file__).resolve().parents[4] / ".github"
+    agents = sorted((github / "agents").glob("*.agent.md"))
+    assert agents
+    for path in agents:
+        role = path.name.removesuffix(".agent.md")
+        result = governance_pipeline.compilar_contexto(
+            role, None, 1, github_dir=github, require_core=True
+        )
+        assert result.bytes_used <= DEFAULT_GOVERNANCE_CONTEXT_BUDGET_BYTES
+        assert path.read_text(encoding="utf-8") in result.text
+        assert (github / "copilot-instructions.md").read_text(encoding="utf-8") in result.text
+
+
+def test_preparar_turno_com_grafo_real_seleciona_release_por_gatilho() -> None:
+    root = Path(__file__).parents[4]
+    schema = (
+        root / "tools/headless-governance-runner/src/governance_runner/"
+        "routing/routing-graph.schema.json"
+    )
+    grafo = governance_pipeline.governance.carregar_grafo(
+        root / ".github" / "agents" / "routing-graph.yaml", schema
+    )
+    tabela = governance_pipeline.governance.compilar_tabela_transicao(grafo)
+    sessao = _sessao(fase=Fase.ROUTER, workflow=None, etapa=0, agente_ativo="agent-router")
+    pedido = (
+        "Avalie o impacto, risco, dependências, quem é afetado e breaking change "
+        "no blueprint técnico para preparar release."
+    )
+
+    decisao = governance_pipeline.preparar_turno(sessao, pedido, grafo, tabela)
+
+    assert decisao.agente_escolhido == "tech-solution-architect"
+    assert decisao.workflow is Workflow.RELEASE_READINESS
+    assert decisao.motivo_workflow == "gatilho_declarado"
+
+
+def test_compilador_prioriza_regras_e_omite_evidencia_sem_verificacao(tmp_path):
+    from dataclasses import replace
+
+    from local_chat_gateway.knowledge import KnowledgeContext, KnowledgeRecord
+
+    record = KnowledgeRecord(
+        "verified", "fixture", "repo", "main", "a" * 40, "docs/decision.md",
+        None, "architecture_decision", "Evidência confirmada.", "git_document", 3, 4,
+    )
+    reader = _leitor_fake({"developer.agent.md": "Persona do desenvolvedor.",
+                          "copilot-instructions.md": "Regra central."})
+    kwargs = {"leitor_arquivo": reader, "github_dir": tmp_path, "require_core": True}
+    minimal = governance_pipeline.compilar_contexto("developer", None, 0, **kwargs)
+    context = KnowledgeContext((
+        record,
+        replace(record, id="unverified", path="docs/wrong.md", validation_status="inferred"),
+    ))
+    complete = governance_pipeline.compilar_contexto(
+        "developer", None, 0, knowledge=context, **kwargs
+    )
+    assert complete.text.index("Regra central") < complete.text.index("Evidência confirmada.")
+    assert "docs/wrong.md" not in complete.text
+    assert any(reason == "unverified_or_stale" for _, reason in complete.omissions)
+    limited = governance_pipeline.compilar_contexto(
+        "developer", None, 0, knowledge=context, budget_bytes=minimal.bytes_used, **kwargs
+    )
+    assert "Evidência confirmada." not in limited.text
+    assert any(reason == "budget" for _, reason in limited.omissions)

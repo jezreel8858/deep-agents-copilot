@@ -8,7 +8,10 @@ conforme se possuir as seções requeridas por AO MENOS UM dos templates canôni
 """
 from __future__ import annotations
 
+import json
 import re
+
+from tests.governance_audit._helpers import catalog_agent_ids
 from pathlib import Path
 import pytest
 
@@ -325,7 +328,9 @@ def test_homologation_gate_no_unhomologated_sections_in_agents():
     ] + [
         p for p in (AGENTS_DIR / "templates").glob("*.md")
     ]
-    assert len(all_agent_files) >= 66
+    concrete = {p.name.removesuffix(".agent.md") for p in all_agent_files if p.name.endswith(".agent.md")}
+    assert concrete == catalog_agent_ids()
+    assert {p.name for p in all_agent_files} >= {"agent-template.md", "router-agent.md"}
 
     violations = []
     for agent_file in all_agent_files:
@@ -475,12 +480,14 @@ def test_ca06_all_prompts_have_6_canonical_sections_and_native_variables():
 
 def test_ca06_all_skills_have_5_canonical_sections_and_frontmatter_triggers():
     """
-    Valida que todas as 81 skills (.github/skills/*/SKILL.md) possuem:
+    Valida que todas as skills (.github/skills/*/SKILL.md) possuem:
     - description no frontmatter com 'Use quando' e 'Não use'
     - Seções H2 obrigatórias: 'Quando Usar', 'Quando NÃO Usar', 'Diretrizes'/'Padrões', 'Checklist', 'Referências'
     """
     skill_files = sorted(p for p in SKILLS_DIR.glob("*/SKILL.md") if "templates" not in p.parts)
-    assert len(skill_files) == 81, f"Esperado 81 skills em {SKILLS_DIR}, encontrado {len(skill_files)}"
+    index = json.loads((SKILLS_DIR / ".index.json").read_text(encoding="utf-8"))
+    indexed = {entry["name"] for entry in index["skills"]}
+    assert {path.parent.name for path in skill_files} == indexed
 
     violations = []
     for sf in skill_files:
@@ -494,6 +501,19 @@ def test_ca06_all_skills_have_5_canonical_sections_and_frontmatter_triggers():
         if not re.search(r"N[ãa]o use", fm_text, re.IGNORECASE):
             violations.append(f"[{rel_path}] frontmatter description sem gatilho 'Não use'")
 
+        if sf.parent.name == "verification-before-completion":
+            # The documented adaptation uses a numbered procedure and a limits section.
+            for heading in ("Quando usar", "Procedimento", "Limites"):
+                if f"## {heading}" not in content:
+                    violations.append(f"[{rel_path}] seção obrigatória ausente: {heading}")
+            procedure = content.split("## Procedimento", 1)[-1].split("## Limites", 1)[0]
+            for evidence in ("código de saída", "Registre módulo, comando, resultado", "atualize a evidência"):
+                if evidence not in procedure:
+                    violations.append(f"[{rel_path}] procedimento não exige: {evidence}")
+            for reference in ("superpowers-compatibility.md", "LICENSE.superpowers"):
+                if f"references/{reference}" not in content or not (sf.parent / "references" / reference).is_file():
+                    violations.append(f"[{rel_path}] referência sem destino válido: {reference}")
+            continue
         section_checks = [
             ("Quando Usar", r"^##\s+.*Quando Usar"),
             ("Quando NÃO Usar", r"^##\s+.*Quando N[ÃA]O Usar"),
@@ -505,7 +525,7 @@ def test_ca06_all_skills_have_5_canonical_sections_and_frontmatter_triggers():
             if not re.search(pattern, content, re.IGNORECASE | re.MULTILINE):
                 violations.append(f"[{rel_path}] seção obrigatória ausente: {label}")
 
-    assert not violations, f"Violações de contrato nas 81 skills:\n" + "\n".join(violations)
+    assert not violations, f"Violações de contrato nas skills:\n" + "\n".join(violations)
 
 
 def test_ca06_governance_factory_references_official_templates():

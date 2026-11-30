@@ -57,6 +57,7 @@ sessions_table = Table(
     Column("etapa", Integer, nullable=True, default=None),
     Column("agente_ativo", String, nullable=True, default=None),
     Column("aprovacoes", JSON, nullable=True, default=None),
+    Column("projeto_escopo", String, nullable=True),
 )
 
 checkpoints_table = Table(
@@ -135,6 +136,7 @@ _COLUNAS_ADITIVAS_SESSIONS: tuple[Column[Any], ...] = (
     sessions_table.c.etapa,
     sessions_table.c.agente_ativo,
     sessions_table.c.aprovacoes,
+    sessions_table.c.projeto_escopo,
 )
 
 
@@ -161,11 +163,12 @@ def _migrar_colunas_aditivas_sessions(engine: Engine) -> None:
     Args:
         engine: Engine SQLAlchemy ja conectada ao banco SQLite do gateway.
     """
-    inspector = inspect(engine)
-    if "sessions" not in inspector.get_table_names():
-        return
-    colunas_existentes = {coluna["name"] for coluna in inspector.get_columns("sessions")}
     with engine.begin() as conn:
+        conn.exec_driver_sql("BEGIN IMMEDIATE")
+        inspector = inspect(conn)
+        if "sessions" not in inspector.get_table_names():
+            return
+        colunas_existentes = {coluna["name"] for coluna in inspector.get_columns("sessions")}
         for coluna in _COLUNAS_ADITIVAS_SESSIONS:
             if coluna.name in colunas_existentes:
                 continue
@@ -192,6 +195,7 @@ class SessionRecord:
     etapa: int | None = None
     agente_ativo: str | None = None
     aprovacoes: dict[str, Any] | None = None
+    projeto_escopo: str | None = None
 
 
 @dataclass(frozen=True)
@@ -286,7 +290,7 @@ class SessionStore:
         _migrar_colunas_aditivas_sessions(self._engine)
 
     def create_session(
-        self, session_id: str, *, now: int | None = None
+        self, session_id: str, *, now: int | None = None, somente_se_expirada: bool = False
     ) -> SessionRecord:
         """Insere ou reinicia uma sessao com `fase="router"` de forma idempotente.
 
@@ -307,8 +311,22 @@ class SessionStore:
         router, igual a uma sessao nova (RK-06).
         """
         ts = now if now is not None else int(time.time())
-        existing = self.get_session(session_id)
         with self._engine.begin() as conn:
+            conn.exec_driver_sql("BEGIN IMMEDIATE")
+            existing = conn.execute(
+                select(sessions_table).where(sessions_table.c.session_id == session_id)
+            ).mappings().first()
+            if (
+                somente_se_expirada
+                and existing is not None
+                and ts - existing["last_seen_at"] <= self._session_ttl_s
+            ):
+                conn.execute(
+                    update(sessions_table)
+                    .where(sessions_table.c.session_id == session_id)
+                    .values(last_seen_at=ts)
+                )
+                return SessionRecord(**{**existing, "last_seen_at": ts})
             if existing is None:
                 conn.execute(
                     insert(sessions_table).values(
@@ -330,7 +348,14 @@ class SessionStore:
                         etapa=None,
                         agente_ativo=None,
                         aprovacoes=None,
+                        projeto_escopo=None,
                     )
+                )
+                conn.execute(
+                    update(checkpoints_table)
+                    .where(checkpoints_table.c.session_id == session_id,
+                           checkpoints_table.c.resolved == 0)
+                    .values(resolved=1)
                 )
         return SessionRecord(
             session_id=session_id, created_at=ts, last_seen_at=ts, fase="router"
@@ -353,6 +378,7 @@ class SessionStore:
             etapa=row.etapa,
             agente_ativo=row.agente_ativo,
             aprovacoes=row.aprovacoes,
+            projeto_escopo=row.projeto_escopo,
         )
 
     def is_session_expired(self, session_id: str, *, now: int | None = None) -> bool:
@@ -426,14 +452,84 @@ class SessionStore:
                 .values(**valores)
             )
 
+    def persistir_estado_turno(
+        self,
+        esperado: SessionRecord,
+        *,
+        checkpoint_id: str | None,
+        fase: str,
+        workflow: str | None,
+        etapa: int | None,
+        agente_ativo: str | None,
+        aprovacoes: dict[str, Any],
+        projeto_escopo: str | None = None,
+    ) -> bool:
+        """Persiste o turno se a sessão e o checkpoint ainda forem os esperados."""
+        session_id = esperado.session_id
+        with self._engine.begin() as conn:
+            # SQLite serializa escritores antes das leituras que verificam o estado.
+            conn.exec_driver_sql("BEGIN IMMEDIATE")
+            sessao = conn.execute(
+                select(sessions_table).where(sessions_table.c.session_id == session_id)
+            ).mappings().first()
+            campos = ("created_at", "fase", "workflow", "etapa", "agente_ativo",
+                      "aprovacoes", "projeto_escopo")
+            if sessao is None or any(sessao[campo] != getattr(esperado, campo) for campo in campos):
+                return False
+            if int(time.time()) - sessao["last_seen_at"] > self._session_ttl_s:
+                return False
+
+            checkpoint_aberto = conn.execute(
+                select(checkpoints_table.c.checkpoint_id)
+                .where(
+                    checkpoints_table.c.session_id == session_id,
+                    checkpoints_table.c.resolved == 0,
+                )
+                .order_by(checkpoints_table.c.checkpoint_id)
+            ).scalar()
+            if checkpoint_aberto != checkpoint_id:
+                return False
+            if checkpoint_id is not None:
+                conn.execute(
+                    update(checkpoints_table)
+                    .where(checkpoints_table.c.checkpoint_id == checkpoint_id)
+                    .values(resolved=1)
+                )
+            conn.execute(
+                update(sessions_table)
+                .where(sessions_table.c.session_id == session_id)
+                .values(
+                    fase=fase, workflow=workflow, etapa=etapa,
+                    agente_ativo=agente_ativo, aprovacoes=aprovacoes,
+                    projeto_escopo=projeto_escopo,
+                )
+            )
+        return True
+
     def reiniciar_workflow_obsoleto(self, session_id: str, agente_obsoleto: str) -> bool:
         """Volta ao router e encerra checkpoints da topologia anterior na mesma transacao."""
+        return self._reiniciar_workflow(
+            session_id, sessions_table.c.agente_ativo == agente_obsoleto
+        )
+
+    def reiniciar_workflow_por_projeto(
+        self, esperado: SessionRecord, projeto_escopo: str | None
+    ) -> bool:
+        """Encerra o fluxo e as aprovações do vínculo anterior."""
+        return self._reiniciar_workflow(
+            esperado.session_id,
+            sessions_table.c.created_at == esperado.created_at,
+            sessions_table.c.projeto_escopo == esperado.projeto_escopo,
+            projeto_escopo=projeto_escopo,
+        )
+
+    def _reiniciar_workflow(self, session_id: str, *condicoes: Any, **campos: Any) -> bool:
         with self._engine.begin() as conn:
             reset = conn.execute(
                 update(sessions_table)
                 .where(
                     sessions_table.c.session_id == session_id,
-                    sessions_table.c.agente_ativo == agente_obsoleto,
+                    *condicoes,
                 )
                 .values(
                     fase="router",
@@ -441,6 +537,7 @@ class SessionStore:
                     etapa=0,
                     agente_ativo=None,
                     aprovacoes=None,
+                    **campos,
                 )
             )
             if reset.rowcount != 1:
@@ -514,10 +611,23 @@ class SessionStore:
 
     def register_premium_request(self, day: str, amount: int = 1) -> int:
         """Incrementa o consumo diario de premium requests; retorna o total do dia."""
+        total = self._registrar_consumo(day, amount, teto=None)
+        assert total is not None
+        return total
+
+    def reservar_premium_request(self, day: str) -> bool:
+        """Reserva uma requisição sem ultrapassar o teto diário em concorrência."""
+        return self._registrar_consumo(day, 1, teto=self._max_premium_per_day) is not None
+
+    def _registrar_consumo(self, day: str, amount: int, *, teto: int | None) -> int | None:
         with self._engine.begin() as conn:
+            conn.exec_driver_sql("BEGIN IMMEDIATE")
             row = conn.execute(
                 select(budget_daily_table).where(budget_daily_table.c.day == day)
             ).first()
+            novo_total = (int(row.premium_requests_consumed) if row is not None else 0) + amount
+            if teto is not None and novo_total > teto:
+                return None
             if row is None:
                 conn.execute(
                     insert(budget_daily_table).values(
@@ -525,7 +635,6 @@ class SessionStore:
                     )
                 )
                 return amount
-            novo_total = int(row.premium_requests_consumed) + amount
             conn.execute(
                 update(budget_daily_table)
                 .where(budget_daily_table.c.day == day)

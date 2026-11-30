@@ -25,13 +25,15 @@ def _sha(p: Path) -> str:
 def test_pipeline_via_use_cases(repo, cliente_falso, allow_root, router_md, golden_path) -> None:  # type: ignore[no-untyped-def]
     antes = _sha(golden_path)
 
-    ger = executar_synth_generate(repo=repo, generator_mode="template", dimensions=DIMS, per_stratum=1, env={})
+    ger = executar_synth_generate(repo=repo, generator_mode="template", dimensions=DIMS, per_stratum=1)
     assert ger.exit_code == 0 and ger.run_id and repo.listar_prompts(ger.run_id)
 
     ev = executar_synth_eval(repo=repo, cliente_factory=lambda: cliente_falso, max_premium_requests=1000,
-                             router_agent_path=router_md, run_id="ev-e2e", env={})
+                             router_agent_path=router_md, run_id="ev-e2e")
     assert ev.exit_code == 0 and cliente_falso.requests
-    assert all("expected" not in r.prompt.lower() or True for r in cliente_falso.requests)
+    assert all("expected_route" not in r.prompt.lower() for r in cliente_falso.requests)
+    assert ev.contadores["errors"] == 0
+    assert ev.contadores["matched"] + ev.contadores["mismatched"] == len(cliente_falso.requests)
 
     exp = executar_synth_export(repo=repo, eval_run_id="ev-e2e", allow_root=allow_root)
     silvers = sorted(allow_root.glob("casos-roteamento-silver-*.yaml"))

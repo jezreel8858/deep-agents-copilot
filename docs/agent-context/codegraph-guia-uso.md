@@ -396,3 +396,15 @@ Como decisão consciente de uso de ferramenta focada em AST estático:
 - **Skill de governança**: [`.github/skills/codegraph-optave-usage/SKILL.md`](../../.github/skills/codegraph-optave-usage/SKILL.md)
 - **Agent integrador**: [`.github/agents/codegraph-engine.agent.md`](../../.github/agents/codegraph-engine.agent.md)
 
+## Atualização por revisão publicada no gateway
+
+No ambiente configurado do gateway, use o ID de um projeto registrado em `projects.local.yaml`.
+
+```text
+python -m local_chat_gateway.knowledge_refresh --project meu-projeto
+python -m local_chat_gateway.knowledge_refresh --project meu-projeto --rollback
+```
+
+O campo opcional `branch` seleciona uma branch Git local. O binding sem esse campo usa a branch simbólica atual. O comando responde com SHA, estratégia, motivo e contagens do delta e das consultas de impacto. Um agendador externo pode chamar o comando por projeto.
+
+O índice é preparado no diretório `knowledge` ao lado do banco configurado do gateway, fora da árvore do projeto. Um commit idêntico reutiliza a geração publicada. Descendentes reusam o índice nativo por hash. Troca de branch, divergência ou falta da base exigem reconstrução. O manifesto só muda após a validação da nova geração. O rollback restaura a geração anterior. O gateway só fornece evidências da geração que corresponde à ref local atual.

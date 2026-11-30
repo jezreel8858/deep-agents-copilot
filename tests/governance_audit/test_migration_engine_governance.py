@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 import pytest
 
-from tests.governance_audit._helpers import read_workflows_full_content
+from tests.governance_audit._helpers import read_stack_context, read_workflows_full_content, safe_load_yaml_unique
 
 try:
     import jsonschema
@@ -34,30 +34,20 @@ def load_ir_schema() -> dict:
 
 
 def validate_stack_governance_registered(domain: str, stack_name: str) -> tuple[bool, str]:
-    """
-    Função de pré-voo (Fase 0): valida se uma stack possui ecossistema formal registrado
-    em .github/agents/<camada>/<stack>/ contendo router, sub-catálogo e especialistas.
-    """
-    stack_dir = AGENTS_DIR / domain / stack_name
-    if not stack_dir.exists() or not stack_dir.is_dir():
-        return False, f"Diretório da stack não encontrado: .github/agents/{domain}/{stack_name}/"
+    """Check the declared stack context and its concrete delivery roles."""
+    try:
+        context = read_stack_context(stack_name)
+    except FileNotFoundError:
+        return False, f"Stack não encontrada: {stack_name}"
+    expected_domain = "frontend" if stack_name in {"angular", "react"} else "backend"
+    if domain != expected_domain:
+        return False, f"Domínio incompatível com a stack {stack_name}: {domain}"
 
-    # Verificar presença do router
-    router_file = stack_dir / f"{stack_name}-router.agent.md"
-    if not router_file.exists():
-        return False, f"Supervisor hierárquico {router_file.name} ausente em {stack_dir}"
-
-    # Verificar presença do sub-catálogo
-    catalog_file = stack_dir / f"{stack_name}-catalog.yaml"
-    if not catalog_file.exists():
-        return False, f"Sub-catálogo {catalog_file.name} ausente em {stack_dir}"
-
-    # Verificar presença de pelo menos 5 especialistas canônicos
-    agent_files = list(stack_dir.glob("*.agent.md"))
-    if len(agent_files) < 4:
-        return False, f"Stack {stack_name} possui apenas {len(agent_files)} agentes (mínimo esperado: 4)"
-
-    return True, f"Stack {stack_name} ({domain}) devidamente registrada e em conformidade."
+    catalog = safe_load_yaml_unique((AGENTS_DIR / "catalog.yaml").read_text(encoding="utf-8"))
+    roles = {"arch-advisor", "developer", "test-engineer"}
+    if set(context["skills"]) != roles or not roles <= set(catalog["agents"]):
+        return False, f"Papéis de entrega incompletos para {stack_name}"
+    return True, f"Stack {stack_name} ({domain}) devidamente registrada."
 
 
 # ── Testes do Schema Canônico (REQ-001 / RNF-001) ──────────────────────────
@@ -201,6 +191,8 @@ def test_ir_schema_rejects_missing_required_sections():
     ("backend", "spring-reactive"),
     ("backend", "python"),
     ("frontend", "angular"),
+    ("frontend", "react"),
+    ("backend", "database"),
 ])
 def test_registered_stacks_pass_pre_flight_governance(domain: str, stack: str):
     """Valida que todas as stacks canônicas registradas no projeto passam no pré-voo de governança"""
@@ -219,7 +211,14 @@ def test_unregistered_stacks_fail_pre_flight_governance(domain: str, stack: str)
     """Valida que stacks ausentes do projeto são sumariamente rejeitadas no pré-voo com mensagem clara (REQ-002)"""
     is_valid, msg = validate_stack_governance_registered(domain, stack)
     assert is_valid is False, f"Stack inexistente {stack} deveria ter sido reprovada no pré-voo"
-    assert "não encontrado" in msg or "ausente" in msg
+    assert msg == f"Stack não encontrada: {stack}"
+
+
+@pytest.mark.parametrize("domain,stack", [("backend", "angular"), ("frontend", "python")])
+def test_registered_stacks_fail_pre_flight_with_wrong_domain(domain, stack):
+    valid, message = validate_stack_governance_registered(domain, stack)
+    assert not valid
+    assert "Domínio incompatível" in message
 
 
 # ── Testes do Protocolo de Dual-Verification (REQ-005 / REQ-006) ───────────

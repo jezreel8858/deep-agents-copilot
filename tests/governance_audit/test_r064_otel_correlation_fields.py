@@ -5,6 +5,7 @@ test_r064_otel_correlation_fields.py — Validação determinística do Schema v
 from __future__ import annotations
 
 from pathlib import Path
+from tests.governance_audit._helpers import catalog_agent_ids
 
 import pytest
 
@@ -204,7 +205,7 @@ def test_clause_otel_passthrough_and_context_hydration_in_ssot_and_agents() -> N
     assert "CLAUSE_CONTEXT_HYDRATION" in router_text
 
     agent_files = sorted((REPO_ROOT / ".github" / "agents").rglob("*.agent.md"))
-    assert len(agent_files) == 64, f"Esperado 64 agents, obtido {len(agent_files)}"
+    assert {path.name.removesuffix(".agent.md") for path in agent_files} == catalog_agent_ids()
     for full_p in agent_files:
         txt = full_p.read_text(encoding="utf-8")
         assert "CLAUSE_OTEL_PASSTHROUGH" in txt, f"Falta CLAUSE_OTEL_PASSTHROUGH em {full_p}"

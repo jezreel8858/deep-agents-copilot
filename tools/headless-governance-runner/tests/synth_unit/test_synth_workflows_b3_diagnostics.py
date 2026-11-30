@@ -238,7 +238,7 @@ def _comparar_golden(nome: str, atual: str) -> None:
     if os.environ.get("SYNTH_UPDATE_GOLDEN") == "1":
         alvo.write_bytes(atual.encode("utf-8"))
     assert alvo.exists(), f"golden ausente: {alvo} (gerar com SYNTH_UPDATE_GOLDEN=1)"
-    assert alvo.read_bytes().decode("utf-8") == atual
+    assert alvo.read_text(encoding="utf-8") == atual.replace("\r\n", "\n")
 
 
 def test_golden_relatorio_md_e_yaml_com_workflows() -> None:
@@ -269,8 +269,10 @@ def test_executar_synth_diagnose_registra_workflows_e_preenche_relatorio(tmp_pat
     rel = executar_synth_diagnose(repo=repo, eval_run_id=eid, router_agent_path=router_md, out_dir=tmp_path / "out",
                                   formato="both", allow_root=tmp_path / "out", repo_root=None)
     assert rel.exit_code == 0
-    assert rel.workflow_macro_f1 is not None
-    assert rel.workflow_route_consistency_rate == pytest.approx(0.75)
-    assert rel.n_colisoes_workflow >= 0
-    sha = repo.connection.execute("SELECT graph_sha256 FROM routing_graph_workflows LIMIT 1").fetchone()[0]
+    report_path = next(Path(path) for path in rel.caminhos_gerados if path.endswith(".yaml"))
+    report = yaml.safe_load(report_path.read_text(encoding="utf-8"))
+    assert report["resumo"]["workflow_macro_f1"] is not None
+    assert report["resumo"]["workflow_route_consistency_rate"] == pytest.approx(0.75)
+    assert isinstance(report["workflows"]["colisoes"], list)
+    sha = report["hashes"]["routing_graph_sha256"]
     assert len(repo.listar_workflows_grafo(sha)) == 9

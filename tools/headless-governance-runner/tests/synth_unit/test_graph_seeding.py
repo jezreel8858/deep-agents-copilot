@@ -30,7 +30,6 @@ def test_default_seeding_off_gera_zero_prompts_do_grafo(repo) -> None:  # type: 
         targets=["bug-triage"],
         dimensions=["parafrase"],
         per_stratum=1,
-        env={},
     )
     assert rel.exit_code == 0 and rel.run_id
     prompts = repo.listar_prompts(rel.run_id)

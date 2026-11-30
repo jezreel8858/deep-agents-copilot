@@ -59,7 +59,7 @@ def get_all_catalog_files() -> list[Path]:
 # ─────────────────────────────────────────────────────────────
 
 def test_smell_2_2_all_agents_have_mandatory_frontmatter():
-    """Valida se todo agent possui frontmatter com name, description, tools e run_subagent (R-042)"""
+    """Valida frontmatter e distingue perfis de delegação de papéis folha (R-042)."""
     agent_files = get_all_agent_files()
     assert len(agent_files) >= 15, remediation(
         "Deve existir ao menos 15 agents no catálogo",
@@ -87,8 +87,12 @@ def test_smell_2_2_all_agents_have_mandatory_frontmatter():
             fix_hint="Reduza a description para <= 600 caracteres, movendo detalhe extra para o corpo do agent.",
         )
 
-        # run_subagent é OBRIGATÓRIO E BLOQUEANTE em 100% dos agents (R-042)
+        # Os papéis genéricos de entrega são folhas do workflow.
         tools = fm.get("tools", [])
+        assert isinstance(tools, list) and tools, f"[{rel_path}] tools deve declarar as capacidades do papel"
+        if fm["name"] in {"arch-advisor", "developer", "test-engineer"}:
+            assert "run_subagent" not in tools, f"[{rel_path}] a delegação pertence ao orquestrador"
+            continue
         assert "run_subagent" in tools, remediation(
             f"[{rel_path}] Tool mandatória 'run_subagent' (R-042) ausente em tools:",
             fix_hint=f"Adicione 'run_subagent' à lista 'tools:' do frontmatter de {rel_path} (R-042).",
@@ -450,7 +454,6 @@ def test_smell_2_1_no_deprecated_agents_in_live_readmes():
         "angular-engineer",
         "spring-boot-engineer",
         "spring-reactive-engineer",
-        "test-engineer",
     }
     # 1. README.md principal
     readme_content = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
@@ -531,12 +534,12 @@ def test_smell_2_21_visual_blindness_and_ui_contracts_documented():
     )
 
     # Valida presença do protocolo Canonical Sibling First no angular-developer consolidado (Fase 2)
-    dev_file = AGENTS_DIR / "frontend" / "angular" / "angular-developer.agent.md"
+    dev_file = SKILLS_DIR / "angular-implementation-patterns" / "SKILL.md"
     assert dev_file.exists()
     dev_content = dev_file.read_text(encoding="utf-8")
     assert "Canonical Sibling" in dev_content, remediation(
-        "angular-developer deve adotar Canonical Sibling First",
-        fix_hint="Adicione a menção ao protocolo 'Canonical Sibling First' em angular-developer.agent.md.",
+        "a skill angular-implementation-patterns deve exigir Canonical Sibling First",
+        fix_hint="Adicione a menção ao protocolo 'Canonical Sibling First' em angular-implementation-patterns/SKILL.md.",
     )
 
 # ─────────────────────────────────────────────────────────────
@@ -837,4 +840,3 @@ def test_smell_2_14_frontmatter_tools_must_be_inline_array():
         + "\n".join(f"  - {v}" for v in violations),
         fix_hint="Converta 'tools:' no frontmatter para sintaxe inline array: tools: ['tool1', 'tool2'].",
     )
-

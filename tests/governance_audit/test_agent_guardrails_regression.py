@@ -1,13 +1,14 @@
 """
 test_agent_guardrails_regression.py — Suíte Regressiva Determinística de Guardrails por Agency Score (0–3) e OWASP ASI01..ASI10:2026.
 
-Valida que 100% dos agents em .github/agents/**/*.agent.md (64 agents):
+Valida que 100% dos agents em .github/agents/**/*.agent.md (agentes cadastrados):
 1. São classificados de forma determinística, exaustiva e sem sobreposição em exatamente 1 Agency Score (0, 1, 2 ou 3);
 2. Cumprem os invariantes de ferramentas (tools:) e seções de guardrails obrigatórios do seu Agency Score;
 3. Mantêm integridade referencial com .github/skills/agent-safety-guardrails/references/agency-score-matrix.md e orçamento de linhas das skills (<= 300 linhas).
 """
 
 from pathlib import Path
+from tests.governance_audit._helpers import catalog_agent_ids
 import re
 import pytest
 
@@ -16,48 +17,31 @@ AGENTS_DIR = BASE_DIR / ".github" / "agents"
 SKILLS_DIR = BASE_DIR / ".github" / "skills"
 MATRIX_PATH = SKILLS_DIR / "agent-safety-guardrails" / "references" / "agency-score-matrix.md"
 
-SCORE_0_AGENTS = [
+SCORE_0_AGENTS = {
     "adr-sentinel",
     "agent-auditor",
-    "angular-arch-advisor",
+    "arch-advisor",
     "compliance-guardrails",
-    "database-arch-advisor",
     "devops-engineer",
-    "ejb-arch-advisor",
     "feature-planner",
     "plan-critic",
     "prompt-structuring",
-    "python-arch-advisor",
-    "react-arch-advisor",
     "repo-hygiene-auditor",
     "requirements-analyst",
-    "spring-boot-arch-advisor",
-    "spring-reactive-arch-advisor",
-    "struts-arch-advisor",
-    "test-strategy"
-]
+    "test-strategy",
+}
 
-SCORE_1_AGENTS = [
-    "agent-router",
+SCORE_1_AGENTS = {
     "agent-root",
-    "database-router",
-    "ejb-router",
-    "python-router",
-    "spring-boot-router",
-    "spring-reactive-router",
-    "struts-router",
-    "angular-router",
-    "react-router"
-]
+    "agent-router",
+}
 
-SCORE_2_AGENTS = [
-    "deep-search"
-]
+SCORE_2_AGENTS = {
+    "deep-search",
+}
 
-SCORE_3_AGENTS = [
+SCORE_3_AGENTS = {
     "adapter-generator",
-    "angular-developer",
-    "angular-test-engineer",
     "binding-initializer",
     "bug-triage",
     "business-rules-extractor",
@@ -66,30 +50,18 @@ SCORE_3_AGENTS = [
     "database-specialist",
     "ddd-bounded-context-mapper",
     "debugger",
+    "developer",
     "docs-engineer",
-    "ejb-developer",
-    "ejb-test-engineer",
     "governance-factory",
     "governance-maintainer",
-    "informix-database-specialist",
-    "oracle-database-specialist",
     "performance-agent",
     "pr-gatekeeper",
-    "python-developer",
-    "python-test-engineer",
-    "react-developer",
-    "react-test-engineer",
     "refactor-planner",
     "runtime-verifier",
     "security-reviewer",
-    "spring-boot-developer",
-    "spring-boot-test-engineer",
-    "spring-reactive-developer",
-    "spring-reactive-test-engineer",
-    "struts-developer",
-    "struts-test-engineer",
-    "tech-solution-architect"
-]
+    "tech-solution-architect",
+    "test-engineer",
+}
 
 DIRECT_EDIT_TOOLS = {
     "replace_string_in_file",
@@ -109,17 +81,13 @@ def _extract_tools(content: str) -> list[str]:
 @pytest.fixture(scope="session")
 def all_agents() -> dict[str, Path]:
     files = sorted(AGENTS_DIR.rglob("*.agent.md"))
-    assert len(files) >= 64, f"Esperados pelo menos 64 agents, encontrados {len(files)}"
+    assert {path.name.removesuffix('.agent.md') for path in files} == catalog_agent_ids()
     return {f.stem.replace(".agent", ""): f for f in files}
 
 
 def test_exhaustive_and_mutually_exclusive_agency_score_classification(all_agents):
     """Garante cobertura de 100% do catálogo em exatamente um Agency Score (0, 1, 2 ou 3) sem órfãos."""
     s0, s1, s2, s3 = set(SCORE_0_AGENTS), set(SCORE_1_AGENTS), set(SCORE_2_AGENTS), set(SCORE_3_AGENTS)
-    assert len(s0) == 18, f"Score 0 deve conter 18 agents, tem {len(s0)}"
-    assert len(s1) == 10, f"Score 1 deve conter 10 routers/raiz, tem {len(s1)}"
-    assert len(s2) == 1, f"Score 2 deve conter 1 retriever (deep-search), tem {len(s2)}"
-    assert len(s3) == 35, f"Score 3 deve conter 35 executores, tem {len(s3)}"
 
     # Disjunção mútua
     assert s0.isdisjoint(s1) and s0.isdisjoint(s2) and s0.isdisjoint(s3)
@@ -198,8 +166,17 @@ def test_agency_score_matrix_and_cross_references_and_skill_line_budget():
     """Valida a matriz canônica agency-score-matrix.md, referências cruzadas e orçamento de linhas (<= 300 linhas)."""
     assert MATRIX_PATH.exists(), f"Matriz não encontrada: {MATRIX_PATH}"
     matrix_txt = MATRIX_PATH.read_text(encoding="utf-8")
-    for score_label in ("Score 0", "Score 1", "Score 2", "Score 3"):
-        assert score_label in matrix_txt, f"{score_label} ausente em agency-score-matrix.md"
+    scores = (SCORE_0_AGENTS, SCORE_1_AGENTS, SCORE_2_AGENTS, SCORE_3_AGENTS)
+    for score, expected in enumerate(scores):
+        prefix = f"| **Score {score}** |"
+        rows = [line for line in matrix_txt.splitlines() if line.startswith(prefix)]
+        assert len(rows) == 1, f"Esperada uma linha para Score {score}"
+        agents_column = rows[0].split("|")[3]
+        count = re.search(r"\*\*(\d+) agents?\*\*", agents_column)
+        assert count is not None and int(count[1]) == len(expected)
+        active = re.findall(r"`([^`]+)`", agents_column)
+        assert len(active) == len(expected)
+        assert set(active) == expected
     for asi in ("ASI01", "ASI02", "ASI03", "ASI04", "ASI05", "ASI06", "ASI07", "ASI08", "ASI09", "ASI10"):
         assert asi in matrix_txt, f"{asi} ausente em agency-score-matrix.md"
 
@@ -235,16 +212,14 @@ TRANSVERSAL_PLANNER_AGENTS = [
 
 def test_dynamic_discovery_arch_advisors_and_score0_planners_post_plan_gate(all_agents):
     """
-    Substitui listas estaticas por descoberta dinamica via rglob('*-arch-advisor.agent.md'):
+    Substitui listas estaticas por descoberta dinamica via rglob('*arch-advisor.agent.md'):
     valida que 100% dos arch-advisors (atuais e futuras stacks), tech-solution-architect
     e os 5 planejadores transversais Score 0 declaram plano_materializacao_pendente,
     @docs-engineer como Agente Materializador Canonico Unico e @plan-critic (PASS / PASS_WITH_NITS),
     alem da isencao de Modo Consultivo Q&A Puro nos consultores de arquitetura.
     """
-    discovered_advisors = sorted(AGENTS_DIR.rglob("*-arch-advisor.agent.md"))
-    assert len(discovered_advisors) >= 8, (
-        f"Descoberta dinamica deve encontrar >= 8 *-arch-advisor.agent.md, encontrou {len(discovered_advisors)}"
-    )
+    discovered_advisors = sorted(AGENTS_DIR.rglob("*arch-advisor.agent.md"))
+    assert AGENTS_DIR / "arch-advisor.agent.md" in discovered_advisors
 
     tech_arch_path = all_agents["tech-solution-architect"]
     violations = []
@@ -277,9 +252,7 @@ def test_dynamic_discovery_all_routers_post_plan_gate_and_canonical_materializer
     (PASS | PASS_WITH_NITS) antes do Gate Humano e antes da delegacao para executores.
     """
     discovered_routers = sorted(AGENTS_DIR.rglob("*-router.agent.md"))
-    assert len(discovered_routers) >= 9, (
-        f"Descoberta dinamica deve encontrar >= 9 *-router.agent.md, encontrou {len(discovered_routers)}"
-    )
+    assert AGENTS_DIR / 'agent-router.agent.md' in discovered_routers
 
     violations = []
     for router_path in discovered_routers:

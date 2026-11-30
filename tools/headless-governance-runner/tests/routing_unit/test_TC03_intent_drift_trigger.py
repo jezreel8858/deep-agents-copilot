@@ -216,3 +216,17 @@ class TestTC03IntentDriftTrigger:
 
         # Assert
         assert not intersecao, f"Import proibido detectado em drift.py: {intersecao}"
+
+@pytest.mark.parametrize(
+    ("agente", "mensagem", "esperada"),
+    [
+        ("tech-solution-architect", "Preciso implementar a alteração agora", True),
+        ("tech-solution-architect", "continue", False),
+        ("python-developer", "Preciso implementar a alteração agora", False),
+    ],
+)
+def test_deriva_de_execucao_distingue_arquiteto_e_executor(agente, mensagem, esperada):
+    sessao = _sessao(workflow=Workflow.TECHNICAL_ANALYSIS, agente_ativo=agente)
+    decisao = detectar_deriva(sessao, Turno(texto=mensagem), _CATALOGO)
+    assert decisao.houve is esperada
+    assert ("verbo_execucao_agente_read_only" in decisao.motivos) is esperada

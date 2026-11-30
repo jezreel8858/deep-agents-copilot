@@ -251,6 +251,7 @@ def _executar_synth(args: argparse.Namespace) -> int:
                     cliente_factory=lambda: criar_cliente_sdk_real(str(token)),
                     max_premium_requests=args.max_premium_requests,
                     router_agent_path=args.router_agent,
+                    routing_graph_path=args.routing_graph,
                     run_id=args.run_id,
                     source_run_id=args.source_run_id,
                     pending=args.pending,

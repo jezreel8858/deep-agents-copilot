@@ -134,6 +134,7 @@ class DecisaoRota:
     workflow: Workflow | None
     nivel: NivelRouting
     score: float
+    motivo_workflow: str | None = None
 
 
 @dataclass(frozen=True)

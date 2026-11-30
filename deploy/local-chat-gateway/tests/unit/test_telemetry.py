@@ -531,7 +531,13 @@ async def test_caracterizacao_emit_chat_trace_sem_trace_id_gera_ids_distintos() 
     """Teste de caracterizacao (safety net): SEM `trace_id` explicito, duas
     chamadas distintas de `emit_chat_trace` continuam gerando `trace_id`
     diferentes entre si (fallback de compatibilidade retroativa preservado)."""
-    with patch("local_chat_gateway.telemetry._dispatch_http") as mock_dispatch:
+    loop = asyncio.get_running_loop()
+    sent: asyncio.Queue = asyncio.Queue()
+
+    def dispatch(_endpoint, payload):
+        loop.call_soon_threadsafe(sent.put_nowait, payload)
+
+    with patch("local_chat_gateway.telemetry._dispatch_http", side_effect=dispatch) as mock_dispatch:
         await emit_chat_trace(
             "http://otel-collector:4318",
             session_id="sessao",
@@ -548,10 +554,9 @@ async def test_caracterizacao_emit_chat_trace_sem_trace_id_gera_ids_distintos() 
             tools_executed=[],
             start_time_ns=2000,
         )
-        await asyncio.sleep(0.01)
+        payload_1 = await asyncio.wait_for(sent.get(), timeout=5)
+        payload_2 = await asyncio.wait_for(sent.get(), timeout=5)
         assert mock_dispatch.call_count == 2
-        payload_1 = mock_dispatch.call_args_list[0][0][1]
-        payload_2 = mock_dispatch.call_args_list[1][0][1]
         trace_id_1 = payload_1["resourceSpans"][0]["scopeSpans"][0]["spans"][0]["traceId"]
         trace_id_2 = payload_2["resourceSpans"][0]["scopeSpans"][0]["spans"][0]["traceId"]
         assert trace_id_1 != trace_id_2

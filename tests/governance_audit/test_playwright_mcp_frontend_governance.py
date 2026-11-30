@@ -19,17 +19,14 @@ from pathlib import Path
 import pytest
 import yaml
 
-from tests.governance_audit._helpers import remediation
+from tests.governance_audit._helpers import read_stack_context, remediation
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-FRONTEND_DIR = REPO_ROOT / ".github" / "agents" / "frontend"
 SKILLS_DIR = REPO_ROOT / ".github" / "skills"
 AGENTCARDS_DIR = REPO_ROOT / ".a2a" / "agentcards"
 PLAYWRIGHT_SKILL = ".github/skills/playwright-mcp/SKILL.md"
 VFL_SKILL = ".github/skills/frontend-visual-feedback-loop/SKILL.md"
 STACKS = ("angular", "react")
-DEVELOPER_TOOL_COUNT = 13
-TEST_ENGINEER_TOOL_COUNT = 18
 
 SECRET_LITERAL = re.compile(
     r"(?i)\b(password|passwd|senha|secret|api[_-]?key)\b\s*[:=]\s*[\"'](?!\$|<|\{|process\.env)[^\"'\s]{4,}[\"']"
@@ -38,103 +35,33 @@ FLOATING_TAG = re.compile(r"@latest\b")
 PINNED_VERSION = re.compile(r"@playwright/mcp@\d+\.\d+\.\d+")
 
 
-def _agent_path(stack: str, role: str) -> Path:
-    if role == "advisor":
-        return FRONTEND_DIR / stack / f"{stack}-arch-advisor.agent.md"
-    agent_name = role if role.startswith(f"{stack}-") else f"{stack}-{role}"
-    return FRONTEND_DIR / stack / f"{agent_name}.agent.md"
-
-
-def _frontmatter(path: Path) -> dict:
-    text = path.read_text(encoding="utf-8")
-    match = re.match(r"^---\r?\n(.*?)\r?\n---", text, re.DOTALL)
-    assert match, remediation(
-        f"[{path.name}] frontmatter YAML ausente",
-        fix_hint="adicionar frontmatter '---' com name/tools no topo do arquivo.",
-    )
-    return yaml.safe_load(match.group(1)) or {}
-
-
-def _playwright_tools(stack: str, role: str) -> set[str]:
-    tools = _frontmatter(_agent_path(stack, role)).get("tools", [])
-    return {t for t in tools if t.startswith("playwright/")}
-
-
-def _catalog_tools(stack: str, role: str) -> set[str]:
-    data = yaml.safe_load((FRONTEND_DIR / stack / f"{stack}-catalog.yaml").read_text(encoding="utf-8"))
-    tools = data["agents"][f"{stack}-{role}"].get("tools", [])
-    return {t for t in tools if t.startswith("playwright/")}
-
-
-def _card_tools(stack: str, role: str) -> set[str]:
-    card = json.loads((AGENTCARDS_DIR / f"{stack}-{role}.agentcard.json").read_text(encoding="utf-8"))
-    return {t for t in card.get("tools", []) if t.startswith("playwright/")}
-
-
-@pytest.mark.parametrize("role,expected", [("developer", DEVELOPER_TOOL_COUNT), ("test-engineer", TEST_ENGINEER_TOOL_COUNT)])
-def test_playwright_tools_parity_between_stacks(role: str, expected: int):
-    angular = _playwright_tools("angular", role)
-    react = _playwright_tools("react", role)
-    assert angular == react, remediation(
-        f"[{role}] tools playwright/* divergem entre Angular e React: {sorted(angular ^ react)}",
-        fix_hint=f"alinhar o frontmatter tools: de angular-{role} e react-{role} (H3 do plano).",
-    )
-    assert len(angular) == expected, remediation(
-        f"[{role}] esperado {expected} tools playwright/*, encontrado {len(angular)}",
-        fix_hint="ajustar tools: conforme tabela de paridade 8.1 do plano (developer=13, test-engineer=18).",
-    )
-
-
-def test_developer_tools_are_subset_of_test_engineer_tools():
-    for stack in STACKS:
-        dev = _playwright_tools(stack, "developer")
-        assert dev <= _playwright_tools(stack, "test-engineer"), remediation(
-            f"[{stack}] developer possui tools playwright/* ausentes no test-engineer",
-            fix_hint="incluir no test-engineer todas as tools playwright/* do developer.",
-        )
-
-
 @pytest.mark.parametrize("stack", STACKS)
-@pytest.mark.parametrize("role", ["developer", "test-engineer"])
-def test_agent_catalog_and_agentcard_playwright_tools_in_sync(stack: str, role: str):
-    agent = _playwright_tools(stack, role)
-    assert agent == _catalog_tools(stack, role), remediation(
-        f"[{stack}-{role_suffix}] tools playwright/* divergem entre agent.md e {stack}-catalog.yaml",
-        fix_hint=f"sincronizar {stack}-catalog.yaml com o frontmatter de {stack}-{role}.agent.md.",
-    )
-    assert agent == _card_tools(stack, role), remediation(
-        f"[{stack}-{role_suffix}] tools playwright/* divergem entre agent.md e AgentCard",
-        fix_hint="executar: python tools/agentcard_exporter/export_agentcards.py --apply",
-    )
+@pytest.mark.parametrize("role", ["arch-advisor", "developer", "test-engineer"])
+def test_frontend_context_declares_playwright_skill(stack, role):
+    assert "playwright-mcp" in read_stack_context(stack)["skills"][role]
 
 
-@pytest.mark.parametrize("stack", STACKS)
-@pytest.mark.parametrize("role_suffix", ["advisor", "router"])
-def test_advisors_and_routers_have_no_playwright_tools(stack: str, role_suffix: str):
-    tools = _frontmatter(_agent_path(stack, role_suffix)).get("tools", [])
-    offending = [t for t in tools if t.startswith("playwright/")]
-    assert not offending, remediation(
-        f"[{stack}-{role}] não deve declarar tools playwright/*: {offending}",
-        fix_hint="remover as tools playwright/* (<stack>-arch-advisor é read-only; router segue baseline R-054).",
-    )
+@pytest.mark.parametrize("role", ["arch-advisor", "agent-router"])
+def test_perfis_de_leitura_e_roteamento_nao_recebem_tools_playwright(role):
+    file = REPO_ROOT / ".github" / "agents" / f"{role}.agent.md"
+    frontmatter = yaml.safe_load(file.read_text(encoding="utf-8").split("---", 2)[1])
+    assert not any(tool.startswith("playwright/") for tool in frontmatter["tools"])
+    card = json.loads((AGENTCARDS_DIR / f"{role}.agentcard.json").read_text(encoding="utf-8"))
+    assert not any(tool.startswith("playwright/") for tool in card["tools"])
 
 
-@pytest.mark.parametrize("stack", STACKS)
-def test_arch_advisor_plan_template_has_ui_layout_section(stack: str):
-    content = _agent_path(stack, "advisor").read_text(encoding="utf-8")
-    assert "### UI/Layout" in content, remediation(
-        f"[{stack}-arch-advisor] template de plano sem a seção UI/Layout",
-        fix_hint="adicionar '### UI/Layout' (auth strategy, ambiente, origens, viewports, projeto-alvo) ao template R-064.",
-    )
+def test_planejamento_visual_exige_layout_e_metadados_de_auth():
+    advisor = REPO_ROOT / ".github" / "agents/arch-advisor.agent.md"
+    text = advisor.read_text(encoding="utf-8")
+    assert "UI/Layout" in text and "token_storage" in text
+    assert "referências de configuração para credenciais" in text
 
 
-def test_router_rules_mention_ui_layout_flow():
-    for stack in STACKS:
-        content = _agent_path(stack, "router").read_text(encoding="utf-8")
-        assert "UI/Layout" in content, remediation(
-            f"[{stack}-router] sem regra UI/Layout",
-            fix_hint="adicionar a regra UI/Layout (<stack>-arch-advisor -> <stack>-developer/<stack>-test-engineer) ao CRÍTICO e à Decision Tree.",
-        )
+def test_roteamento_visual_respeita_escopo_do_workflow():
+    workflow = REPO_ROOT / ".github/agents/workflows/workflow-ui-layout.md"
+    text = workflow.read_text(encoding="utf-8")
+    assert "@arch-advisor" in text and "@developer" in text and "@test-engineer" in text
+    assert "MCP vs CLI" in text and "token_storage" in text
 
 
 def test_skills_pin_playwright_mcp_version_and_forbid_floating_tag():
@@ -174,9 +101,8 @@ def test_governance_artifacts_have_no_literal_secrets():
         REPO_ROOT / ".github" / "agents" / "workflows" / "workflow-ui-layout.md",
     ]
     files += sorted((SKILLS_DIR / "frontend-visual-feedback-loop" / "references").glob("**/*.md"))
-    for stack in STACKS:
-        for role_suffix in ("advisor", "developer", "test-engineer", "router"):
-            files.append(_agent_path(stack, role_suffix))
+    agents = REPO_ROOT / ".github" / "agents"
+    files += [agents / f"{role}.agent.md" for role in ("arch-advisor", "developer", "test-engineer", "agent-router")]
     for path in files:
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
             assert not SECRET_LITERAL.search(line), remediation(
@@ -216,21 +142,3 @@ def test_playwright_skill_cites_token_storage_matrix_and_reference_exists():
     )
     content = reference.read_text(encoding="utf-8")
     assert "<PROJETO>_STORAGE_STATE_PATH" in content and not FLOATING_TAG.search(content)
-
-
-@pytest.mark.parametrize("stack", STACKS)
-def test_arch_advisor_ui_layout_requires_token_storage(stack: str):
-    content = _agent_path(stack, "advisor").read_text(encoding="utf-8")
-    assert "token_storage" in content, remediation(
-        f"[{stack}-arch-advisor] seção UI/Layout sem o campo token_storage",
-        fix_hint="adicionar 'token_storage: cookie | localStorage | sessionStorage | indexeddb' na seção UI/Layout.",
-    )
-
-
-@pytest.mark.parametrize("stack", STACKS)
-def test_test_engineers_point_to_auth_reference(stack: str):
-    content = _agent_path(stack, "test-engineer").read_text(encoding="utf-8")
-    assert "auth-token-storage-patterns.md" in content, remediation(
-        f"[{stack}-test-engineer] sem ponteiro para a referência de auth por local do token",
-        fix_hint="adicionar linha apontando para playwright-mcp/references/auth-token-storage-patterns.md.",
-    )

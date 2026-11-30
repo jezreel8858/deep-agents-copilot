@@ -6,6 +6,8 @@ espelhado no estilo When You Code para o context-insight-visualizer.
 """
 
 import json
+
+import yaml
 import re
 import sqlite3
 import sys
@@ -261,8 +263,10 @@ def test_p01_arch_advisors_and_planners_post_plan_materialization_contract() -> 
     root = Path(__file__).resolve().parents[2]
     agents_dir = root / ".github" / "agents"
 
-    arch_advisors = sorted(agents_dir.rglob("*-arch-advisor.agent.md"))
-    assert len(arch_advisors) >= 8, f"Esperados >= 8 arch-advisors, encontrados: {len(arch_advisors)}"
+    catalog = yaml.safe_load((agents_dir / "catalog.yaml").read_text(encoding="utf-8"))["agents"]
+    advisor_ids = sorted(aid for aid in catalog if aid == "arch-advisor" or aid.endswith("-arch-advisor"))
+    assert "arch-advisor" in advisor_ids
+    arch_advisors = [agents_dir / f"{aid}.agent.md" for aid in advisor_ids]
 
     tech_arch = agents_dir / "tech-solution-architect.agent.md"
     transversal_planners = [
@@ -301,8 +305,10 @@ def test_p01_all_routers_enforce_docs_engineer_and_plan_critic_before_hitl_and_e
     root = Path(__file__).resolve().parents[2]
     agents_dir = root / ".github" / "agents"
 
-    routers = sorted(agents_dir.rglob("*-router.agent.md"))
-    assert len(routers) >= 9, f"Esperados >= 9 routers (agent-router + 8 stacks), encontrados: {len(routers)}"
+    catalog = yaml.safe_load((agents_dir / "catalog.yaml").read_text(encoding="utf-8"))["agents"]
+    router_ids = sorted(aid for aid in catalog if aid.endswith("-router"))
+    assert "agent-router" in router_ids
+    routers = [agents_dir / f"{aid}.agent.md" for aid in router_ids]
 
     for router_path in routers:
         text = router_path.read_text(encoding="utf-8")

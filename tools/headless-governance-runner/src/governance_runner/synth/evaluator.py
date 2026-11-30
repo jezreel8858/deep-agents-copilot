@@ -161,20 +161,20 @@ def extrair_rota_observada(
         tool_calls: list[Any] = []
     elif not isinstance(resposta, Mapping):
         texto = str(getattr(resposta, "texto", None) or getattr(resposta, "text", None) or "")
-        tool_calls = list(getattr(resposta, "tool_calls", None) or ())
+        tool_calls = list(getattr(resposta, "tool_calls", None) or getattr(resposta, "tool_events", None) or ())
     else:
         texto = str(resposta.get("texto") or resposta.get("text") or "")
-        tool_calls = list(resposta.get("tool_calls") or ())
+        tool_calls = list(resposta.get("tool_calls") or resposta.get("tool_events") or ())
 
     for tc in tool_calls:
         if isinstance(tc, Mapping):
             nome_tool = str(tc.get("name") or tc.get("tool") or "").strip()
             args = tc.get("arguments") if isinstance(tc.get("arguments"), Mapping) else tc
-            if nome_tool == "run_subagent" or (
+            if nome_tool in {"run_subagent", "delegar"} or (
                 not nome_tool and isinstance(args, Mapping) and ("agentName" in args or "agent_name" in args)
             ):
                 if isinstance(args, Mapping):
-                    candidato = args.get("agentName") or args.get("agent_name") or args.get("agent")
+                    candidato = args.get("agentName") or args.get("agent_name") or args.get("agent") or args.get("para")
                     if candidato is not None:
                         rota_limpa = str(candidato).strip().lstrip("@").lower()
                         if rota_limpa:
@@ -246,10 +246,14 @@ def avaliar_prompt_item(
         else None
     )
 
-    payload = _construir_prompt_avaliacao(prompt_texto, router_instructions)
     t0 = time.perf_counter()
     try:
-        resp = cliente_sdk.avaliar(payload, modelo=modelo)
+        avaliar_com_instrucoes = getattr(cliente_sdk, "avaliar_com_instrucoes", None)
+        if callable(avaliar_com_instrucoes):
+            resp = avaliar_com_instrucoes(prompt_texto, instrucoes=router_instructions, modelo=modelo)
+        else:
+            payload = _construir_prompt_avaliacao(prompt_texto, router_instructions)
+            resp = cliente_sdk.avaliar(payload, modelo=modelo)
     except Exception as exc:  # noqa: BLE001
         lat_ms = int((time.perf_counter() - t0) * 1000)
         if budget_callback is not None:
@@ -267,7 +271,7 @@ def avaliar_prompt_item(
         )
 
     lat_ms = int((time.perf_counter() - t0) * 1000)
-    premium_usado = int(getattr(resp, "premium_requests_consumidas", None) or 1)
+    premium_usado = int(getattr(resp, "premium_requests_consumidas", None) or getattr(resp, "premium_requests_consumidos", None) or 1)
     if budget_callback is not None:
         budget_callback(premium_usado)
 

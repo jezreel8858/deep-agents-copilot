@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from pathlib import PurePosixPath, PureWindowsPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
 import yaml
@@ -36,6 +36,9 @@ class ProjetoRegistrado:
     id: str
     nome: str
     path_container: str
+    stack: str | None = None
+    module_stacks: tuple[tuple[str, str], ...] = ()
+    branch: str | None = None
 
 
 def _normalizar_para_posix(path_host: str) -> str:
@@ -95,13 +98,19 @@ def carregar_projetos(
     mountpoint_normalizado = mountpoint.rstrip("/")
     resultado: list[ProjetoRegistrado] = []
 
-    for projeto in dados.get("projetos") or []:
+    if not isinstance(dados, dict) or not isinstance(dados.get("projetos", []), list):
+        return []
+    for projeto in dados.get("projetos", []):
+        if not isinstance(projeto, dict):
+            continue
         path_externo = projeto.get("path_externo")
         projeto_id = str(projeto.get("id") or "")
         if not path_externo or not projeto_id:
             continue
 
         path_posix = _normalizar_para_posix(str(path_externo))
+        if ".." in PurePosixPath(path_posix).parts:
+            continue
         dentro_da_raiz = path_posix == raiz_posix or path_posix.startswith(
             raiz_posix + "/"
         )
@@ -124,7 +133,57 @@ def carregar_projetos(
                 id=projeto_id,
                 nome=str(projeto.get("name") or projeto_id),
                 path_container=path_container,
+                stack=projeto.get("stack") if isinstance(projeto.get("stack"), str) else None,
+                module_stacks=_module_stacks(projeto.get("modulos")),
+                branch=projeto.get("branch") if isinstance(projeto.get("branch"), str) else None,
             )
         )
 
     return resultado
+
+
+def _module_stacks(value: object) -> tuple[tuple[str, str], ...]:
+    if not isinstance(value, dict):
+        return ()
+    return tuple(
+        (module, stack)
+        for module, stack in value.items()
+        if isinstance(module, str) and isinstance(stack, str)
+    )
+
+
+def resolver_vinculo_modulo(
+    projetos: list[ProjetoRegistrado], working_directory: str,
+) -> tuple[ProjetoRegistrado, Path, str | None] | None:
+    """Select the most specific registered root for the configured directory."""
+    module = Path(working_directory).resolve()
+    candidates = [
+        (Path(project.path_container).resolve(), project)
+        for project in projetos
+        if module.is_relative_to(Path(project.path_container).resolve())
+    ]
+    if not candidates:
+        return None
+    depth = max(len(root.parts) for root, _ in candidates)
+    nearest = [(root, project) for root, project in candidates if len(root.parts) == depth]
+    if len(nearest) != 1:
+        raise ValueError("ambiguous_project_binding")
+    root, project = nearest[0]
+    declared = []
+    for relative, stack in project.module_stacks:
+        relative_path = Path(relative)
+        if relative_path.is_absolute() or ".." in relative_path.parts:
+            raise ValueError("invalid_module_binding")
+        directory = (root / relative_path).resolve()
+        if not directory.is_relative_to(root):
+            raise ValueError("invalid_module_binding")
+        if module.is_relative_to(directory):
+            declared.append((directory, stack))
+    if declared:
+        depth = max(len(directory.parts) for directory, _ in declared)
+        matches = {(directory, stack) for directory, stack in declared if len(directory.parts) == depth}
+        if len(matches) != 1:
+            raise ValueError("ambiguous_module_binding")
+        directory, stack = matches.pop()
+        return project, directory, stack
+    return project, module, project.stack

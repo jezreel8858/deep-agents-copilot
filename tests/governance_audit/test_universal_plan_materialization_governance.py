@@ -14,7 +14,7 @@ Valida:
   plan-template-governance.md) com os campos obrigatórios de frontmatter R-064 (status, approved,
   author, plan_type, created_at, allowed_files, related-planning-doc), e orçamento de linhas
   (<= 300 linhas nos SKILL.md das skills de planejamento/governança de planos).
-- CA-03: Os 14 agents planejadores/advisors/triagem/requisitos (feature-planner, refactor-planner,
+- CA-03: Os agents planejadores/advisors/triagem/requisitos (feature-planner, refactor-planner,
   tech-solution-architect, test-strategy, bug-triage, requirements-analyst e os 8 *-arch-advisor)
   permanecem 100% Read-Only (sem create_file/replace_string_in_file no frontmatter tools:),
   referenciam o contrato de materialização em docs/plans/<tipo>/ + template de skill, e delegam a
@@ -77,21 +77,14 @@ REQUIRED_R064_FRONTMATTER_FIELDS = (
     "related-planning-doc",
 )
 
-FOURTEEN_PLANNER_AND_ADVISOR_AGENTS = (
+PLANNER_AND_ADVISOR_AGENTS = (
+    "arch-advisor",
     "feature-planner",
     "refactor-planner",
     "tech-solution-architect",
     "test-strategy",
     "bug-triage",
     "requirements-analyst",
-    "ejb-arch-advisor",
-    "python-arch-advisor",
-    "spring-boot-arch-advisor",
-    "spring-reactive-arch-advisor",
-    "struts-arch-advisor",
-    "angular-arch-advisor",
-    "react-arch-advisor",
-    "database-arch-advisor",
 )
 
 FORBIDDEN_WRITE_TOOLS = {
@@ -217,12 +210,12 @@ def test_ca02_parent_skills_of_plan_templates_comply_with_skill_line_budget(tpl_
 
 
 # ─────────────────────────────────────────────────────────────
-# CA-03: 14 Agents Planejadores/Advisors/Triagem/Requisitos 100% Read-Only + Contrato docs/plans/<tipo>/
+# CA-03: Agents Planejadores/Advisors/Triagem/Requisitos 100% Read-Only + Contrato docs/plans/<tipo>/
 # ─────────────────────────────────────────────────────────────
 
-@pytest.mark.parametrize("agent_name", FOURTEEN_PLANNER_AND_ADVISOR_AGENTS)
-def test_ca03_fourteen_agents_are_read_only_and_delegate_materialization(agent_name: str):
-    """CA-03: Os 14 agents permanecem 100% Read-Only, referenciam docs/plans/<tipo>/ + template e delegam escrita."""
+@pytest.mark.parametrize("agent_name", PLANNER_AND_ADVISOR_AGENTS)
+def test_ca03_planning_agents_are_read_only_and_delegate_materialization(agent_name: str):
+    """CA-03: Os agents permanecem 100% Read-Only, referenciam docs/plans/<tipo>/ + template e delegam escrita."""
     agent_path = _find_agent_file(agent_name)
     fm = _parse_frontmatter(agent_path)
     tools = fm.get("tools") or []
@@ -389,7 +382,7 @@ def test_craft_prompt_and_prompt_structuring_preserve_r064_plan_materialization(
 
 @pytest.mark.parametrize("sub", CANONICAL_PLAN_SUBFOLDERS)
 def test_ca01_all_eight_subfolders_enforce_timestamp_hhmmss_and_forbid_plan_req_prefixes(sub: str):
-    """CA-01 / R-064: Todos os planos nas 8 subpastas de docs/plans/<tipo>/ devem seguir ^\d{8}-\d{6}-[a-z0-9]+(-[a-z0-9]+)*\.md$ (exceto README.md), proibindo prefixos PLAN- e REQ-."""
+    r"""CA-01 / R-064: Todos os planos nas 8 subpastas de docs/plans/<tipo>/ devem seguir ^\d{8}-\d{6}-[a-z0-9]+(-[a-z0-9]+)*\.md$ (exceto README.md), proibindo prefixos PLAN- e REQ-."""
     pattern = re.compile(r"^\d{8}-\d{6}-[a-z0-9]+(-[a-z0-9]+)*\.md$")
     forbidden_prefix = re.compile(r"^(PLAN|REQ)-", re.IGNORECASE)
     sub_dir = PLANS_ROOT / sub

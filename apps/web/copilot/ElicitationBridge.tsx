@@ -1,5 +1,6 @@
 "use client";
 
+import { sendInteraction } from "./interactions";
 import { useAgent } from "@copilotkit/react-core/v2";
 import { useEffect, useState } from "react";
 import Form from "@rjsf/core";
@@ -45,16 +46,7 @@ async function responderElicitacao(
   acao: AcaoElicitacao,
   content?: Record<string, unknown>
 ): Promise<boolean> {
-  try {
-    const resposta = await fetch(`/api/elicitation/${encodeURIComponent(requestId)}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: acao, content: content ?? null }),
-    });
-    return resposta.ok;
-  } catch {
-    return false;
-  }
+  return sendInteraction(requestId, { kind: "elicitation", action: acao, content });
 }
 
 // Bug real corrigido (2026-10-02, mesma classe de problema de

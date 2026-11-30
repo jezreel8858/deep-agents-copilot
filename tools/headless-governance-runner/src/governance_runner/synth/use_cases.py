@@ -36,6 +36,7 @@ from governance_runner.synth.generator import (
     GeradorTemplate,
     gerar_sinteticos,
 )
+from governance_runner.synth.exporter import SILVER_DIR, exportar_silver, promover_silver
 from governance_runner.synth.storage import SynthRepository
 from governance_runner.synth.taxonomy import Estrato, ItemAlocacao
 
@@ -52,10 +53,8 @@ __all__ = [
     "executar_synth_skill_ab",
 ]
 
-DEFAULT_GOLDEN_REL_PATH = Path("tests") / "evals" / "routing_golden_set.yaml"
 DEFAULT_ROUTER_AGENT_REL_PATH = Path(".github") / "agents" / "agent-router.agent.md"
-DEFAULT_SILVER_REL_DIR = Path(".cache") / "synth_silver"
-DEFAULT_GOLDEN_REGRESSAO_REL_PATH = Path("tests") / "evals" / "routing_golden_regressao.yaml"
+DEFAULT_SILVER_REL_DIR = SILVER_DIR
 DEFAULT_DIAGNOSTICS_REL_DIR = Path(".cache") / "synth_diagnostics"
 DEFAULT_SKILL_AB_CASES_REL_PATH: Path = getattr(
     _seeds_mod,
@@ -428,7 +427,7 @@ def executar_synth_generate(
     """Executa synth-generate gerando prompts por estrato, aresta, workflow e/ou skill A/B (B1 / B2 / §7 / P5)."""
     orc_int = validar_orcamento_synth("synth-generate", max_premium_requests, generator_mode)
 
-    g_path = _resolver_arquivo(golden_path, DEFAULT_GOLDEN_REL_PATH, repo_root)
+    g_path = _golden_mod.resolver_caminho_golden(golden_path, repo_root=repo_root)
     grafo_path = _resolver_caminho_grafo(routing_graph_path, repo_root=repo_root)
     s_dir = _resolver_arquivo(skills_dir, DEFAULT_SKILLS_REL_DIR, repo_root)
     sc_path = _resolver_arquivo(skill_cases_path, DEFAULT_SKILL_AB_CASES_REL_PATH, repo_root)
@@ -687,8 +686,16 @@ def executar_synth_eval(
     orc_int = validar_orcamento_synth("synth-eval", max_premium_requests)
     assert orc_int is not None
 
-    r_path = _resolver_arquivo(router_agent_path, DEFAULT_ROUTER_AGENT_REL_PATH, repo_root)
+    r_path = (
+        _golden_mod.resolver_caminho_golden(repo_root=repo_root).parents[3] / DEFAULT_ROUTER_AGENT_REL_PATH
+        if router_agent_path is None
+        else _resolver_arquivo(router_agent_path, DEFAULT_ROUTER_AGENT_REL_PATH, repo_root)
+    )
     router_instructions = r_path.read_text(encoding="utf-8") if r_path.exists() else None
+    if router_instructions and router_instructions.startswith("---\n"):
+        _, _, body = router_instructions.partition("\n---\n")
+        if body:
+            router_instructions = body.lstrip("\n")
     router_sha = _sha256_arquivo(r_path)
 
     grafo_path = _resolver_caminho_grafo(routing_graph_path, repo_root=repo_root)
@@ -972,115 +979,63 @@ def executar_synth_skill_ab(
 
 
 def executar_synth_export(
-        *,
-        repo: SynthRepository,
-        eval_run_id: str,
-        silver_dir: str | Path | None = None,
-        only_failures: bool = True,
-        include_near_boundary: bool = False,
-        repo_root: Path | None = None,
+    *,
+    repo: SynthRepository,
+    eval_run_id: str,
+    silver_dir: str | Path | None = None,
+    only_failures: bool = True,
+    include_near_boundary: bool = False,
+    repo_root: Path | None = None,
+    allow_root: Path | None = None,
 ) -> RelatorioSynth:
-    """Executa synth-export gravando exclusivamente em .cache/synth_silver/ (B1 / §4.1)."""
-    s_dir = _resolver_arquivo(silver_dir, DEFAULT_SILVER_REL_DIR, repo_root)
-    export_run_id = repo.criar_run(
-        kind="export",
-        parent_run_id=eval_run_id,
-        status="running",
-        params={"only_failures": only_failures, "include_near_boundary": include_near_boundary},
+    """Export a known evaluation using the existing Silver path policy."""
+    parent = repo.obter_run(eval_run_id)
+    if parent is None or parent["kind"] != "eval":
+        raise ValueError("synth-export exige um run de avaliação existente")
+    if silver_dir is not None:
+        requested = _resolver_arquivo(silver_dir, DEFAULT_SILVER_REL_DIR, repo_root)
+        root = (allow_root or (_golden_mod.resolver_caminho_golden(repo_root=repo_root).parents[3] / DEFAULT_SILVER_REL_DIR)).resolve()
+        if not requested.is_relative_to(root):
+            raise ValueError("diretório Silver fora da raiz autorizada")
+        allow_root = requested
+    res = exportar_silver(
+        repo=repo, eval_run_id=eval_run_id, only_failures=only_failures,
+        include_near_boundary=include_near_boundary, allow_root=allow_root,
     )
-    exp_mod = _importar_primeiro_modulo(
-        (
-            "governance_runner.synth.exporter",
-            "governance_runner.synth.silver_exporter",
-            "governance_runner.synth.export",
-        )
-    )
-    fn_export = _resolver_callable_modulo(
-        exp_mod,
-        ("export_eval_run", "exportar_eval_run", "exportar_silver", "export_silver"),
-        prefixos=("export",),
-    )
-    res = _invocar_com_kwargs_aceitos(
-        fn_export,
-        repo,
-        eval_run_id,
-        silver_dir=s_dir,
-        out_dir=s_dir,
-        only_failures=only_failures,
-        include_near_boundary=include_near_boundary,
-        repo_root=repo_root,
-    )
-    exportados = int(getattr(res, "exportados", 0) or 0)
-    ignorados = int(getattr(res, "ignorados_duplicados", 0) or 0)
-    arq_yaml = getattr(res, "arquivo_yaml", None) or getattr(res, "yaml_path", None)
+    export_id = repo.criar_run(kind="export", parent_run_id=eval_run_id)
     repo.finalizar_run(
-        export_run_id,
-        status="completed",
-        n_candidates=exportados,
-        n_accepted=exportados,
+        export_id, status="completed", n_candidates=res.n_itens, n_accepted=res.n_itens,
     )
-    caminhos = (str(arq_yaml),) if arq_yaml is not None else ()
     return RelatorioSynth(
-        comando="synth-export",
-        run_id=export_run_id,
-        status="completed",
-        exit_code=0,
-        contadores={"exportados": exportados, "ignorados_duplicados": ignorados},
-        caminhos_gerados=caminhos,
+        comando="synth-export", run_id=export_id, status="completed", exit_code=0,
+        contadores={"exportados": res.n_itens},
+        caminhos_gerados=(str(res.path),) if res.path is not None else (),
     )
 
 
 def executar_synth_promote(
-        *,
-        repo: SynthRepository | None = None,
-        silver: str | Path,
-        run_id: str,
-        suite: str = "regressao",
-        out: str | Path | None = None,
-        stdout: bool = False,
-        confirm: bool = False,
-        repo_root: Path | None = None,
+    *,
+    repo: SynthRepository | None = None,
+    silver: str | Path,
+    run_id: str,
+    suite: str = "regressao",
+    out: str | Path | None = None,
+    stdout: bool = False,
+    confirm: bool = False,
+    repo_root: Path | None = None,
+    allow_root: Path | None = None,
 ) -> RelatorioSynth:
-    """Executa synth-promote em modo preview por padrao e promove apenas com --confirm + --out (B1 / §4.1)."""
-    out_path = _resolver_arquivo(out, DEFAULT_GOLDEN_REGRESSAO_REL_PATH, repo_root) if out is not None else None
-    prom_mod = _importar_primeiro_modulo(
-        (
-            "governance_runner.synth.promoter",
-            "governance_runner.synth.silver_promoter",
-            "governance_runner.synth.promote",
-        )
+    """Preview or explicitly promote reviewed Silver cases."""
+    res = promover_silver(
+        repo=repo, silver=silver, run_id=run_id, suite=suite, out=out,
+        stdout=stdout, confirm=confirm, repo_root=repo_root, allow_root=allow_root,
     )
-    fn_promote = _resolver_callable_modulo(
-        prom_mod,
-        ("promote_silver_cases", "promover_casos_silver", "promover_silver", "promote_cases"),
-        prefixos=("promot", "promov"),
-    )
-    res = _invocar_com_kwargs_aceitos(
-        fn_promote,
-        silver,
-        run_id=run_id,
-        suite=suite,
-        out_path=out_path,
-        out=out_path,
-        stdout=stdout,
-        confirm=confirm,
-        repo=repo,
-        repo_root=repo_root,
-    )
-    arq_dest = getattr(res, "arquivo_destino", None) or getattr(res, "out_path", None)
-    modo_res = str(getattr(res, "modo", None) or ("promoted" if confirm else "preview"))
-    selecionados = int(getattr(res, "selecionados", 0) or 0)
-    promovidos = int(getattr(res, "promovidos", 0) or 0)
-    preview_txt = getattr(res, "yaml_preview", None)
-    caminhos = (str(arq_dest),) if arq_dest is not None else ()
     return RelatorioSynth(
-        comando="synth-promote",
-        run_id=run_id,
-        status=modo_res,
-        exit_code=0,
-        contadores={"selecionados": selecionados, "promovidos": promovidos},
-        caminhos_gerados=caminhos,
-        motivo=preview_txt if stdout else None,
+        comando="synth-promote", run_id=run_id,
+        status="promoted" if res.gravado else "preview", exit_code=0,
+        contadores={"promovidos": res.n_promovidos, "duplicados": res.n_duplicados},
+        caminhos_gerados=(str(res.path),) if res.path is not None else (),
+        motivo=res.conteudo if stdout else None,
     )
 
 
@@ -1106,8 +1061,12 @@ def executar_synth_diagnose(
 
     grafo_path = _resolver_caminho_grafo(routing_graph_path, repo_root=repo_root)
     snapshot = _carregar_grafo_routing(grafo_path, repo_root=repo_root)
-    r_path = _resolver_arquivo(router_agent_path, DEFAULT_ROUTER_AGENT_REL_PATH, repo_root)
-    g_path = _resolver_arquivo(golden_path, DEFAULT_GOLDEN_REL_PATH, repo_root)
+    r_path = (
+        _golden_mod.resolver_caminho_golden(repo_root=repo_root).parents[3] / DEFAULT_ROUTER_AGENT_REL_PATH
+        if router_agent_path is None
+        else _resolver_arquivo(router_agent_path, DEFAULT_ROUTER_AGENT_REL_PATH, repo_root)
+    )
+    g_path = _golden_mod.resolver_caminho_golden(golden_path, repo_root=repo_root)
     s_dir = _resolver_arquivo(skills_dir, DEFAULT_SKILLS_REL_DIR, repo_root)
     sc_path = _resolver_arquivo(skill_cases_path, DEFAULT_SKILL_AB_CASES_REL_PATH, repo_root)
     destino = (
@@ -1242,6 +1201,8 @@ def executar_synth_diagnose(
         else dict(getattr(res_diag, "metrics", None) or {})
     )
 
+    repo.registrar_arestas_grafo(snapshot)
+    repo.registrar_workflows_grafo(snapshot)
     repo.inserir_diagnostico(
         diagnostic_id=diag_id,
         eval_run_id=eval_run_id,

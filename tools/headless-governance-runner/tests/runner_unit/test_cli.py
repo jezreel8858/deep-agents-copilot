@@ -58,7 +58,12 @@ def test_synth_eval_sem_token_exit_2(db: str, capsys: pytest.CaptureFixture[str]
     assert cli.COPILOT_SDK_TOKEN_ENV in capsys.readouterr().err
 
 
-def test_synth_generate_template_offline_exit_0(db: str, capsys: pytest.CaptureFixture[str]) -> None:
+@pytest.mark.parametrize("alternate_cwd", [False, True])
+def test_synth_generate_template_offline_exit_0(
+    db: str, capsys: pytest.CaptureFixture[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch, alternate_cwd: bool,
+) -> None:
+    if alternate_cwd:
+        monkeypatch.chdir(tmp_path)
     rc = cli.main(["--use-case", "synth-generate", "--db", db, "--per-stratum", "1",
                    "--dimensions", "distrator_outro_agente"])
     assert rc == 0
@@ -79,8 +84,18 @@ def test_synth_export_sem_eval_run_id_exit_2(db: str) -> None:
 
 
 def test_synth_export_gera_silver_em_allow_root(db: str, allow_root: Path) -> None:
-    assert cli.main(["--use-case", "synth-export", "--db", db, "--eval-run-id", "inexistente"]) == 0
+    from governance_runner.synth.storage import SynthRepository
+
+    with SynthRepository(db) as repo:
+        eval_id = repo.criar_run(kind="eval")
+    assert cli.main(["--use-case", "synth-export", "--db", db, "--eval-run-id", eval_id]) == 0
     assert list(allow_root.glob("casos-roteamento-silver-*.yaml"))
+
+
+def test_synth_export_rejeita_run_inexistente(db: str, allow_root: Path, capsys) -> None:
+    assert cli.main(["--use-case", "synth-export", "--db", db, "--eval-run-id", "inexistente"]) == 2
+    assert "run de avaliação existente" in capsys.readouterr().err
+    assert not list(allow_root.glob("*.yaml"))
 
 
 @pytest.mark.parametrize("args", [[], ["--silver", "x.yaml"], ["--run-id", "r"]])

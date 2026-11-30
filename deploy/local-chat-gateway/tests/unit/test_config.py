@@ -14,6 +14,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from local_chat_gateway.config import Settings
 
 
@@ -73,7 +75,7 @@ class TestGovernanceSchemaPathVazioViraNone:
 
 
 class TestGovernanceGithubDir:
-    def test_default_aponta_para_volume_governance_do_container(
+    def test_default_resolve_governance_desta_instalacao(
         self, monkeypatch
     ) -> None:
         monkeypatch.setenv("GATEWAY_API_KEY", "token-real-de-teste")
@@ -81,7 +83,7 @@ class TestGovernanceGithubDir:
 
         settings = Settings(_env_file=None)  # type: ignore[call-arg]
 
-        assert settings.governance_github_dir == Path("/governance/.github")
+        assert (settings.governance_github_dir / "copilot-instructions.md").is_file()
 
     def test_override_via_env_var_e_respeitado(self, monkeypatch) -> None:
         monkeypatch.setenv("GATEWAY_API_KEY", "token-real-de-teste")
@@ -100,7 +102,7 @@ class TestGovernanceGithubDir:
 
         settings = Settings()
 
-        assert settings.governance_github_dir == Path("/governance/.github")
+        assert (settings.governance_github_dir / "copilot-instructions.md").is_file()
 
 
 class TestMcpServersSettings:
@@ -176,3 +178,11 @@ class TestGatewayLogSettings:
         monkeypatch.setenv("GATEWAY_LOG_BACKUP_COUNT", "9")
         settings_override = Settings()
         assert settings_override.gateway_log_backup_count == 9
+
+
+def test_governance_context_budget_has_positive_default():
+    from pydantic import ValidationError
+
+    assert Settings().governance_context_budget_bytes == 96 * 1024
+    with pytest.raises(ValidationError):
+        Settings(GATEWAY_GOVERNANCE_CONTEXT_BUDGET_BYTES=0)

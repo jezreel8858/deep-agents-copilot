@@ -388,3 +388,93 @@ class TestTC12HandoffContractAdversarialRegressions:
             tool_delegar(para="agente-desconhecido", payload=payload)
 
         assert "nao pertence aos candidatos" in str(exc_info.value)
+
+
+@pytest.mark.parametrize("suporta_tool", [True, False])
+def test_cliente_sdk_registra_e_executa_callback_da_auditoria(
+    grafo_agent_audit: Grafo, monkeypatch: pytest.MonkeyPatch, suporta_tool: bool
+) -> None:
+    import sys
+    from types import SimpleNamespace
+
+    from governance_runner.runner.sdk_adapter import criar_cliente_sdk_real
+
+    class EventoIdle:
+        pass
+
+    class Sessao:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return False
+
+        def on(self, callback):
+            self.callback = callback
+
+        async def send(self, _prompt):
+            self.callback(SimpleNamespace(data=EventoIdle()))
+
+    opcoes = {}
+
+    class Cliente:
+        def __init__(self, **_kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return False
+
+        async def create_session(self, **kwargs):
+            opcoes.update(kwargs)
+            return Sessao()
+
+    sdk = SimpleNamespace(CopilotClient=Cliente)
+    if suporta_tool:
+        sdk.Tool = sdk.ToolResult = SimpleNamespace
+    monkeypatch.setitem(sys.modules, "copilot", sdk)
+    monkeypatch.setitem(
+        sys.modules, "copilot.session_events",
+        SimpleNamespace(AssistantMessageData=type("Mensagem", (), {}), AssistantIdleData=EventoIdle),
+    )
+
+    class Aprovar:
+        pass
+
+    class Negar:
+        def __init__(self, *, feedback):
+            self.feedback = feedback
+
+    monkeypatch.setitem(
+        sys.modules, "copilot.generated.rpc",
+        SimpleNamespace(PermissionDecisionApproveOnce=Aprovar, PermissionDecisionReject=Negar),
+    )
+
+    relatorio = executar_agent_audit(
+        base_ref="main",
+        cliente_sdk=criar_cliente_sdk_real("test-token"),
+        orcamento=Budget(max_premium_requests=15),
+        grafo=grafo_agent_audit,
+        arquivos_diff=(".github/agents/agent-router.agent.md",),
+    )
+
+    assert relatorio.trilha[0].agent == "agent-auditor"
+    assert opcoes["excluded_tools"] == ["task"]
+    perm = opcoes["on_permission_request"]
+    assert isinstance(perm(SimpleNamespace(tool_name="write"), {}), Negar)
+    assert isinstance(perm(SimpleNamespace(tool_name="delegar"), {}), Aprovar)
+    if not suporta_tool:
+        assert "tools" not in opcoes
+        return
+    (tool,) = opcoes["tools"]
+    assert tool.name == "delegar"
+    payload = _criar_payload_agent_audit_valido_v1_3()
+    aceito = tool.handler(SimpleNamespace(arguments={"para": "agent-auditor", "payload": payload}))
+    assert "agent-auditor" in aceito.text_result_for_llm
+    for args in (
+        {"para": "developer", "payload": payload},
+        {"para": "agent-auditor", "payload": {"para": "agent-auditor"}},
+    ):
+        assert tool.handler(SimpleNamespace(arguments=args)).result_type == "failure"

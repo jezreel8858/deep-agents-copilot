@@ -245,3 +245,19 @@ def discover_routers(agents_root: Path | None = None) -> list[Path]:
     """Retorna todos os arquivos *-router.agent.md descobertos dinamicamente."""
     base = agents_root or (Path(__file__).resolve().parents[2] / ".github" / "agents")
     return sorted(base.rglob("*-router.agent.md"))
+
+
+def read_stack_context(stack: str) -> dict[str, Any]:
+    """Read the canonical context for a named stack, independent of legacy agent paths."""
+    repo = Path(__file__).resolve().parents[2]
+    path = repo / ".github" / "instructions" / "stack-contexts" / f"{stack}.yaml"
+    context = safe_load_yaml_unique(path.read_text(encoding="utf-8"))
+    assert context["stack"] == stack, f"{path} deve declarar stack: {stack}"
+    return context
+
+
+def catalog_agent_ids() -> set[str]:
+    """Return the concrete agent IDs listed by the canonical catalog."""
+    repo = Path(__file__).resolve().parents[2]
+    catalog = repo / ".github" / "agents" / "catalog.yaml"
+    return set(safe_load_yaml_unique(catalog.read_text(encoding="utf-8"))["agents"])

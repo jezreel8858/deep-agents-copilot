@@ -1,8 +1,6 @@
 name: CI · Sub-projetos (apps/web & local-chat-gateway)
 
-# Pipeline de build/test para os dois sub-projetos aplicativos do monorepo.
-# Cada job só dispara quando arquivos do respectivo path forem alterados,
-# evitando execuções desnecessárias (custo/credits).
+# Verificações dos subprojetos, dependências compartilhadas e avaliações.
 
 on:
   push:
@@ -11,12 +9,28 @@ on:
       - 'apps/web/**'
       - 'deploy/local-chat-gateway/**'
       - 'tools/headless-governance-runner/**'
+      - 'tests/evals/**'
+      - 'tests/otel_langfuse/**'
+      - 'tests/codegraph_visualizer/**'
+      - 'tests/context_insight_visualizer/**'
+      - 'tools/codegraph-visualizer/**'
+      - 'tools/context-insight-visualizer/**'
+      - 'tests/requirements.txt'
+      - '.github/agents/evals/**'
       - '.github/workflows/ci-subprojects.yml'
   pull_request:
     paths:
       - 'apps/web/**'
       - 'deploy/local-chat-gateway/**'
       - 'tools/headless-governance-runner/**'
+      - 'tests/evals/**'
+      - 'tests/otel_langfuse/**'
+      - 'tests/codegraph_visualizer/**'
+      - 'tests/context_insight_visualizer/**'
+      - 'tools/codegraph-visualizer/**'
+      - 'tools/context-insight-visualizer/**'
+      - 'tests/requirements.txt'
+      - '.github/agents/evals/**'
       - '.github/workflows/ci-subprojects.yml'
 
 permissions:
@@ -44,15 +58,16 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Type check
+        run: npm run type-check
+      - name: Unit tests
+        run: npm run test
       - name: Build
         run: npm run build
 
   gateway-tests:
     name: local-chat-gateway · pytest
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: deploy/local-chat-gateway
     steps:
       - uses: actions/checkout@v4
 
@@ -64,7 +79,80 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -e ../../tools/headless-governance-runner -e ".[dev]"
+          python -m pip install -e tools/headless-governance-runner -e "deploy/local-chat-gateway[dev]"
 
       - name: Run tests
-        run: pytest -q
+        run: python -m pytest -c deploy/local-chat-gateway/pyproject.toml -q deploy/local-chat-gateway/tests
+
+  runner-tests:
+    name: headless-governance-runner · pytest e avaliações
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install test dependencies
+        run: python -m pip install -e "tools/headless-governance-runner[dev]" -e "deploy/local-chat-gateway[dev]" -r tests/requirements.txt
+      - name: Runner and synthetic tests
+        working-directory: tools/headless-governance-runner
+        run: python -m pytest -q
+      - name: Evals and OpenTelemetry
+        run: python -m pytest -q -n 2 tests/evals tests/otel_langfuse
+      - name: CodeGraph visualizer
+        run: python -m pytest -q -n 0 tests/codegraph_visualizer
+      - name: Context insight visualizer
+        run: python -m pytest -q -n 0 tests/context_insight_visualizer
+      - name: Paired offline evaluation
+        run: python -m tests.evals.evolution_pair_eval --baseline-ref 8b332c6e3ae060f5b7b09f7a6e7ee58d7ce22d68
+
+  windows-subprojects:
+    name: Subprojetos · Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Install Python projects
+        run: python -m pip install -e "tools/headless-governance-runner[dev]" -e "deploy/local-chat-gateway[dev]" -r tests/requirements.txt
+      - name: Runner and synthetic tests
+        working-directory: tools/headless-governance-runner
+        run: python -m pytest -q
+      - name: Gateway tests
+        run: python -m pytest -c deploy/local-chat-gateway/pyproject.toml -q deploy/local-chat-gateway/tests
+      - name: Evals and OpenTelemetry
+        run: python -m pytest -q -n 2 tests/evals tests/otel_langfuse
+      - name: CodeGraph visualizer
+        run: python -m pytest -q -n 0 tests/codegraph_visualizer
+      - name: Context insight visualizer
+        run: python -m pytest -q -n 0 tests/context_insight_visualizer
+      - name: Frontend dependencies
+        working-directory: apps/web
+        run: npm ci
+      - name: Frontend lint
+        working-directory: apps/web
+        run: npm run lint
+      - name: Frontend type-check
+        working-directory: apps/web
+        run: npm run type-check
+      - name: Frontend test
+        working-directory: apps/web
+        run: npm run test
+      - name: Frontend build
+        working-directory: apps/web
+        run: npm run build
+      - name: Paired offline evaluation
+        run: python -m tests.evals.evolution_pair_eval --baseline-ref 8b332c6e3ae060f5b7b09f7a6e7ee58d7ce22d68

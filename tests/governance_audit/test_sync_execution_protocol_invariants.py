@@ -13,6 +13,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from tests.governance_audit._helpers import catalog_agent_ids
 
 import pytest
 
@@ -77,7 +78,8 @@ def test_arquivos_sem_ctx_tool_sao_excluidos_do_bloco():
     files_to_check.extend([p for p in sorted(agents_dir.glob("**/*.agent.md")) if "templates" not in p.parts])
     files_to_check.extend([p for p in sorted(prompts_dir.glob("**/*.prompt.md")) if "templates" not in p.parts])
 
-    assert len(files_to_check) >= 84, f"Esperado >= 84 arquivos para checagem (após consolidação Fase 4/5), encontrado {len(files_to_check)}"
+    assert {p.name.removesuffix(".agent.md") for p in files_to_check if p.name.endswith(".agent.md")} == catalog_agent_ids()
+    assert any(p.name.endswith(".prompt.md") for p in files_to_check)
 
     violations: list[str] = []
     for fp in files_to_check:

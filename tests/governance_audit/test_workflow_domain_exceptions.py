@@ -28,7 +28,7 @@ def routing_graph_data() -> dict:
 def test_workflow_feature_development_declares_angular_test_last_exception(routing_graph_data: dict):
     """
     Garante que WORKFLOW-FEATURE-DEVELOPMENT documenta a inversão Test-Last/Implementation-First
-    para o angular-router nas etapas 5 (red) e 6 (green).
+    para os papéis genéricos nas etapas 6 (red) e 7 (green).
     """
     workflows = routing_graph_data.get("workflows", [])
     wf_feat = next((wf for wf in workflows if wf.get("id") == "WORKFLOW-FEATURE-DEVELOPMENT"), None)
@@ -46,7 +46,8 @@ def test_workflow_feature_development_declares_angular_test_last_exception(routi
         "Etapa 5 (red_test_authoring) DEVE possuir o campo 'excecao_dominio_frontend'"
     )
     exc_red_text = str(step_red["excecao_dominio_frontend"])
-    assert "angular-router" in exc_red_text, "excecao_dominio_frontend na etapa 5 deve citar 'angular-router'"
+    assert step_red["agent"] == "test-engineer"
+    assert "angular" in exc_red_text.lower() and "etapa 7 antes da 6" in exc_red_text
     assert "Test-Last" in exc_red_text or "Implementation-First" in exc_red_text, (
         "excecao_dominio_frontend na etapa 5 deve referenciar 'Test-Last' ou 'Implementation-First'"
     )
@@ -56,7 +57,8 @@ def test_workflow_feature_development_declares_angular_test_last_exception(routi
         "Etapa 6 (green_implementation) DEVE possuir o campo 'excecao_dominio_frontend'"
     )
     exc_green_text = str(step_green["excecao_dominio_frontend"])
-    assert "angular-router" in exc_green_text, "excecao_dominio_frontend na etapa 6 deve citar 'angular-router'"
+    assert step_green["agent"] == "developer"
+    assert "test-last" in exc_green_text.lower() and "@test-engineer" in exc_green_text
     assert "Test-Last" in exc_green_text or "Implementation-First" in exc_green_text, (
         "excecao_dominio_frontend na etapa 6 deve referenciar 'Test-Last' ou 'Implementation-First'"
     )

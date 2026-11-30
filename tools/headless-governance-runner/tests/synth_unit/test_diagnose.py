@@ -179,7 +179,7 @@ def test_classificacao_4_categorias_e_codigos_sugestao() -> None:
     codigos = {s.codigo for s in diag.sugestoes}
     categorias = {s.categoria_divergencia for s in diag.sugestoes}
     assert {"SUG-KW-ADD", "SUG-KW-COLLISION", "SUG-DISAMBIG", "SUG-GOLDEN-GAP", "SUG-ROUTER-DOC", "SUG-GRAPH-PHANTOM"}.issubset(codigos)
-    assert categorias == set(CATEGORIAS_DIVERGENCIA)
+    assert categorias == set(CATEGORIAS_DIVERGENCIA) - {"SKILL_UTILITY"}
 
 
 def test_diagnostic_yaml_md_bit_a_bit_identicos_em_duas_execucoes(tmp_path: Path) -> None:

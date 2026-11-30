@@ -1,5 +1,6 @@
 "use client";
 
+import { sendInteraction } from "./interactions";
 import { useAgent } from "@copilotkit/react-core/v2";
 import { useEffect, useState } from "react";
 import { jaFoiTratado, marcarComoTratado } from "@/copilot/respondedRequests";
@@ -36,18 +37,7 @@ async function responderPergunta(
   answer: string,
   wasFreeform: boolean
 ): Promise<boolean> {
-  try {
-    const resposta = await fetch(`/api/ask-user/${encodeURIComponent(requestId)}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ answer, was_freeform: wasFreeform }),
-    });
-    return resposta.ok;
-  } catch {
-    // Falha de rede (gateway fora do ar/timeout) -- mesmo tratamento de
-    // "nao entregue" que um 404 (ver `erroEnvio` em `AskUserBridge`).
-    return false;
-  }
+  return sendInteraction(requestId, { kind: "ask-user", answer, wasFreeform });
 }
 
 // Bug real corrigido (2026-10-02): em modo dev (`dev_watch.py --reload`),

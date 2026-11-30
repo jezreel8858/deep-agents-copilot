@@ -350,11 +350,10 @@ def test_workflow_governance_maintenance_mermaid_fail_closed_and_roles() -> None
         fix_hint="Remover rótulo (Read-Only) de @docs-engineer no bloco Mermaid de workflow-governance-maintenance.md.",
     )
 
-    assert "python-router" in mermaid, remediation(
-        "workflow-governance-maintenance.md (Mermaid) deve exibir a bifurcação para @python-router.",
-        fix_hint="Incluir bifurcação @python-router no bloco Mermaid de workflow-governance-maintenance.md.",
-    )
-
+    python_node = next((line for line in mermaid.splitlines() if "PyRouter[" in line), "")
+    assert "Python" in python_node and "@agent-router" in python_node
+    assert "@arch-advisor" in python_node
+    assert "@developer" in python_node and "@test-engineer" in python_node
     hitl_match = re.search(r"(?<!ESCALATED_)\bHITL\b", mermaid)
     exec_match = re.search(r"Etapa\s*4|Sincroniza|Cria/Atualiza|Execu", mermaid, flags=re.IGNORECASE)
     assert hitl_match is not None and exec_match is not None, remediation(
