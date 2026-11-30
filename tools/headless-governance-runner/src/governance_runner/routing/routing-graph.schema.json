@@ -112,6 +112,20 @@
                   "type": "string"
                 }
               },
+              "sinais_intencao": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  }
+                }
+              },
               "sinal": {
                 "type": "string"
               },

@@ -92,3 +92,23 @@ class TestTC01DirectMatch:
 
         with pytest.raises(ValueError, match="não pode ser vazia"):
             rotear("   \t\n  ", grafo_reduzido)
+
+
+@pytest.mark.parametrize(
+    ("pedido", "agente"),
+    [
+        ("Podem consertar esse defeito?", "bug-triage"),
+        ("Precisamos adicionar uma funcionalidade de exportação.", "feature-planner"),
+        ("Refatore este serviço sem alterar comportamento.", "refactor-planner"),
+        ("Quero montar um plano de testes para o checkout.", "test-strategy"),
+        ("Pode avaliar o diff do PR antes do almoço?", "code-review"),
+        ("Ajude a diagnosticar a lentidão na importação.", "performance-agent"),
+        ("Vamos mapear as regras de negócio dos descontos.", "business-rules-extractor"),
+    ],
+)
+def test_parafrases_encontram_intencao_declarada(grafo_real, pedido, agente):
+    decisao = rotear(pedido, grafo_real)
+    assert decisao.escolhido == agente
+    assert decisao.nivel is NivelRouting.LLM_ASSISTED
+    assert decisao.score == pytest.approx(0.5)
+    assert decisao.motivo_rota == "sinal_explicito_de_intencao"

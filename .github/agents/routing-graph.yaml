@@ -777,6 +777,10 @@ arestas:
     threshold_score: 0.90
     nivel_routing: rule-based
     condicoes:
+      sinais_intencao:
+        - ["corrigir","bug"]
+        - ["consertar","defeito"]
+        - ["corrija","erro"]
       keywords:
         - "bug"
         - "erro"
@@ -819,6 +823,10 @@ arestas:
     threshold_score: 0.90
     nivel_routing: rule-based
     condicoes:
+      sinais_intencao:
+        - ["revisar código"]
+        - ["revisar","pull request"]
+        - ["avaliar","diff do PR"]
       keywords:
         - "revisar código"
         - "code review"
@@ -860,6 +868,10 @@ arestas:
     threshold_score: 0.90
     nivel_routing: rule-based
     condicoes:
+      sinais_intencao:
+        - ["medir","latência"]
+        - ["diagnosticar","lentidão"]
+        - ["investigar","gargalo"]
       keywords:
         - "performance"
         - "otimização"
@@ -902,6 +914,10 @@ arestas:
     threshold_score: 0.90
     nivel_routing: rule-based
     condicoes:
+      sinais_intencao:
+        - ["criar","nova funcionalidade"]
+        - ["adicionar","funcionalidade"]
+        - ["implementar","feature"]
       keywords:
         - "decompor tarefa"
         - "planejar feature"
@@ -1029,6 +1045,10 @@ arestas:
     threshold_score: 0.90
     nivel_routing: rule-based
     condicoes:
+      sinais_intencao:
+        - ["planejar","estratégia de testes"]
+        - ["planejar","cobertura de testes"]
+        - ["montar","plano de testes"]
       keywords:
         - "estratégia de testes"
         - "planejar testes"
@@ -1054,6 +1074,10 @@ arestas:
     threshold_score: 0.90
     nivel_routing: rule-based
     condicoes:
+      sinais_intencao:
+        - ["extração","regras de negócio"]
+        - ["extrair","regras de negócio"]
+        - ["mapear","regras de negócio"]
       keywords:
         - "regra de negócio"
         - "extrair regra"
@@ -1068,6 +1092,11 @@ arestas:
     threshold_score: 0.90
     nivel_routing: rule-based
     condicoes:
+      sinais_intencao:
+        - ["refatorar","legado"]
+        - ["refatorar","duplicação"]
+        - ["refatore","sem alterar comportamento"]
+        - ["reestruturar","código"]
       keywords:
         - "refatorar"
         - "refactor"
