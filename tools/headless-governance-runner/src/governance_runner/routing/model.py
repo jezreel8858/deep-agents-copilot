@@ -135,6 +135,7 @@ class DecisaoRota:
     nivel: NivelRouting
     score: float
     motivo_workflow: str | None = None
+    motivo_rota: str | None = None
 
 
 @dataclass(frozen=True)
@@ -170,6 +171,7 @@ class CondicaoAresta:
     aplica_a: str | None = None
     acao: str | None = None
     politica_desvio: str = "strict"
+    sinais_intencao: tuple[tuple[str, ...], ...] = ()
 
 
 @dataclass(frozen=True)

@@ -172,3 +172,22 @@ def test_gatilho_nao_promove_fallback_para_workflow_especifico(grafo_workflows: 
     assert decisao.nivel is NivelRouting.OUT_OF_DOMAIN
     assert decisao.workflow is Workflow.TECHNICAL_ANALYSIS
     assert decisao.motivo_workflow == "fallback_fora_de_dominio"
+
+
+def test_intencao_de_fallback_respeita_o_workflow_do_agente(grafo_real):
+    decisao = rotear("Pode consertar esse defeito?", grafo_real)
+    assert decisao.workflow is Workflow.BUG_FIX
+    assert decisao.motivo_workflow == "unico_workflow_elegivel"
+    assert decisao.motivo_rota == "sinal_explicito_de_intencao"
+
+
+def test_intencao_de_fallback_nao_sobrepoe_rota_lexical_aceita(grafo_reduzido):
+    pedido = "bug erro"
+    antes = rotear(pedido, grafo_reduzido)
+    assert antes.nivel is not NivelRouting.OUT_OF_DOMAIN
+    arestas = tuple(
+        replace(aresta, condicoes=replace(aresta.condicoes, sinais_intencao=(("bug",),)))
+        if aresta.para != antes.escolhido else aresta
+        for aresta in grafo_reduzido.arestas
+    )
+    assert rotear(pedido, replace(grafo_reduzido, arestas=arestas)) == antes

@@ -738,3 +738,30 @@ def test_compilador_prioriza_regras_e_omite_evidencia_sem_verificacao(tmp_path):
     )
     assert "Evidência confirmada." not in limited.text
     assert any(reason == "budget" for _, reason in limited.omissions)
+
+
+def test_preparar_turno_consumes_intencao_e_preserva_deriva_no_grafo_real():
+    root = Path(__file__).parents[4]
+    schema = (
+        root / "tools/headless-governance-runner/src/governance_runner/"
+        "routing/routing-graph.schema.json"
+    )
+    graph = governance_pipeline.governance.carregar_grafo(
+        root / ".github" / "agents" / "routing-graph.yaml", schema
+    )
+    table = governance_pipeline.governance.compilar_tabela_transicao(graph)
+    first = _sessao(fase=Fase.ROUTER, workflow=None, etapa=0, agente_ativo="agent-router")
+    decision = governance_pipeline.preparar_turno(first, "Pode consertar esse defeito?", graph, table)
+    assert (decision.agente_escolhido, decision.workflow) == ("bug-triage", Workflow.BUG_FIX)
+    assert decision.score == 0.5
+
+    analysis = _sessao(workflow=Workflow.TECHNICAL_ANALYSIS, agente_ativo="tech-solution-architect")
+    generic = governance_pipeline.preparar_turno(
+        analysis, "Preciso implementar a alteração agora", graph, table
+    )
+    assert generic.drift_detectado
+    assert generic.agente_escolhido == "prompt-structuring"
+
+    continued = governance_pipeline.preparar_turno(analysis, "continue", graph, table)
+    assert continued.agente_escolhido == "tech-solution-architect"
+    assert not continued.roteou_novamente

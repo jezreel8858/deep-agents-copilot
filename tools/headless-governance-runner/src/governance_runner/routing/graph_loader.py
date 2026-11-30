@@ -175,6 +175,7 @@ def _construir_condicoes(bruto: dict[str, Any] | None) -> CondicaoAresta:
         regra=bruto.get("regra"),
         gatilho=bruto.get("gatilho"),
         keywords=tuple(bruto.get("keywords", ())),
+        sinais_intencao=tuple(tuple(grupo) for grupo in bruto.get("sinais_intencao", ())),
         sinal=bruto.get("sinal"),
         sinal_r006=bruto.get("sinal_r006"),
         nao_confundir_com=tuple(bruto.get("nao_confundir_com", ())),
