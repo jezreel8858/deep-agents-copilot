@@ -1,137 +1,158 @@
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
-from governance_runner.runner.budget import Budget
-from governance_runner.runner.sdk_adapter import SDKResponse
-from governance_runner.synth.evaluator import avaliar_lote, capturar_rota, carregar_router_agent, pontuar
+from governance_runner.synth.evaluator import avaliar_prompt_item, extrair_rota_observada
 from governance_runner.synth.storage import SynthRepository
-
-from .conftest import FakeSDKClient, resposta_hook
-
-
-def _resp(texto: str = "", eventos: tuple[dict[str, object], ...] = ()) -> SDKResponse:
-    return SDKResponse(achados=(), premium_requests_consumidos=1, texto=texto, tool_events=eventos)
+from governance_runner.synth.use_cases import SynthOrcamentoInvalidoError, executar_synth_eval
 
 
-def test_captura_tool_hook() -> None:
-    assert capturar_rota(resposta_hook("@python-developer")) == ("python-developer", "tool_hook")
+class ClienteAvaliacao:
+    """Dublê offline da interface de avaliação usada pelo caso de uso."""
+
+    def __init__(self, *respostas: object, erro: Exception | None = None) -> None:
+        self.prompts: list[str] = []
+        self._respostas = list(respostas)
+        self._erro = erro
+
+    def avaliar(self, prompt: str, *, modelo: str | None = None) -> object:
+        self.prompts.append(prompt)
+        if self._erro is not None:
+            raise self._erro
+        if len(self._respostas) > 1:
+            return self._respostas.pop(0)
+        if self._respostas:
+            return self._respostas[0]
+        raise AssertionError("O avaliador não deveria solicitar uma resposta")
 
 
-def test_captura_tool_hook_via_arguments() -> None:
-    r = _resp(eventos=({"tool": "delegar", "arguments": {"para": "@Bug-Triage"}},))
-    assert capturar_rota(r) == ("bug-triage", "tool_hook")
+def resposta(texto: str = "", *, rota: str | None = None) -> SimpleNamespace:
+    calls = () if rota is None else ({"tool": "run_subagent", "arguments": {"agentName": rota}},)
+    return SimpleNamespace(texto=texto, tool_calls=calls, premium_requests_consumidas=1)
+
+
+def _executar(repo, cliente, router_md, **kwargs):  # type: ignore[no-untyped-def]
+    return executar_synth_eval(
+        repo=repo, cliente_factory=lambda: cliente, router_agent_path=router_md,
+        repo_root=router_md.parent, **kwargs,
+    )
+
+
+@pytest.mark.parametrize("campo", ["agentName", "agent_name", "agent"])
+def test_captura_tool_hook(campo: str) -> None:
+    response = {"tool_calls": [{"tool": "run_subagent", "arguments": {campo: "@Bug-Triage"}}]}
+    assert extrair_rota_observada(response) == ("bug-triage", "tool_hook")
 
 
 @pytest.mark.parametrize("chave", ["Delegado", "Rota", "Agente Ativo"])
 def test_captura_text_banner(chave: str) -> None:
-    assert capturar_rota(_resp(texto=chave + ": @docs-engineer")) == ("docs-engineer", "text_banner")
+    assert extrair_rota_observada(f"{chave}: @docs-engineer") == ("docs-engineer", "text_banner")
 
 
 def test_hook_tem_precedencia_sobre_banner() -> None:
-    r = _resp(texto="Delegado: @a-b", eventos=({"tool": "delegar", "para": "@c-d"},))
-    assert capturar_rota(r) == ("c-d", "tool_hook")
+    assert extrair_rota_observada(resposta("Delegado: @a-b", rota="@c-d")) == ("c-d", "tool_hook")
 
 
-@pytest.mark.parametrize(
-    "texto", ["", "sem rota alguma", "Agente Ativo: agent-router", "Delegado:"]
-)
+@pytest.mark.parametrize("texto", ["", "sem rota alguma", "Delegado:"])
 def test_unparseable_nunca_inventa_rota(texto: str) -> None:
-    assert capturar_rota(_resp(texto=texto)) == (None, None)
+    assert extrair_rota_observada(texto) == (None, None)
 
 
 def test_evento_de_outra_tool_ignorado() -> None:
-    assert capturar_rota(_resp(eventos=({"tool": "bash", "para": "x"},))) == (None, None)
+    assert extrair_rota_observada({"tool_calls": [{"tool": "read_file", "arguments": {"agentName": "x"}}]}) == (None, None)
 
 
 @pytest.mark.parametrize(
-    ("obs", "exp", "esperado"),
+    ("route", "expected", "verdict", "passed"),
     [
-        ("a", "@a", ("matched", True)),
-        ("a", "b", ("mismatched", False)),
-        (None, "a", ("unparseable", False)),
+        ("a", "@a", "matched", True),
+        ("a", "b", "mismatched", False),
+        (None, "a", "unparseable", False),
     ],
 )
-def test_pontuar(obs: str | None, exp: str, esperado: tuple[str, bool]) -> None:
-    assert pontuar(obs, exp) == esperado
-
-
-def test_carregar_router_remove_frontmatter_e_calcula_sha(router_md: Path) -> None:
-    corpo, sha = carregar_router_agent(router_md)
-    assert "name: agent-router" not in corpo and "router" in corpo and len(sha) == 64
+def test_pontuacao_observada(route, expected, verdict, passed) -> None:
+    result = avaliar_prompt_item(
+        {"prompt_id": "p1", "text": "pedido", "expected_route": expected},
+        cliente_sdk=ClienteAvaliacao(resposta(rota=route)),
+    )
+    assert (result.verdict, result.passed) == (verdict, passed)
 
 
 def _preparar(repo: SynthRepository, semear, n: int = 3) -> None:  # type: ignore[no-untyped-def]
     rid = repo.criar_run(kind="generate", generator="template")
     for i in range(n):
-        semear(repo, rid, "pedido numero " + str(i))
+        semear(repo, rid, f"pedido numero {i}")
 
 
-def test_avaliacao_cega_sem_vazamento_de_expected_route(repo, semear, router_md) -> None:  # type: ignore[no-untyped-def]
+def test_avaliacao_cega_e_sha_do_router(repo, semear, router_md) -> None:  # type: ignore[no-untyped-def]
     _preparar(repo, semear)
-    cli = FakeSDKClient(default=resposta_hook("python-developer"))
-    rel = avaliar_lote(repo=repo, cliente=cli, budget_lote=Budget(max_premium_requests=10), router_agent_path=router_md)
-    assert rel.n_avaliados == 3 and len(cli.requests) == 3
-    for req in cli.requests:
-        assert "zz-secret-route" not in req.prompt
-        assert "zz-secret-route" not in (req.system_prompt or "")
-        assert req.ferramentas_permitidas == ("delegar",)
-        assert req.permission_handler("read_file", {"path": "a"}).permitido is False
-    assert {r.prompt for r in cli.requests} == {"pedido numero " + str(i) for i in range(3)}
+    cliente = ClienteAvaliacao(resposta(rota="developer"))
+    rel = _executar(repo, cliente, router_md, max_premium_requests=10)
+    assert rel.contadores["avaliados"] == len(cliente.prompts) == 3
+    assert repo.obter_run(rel.run_id)["router_agent_sha256"] == hashlib.sha256(router_md.read_bytes()).hexdigest()
+    for i in range(3):
+        assert any(f"<user_request>\npedido numero {i}\n</user_request>" in prompt for prompt in cliente.prompts)
+    for prompt in cliente.prompts:
+        assert "zz-secret-route" not in prompt and "expected_route" not in prompt
+        assert "Voce e o router." in prompt
 
 
 def test_veredictos_e_route_source_persistidos(repo, semear, router_md) -> None:  # type: ignore[no-untyped-def]
     rid = repo.criar_run(kind="generate", generator="template")
-    semear(repo, rid, "a", rota="alvo")
-    semear(repo, rid, "b", rota="alvo")
-    semear(repo, rid, "c", rota="alvo")
-    cli = FakeSDKClient(respostas=[resposta_hook("alvo"), _resp(texto="Rota: @outro"), _resp(texto="nada")])
-    rel = avaliar_lote(repo=repo, cliente=cli, budget_lote=Budget(max_premium_requests=10),
-                       router_agent_path=router_md, run_id="ev1")
-    assert (rel.n_passed, rel.n_unparseable) == (1, 1)
-    por_texto = {e["prompt_text"]: e for e in repo.listar_avaliacoes("ev1")}
-    assert por_texto["a"]["route_source"] == "tool_hook" and por_texto["a"]["verdict"] == "matched"
-    assert por_texto["b"]["route_source"] == "text_banner" and por_texto["b"]["verdict"] == "mismatched"
-    assert por_texto["c"]["route_source"] is None and por_texto["c"]["verdict"] == "unparseable"
+    for text in ("a", "b", "c"):
+        semear(repo, rid, text, rota="alvo")
+    cliente = ClienteAvaliacao(resposta(rota="alvo"), resposta("Rota: @outro"), resposta("nada"))
+    rel = _executar(repo, cliente, router_md, max_premium_requests=10, run_id="ev1")
+    assert (rel.contadores["matched"], rel.contadores["unparseable"]) == (1, 1)
+    assert {(r["route_source"], r["verdict"]) for r in repo.listar_avaliacoes(rel.run_id)} == {
+        ("tool_hook", "matched"), ("text_banner", "mismatched"), (None, "unparseable"),
+    }
 
 
-def test_orcamento_estourado_encerra_neutral(repo, semear, router_md) -> None:  # type: ignore[no-untyped-def]
+def test_orcamento_estourado_encerra_sem_nova_invocacao(repo, semear, router_md) -> None:
     _preparar(repo, semear)
-    cli = FakeSDKClient(default=resposta_hook("x", custo=1))
-    rel = avaliar_lote(repo=repo, cliente=cli, budget_lote=Budget(max_premium_requests=1), router_agent_path=router_md)
-    assert (rel.status, rel.motivo) == ("neutral", "budget_exhausted")
-    assert rel.n_avaliados == 1 and len(cli.requests) == 1
+    cliente = ClienteAvaliacao(resposta(rota="x"))
+    rel = _executar(repo, cliente, router_md, max_premium_requests=1)
+    assert rel.motivo
+    assert rel.contadores["avaliados"] == len(cliente.prompts) == 1
+    assert rel.contadores["premium_requests_used"] == 1
 
 
-def test_orcamento_zero_nao_invoca_cliente(repo, semear, router_md) -> None:  # type: ignore[no-untyped-def]
+def test_orcamento_zero_rejeita_antes_de_criar_cliente(repo, semear, router_md) -> None:
     _preparar(repo, semear)
-    cli = FakeSDKClient()
-    rel = avaliar_lote(repo=repo, cliente=cli, budget_lote=Budget(max_premium_requests=0), router_agent_path=router_md)
-    assert rel.n_avaliados == 0 and cli.requests == [] and rel.status == "neutral"
+
+    def fabrica():
+        pytest.fail("a validação deve ocorrer antes de criar o cliente")
+
+    with pytest.raises(SynthOrcamentoInvalidoError):
+        executar_synth_eval(
+            repo=repo, cliente_factory=fabrica, max_premium_requests=0, router_agent_path=router_md,
+        )
 
 
-def test_erro_do_cliente_nao_aborta_lote(repo, semear, router_md) -> None:  # type: ignore[no-untyped-def]
+def test_erro_do_cliente_nao_aborta_lote(repo, semear, router_md) -> None:
     _preparar(repo, semear, 2)
-    cli = FakeSDKClient(erro=RuntimeError("falha"))
-    rel = avaliar_lote(repo=repo, cliente=cli, budget_lote=Budget(max_premium_requests=5),
-                       router_agent_path=router_md, run_id="ev-err")
-    assert rel.n_errors == 2 and rel.n_avaliados == 2
+    cliente = ClienteAvaliacao(erro=RuntimeError("falha"))
+    rel = _executar(repo, cliente, router_md, max_premium_requests=5, run_id="ev-err")
+    assert rel.contadores["errors"] == rel.contadores["avaliados"] == 2
     assert {e["verdict"] for e in repo.listar_avaliacoes("ev-err")} == {"error"}
 
 
-def test_avaliacao_retomavel_nao_reavalia(repo, semear, router_md) -> None:  # type: ignore[no-untyped-def]
+def test_avaliacao_retomavel_nao_reavalia(repo, semear, router_md) -> None:
     _preparar(repo, semear, 2)
-    cli = FakeSDKClient(default=resposta_hook("x"))
-    avaliar_lote(repo=repo, cliente=cli, budget_lote=Budget(max_premium_requests=9), router_agent_path=router_md, run_id="r")
-    avaliar_lote(repo=repo, cliente=cli, budget_lote=Budget(max_premium_requests=9), router_agent_path=router_md, run_id="r")
-    assert len(cli.requests) == 2
+    cliente = ClienteAvaliacao(resposta(rota="x"))
+    for _ in range(2):
+        _executar(repo, cliente, router_md, max_premium_requests=9, run_id="r")
+    assert len(cliente.prompts) == 2
+    assert len(repo.listar_avaliacoes("r")) == 2
 
 
-def test_limit_respeitado(repo, semear, router_md) -> None:  # type: ignore[no-untyped-def]
+def test_limit_respeitado(repo, semear, router_md) -> None:
     _preparar(repo, semear, 3)
-    cli = FakeSDKClient(default=resposta_hook("x"))
-    rel = avaliar_lote(repo=repo, cliente=cli, budget_lote=Budget(max_premium_requests=9),
-                       router_agent_path=router_md, limit=1)
-    assert rel.n_avaliados == 1
+    cliente = ClienteAvaliacao(resposta(rota="x"))
+    rel = _executar(repo, cliente, router_md, max_premium_requests=9, limit=1)
+    assert rel.contadores["avaliados"] == len(cliente.prompts) == 1

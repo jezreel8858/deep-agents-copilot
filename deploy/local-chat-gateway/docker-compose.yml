@@ -52,6 +52,9 @@ services:
       PROJECTS_ROOT_PATH: ${PROJECTS_ROOT_PATH:-}
       PROJECTS_LOCAL_YAML: ${PROJECTS_LOCAL_YAML:-/governance/.github/projects.local.yaml}
       GATEWAY_PERMISSION_MODE: ${GATEWAY_PERMISSION_MODE:-read_only}
+      GATEWAY_WORKSPACE_DIR: ${GATEWAY_WORKSPACE_DIR:-/workspaces}
+      GATEWAY_GOVERNANCE_PERMISSIONS: ${GATEWAY_GOVERNANCE_PERMISSIONS:-false}
+      GATEWAY_GOVERNANCE_CONTEXT_BUDGET_BYTES: ${GATEWAY_GOVERNANCE_CONTEXT_BUDGET_BYTES:-98304}
       GOV_MAX_PREMIUM_REQUESTS: ${GOV_MAX_PREMIUM_REQUESTS:-15}
       GATEWAY_MAX_PREMIUM_PER_DAY: ${GATEWAY_MAX_PREMIUM_PER_DAY:-100}
       GATEWAY_REQUEST_TIMEOUT_S: ${GATEWAY_REQUEST_TIMEOUT_S:-300}
@@ -111,7 +114,7 @@ services:
       # mesmo diretorio-pai no host, o torna acessivel ao gateway/SDK real
       # SEM qualquer edicao deste arquivo. Fallback local evita "bind source
       # path does not exist" quando a variavel nao foi definida.
-      - ${PROJECTS_ROOT_PATH:-./.workspace-placeholder}:/workspaces
+      - ${PROJECTS_ROOT_PATH:-./.workspace-placeholder}:/workspaces:${GATEWAY_WORKSPACE_ACCESS:-ro}
       # Repositorio de governanca, somente leitura (regras/routing consultados
       # pelo governance_runner; nunca escrito pelo gateway). Contem tambem
       # `.github/projects.local.yaml`, lido por `projects_catalog.py`.

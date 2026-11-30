@@ -168,8 +168,8 @@ def executar_agent_audit(
         ),
     )
 
-    criar_delegar_tool(decisao)  # registra a intencao de delegacao (integra com routing/)
-    permission_handler = construir_permission_handler_read_only(escopo)
+    delegar = criar_delegar_tool(decisao)
+    permission_handler = construir_permission_handler_read_only(escopo, strict_empty_scope=True)
 
     try:
         resposta = cliente_sdk.invoke(
@@ -177,6 +177,7 @@ def executar_agent_audit(
                 prompt=_montar_prompt_auditoria(base_ref, escopo),
                 ferramentas_permitidas=("ler_arquivo", "delegar"),
                 permission_handler=permission_handler,
+                delegar=delegar,
             )
         )
     except SDKAuthenticationError as exc:

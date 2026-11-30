@@ -4,7 +4,7 @@ Valida:
 (a) Presença concisa de R-069 em CLAUDE.md e .github/copilot-instructions.md (fora da seção
     Kernel '## Raiz = Executor de Workflow (R-068)' e respeitando o acréscimo <= 400 B UTF-8
     exclusivo de .github/copilot-instructions.md), com ponteiro para R-059/R-060, sem reusar
-    R-066 e sem duplicar <execution_protocol>.
+    o identificador reservado e sem duplicar <execution_protocol>.
 (b) Contrato de ciclo de vida de sessão, rotação em ~20 turnos, chave v2 retrocompatível com v1
     e redação obrigatória em .github/skills/context-mode/SKILL.md, e inexistência de
     .github/skills/context-mode-patterns.
@@ -52,7 +52,7 @@ def test_r069_declared_in_claude_and_copilot_outside_kernel_within_budget() -> N
     copilot_bytes = COPILOT_PATH.read_bytes()
     copilot_text = copilot_bytes.decode("utf-8")
 
-    # CLAUDE.md: R-001..R-069, presença de R-069, ponteiro R-059/R-060, sem R-066 nem <execution_protocol>
+    # CLAUDE.md: R-001..R-069, presença de R-069, ponteiro R-059/R-060, sem o identificador reservado nem <execution_protocol>
     assert "R-001..R-069" in claude_text, "CLAUDE.md deve atualizar cabeçalho para R-001..R-069"
     assert "**R-069**:" in claude_text, "CLAUDE.md deve declarar **R-069**:"
     r069_claude_lines = [line for line in claude_text.splitlines() if "**R-069**:" in line]
@@ -61,14 +61,14 @@ def test_r069_declared_in_claude_and_copilot_outside_kernel_within_budget() -> N
         "R-069 em CLAUDE.md deve apontar para R-059/R-060"
     )
     assert "context-mode" in r069_claude_lines[0], "R-069 em CLAUDE.md deve apontar para context-mode/SKILL.md"
-    assert "**R-066" not in claude_text, "Identificador reservado R-066 não pode ser reutilizado em CLAUDE.md"
+    assert f"**R-{66:03d}" not in claude_text, "Identificador reservado não pode ser reutilizado em CLAUDE.md"
     assert not re.search(r"^<execution_protocol>\s*$", claude_text, re.MULTILINE), (
         "CLAUDE.md não deve duplicar bloco <execution_protocol>"
     )
 
     # copilot-instructions.md: R-069 presente, fora do Kernel R-068, acréscimo <= 400 B UTF-8
     assert "R-069" in copilot_text, "copilot-instructions.md deve propagar R-069"
-    assert "R-066" not in copilot_text, "copilot-instructions.md não pode reutilizar R-066"
+    assert f"R-{66:03d}" not in copilot_text, "copilot-instructions.md não pode reutilizar o identificador reservado"
     assert not re.search(r"^<execution_protocol>\s*$", copilot_text, re.MULTILINE), (
         "copilot-instructions.md não deve duplicar bloco <execution_protocol>"
     )

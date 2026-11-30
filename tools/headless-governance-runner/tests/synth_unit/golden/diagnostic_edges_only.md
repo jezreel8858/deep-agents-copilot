@@ -4,7 +4,7 @@
 
 ## Metadados e Hashes
 - `diagnostic_version`: `1`
-- `diagnostic_id`: `diag-99b99b5d86f8`
+- `diagnostic_id`: `diag-2e8b102ce5ff`
 - `eval_run_id`: `run-wf`
 - `finished_at`: `2026-11-15T15:00:00+00:00`
 - `routing_graph_sha256`: `1111111111111111111111111111111111111111111111111111111111111111`

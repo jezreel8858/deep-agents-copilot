@@ -41,7 +41,7 @@ def test_copilot_instructions_line_budget():
 
 
 def test_claude_md_normative_rules_continuity():
-    """Valida que CLAUDE.md mantém todas as regras normativas ativas catalogadas (R-001..R-069, exceto R-066)."""
+    """Valida que CLAUDE.md mantém todas as regras normativas ativas catalogadas (R-001..R-069, exceto o identificador reservado)."""
     content = CLAUDE_PATH.read_text(encoding="utf-8")
     rule_numbers = [int(n) for n in re.findall(r"\*\*R-(\d{3})", content)]
     assert rule_numbers, "Nenhuma regra R-xxx encontrada em CLAUDE.md"

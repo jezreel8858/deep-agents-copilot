@@ -1,6 +1,7 @@
 """Aceite B1 (plano §3.1): WorkflowSpec.gatilhos / fast_path no graph_loader."""
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -8,7 +9,8 @@ import pytest
 import yaml
 
 from governance_runner.routing.graph_loader import GraphValidationError, carregar_grafo
-from governance_runner.routing.model import WorkflowSpec
+from governance_runner.routing.model import Grafo, NivelRouting, Workflow, WorkflowSpec
+from governance_runner.routing.router import rotear
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 SCHEMA = Path(__file__).parents[2] / "src" / "governance_runner" / "routing" / "routing-graph.schema.json"
@@ -99,3 +101,74 @@ def test_fast_path_ausente_default_false(tmp_path: Path) -> None:
         ws[0].pop("fast_path", None)
 
     assert _carregar_com(tmp_path, mut).workflows[0].fast_path is False
+
+
+@pytest.fixture(scope="module")
+def grafo_workflows() -> Grafo:
+    return carregar_grafo(REAL, SCHEMA)
+
+
+def _isolar_sinal_do_agente(grafo: Grafo, agente: str) -> Grafo:
+    aresta = next(edge for edge in grafo.arestas if edge.para == "security-reviewer")
+    condicoes = replace(aresta.condicoes, keywords=("selecionar papel",))
+    return replace(grafo, arestas=(replace(aresta, para=agente, condicoes=condicoes),))
+
+
+@pytest.mark.parametrize(
+    ("agente", "pedido", "workflow"),
+    [
+        ("prompt-structuring", "/CRAFT-PROMPT detalhes", Workflow.PROMPT_SYNTHESIS),
+        (
+            "security-reviewer",
+            "atualizar dependência",
+            Workflow.DEPENDENCY_VULN,
+        ),
+        ("tech-solution-architect", "MIGRAÇÃO   Angular", Workflow.FRAMEWORK_MIGRATION),
+        ("tech-solution-architect", "preparar release", Workflow.RELEASE_READINESS),
+    ],
+)
+def test_gatilho_unico_escolhe_workflow_independente_da_ordem(
+    grafo_workflows: Grafo, agente: str, pedido: str, workflow: Workflow
+) -> None:
+    grafo = _isolar_sinal_do_agente(grafo_workflows, agente)
+    for candidato in (grafo, replace(grafo, workflows=grafo.workflows[::-1])):
+        decisao = rotear(f"{pedido}. Quero selecionar papel", candidato)
+        assert decisao.escolhido == agente
+        assert decisao.workflow is workflow
+        assert decisao.nivel is NivelRouting.RULE_BASED
+        assert decisao.score == 1.0
+        assert decisao.motivo_workflow == "gatilho_declarado"
+
+
+@pytest.mark.parametrize(
+    ("pedido", "motivo"),
+    [
+        ("migração angular e preparar release", "gatilhos_conflitantes_ordem_declarada"),
+        ("validar somente o contexto de stack Python", "sem_gatilho_ordem_declarada"),
+        ("prefiro preparar releases", "sem_gatilho_ordem_declarada"),
+    ],
+)
+def test_ausencia_ou_conflito_de_gatilhos_preserva_ordem_declarada(
+    grafo_workflows: Grafo, pedido: str, motivo: str
+) -> None:
+    grafo = _isolar_sinal_do_agente(grafo_workflows, "tech-solution-architect")
+    decisao = rotear(f"selecionar papel e {pedido}", grafo)
+    assert decisao.workflow is Workflow.TECHNICAL_ANALYSIS
+    assert decisao.motivo_workflow == motivo
+
+
+def test_comando_com_sufixo_e_gatilho_de_outro_agente_nao_selecionam_workflow(
+    grafo_workflows: Grafo,
+) -> None:
+    grafo = _isolar_sinal_do_agente(grafo_workflows, "prompt-structuring")
+    decisao = rotear("selecionar papel /craft-prompt-extra e preparar release", grafo)
+    assert decisao.workflow is Workflow.FEATURE_DEVELOPMENT
+    assert decisao.motivo_workflow == "sem_gatilho_ordem_declarada"
+
+
+def test_gatilho_nao_promove_fallback_para_workflow_especifico(grafo_workflows: Grafo) -> None:
+    grafo = _isolar_sinal_do_agente(grafo_workflows, "tech-solution-architect")
+    decisao = rotear("migração angular", grafo)
+    assert decisao.nivel is NivelRouting.OUT_OF_DOMAIN
+    assert decisao.workflow is Workflow.TECHNICAL_ANALYSIS
+    assert decisao.motivo_workflow == "fallback_fora_de_dominio"

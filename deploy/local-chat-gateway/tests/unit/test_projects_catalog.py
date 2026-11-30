@@ -165,3 +165,26 @@ class TestCarregarProjetos:
         )
 
         assert projetos[0].path_container == "/workspaces"
+
+
+def test_binding_selects_configured_module_in_one_project(tmp_path):
+    from local_chat_gateway.projects_catalog import ProjetoRegistrado, resolver_vinculo_modulo
+
+    project = ProjetoRegistrado("mixed", "Mixed", str(tmp_path), "python", (("ui", "react"),))
+    module = tmp_path / "ui" / "src"
+    assert resolver_vinculo_modulo([project], str(module)) == (project, (tmp_path / "ui").resolve(), "react")
+    assert resolver_vinculo_modulo([project], str(tmp_path.parent)) is None
+
+
+def test_catalogo_preserva_branch_configurada_e_compatibilidade(tmp_path: Path):
+    source = tmp_path / "projects.yaml"
+    source.write_text(
+        "projetos:\n"
+        "- {id: a, path_externo: /host/a, branch: release/v2}\n"
+        "- {id: b, path_externo: /host/b}\n",
+        encoding="utf-8",
+    )
+    projects = carregar_projetos(
+        projects_yaml_path=str(source), projects_root_path_host="/host"
+    )
+    assert [(p.id, p.branch) for p in projects] == [("a", "release/v2"), ("b", None)]

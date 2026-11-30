@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, Sequence
 
 import yaml
 
@@ -149,11 +149,15 @@ def sanitizar_excerto_md(texto: str, *, max_len: int = MAX_EXCERPT_LEN) -> str:
     escapado = (
         limpo.replace("|", "\\|")
         .replace("`", "\\`")
-        .replace("<", "<")
+        .replace("<", "&lt;")
     )
     if len(escapado) > max_len:
         return escapado[:max_len]
     return escapado
+
+
+def _lista_md(valores: Sequence[str]) -> str:
+    return "[" + ", ".join(repr(sanitizar_excerto_md(valor)) for valor in valores) + "]"
 
 
 def _fmt_float_opt(val: float | None) -> float | None:
@@ -367,9 +371,9 @@ def renderizar_diagnostico_md(diag: DiagnosticoAssertividade) -> str:
         )
 
     linhas.extend(["", "## Rotas Órfãs"])
-    linhas.append(f"- `sem_golden`: {list(diag.orfas.sem_golden)}")
-    linhas.append(f"- `sem_avaliacao`: {list(diag.orfas.sem_avaliacao)}")
-    linhas.append(f"- `uncoverable`: {list(diag.orfas.uncoverable)}")
+    linhas.append(f"- `sem_golden`: {_lista_md(diag.orfas.sem_golden)}")
+    linhas.append(f"- `sem_avaliacao`: {_lista_md(diag.orfas.sem_avaliacao)}")
+    linhas.append(f"- `uncoverable`: {_lista_md(diag.orfas.uncoverable)}")
 
     linhas.extend(["", "## Colisões Estáticas de Keywords"])
     if not diag.colisoes:
@@ -377,7 +381,7 @@ def renderizar_diagnostico_md(diag: DiagnosticoAssertividade) -> str:
     else:
         for col in diag.colisoes:
             kw_s = sanitizar_excerto_md(col.keyword_norm)
-            linhas.append(f"- `{kw_s}` ({col.tipo}): {list(col.edges)}")
+            linhas.append(f"- `{kw_s}` ({col.tipo}): {_lista_md(col.edges)}")
 
     if diag.por_workflow or diag.colisoes_workflow:
         linhas.extend(
@@ -404,7 +408,7 @@ def renderizar_diagnostico_md(diag: DiagnosticoAssertividade) -> str:
         else:
             for c in diag.colisoes_workflow:
                 linhas.append(
-                    f"- `{sanitizar_excerto_md(c.gatilho_norm)}` ({c.tipo}): {list(c.workflows)} {list(c.edges)}"
+                    f"- `{sanitizar_excerto_md(c.gatilho_norm)}` ({c.tipo}): {_lista_md(c.workflows)} {_lista_md(c.edges)}"
                 )
 
     tem_skill_ab = bool(
@@ -423,8 +427,8 @@ def renderizar_diagnostico_md(diag: DiagnosticoAssertividade) -> str:
                 f"- **Skills Redundantes**: {diag.resumo.skills_redundantes}",
                 f"- **Skills sem Cobertura A/B**: {diag.resumo.skills_sem_cobertura}",
                 f"- **Delta Utility Médio**: {_fmt_num_md(diag.resumo.mean_skill_delta_utility)}",
-                f"- `sem_cobertura_ab`: {list(diag.skills_orfas.sem_cobertura_ab)}",
-                f"- `uncoverable`: {list(diag.skills_orfas.uncoverable)}",
+                f"- `sem_cobertura_ab`: {_lista_md(diag.skills_orfas.sem_cobertura_ab)}",
+                f"- `uncoverable`: {_lista_md(diag.skills_orfas.uncoverable)}",
             ]
         )
         if diag.por_skill_ab:
@@ -444,9 +448,9 @@ def renderizar_diagnostico_md(diag: DiagnosticoAssertividade) -> str:
                 )
 
     linhas.extend(["", "## Divergências `routing-graph.yaml` × `agent-router.agent.md`"])
-    linhas.append(f"- `nos_nao_citados`: {list(diag.divergencias_router_md.nos_nao_citados)}")
-    linhas.append(f"- `citados_fora_do_grafo`: {list(diag.divergencias_router_md.citados_fora_do_grafo)}")
-    linhas.append(f"- `rotas_fantasma`: {list(diag.divergencias_router_md.rotas_fantasma)}")
+    linhas.append(f"- `nos_nao_citados`: {_lista_md(diag.divergencias_router_md.nos_nao_citados)}")
+    linhas.append(f"- `citados_fora_do_grafo`: {_lista_md(diag.divergencias_router_md.citados_fora_do_grafo)}")
+    linhas.append(f"- `rotas_fantasma`: {_lista_md(diag.divergencias_router_md.rotas_fantasma)}")
 
     linhas.extend([
         "",

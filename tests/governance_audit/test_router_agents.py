@@ -67,32 +67,15 @@ def get_all_router_agents() -> list[Path]:
     return [p for p in AGENTS_DIR.glob("**/*router*.agent.md") if "templates" not in p.parts]
 
 
-def get_domain_router_agents() -> list[Path]:
-    """Retorna os supervisores hierárquicos de domínio (excluindo o agent-router central)."""
-    return [p for p in get_all_router_agents() if p.name != "agent-router.agent.md"]
-
-
 # ─────────────────────────────────────────────────────────────
 # 1. Descoberta e Presença de Routers
 # ─────────────────────────────────────────────────────────────
 
-def test_all_expected_router_agents_exist():
-    """Valida se todos os routers previstos na governança estão presentes."""
-    routers = get_all_router_agents()
-    router_names = {r.name for r in routers}
-    
-    expected = {
-        "agent-router.agent.md",
-        "angular-router.agent.md",
-        "spring-boot-router.agent.md",
-        "spring-reactive-router.agent.md",
-        "ejb-router.agent.md",
-        "database-router.agent.md",
-        "python-router.agent.md",
-        "struts-router.agent.md",
-    }
-    missing = expected - router_names
-    assert not missing, f"Routers ausentes no catálogo: {missing}"
+def test_router_central_e_unico_e_preserva_destinos_de_entrega():
+    assert {p.name for p in get_all_router_agents()} == {"agent-router.agent.md"}
+    graph = yaml.safe_load((AGENTS_DIR / "routing-graph.yaml").read_text(encoding="utf-8"))
+    targets = {edge["para"] for edge in graph["arestas"] if edge["de"] == "agent-router"}
+    assert {"arch-advisor", "developer", "test-engineer", "database-specialist"} <= targets
 
 
 # ─────────────────────────────────────────────────────────────
@@ -114,28 +97,10 @@ MANDATORY_CENTRAL_ROUTER_SECTIONS = [
 ]
 
 
-def test_domain_routers_have_all_mandatory_sections():
-    """
-    Valida se todo supervisor de domínio (stack router) possui exatamente as 4 seções canônicas:
-    1. CRÍTICO: ESCOPO DE ROTEAMENTO
-    2. Decision Tree
-    3. Formato de Saída
-    4. Retorno ao Router (R-042 — Anti Sticky-Session)
-    """
-    domain_routers = get_domain_router_agents()
-    assert len(domain_routers) >= 5
-
-    gaps = []
-    for router_path in domain_routers:
-        h2s = extract_h2_sections(router_path)
-        rel_path = router_path.relative_to(REPO_ROOT)
-        
-        for req in MANDATORY_DOMAIN_ROUTER_SECTIONS:
-            found = any(req.lower() in h.lower() for h in h2s)
-            if not found:
-                gaps.append(f"[{rel_path}] Ausência da seção obrigatória: '## {req}'")
-
-    assert not gaps, f"Violações de seções obrigatórias em routers de domínio:\n" + "\n".join(gaps)
+def test_contexto_por_modulo_e_encaminhado_pelo_router_central():
+    content = (AGENTS_DIR / "agent-router.agent.md").read_text(encoding="utf-8")
+    assert "ordem_testes: test-last" in content and "ordem_execucao" in content
+    assert "R-054" in content and "Zero Discovery" in content
 
 
 def test_central_router_has_all_mandatory_sections():
@@ -179,33 +144,6 @@ def test_all_routers_contain_structured_decision_tree():
 # 4. Formato de Saída do Router
 # ─────────────────────────────────────────────────────────────
 
-def test_domain_routers_output_format_declares_active_agent_and_delegation():
-    """
-    Valida se a seção Formato de Saída de supervisores de domínio declara:
-    - Agente Ativo: <router-name> (visibilidade de fluxo)
-    - Campo de especialista delegado (Delegado: @...)
-    - Campo de justificativa técnica (Motivo:)
-    - Próximo passo mínimo
-    """
-    domain_routers = get_domain_router_agents()
-
-    for router_path in domain_routers:
-        content = router_path.read_text(encoding="utf-8")
-        fm = parse_frontmatter(content)
-        router_name = fm.get("name", router_path.stem.replace(".agent", ""))
-        rel_path = router_path.relative_to(REPO_ROOT)
-
-        assert f"Agente Ativo: {router_name}" in content, (
-            f"[{rel_path}] Formato de Saída não declara banner 'Agente Ativo: {router_name}'"
-        )
-        assert "Delegado:" in content or "Delegando para @" in content, (
-            f"[{rel_path}] Formato de Saída não possui campo de delegação ('Delegado:')"
-        )
-        assert "Motivo:" in content or "motivo:" in content, (
-            f"[{rel_path}] Formato de Saída não possui campo de justificativa ('Motivo:')"
-        )
-
-
 def test_central_router_output_format_contract():
     """Valida se o agent-router central declara contrato de delegação com especificação de modelo."""
     central_router = AGENTS_DIR / "agent-router.agent.md"
@@ -213,6 +151,9 @@ def test_central_router_output_format_contract():
     assert "Delegando para @" in content or "Delegado:" in content, (
         "agent-router deve declarar padrão de delegação com solicitação de modelo"
     )
+    assert "Agente Ativo:" in content
+    assert "Motivo:" in content
+    assert "modelo solicitado" in content
 
 
 # ─────────────────────────────────────────────────────────────
@@ -288,21 +229,10 @@ def test_routers_declare_mandatory_routing_skills():
 # 7. Conformidade com o Template Canônico router-agent.md
 # ─────────────────────────────────────────────────────────────
 
-def test_domain_routers_conform_to_canonical_router_template():
-    """Valida se todos os domain routers atendem exatamente à estrutura do template canônico router-agent.md."""
-    assert ROUTER_TEMPLATE.exists(), "Template canônico router-agent.md não encontrado"
-    tpl_h2s = extract_h2_sections(ROUTER_TEMPLATE)
-
-    for router_path in get_domain_router_agents():
-        actual_h2s = extract_h2_sections(router_path)
-        rel_path = router_path.relative_to(REPO_ROOT)
-        
-        # Deve possuir exatamente a mesma quantidade e nomes de seções do template
-        assert actual_h2s == tpl_h2s, (
-            f"[{rel_path}] Divergência estrutural em relação a router-agent.md:\n"
-            f"  Esperado: {tpl_h2s}\n"
-            f"  Encontrado: {actual_h2s}"
-        )
+def test_canonical_router_template_preserves_dispatch_sections():
+    headings = extract_h2_sections(ROUTER_TEMPLATE)
+    for required in MANDATORY_DOMAIN_ROUTER_SECTIONS:
+        assert any(required.lower() in section.lower() for section in headings), required
 
 
 # ─────────────────────────────────────────────────────────────

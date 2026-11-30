@@ -28,6 +28,7 @@ EXPECTED_TOOLS = frozenset(
         "context-mode/ctx_index",
         "context-mode/ctx_search",
         "context-mode/ctx_resume",
+        "context-mode/ctx_stats",
     }
 )
 DIRECT_EDIT_TOOLS = frozenset(
@@ -69,10 +70,10 @@ def grafo() -> dict:
 
 
 def test_s1_tools_exatas_do_agent_root(agent_root_parts) -> None:
-    """S1) O frontmatter declara exatamente as 5 tools canônicas."""
+    """S1) O frontmatter declara exatamente as tools canônicas."""
     frontmatter, _ = agent_root_parts
     tools = frontmatter["tools"]
-    assert len(tools) == len(set(tools)) == 5, f"Esperadas 5 tools únicas, obtidas: {tools}"
+    assert len(tools) == len(set(tools)), f"Tools duplicadas: {tools}"
     assert set(tools) == EXPECTED_TOOLS, f"Tools divergentes: {sorted(set(tools) ^ EXPECTED_TOOLS)}"
 
 

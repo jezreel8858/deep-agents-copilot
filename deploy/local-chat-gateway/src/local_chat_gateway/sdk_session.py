@@ -75,7 +75,7 @@ import time
 import uuid
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from pathlib import Path
-from typing import Any, Final, Literal
+from typing import Any, Final, Literal, TypeVar
 
 from ag_ui.core import Event as AgUiEvent
 
@@ -153,6 +153,24 @@ def _import_copilot() -> Any:
             "'deep-agents-gateway[sdk]' para integracao real (Fase 3)."
         ) from exc
     return copilot
+
+
+def _permission_params(perm_request: Any, invocation: Mapping[str, Any]) -> dict[str, Any]:
+    params = dict(invocation)
+    args = getattr(perm_request, "args", None)
+    if isinstance(args, Mapping):
+        params.update(args)
+    path = (
+        getattr(perm_request, "resolved_path", None)
+        or getattr(perm_request, "path", None)
+        or getattr(perm_request, "file_name", None)
+    )
+    if isinstance(path, str) and path:
+        params["path"] = path
+    command = getattr(perm_request, "full_command_text", None)
+    if isinstance(command, str) and command:
+        params["command"] = command
+    return params
 
 
 def _comando_shell_e_seguro(perm_request: Any) -> bool:
@@ -334,6 +352,120 @@ def _chunk(
     )
 
 
+def _caminho_escrita_seguro(caminho_str: str) -> bool:
+    """Guarda 4: escrita deve ficar restrita a /workspaces e fora de bloqueios."""
+    if not caminho_str:
+        return False
+    p = Path(caminho_str)
+    if any(seg in (".git", "secrets") for seg in p.parts):
+        return False
+    if p.name.startswith(".env"):
+        return False
+    if p.suffix == ".pem":
+        return False
+    return True
+
+def _identificador_e_seguro_nativo(perm_request: Any) -> tuple[str, bool]:
+    from copilot.session_events import (
+        PermissionRequestCustomTool, PermissionRequestMcp, PermissionRequestRead, PermissionRequestShell,
+    )
+
+    if isinstance(perm_request, PermissionRequestRead):
+        return "read", True
+    if isinstance(perm_request, PermissionRequestShell):
+        return "shell", _comando_shell_e_seguro(perm_request)
+    if isinstance(perm_request, PermissionRequestMcp):
+        _nome_bruto = str(getattr(perm_request, "tool_name", "") or "mcp_tool")
+        _servidor = str(getattr(perm_request, "server_name", "") or "")
+        _read_only_nativo = bool(getattr(perm_request, "read_only", False))
+        _args_mcp = getattr(perm_request, "args", None)
+        # Bug real investigado (2026-10-04): o SDK headless real reporta
+        # `tool_name` como o nome CRU exposto pelo proprio servidor MCP
+        # (ex.: "ctx_batch"), SEM o prefixo de exibicao da IDE
+        # ("mcp_context-mode_ctx_batch_execute") que `permission_policy.
+        # MCP_TOOL_PREFIXES`/`tool_mcp_e_cataloga` esperam -- o que fazia
+        # `tool_call_nao_escrita_e_segura` cair incondicionalmente no
+        # fallback final (negado), mesmo com o servidor conectado e
+        # funcionando. Normaliza AQUI (fonte unica, antes do handler)
+        # usando `server_name` (campo real confirmado por introspeccao
+        # da wheel) -- resolve de forma generica para os 3 servers,
+        # inclusive `codegraph` (cujas tools nao compartilham nenhum
+        # prefixo comum entre si, ex.: "query", "path", "file_deps").
+        nome = _nome_bruto
+        if _servidor and not nome.startswith(f"mcp_{_servidor}_"):
+            # Observado em producao (2026-10-04): algumas versoes do SDK
+            # ja incluem o nome do servidor com hifen dentro do proprio
+            # `tool_name` bruto (ex.: "context-mode-ctx_execute") -- sem
+            # esta checagem, a normalizacao duplicava
+            # ("mcp_context-mode_context-mode-ctx_execute"). Remove o
+            # prefixo "<servidor>-" redundante antes de aplicar o
+            # prefixo canonico "mcp_<servidor>_".
+            _base = _nome_bruto
+            if _base.startswith(f"{_servidor}-"):
+                _base = _base[len(_servidor) + 1 :]
+            nome = f"mcp_{_servidor}_{_base}"
+        logger.info(
+            "mcp_identificador_nativo server_name=%s tool_name_bruto=%s "
+            "tool_name_normalizado=%s read_only=%s args_keys=%s",
+            _servidor,
+            _nome_bruto,
+            nome,
+            _read_only_nativo,
+            sorted(_args_mcp.keys()) if isinstance(_args_mcp, dict) else None,
+        )
+        return nome, _read_only_nativo
+    if isinstance(perm_request, PermissionRequestCustomTool):
+        nome = str(getattr(perm_request, "tool_name", "") or "custom_tool")
+        return nome, False
+    return type(perm_request).__name__, False
+
+
+_T = TypeVar("_T")
+
+
+async def _itens_sessao(fila: asyncio.Queue[Any]) -> AsyncIterator[Any]:
+    while True:
+        item = await asyncio.wait_for(fila.get(), timeout=_TIMEOUT_SESSAO_SEGUNDOS)
+        if item is None:
+            return
+        yield item
+
+
+async def _aguardar_interacao(
+    pendentes: dict[str, asyncio.Future[_T]],
+    request_id: str,
+    pendencias_turno: set[asyncio.Future[Any]],
+    fila: asyncio.Queue[Any],
+    emitir_evento: Callable[[str], Any],
+    *,
+    evento: str,
+    intervalo: float,
+    timeout: float,
+    expirado: _T,
+) -> _T:
+    future: asyncio.Future[_T] = asyncio.get_running_loop().create_future()
+    pendentes[request_id] = future
+    pendencias_turno.add(future)
+
+    async def enviar_heartbeat() -> None:
+        while True:
+            await asyncio.sleep(intervalo)
+            fila.put_nowait(emitir_evento(evento + "_heartbeat"))
+
+    heartbeat = asyncio.create_task(enviar_heartbeat())
+    try:
+        return await asyncio.wait_for(future, timeout=timeout)
+    except TimeoutError:
+        fila.put_nowait(emitir_evento(evento + "_expired"))
+        return expirado
+    finally:
+        if pendentes.get(request_id) is future:
+            pendentes.pop(request_id)
+        pendencias_turno.discard(future)
+        heartbeat.cancel()
+        await asyncio.gather(heartbeat, return_exceptions=True)
+
+
 async def stream_chat(
     *,
     token: str,
@@ -409,9 +541,7 @@ async def stream_chat(
         AssistantTurnRetryData,
         AssistantUsageData,
         ModelCallFailureData,
-        PermissionRequestCustomTool,
         PermissionRequestMcp,
-        PermissionRequestRead,
         PermissionRequestShell,
         PermissionRequestWrite,
         SessionCompactionCompleteData,
@@ -426,69 +556,6 @@ async def stream_chat(
     )
 
     yield _chunk(role="assistant")
-
-    def _caminho_escrita_seguro(caminho_str: str) -> bool:
-        """Guarda 4: escrita deve ficar restrita a /workspaces e fora de bloqueios."""
-        if not caminho_str:
-            return False
-        p = Path(caminho_str)
-        if any(seg in (".git", "secrets") for seg in p.parts):
-            return False
-        if p.name.startswith(".env"):
-            return False
-        if p.suffix == ".pem":
-            return False
-        return True
-
-    def _identificador_e_seguro_nativo(perm_request: Any) -> tuple[str, bool]:
-        if isinstance(perm_request, PermissionRequestRead):
-            return "read", True
-        if isinstance(perm_request, PermissionRequestShell):
-            return "shell", _comando_shell_e_seguro(perm_request)
-        if isinstance(perm_request, PermissionRequestMcp):
-            _nome_bruto = str(getattr(perm_request, "tool_name", "") or "mcp_tool")
-            _servidor = str(getattr(perm_request, "server_name", "") or "")
-            _read_only_nativo = bool(getattr(perm_request, "read_only", False))
-            _args_mcp = getattr(perm_request, "args", None)
-            # Bug real investigado (2026-10-04): o SDK headless real reporta
-            # `tool_name` como o nome CRU exposto pelo proprio servidor MCP
-            # (ex.: "ctx_batch"), SEM o prefixo de exibicao da IDE
-            # ("mcp_context-mode_ctx_batch_execute") que `permission_policy.
-            # MCP_TOOL_PREFIXES`/`tool_mcp_e_cataloga` esperam -- o que fazia
-            # `tool_call_nao_escrita_e_segura` cair incondicionalmente no
-            # fallback final (negado), mesmo com o servidor conectado e
-            # funcionando. Normaliza AQUI (fonte unica, antes do handler)
-            # usando `server_name` (campo real confirmado por introspeccao
-            # da wheel) -- resolve de forma generica para os 3 servers,
-            # inclusive `codegraph` (cujas tools nao compartilham nenhum
-            # prefixo comum entre si, ex.: "query", "path", "file_deps").
-            nome = _nome_bruto
-            if _servidor and not nome.startswith(f"mcp_{_servidor}_"):
-                # Observado em producao (2026-10-04): algumas versoes do SDK
-                # ja incluem o nome do servidor com hifen dentro do proprio
-                # `tool_name` bruto (ex.: "context-mode-ctx_execute") -- sem
-                # esta checagem, a normalizacao duplicava
-                # ("mcp_context-mode_context-mode-ctx_execute"). Remove o
-                # prefixo "<servidor>-" redundante antes de aplicar o
-                # prefixo canonico "mcp_<servidor>_".
-                _base = _nome_bruto
-                if _base.startswith(f"{_servidor}-"):
-                    _base = _base[len(_servidor) + 1 :]
-                nome = f"mcp_{_servidor}_{_base}"
-            logger.info(
-                "mcp_identificador_nativo server_name=%s tool_name_bruto=%s "
-                "tool_name_normalizado=%s read_only=%s args_keys=%s",
-                _servidor,
-                _nome_bruto,
-                nome,
-                _read_only_nativo,
-                sorted(_args_mcp.keys()) if isinstance(_args_mcp, dict) else _args_mcp,
-            )
-            return nome, _read_only_nativo
-        if isinstance(perm_request, PermissionRequestCustomTool):
-            nome = str(getattr(perm_request, "tool_name", "") or "custom_tool")
-            return nome, False
-        return type(perm_request).__name__, False
 
     def _bridge_permissao(perm_request: Any, invocation: Mapping[str, Any]) -> Any:
         if isinstance(perm_request, PermissionRequestWrite):
@@ -516,34 +583,20 @@ async def stream_chat(
                     return PermissionDecisionReject(
                         feedback="Caminho de arquivo bloqueado para escrita (Guarda 4)."
                     )
-                # Correcao de regressao (2026-10-02, encontrada nesta sessao
-                # ao rodar a suite completa -- nao relacionada ao pedido do
-                # usuario): este endpoint LEGADO (`/v1/chat/completions`,
-                # OpenAI-compatible, sem canal de CustomEvent/SSE) nao tem
-                # UI de revisao de diff equivalente ao `FileEditBridge.tsx`
-                # -- a pausa para aprovacao humana do diff completo
-                # (`_bridge_edicao_arquivo`) e exclusiva de
-                # `stream_chat_ag_ui` (unica funcao onde esta definida).
-                # Uma chamada residual a essa funcao aqui (`_bridge_permissao`
-                # sincrona desta funcao `stream_chat`) causava `NameError`
-                # em runtime e `SyntaxError: 'await' outside async function`
-                # na importacao do modulo inteiro. Revertido ao
-                # comportamento historico deste endpoint: aprova apos os 2
-                # guards de seguranca ja aplicados acima (checkpoint +
-                # caminho seguro), sem pausa adicional.
-                return PermissionDecisionApproveOnce()
-
+                return PermissionDecisionReject(
+                    feedback="Use o fluxo com revisão de diff para solicitar escrita."
+                )
         identificador, seguro_nativo = _identificador_e_seguro_nativo(perm_request)
-        # Mantido curto-circuito ORIGINAL do `or` (CONTRATO de teste real:
-        # `permission_handler` nao pode ser chamado quando `seguro_nativo`
-        # ja aprova -- `test_deve_aprovar_permissionrequestread_sem_chamar_handler`).
-        # Logging usa `None` para "nao avaliado" em vez de forcar a chamada.
-        permitido = seguro_nativo or permission_handler(identificador, dict(invocation))
+        permitido = (
+            identificador != "write"
+            and (not isinstance(perm_request, PermissionRequestShell) or seguro_nativo)
+            and permission_handler(identificador, _permission_params(perm_request, invocation))
+        )
         if isinstance(perm_request, PermissionRequestShell):
             logger.info(
                 "bridge_permissao_shell identificador=%s seguro_nativo=%s "
                 "permission_mode=%s permitido=%s "
-                "(handler_so_e_chamado_quando_seguro_nativo_e_falso)",
+                "(handler_escopado)",
                 identificador,
                 seguro_nativo,
                 permission_mode,
@@ -553,7 +606,7 @@ async def stream_chat(
             logger.info(
                 "bridge_permissao_mcp identificador=%s seguro_nativo=%s "
                 "permission_mode=%s permitido=%s "
-                "(handler_so_e_chamado_quando_seguro_nativo_e_falso)",
+                "(handler_escopado)",
                 identificador,
                 seguro_nativo,
                 permission_mode,
@@ -865,12 +918,7 @@ async def stream_chat(
         ) as session:
             session.on(_on_event)
             await session.send(_joined_prompt(messages))
-            while True:
-                item = await asyncio.wait_for(
-                    fila.get(), timeout=_TIMEOUT_SESSAO_SEGUNDOS
-                )
-                if item is None:
-                    break
+            async for item in _itens_sessao(fila):
                 yield item
 
     yield _chunk(finish_reason="stop")
@@ -1430,9 +1478,7 @@ async def stream_chat_ag_ui(
         AssistantTurnRetryData,
         AssistantUsageData,
         ModelCallFailureData,
-        PermissionRequestCustomTool,
         PermissionRequestMcp,
-        PermissionRequestRead,
         PermissionRequestShell,
         PermissionRequestWrite,
         SessionCompactionCompleteData,
@@ -1448,69 +1494,6 @@ async def stream_chat_ag_ui(
     )
 
     _TOOL_DELEGACAO_AGENT: Final[str] = "run_subagent"
-
-    def _caminho_escrita_seguro(caminho_str: str) -> bool:
-        """Guarda 4: escrita deve ficar restrita a /workspaces e fora de bloqueios."""
-        if not caminho_str:
-            return False
-        p = Path(caminho_str)
-        if any(seg in (".git", "secrets") for seg in p.parts):
-            return False
-        if p.name.startswith(".env"):
-            return False
-        if p.suffix == ".pem":
-            return False
-        return True
-
-    def _identificador_e_seguro_nativo(perm_request: Any) -> tuple[str, bool]:
-        if isinstance(perm_request, PermissionRequestRead):
-            return "read", True
-        if isinstance(perm_request, PermissionRequestShell):
-            return "shell", _comando_shell_e_seguro(perm_request)
-        if isinstance(perm_request, PermissionRequestMcp):
-            _nome_bruto = str(getattr(perm_request, "tool_name", "") or "mcp_tool")
-            _servidor = str(getattr(perm_request, "server_name", "") or "")
-            _read_only_nativo = bool(getattr(perm_request, "read_only", False))
-            _args_mcp = getattr(perm_request, "args", None)
-            # Bug real investigado (2026-10-04): o SDK headless real reporta
-            # `tool_name` como o nome CRU exposto pelo proprio servidor MCP
-            # (ex.: "ctx_batch"), SEM o prefixo de exibicao da IDE
-            # ("mcp_context-mode_ctx_batch_execute") que `permission_policy.
-            # MCP_TOOL_PREFIXES`/`tool_mcp_e_cataloga` esperam -- o que fazia
-            # `tool_call_nao_escrita_e_segura` cair incondicionalmente no
-            # fallback final (negado), mesmo com o servidor conectado e
-            # funcionando. Normaliza AQUI (fonte unica, antes do handler)
-            # usando `server_name` (campo real confirmado por introspeccao
-            # da wheel) -- resolve de forma generica para os 3 servers,
-            # inclusive `codegraph` (cujas tools nao compartilham nenhum
-            # prefixo comum entre si, ex.: "query", "path", "file_deps").
-            nome = _nome_bruto
-            if _servidor and not nome.startswith(f"mcp_{_servidor}_"):
-                # Observado em producao (2026-10-04): algumas versoes do SDK
-                # ja incluem o nome do servidor com hifen dentro do proprio
-                # `tool_name` bruto (ex.: "context-mode-ctx_execute") -- sem
-                # esta checagem, a normalizacao duplicava
-                # ("mcp_context-mode_context-mode-ctx_execute"). Remove o
-                # prefixo "<servidor>-" redundante antes de aplicar o
-                # prefixo canonico "mcp_<servidor>_".
-                _base = _nome_bruto
-                if _base.startswith(f"{_servidor}-"):
-                    _base = _base[len(_servidor) + 1 :]
-                nome = f"mcp_{_servidor}_{_base}"
-            logger.info(
-                "mcp_identificador_nativo server_name=%s tool_name_bruto=%s "
-                "tool_name_normalizado=%s read_only=%s args_keys=%s",
-                _servidor,
-                _nome_bruto,
-                nome,
-                _read_only_nativo,
-                sorted(_args_mcp.keys()) if isinstance(_args_mcp, dict) else _args_mcp,
-            )
-            return nome, _read_only_nativo
-        if isinstance(perm_request, PermissionRequestCustomTool):
-            nome = str(getattr(perm_request, "tool_name", "") or "custom_tool")
-            return nome, False
-        return type(perm_request).__name__, False
 
     async def _bridge_permissao(
         perm_request: Any, invocation: Mapping[str, Any]
@@ -1540,6 +1523,8 @@ async def stream_chat_ag_ui(
                     return PermissionDecisionReject(
                         feedback="Caminho de arquivo bloqueado para escrita (Guarda 4)."
                     )
+                if not permission_handler("write", {"path": caminho}):
+                    return PermissionDecisionReject(feedback="Escrita fora da política do projeto.")
                 # Feature pedida pelo usuario (2026-10-02, paridade com o
                 # plugin Copilot da IDE): NUNCA aplicar a escrita
                 # silenciosamente so por `permission_mode == "apply"` --
@@ -1557,16 +1542,16 @@ async def stream_chat_ag_ui(
                 )
 
         identificador, seguro_nativo = _identificador_e_seguro_nativo(perm_request)
-        # Mantido curto-circuito ORIGINAL do `or` (CONTRATO de teste real:
-        # `permission_handler` nao pode ser chamado quando `seguro_nativo`
-        # ja aprova -- `test_deve_aprovar_permissionrequestread_sem_chamar_handler`).
-        # Logging usa `None` para "nao avaliado" em vez de forcar a chamada.
-        permitido = seguro_nativo or permission_handler(identificador, dict(invocation))
+        permitido = (
+            identificador != "write"
+            and (not isinstance(perm_request, PermissionRequestShell) or seguro_nativo)
+            and permission_handler(identificador, _permission_params(perm_request, invocation))
+        )
         if isinstance(perm_request, PermissionRequestShell):
             logger.info(
                 "bridge_permissao_shell identificador=%s seguro_nativo=%s "
                 "permission_mode=%s permitido=%s "
-                "(handler_so_e_chamado_quando_seguro_nativo_e_falso)",
+                "(handler_escopado)",
                 identificador,
                 seguro_nativo,
                 permission_mode,
@@ -1576,7 +1561,7 @@ async def stream_chat_ag_ui(
             logger.info(
                 "bridge_permissao_mcp identificador=%s seguro_nativo=%s "
                 "permission_mode=%s permitido=%s "
-                "(handler_so_e_chamado_quando_seguro_nativo_e_falso)",
+                "(handler_escopado)",
                 identificador,
                 seguro_nativo,
                 permission_mode,
@@ -1589,6 +1574,22 @@ async def stream_chat_ag_ui(
         )
 
     fila: asyncio.Queue[Any | None] = asyncio.Queue()
+
+    pendencias_turno: set[asyncio.Future[Any]] = set()
+    turno_persistido = False
+    aceitando_eventos = True
+
+    def encerrar_interacoes() -> None:
+        nonlocal aceitando_eventos
+        aceitando_eventos = False
+        for future in pendencias_turno:
+            future.cancel()
+
+    def persistir_turno() -> None:
+        nonlocal turno_persistido
+        if not turno_persistido:
+            turno_persistido = True
+            turn_recorder.persistir(turno_acumulado, turn_recorder_store)
 
     async def _bridge_edicao_arquivo(perm_request: Any) -> bool:
         """Ponte real entre uma escrita de arquivo pendente
@@ -1617,6 +1618,8 @@ async def stream_chat_ag_ui(
             ignorou/rejeitou OU se o tempo limite expirou sem resposta
             (fail-safe: NUNCA escreve por omissao/timeout).
         """
+        if not aceitando_eventos:
+            return False
         request_id = uuid.uuid4().hex
         # Bug real corrigido (2026-10-02, reportado pelo usuario: diff
         # mostrando o arquivo INTEIRO como "adicionado" mesmo pedindo so 5
@@ -1662,35 +1665,14 @@ async def stream_chat_ag_ui(
                 },
             )
         )
-        future: asyncio.Future[bool] = asyncio.get_running_loop().create_future()
-        _EDICOES_ARQUIVO_PENDENTES[request_id] = future
-
-        async def _heartbeat() -> None:
-            try:
-                while True:
-                    await asyncio.sleep(_INTERVALO_HEARTBEAT_EDICAO_ARQUIVO_SEGUNDOS)
-                    fila.put_nowait(
-                        CustomEvent(
-                            name="file_edit_heartbeat",
-                            value={"request_id": request_id},
-                        )
-                    )
-            except asyncio.CancelledError:
-                pass
-
-        heartbeat_task = asyncio.ensure_future(_heartbeat())
-        try:
-            return await asyncio.wait_for(
-                future, timeout=_TIMEOUT_EDICAO_ARQUIVO_SEGUNDOS
-            )
-        except TimeoutError:
-            _EDICOES_ARQUIVO_PENDENTES.pop(request_id, None)
-            fila.put_nowait(
-                CustomEvent(name="file_edit_expired", value={"request_id": request_id})
-            )
-            return False
-        finally:
-            heartbeat_task.cancel()
+        return await _aguardar_interacao(
+            _EDICOES_ARQUIVO_PENDENTES, request_id, pendencias_turno, fila,
+            lambda nome: CustomEvent(name=nome, value={"request_id": request_id}),
+            evento="file_edit",
+            intervalo=_INTERVALO_HEARTBEAT_EDICAO_ARQUIVO_SEGUNDOS,
+            timeout=_TIMEOUT_EDICAO_ARQUIVO_SEGUNDOS,
+            expirado=False,
+        )
 
     nomes_por_tool_call_id: dict[str, str] = {}
     # Rastreia `tool_call_id`s de subagent com `SubagentStartedEvent` ja
@@ -1775,6 +1757,8 @@ async def stream_chat_ag_ui(
             estado["mensagem_atual_subagent_run_id"] = None
 
     def _on_event(event: Any) -> None:
+        if not aceitando_eventos:
+            return
         dado = getattr(event, "data", None)
         subagent_atual = pilha_subagents[-1] if pilha_subagents else None
         if isinstance(dado, AssistantMessageData):
@@ -2101,6 +2085,8 @@ async def stream_chat_ag_ui(
         evitando que uma pausa humana legitima e demorada derrube o stream
         com um `TimeoutError` espurio.
         """
+        if not aceitando_eventos:
+            return {"action": "cancel", "content": None}
         request_id = uuid.uuid4().hex
         fila.put_nowait(
             CustomEvent(
@@ -2113,39 +2099,14 @@ async def stream_chat_ag_ui(
                 },
             )
         )
-        future: asyncio.Future[dict[str, Any]] = (
-            asyncio.get_running_loop().create_future()
+        resultado = await _aguardar_interacao(
+            _ELICITACOES_PENDENTES, request_id, pendencias_turno, fila,
+            lambda nome: CustomEvent(name=nome, value={"request_id": request_id}),
+            evento="elicitation",
+            intervalo=_INTERVALO_HEARTBEAT_ELICITACAO_SEGUNDOS,
+            timeout=_TIMEOUT_ELICITACAO_SEGUNDOS,
+            expirado={"action": "cancel", "content": None},
         )
-        _ELICITACOES_PENDENTES[request_id] = future
-
-        async def _heartbeat() -> None:
-            try:
-                while True:
-                    await asyncio.sleep(_INTERVALO_HEARTBEAT_ELICITACAO_SEGUNDOS)
-                    fila.put_nowait(
-                        CustomEvent(
-                            name="elicitation_heartbeat",
-                            value={"request_id": request_id},
-                        )
-                    )
-            except asyncio.CancelledError:
-                pass
-
-        heartbeat_task = asyncio.ensure_future(_heartbeat())
-        try:
-            resultado = await asyncio.wait_for(
-                future, timeout=_TIMEOUT_ELICITACAO_SEGUNDOS
-            )
-        except TimeoutError:
-            _ELICITACOES_PENDENTES.pop(request_id, None)
-            fila.put_nowait(
-                CustomEvent(
-                    name="elicitation_expired", value={"request_id": request_id}
-                )
-            )
-            resultado = {"action": "cancel", "content": None}
-        finally:
-            heartbeat_task.cancel()
 
         action = str(resultado.get("action") or "cancel")
         if action == "accept":
@@ -2178,6 +2139,8 @@ async def stream_chat_ag_ui(
             confirmado por teste ao vivo que omitir `wasFreeform` falha
             silenciosamente e o modelo recebe "erro ao processar resposta").
         """
+        if not aceitando_eventos:
+            return {"answer": "", "wasFreeform": True}
         request_id = uuid.uuid4().hex
         fila.put_nowait(
             CustomEvent(
@@ -2190,37 +2153,14 @@ async def stream_chat_ag_ui(
                 },
             )
         )
-        future: asyncio.Future[dict[str, Any]] = (
-            asyncio.get_running_loop().create_future()
+        resultado = await _aguardar_interacao(
+            _PERGUNTAS_PENDENTES, request_id, pendencias_turno, fila,
+            lambda nome: CustomEvent(name=nome, value={"request_id": request_id}),
+            evento="ask_user",
+            intervalo=_INTERVALO_HEARTBEAT_PERGUNTA_SEGUNDOS,
+            timeout=_TIMEOUT_PERGUNTA_SEGUNDOS,
+            expirado={"answer": "", "wasFreeform": True},
         )
-        _PERGUNTAS_PENDENTES[request_id] = future
-
-        async def _heartbeat() -> None:
-            try:
-                while True:
-                    await asyncio.sleep(_INTERVALO_HEARTBEAT_PERGUNTA_SEGUNDOS)
-                    fila.put_nowait(
-                        CustomEvent(
-                            name="ask_user_heartbeat",
-                            value={"request_id": request_id},
-                        )
-                    )
-            except asyncio.CancelledError:
-                pass
-
-        heartbeat_task = asyncio.ensure_future(_heartbeat())
-        try:
-            resultado = await asyncio.wait_for(
-                future, timeout=_TIMEOUT_PERGUNTA_SEGUNDOS
-            )
-        except TimeoutError:
-            _PERGUNTAS_PENDENTES.pop(request_id, None)
-            fila.put_nowait(
-                CustomEvent(name="ask_user_expired", value={"request_id": request_id})
-            )
-            resultado = {"answer": "", "wasFreeform": True}
-        finally:
-            heartbeat_task.cancel()
 
         return {
             "answer": str(resultado.get("answer") or ""),
@@ -2278,13 +2218,9 @@ async def stream_chat_ag_ui(
                     _joined_prompt(messages),
                     attachments=(list(attachments) if attachments else None),
                 )
-                while True:
-                    item = await asyncio.wait_for(
-                        fila.get(), timeout=_TIMEOUT_SESSAO_SEGUNDOS
-                    )
-                    if item is None:
-                        break
+                async for item in _itens_sessao(fila):
                     yield item
+        encerrar_interacoes()
         # Badge de creditos + context-window (2026-10-03, pedido explicito
         # do usuario -- paridade com o plugin Copilot da IDE: "<Modelo> ·
         # <N> Credits" e indicador de uso da janela de contexto ao final de
@@ -2339,16 +2275,23 @@ async def stream_chat_ag_ui(
             turn_recorder.adicionar_texto_resposta(turno_acumulado, texto_creditos)
         if estado["mensagem_atual_id"] is not None:
             yield TextMessageEndEvent(message_id=estado["mensagem_atual_id"])
-        turn_recorder.persistir(turno_acumulado, turn_recorder_store)
+        persistir_turno()
         yield RunFinishedEvent(thread_id=thread_id, run_id=run_id)
+    except (asyncio.CancelledError, GeneratorExit) as exc:
+        if not turno_persistido and turno_acumulado.error_type is None:
+            turno_acumulado.error_type = type(exc).__name__
+        raise
     except (
         Exception
     ) as exc:  # noqa: BLE001 -- RunErrorEvent cobre qualquer falha do SDK/sessao
         logger.exception("stream_chat_ag_ui_falhou")
         if turno_acumulado.error_type is None:
             turno_acumulado.error_type = type(exc).__name__
-        turn_recorder.persistir(turno_acumulado, turn_recorder_store)
+        persistir_turno()
         yield RunErrorEvent(message=str(exc))
+    finally:
+        encerrar_interacoes()
+        persistir_turno()
 
 
 #: Prompt-sentinela reconhecido em `routes.agui_run` ANTES de qualquer

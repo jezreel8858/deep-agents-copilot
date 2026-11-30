@@ -10,7 +10,7 @@ tier: "governance-normative"
 reversibility: "T2"
 created_at: "2026-11-28"
 plan_ref: "docs/plans/governance/20261128-140000-governance-maintenance-session-lifecycle-cost-opt.md"
-related-planning-doc: "docs/plans/governance/20260927-090000-governance-maintenance-session-checkpoint-recovery.md; docs/plans/implementation/20260927-090000-governance-maintenance-session-checkpoint-recovery.md (consolida rascunhos efêmeros pré-auditoria P1 de @python-arch-advisor e P2 de @agent-auditor)"
+related-planning-doc: "docs/plans/governance/20260927-090000-governance-maintenance-session-checkpoint-recovery.md"
 parent_plan_ref: "docs/plans/governance/20260927-090000-governance-maintenance-session-checkpoint-recovery.md"
 review_verdict: "PASS_WITH_NITS"
 review_rounds: 2
@@ -62,6 +62,8 @@ progress:
 ---
 
 # Plano Consolidado de Governança e Manutenção: Gestão do Ciclo de Vida de Sessões e Otimização de Créditos (`R-069` / Context Mode)
+
+Plano técnico anterior: [20260927-090000-governance-maintenance-session-checkpoint-recovery](../../../docs/plans/implementation/20260927-090000-governance-maintenance-session-checkpoint-recovery.md).
 
 > **Governança de Materialização (`R-064`)**:
 > - **Materializador / Autor Formal (`author`)**: `@docs-engineer` (Etapa 2 — `motivo: "plano_materializacao_pendente"`, emitido por `@agent-router`).

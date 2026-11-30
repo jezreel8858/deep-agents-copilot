@@ -5,6 +5,16 @@ Todas as mudanças significativas nesta base de governança são documentadas aq
 Formato: [Semantic Versioning](https://semver.org/) | [Conventional Commits](https://www.conventionalcommits.org/)
 
 ## [Unreleased]
+- Seleciona workflows por gatilhos declarados e explica a decisão do roteamento.
+- Valida o handoff registrado no SDK, grava checkpoints e sessões na mesma transação e invalida aprovações quando o projeto muda.
+- Publica gerações incrementais do CodeGraph por commit e entrega ao gateway evidências Git vinculadas ao projeto ativo.
+- Adiciona avaliação local pareada por stack, testes de contrato de frontend e cobertura de CI em Linux e Windows.
+
+- Restaura o fluxo sintético do runner no CLI, usa o conjunto de avaliação canônico e valida a migração SQLite, a avaliação cega e os relatórios.
+
+- Resolve o contexto por módulo e papel, preserva instruções obrigatórias e aplica permissões vinculadas ao projeto ativo no gateway e runner.
+
+- Atualiza os testes de governança para os papéis genéricos e contextos de stack e restaura verificações de paridade e segurança.
 
 ### Added
 

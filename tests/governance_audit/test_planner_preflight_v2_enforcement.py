@@ -1,7 +1,7 @@
 """Sensor determinístico de enforcement do preflight R-064 e Schema v2 (T-07 / T-06).
 
 Valida os quatro contratos canônicos do plano de implementação:
-- (a) Presença de planner-preflight-checklist.md nos 15 emissores nominais D-01A
+- (a) Presença de planner-preflight-checklist.md nos emissores nominais D-01A
       (mantendo governance-factory.agent.md fora da constante nominal obrigatória);
 - (b) Marcadores atômicos T-01, target_files e verification_command nos templates
       plan-template-implementation.md e plan-template-refactor.md;
@@ -41,16 +41,9 @@ GOVERNANCE_FACTORY_REL: str = ".github/agents/governance-factory.agent.md"
 
 EMISSORES_D01A_RELATIVOS: tuple[str, ...] = (
     ".github/agents/agent-auditor.agent.md",
-    ".github/agents/backend/database/database-arch-advisor.agent.md",
-    ".github/agents/backend/ejb/ejb-arch-advisor.agent.md",
-    ".github/agents/backend/python/python-arch-advisor.agent.md",
-    ".github/agents/backend/spring-boot/spring-boot-arch-advisor.agent.md",
-    ".github/agents/backend/spring-reactive/spring-reactive-arch-advisor.agent.md",
-    ".github/agents/backend/struts/struts-arch-advisor.agent.md",
+    ".github/agents/arch-advisor.agent.md",
     ".github/agents/bug-triage.agent.md",
     ".github/agents/feature-planner.agent.md",
-    ".github/agents/frontend/angular/angular-arch-advisor.agent.md",
-    ".github/agents/frontend/react/react-arch-advisor.agent.md",
     ".github/agents/refactor-planner.agent.md",
     ".github/agents/requirements-analyst.agent.md",
     ".github/agents/tech-solution-architect.agent.md",
@@ -101,7 +94,7 @@ def _construir_frontmatter_v2_valido(created_at: str = "2026-11-15") -> dict[str
     return {
         "status": "DRAFT",
         "approved": False,
-        "author": "@python-arch-advisor",
+        "author": "@arch-advisor",
         "reviewer": "@plan-critic",
         "review_verdict": "PASS",
         "plan_type": "implementation",
@@ -122,27 +115,23 @@ def _construir_frontmatter_v2_valido(created_at: str = "2026-11-15") -> dict[str
             "minors": 0,
             "nits": 0,
             "last_verdict": "PASS",
-            "author_ref": "@python-arch-advisor",
+            "author_ref": "@arch-advisor",
         },
     }
 
 
 # ---------------------------------------------------------------------------
-# Contrato (a) — 15 Emissores Nominais D-01A
+# Contrato (a) — Emissores Nominais D-01A
 # ---------------------------------------------------------------------------
 
 
-def test_deve_manter_cardinalidade_e_fronteira_d01a_dos_15_emissores() -> None:
-    """Garante exatamente 15 emissores únicos em D-01A e governance-factory fora do sensor."""
-    assert len(EMISSORES_D01A_RELATIVOS) == 15, (
-        f"Esperados 15 emissores nominais D-01A, obtidos {len(EMISSORES_D01A_RELATIVOS)}."
-    )
-    assert len(set(EMISSORES_D01A_RELATIVOS)) == 15, (
-        "A constante EMISSORES_D01A_RELATIVOS não deve conter caminhos duplicados."
-    )
+def test_deve_manter_cardinalidade_e_fronteira_d01a_dos_emissores() -> None:
+    """Garante exatamente emissores únicos em D-01A e governance-factory fora do sensor."""
+    assert len(EMISSORES_D01A_RELATIVOS) == len(set(EMISSORES_D01A_RELATIVOS))
+    assert ".github/agents/arch-advisor.agent.md" in EMISSORES_D01A_RELATIVOS
     assert GOVERNANCE_FACTORY_REL not in EMISSORES_D01A_RELATIVOS, (
         "Fronteira D-01A violada: governance-factory.agent.md deve permanecer fora "
-        "da constante nominal obrigatória dos 15 emissores."
+        "da constante nominal obrigatória dos emissores."
     )
     assert (REPO_ROOT / PREFLIGHT_CHECKLIST_REL).is_file(), (
         f"Checklist canônico ausente em disco: {PREFLIGHT_CHECKLIST_REL}"
@@ -150,7 +139,7 @@ def test_deve_manter_cardinalidade_e_fronteira_d01a_dos_15_emissores() -> None:
 
 
 @pytest.mark.parametrize("emissor_rel", EMISSORES_D01A_RELATIVOS)
-def test_deve_referenciar_planner_preflight_checklist_nos_15_emissores_d01a(
+def test_deve_referenciar_planner_preflight_checklist_nos_emissores_d01a(
     emissor_rel: str,
 ) -> None:
     """Valida existência física e referência literal a planner-preflight-checklist.md."""
@@ -261,7 +250,7 @@ def test_deve_isentar_plano_legado_um_dia_antes_do_cutoff_sem_opt_in_v2(
     frontmatter_legado: dict[str, Any] = {
         "status": "COMPLETED",
         "approved": True,
-        "author": "@python-arch-advisor",
+        "author": "@arch-advisor",
         "plan_type": "implementation",
         "created_at": "2026-11-14",
         "allowed_files": ["tests/governance_audit/exemplo.py"],
@@ -282,7 +271,7 @@ def test_deve_exigir_v2_keys_na_fronteira_exata_do_cutoff_date(
     frontmatter_incompleto: dict[str, Any] = {
         "status": "DRAFT",
         "approved": False,
-        "author": "@python-arch-advisor",
+        "author": "@arch-advisor",
         "plan_type": "implementation",
         "created_at": V2_CUTOFF_DATE,
     }
@@ -305,7 +294,7 @@ def test_deve_rejeitar_insercao_parcial_de_v2_keys_em_plano_legado_regra_d02(
     frontmatter_parcial: dict[str, Any] = {
         "status": "COMPLETED",
         "approved": True,
-        "author": "@python-arch-advisor",
+        "author": "@arch-advisor",
         "plan_type": "implementation",
         "created_at": "2026-11-14",
         "session_id": "sess-20261114-parcial-001",

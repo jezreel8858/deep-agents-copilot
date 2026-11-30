@@ -32,6 +32,7 @@ PLANO_DECOMPOSICAO_COPILOT_SDK_HEADLESS_RUNNER.md:
 
 from __future__ import annotations
 
+import re
 import unicodedata
 
 from governance_runner.routing.model import (
@@ -149,13 +150,42 @@ def _escolher_fallback(grafo: Grafo) -> str:
     return melhor_id
 
 
-def _workflow_para_agente(grafo: Grafo, escolhido: str) -> Workflow | None:
-    for workflow_spec in grafo.workflows:
-        if not workflow_spec.etapas:
-            continue
-        if escolhido in workflow_spec.etapas[0].agent_permitidos:
-            return workflow_spec.id
-    return None
+def _corresponde_gatilho(gatilho: str, solicitacao: str) -> bool:
+    normalizado = " ".join(_normalizar(gatilho).split())
+    if not normalizado:
+        return False
+    literal = re.escape(normalizado)
+    if normalizado.startswith("/"):
+        return re.search(rf"(?<!\S){literal}(?!\S)", solicitacao) is not None
+    return re.search(rf"(?<!\w){literal}(?!\w)", solicitacao) is not None
+
+
+def _workflow_para_agente(
+    grafo: Grafo, escolhido: str, solicitacao_normalizada: str | None = None
+) -> tuple[Workflow | None, str]:
+    elegiveis = [
+        spec
+        for spec in grafo.workflows
+        if spec.etapas and escolhido in spec.etapas[0].agent_permitidos
+    ]
+    if not elegiveis:
+        return None, "sem_workflow_elegivel"
+    if solicitacao_normalizada is None:
+        return elegiveis[0].id, "fallback_fora_de_dominio"
+    if len(elegiveis) == 1:
+        return elegiveis[0].id, "unico_workflow_elegivel"
+
+    solicitacao = " ".join(solicitacao_normalizada.split())
+    correspondencias = [
+        spec
+        for spec in elegiveis
+        if any(_corresponde_gatilho(gatilho, solicitacao) for gatilho in spec.gatilhos)
+    ]
+    if len(correspondencias) == 1:
+        return correspondencias[0].id, "gatilho_declarado"
+    if correspondencias:
+        return elegiveis[0].id, "gatilhos_conflitantes_ordem_declarada"
+    return elegiveis[0].id, "sem_gatilho_ordem_declarada"
 
 
 def rotear(solicitacao: str, grafo: Grafo) -> DecisaoRota:
@@ -191,12 +221,22 @@ def rotear(solicitacao: str, grafo: Grafo) -> DecisaoRota:
 
     if nivel is NivelRouting.OUT_OF_DOMAIN:
         escolhido = _escolher_fallback(grafo)
-        workflow = _workflow_para_agente(grafo, escolhido)
+        workflow, motivo_workflow = _workflow_para_agente(grafo, escolhido)
         return DecisaoRota(
-            escolhido=escolhido, workflow=workflow, nivel=nivel, score=melhor_score
+            escolhido=escolhido,
+            workflow=workflow,
+            nivel=nivel,
+            score=melhor_score,
+            motivo_workflow=motivo_workflow,
         )
 
     assert melhor_aresta is not None  # nivel != OUT_OF_DOMAIN implica candidato existente
     escolhido = melhor_aresta.para
-    workflow = _workflow_para_agente(grafo, escolhido)
-    return DecisaoRota(escolhido=escolhido, workflow=workflow, nivel=nivel, score=melhor_score)
+    workflow, motivo_workflow = _workflow_para_agente(grafo, escolhido, solicitacao_normalizada)
+    return DecisaoRota(
+        escolhido=escolhido,
+        workflow=workflow,
+        nivel=nivel,
+        score=melhor_score,
+        motivo_workflow=motivo_workflow,
+    )

@@ -17,12 +17,17 @@ leitura de arquivos dentro do escopo do diff auditado e a tool customizada
 from __future__ import annotations
 
 import asyncio
+import importlib
+import inspect
 import json
+import logging
 from dataclasses import dataclass
 from typing import Any, Callable, Mapping, Protocol, Sequence
 
 from governance_runner.routing.handoff import HandoffPayloadInvalidoError, validar_handoff
 from governance_runner.routing.model import DecisaoRota, HandoffPayload
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "SDKRequest",
@@ -115,6 +120,7 @@ class SDKRequest:
     permission_handler: Callable[[str, Mapping[str, Any]], PermissaoDecisao]
     modelo: str | None = None
     system_prompt: str | None = None
+    delegar: Callable[[str, Mapping[str, Any]], DelegacaoResultado] | None = None
 
 
 @dataclass(frozen=True)
@@ -185,6 +191,8 @@ def criar_delegar_tool(
                 f"destino '{para}' nao pertence aos candidatos da DecisaoRota: {sorted(destinos_validos)}"
             )
         handoff_validado = validar_handoff(dict(payload))
+        if handoff_validado["para"] != para:
+            raise DelegacaoNaoAutorizadaError("destino do payload difere do destino solicitado")
         return DelegacaoResultado(para=para, payload=handoff_validado)
 
     return delegar
@@ -192,7 +200,7 @@ def criar_delegar_tool(
 
 def construir_permission_handler_read_only(
     arquivos_em_escopo: Sequence[str],
-    strict_empty_scope: bool = False,
+    strict_empty_scope: bool = True,
 ) -> Callable[[str, Mapping[str, Any]], PermissaoDecisao]:
     """Constrói o permission handler read-only estrito do caso de uso `agent-audit`.
 
@@ -204,8 +212,7 @@ def construir_permission_handler_read_only(
         arquivos_em_escopo: Caminhos (relativos ao repositório) dos arquivos
             do diff auditado — únicos alvos de leitura permitidos.
         strict_empty_scope: Quando `True`, nega toda leitura se o escopo for
-            vazio (uso: geracao/avaliacao sintetica). Default `False` mantem
-            o comportamento legado de `agent-audit`.
+            vazio. A opção explícita `False` é mantida para clientes legados.
 
     Returns:
         Callable(tool_name, parametros) -> PermissaoDecisao.
@@ -225,7 +232,9 @@ def construir_permission_handler_read_only(
             caminho = str(parametros.get("path") or parametros.get("arquivo") or "")
             if strict_empty_scope and not escopo:
                 return PermissaoDecisao(False, "leitura negada: escopo vazio em modo strict_empty_scope")
-            if caminho and escopo and caminho not in escopo:
+            if not caminho:
+                return PermissaoDecisao(False, "leitura negada: caminho ausente")
+            if escopo and caminho not in escopo:
                 return PermissaoDecisao(False, f"arquivo '{caminho}' fora do escopo do diff auditado")
             return PermissaoDecisao(True, "leitura de arquivo em escopo permitida")
 
@@ -287,18 +296,57 @@ class _ClienteSDKReal:
                 raise SDKAuthenticationError(str(exc)) from exc
             raise
 
+    def avaliar(self, prompt: str, *, modelo: str | None = None) -> SDKResponse:
+        return self.avaliar_com_instrucoes(prompt, modelo=modelo)
+
+    def avaliar_com_instrucoes(
+        self, prompt: str, *, instrucoes: str | None = None, modelo: str | None = None,
+    ) -> SDKResponse:
+        """Evaluate a routing decision without authorizing repository operations."""
+        def negar_operacoes(_tool: str, _params: Mapping[str, Any]) -> PermissaoDecisao:
+            return PermissaoDecisao(False, "avaliacao_sintetica_sem_operacoes")
+
+        return self.invoke(SDKRequest(
+            prompt=prompt,
+            ferramentas_permitidas=(),
+            permission_handler=negar_operacoes,
+            modelo=modelo,
+            system_prompt=instrucoes,
+        ))
+
     async def _invoke_async(self, request: SDKRequest) -> SDKResponse:
         import copilot
-        from copilot.session_events import AssistantMessageData, SessionIdleData  # type: ignore[import-not-found]
+        session_events = importlib.import_module("copilot.session_events")
+        idle_types = tuple(
+            tipo for nome in ("AssistantIdleData", "SessionIdleData")
+            if isinstance(tipo := getattr(session_events, nome, None), type)
+        )
+        try:
+            from copilot.generated.rpc import PermissionDecisionApproveOnce, PermissionDecisionReject
+        except ImportError:
+            PermissionDecisionApproveOnce = PermissionDecisionReject = None
 
-        def _bridge_permissao(perm_request: Any, invocation: Mapping[str, Any]) -> dict[str, str]:
+        def _bridge_permissao(perm_request: Any, invocation: Mapping[str, Any]) -> Any:
             tool_name = str(
                 getattr(perm_request, "tool_name", None)
                 or invocation.get("toolName")
                 or invocation.get("tool_name")
                 or ""
             )
-            decisao = request.permission_handler(tool_name, dict(invocation))
+            params = dict(invocation)
+            args = getattr(perm_request, "args", None)
+            if isinstance(args, Mapping):
+                params.update(args)
+            if type(perm_request).__name__ == "PermissionRequestRead":
+                tool_name = "ler_arquivo"
+                path = getattr(perm_request, "resolved_path", None) or getattr(perm_request, "path", None)
+                if path:
+                    params["path"] = path
+            decisao = request.permission_handler(tool_name, params)
+            if PermissionDecisionApproveOnce is not None and PermissionDecisionReject is not None:
+                if decisao.permitido:
+                    return PermissionDecisionApproveOnce()
+                return PermissionDecisionReject(feedback=decisao.motivo)
             return {"permissionDecision": "allow" if decisao.permitido else "deny"}
 
         fragmentos_resposta: list[str] = []
@@ -307,9 +355,9 @@ class _ClienteSDKReal:
 
         def _on_event(event: Any) -> None:
             dado = getattr(event, "data", None)
-            if isinstance(dado, AssistantMessageData):
+            if isinstance(dado, session_events.AssistantMessageData):
                 fragmentos_resposta.append(str(dado.content))
-            elif isinstance(dado, SessionIdleData):
+            elif isinstance(dado, idle_types):
                 concluido.set()
             elif dado is not None and "tool" in type(dado).__name__.lower():
                 # Best-effort: API de eventos de ferramenta nao documentada; se
@@ -321,10 +369,18 @@ class _ClienteSDKReal:
                     evento.update({str(k): v for k, v in args.items()})
                 eventos_ferramenta.append(evento)
 
+        opcoes_tools: dict[str, Any] = {}
+        if not request.ferramentas_permitidas or request.delegar is not None:
+            opcoes_tools["excluded_tools"] = ["task"]
         async with copilot.CopilotClient(github_token=self._token) as client:
+            if request.delegar is not None and "delegar" in request.ferramentas_permitidas:
+                tool = _registrar_delegacao(copilot, request, client.create_session)
+                if tool is not None:
+                    opcoes_tools["tools"] = [tool]
             async with await client.create_session(
                 on_permission_request=_bridge_permissao,
                 model=request.modelo or self._modelo,
+                **opcoes_tools,
             ) as session:
                 session.on(_on_event)
                 await session.send(_compor_prompt(request))
@@ -344,6 +400,53 @@ class _ClienteSDKReal:
             texto=texto_resposta,
             tool_events=tuple(eventos_ferramenta),
         )
+
+
+
+def _registrar_delegacao(
+    copilot: Any, request: SDKRequest, criar_sessao: Callable[..., Any]
+) -> Any:
+    try:
+        parametros = inspect.signature(criar_sessao).parameters
+    except (TypeError, ValueError):
+        parametros = {}
+    aceita_tools = "tools" in parametros or any(
+        parametro.kind == inspect.Parameter.VAR_KEYWORD for parametro in parametros.values()
+    )
+    sdk_tool = getattr(copilot, "Tool", None)
+    tool_result = getattr(copilot, "ToolResult", None)
+    if not aceita_tools or sdk_tool is None or tool_result is None:
+        logger.warning("runtime_delegacao_indisponivel: SDK sem contrato de ferramenta")
+        return None
+    delegar = request.delegar
+    assert delegar is not None
+
+    def executar(invocation: Any) -> Any:
+        argumentos = getattr(invocation, "arguments", None)
+        if not isinstance(argumentos, Mapping):
+            return tool_result(result_type="failure", text_result_for_llm="Handoff inválido.")
+        para, payload = argumentos.get("para"), argumentos.get("payload")
+        if not request.permission_handler("delegar", argumentos).permitido:
+            return tool_result(result_type="denied", text_result_for_llm="Handoff não autorizado.")
+        if not isinstance(para, str) or not isinstance(payload, Mapping):
+            return tool_result(result_type="failure", text_result_for_llm="Handoff inválido.")
+        try:
+            resultado = delegar(para, payload)
+        except (DelegacaoNaoAutorizadaError, HandoffPayloadInvalidoError):
+            return tool_result(result_type="failure", text_result_for_llm="Handoff rejeitado.")
+        return tool_result(text_result_for_llm=f"Handoff validado para {resultado.para}.")
+
+    return sdk_tool(
+        name="delegar",
+        description="Valida um handoff de auditoria para o destino selecionado.",
+        handler=executar,
+        parameters={
+            "type": "object",
+            "properties": {"para": {"type": "string"}, "payload": {"type": "object"}},
+            "required": ["para", "payload"],
+            "additionalProperties": False,
+        },
+    )
 
 
 _DELIM_SYSTEM_INICIO = "<<<SYSTEM_PROMPT>>>"

@@ -173,3 +173,31 @@ silencioso entre duas copias).
 ## Nao-escopo desta fase
 - Modo `propose` (diff textual) -- apenas negado, sem geracao de diff estruturado.
 - Descoberta automatica de hooks de arquivo (`enable_file_hooks`) -- decisao deliberada, ver Secao 2.2.
+
+
+## Orçamento de contexto e acesso ao workspace
+
+O gateway usa 96 KiB de UTF-8 como orçamento padrão da mensagem de governança.
+Ajuste com `GATEWAY_GOVERNANCE_CONTEXT_BUDGET_BYTES`. Um turno cujo núcleo
+obrigatório excede o limite retorna um diagnóstico antes de usar o SDK.
+
+Configure `GATEWAY_WORKSPACE_DIR` com o diretório de um projeto registrado
+no container para vincular o gateway ao projeto. O catálogo pode indicar
+`stack` e um mapa `modulos` de caminhos relativos para slugs de stack.
+O diretório configurado seleciona o vínculo mais específico. Sem projeto
+resolvido, o gateway atende ao contexto comum e nega operações sobre projetos.
+
+O Compose monta o workspace em modo `ro` por padrão. Uma instalação que
+precise aplicar mudanças deve usar `GATEWAY_WORKSPACE_ACCESS=rw`,
+`GATEWAY_PERMISSION_MODE=apply` e `GATEWAY_GOVERNANCE_PERMISSIONS=true`.
+A configuração permite solicitar uma escrita. O fluxo com revisão de diff
+ainda precisa da aprovação explícita. Use o modo `ro` novamente para reverter
+a configuração do volume. O endpoint compatível com OpenAI aceita leitura
+autorizada e encaminha solicitações de escrita para o fluxo com revisão.
+
+A execução genérica de código ou comandos de MCP não é autorizada pela
+política do gateway. As consultas de Context Mode são restritas ao contexto
+do projeto, e as de CodeGraph precisam identificar explicitamente o projeto
+no pedido. A governança é lida do volume `/governance/.github` em operação
+containerizada. Para uma instalação editável no host, os artefatos do
+checkout são usados quando não há volume ou configuração explícita.

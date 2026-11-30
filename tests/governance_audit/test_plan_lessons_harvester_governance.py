@@ -52,7 +52,7 @@ FIVE_PLANNER_AGENTS = [
 
 PLANNER_AGENTS = [
     *FIVE_PLANNER_AGENTS,
-    REPO_ROOT / ".github" / "agents" / "backend" / "python" / "python-arch-advisor.agent.md",
+    REPO_ROOT / ".github" / "agents" / "arch-advisor.agent.md",
 ]
 
 

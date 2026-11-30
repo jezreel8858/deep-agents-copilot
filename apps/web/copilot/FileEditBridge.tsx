@@ -1,5 +1,6 @@
 "use client";
 
+import { sendInteraction } from "./interactions";
 import { useAgent } from "@copilotkit/react-core/v2";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { jaFoiTratado, marcarComoTratado } from "@/copilot/respondedRequests";
@@ -63,16 +64,7 @@ async function responderEdicaoArquivo(
   requestId: string,
   acao: AcaoEdicao
 ): Promise<boolean> {
-  try {
-    const resposta = await fetch(`/api/file-edit/${encodeURIComponent(requestId)}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: acao }),
-    });
-    return resposta.ok;
-  } catch {
-    return false;
-  }
+  return sendInteraction(requestId, { kind: "file-edit", action: acao });
 }
 
 // Bug real corrigido (2026-10-02, mesma classe de problema de

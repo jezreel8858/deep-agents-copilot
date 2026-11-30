@@ -4,8 +4,8 @@ import {
 } from "@copilotkit/runtime/v2";
 import { HttpAgent } from "@ag-ui/client";
 import { NextRequest } from "next/server";
-import { getEnv } from "@/lib/env";
-import { sanitizeThreadId } from "@/lib/session";
+import { getEnv } from "../../../../lib/env";
+import { sanitizeThreadId } from "../../../../lib/session";
 
 // Execucoes de agent/tools podem levar ate GATEWAY_REQUEST_TIMEOUT_S (300s
 // no gateway); alinhar o teto desta rota evita corte prematuro do stream.

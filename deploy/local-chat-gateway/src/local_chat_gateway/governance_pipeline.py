@@ -22,13 +22,16 @@ import re
 import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 import governance_runner.routing as _routing_facade
+from governance_runner.routing.stack_context import StackContext
 
 from local_chat_gateway import governance
-from local_chat_gateway.config import Settings
+from local_chat_gateway.knowledge import KnowledgeContext
+from local_chat_gateway.config import DEFAULT_GOVERNANCE_CONTEXT_BUDGET_BYTES, Settings
 
 logger = logging.getLogger(__name__)
 
@@ -40,8 +43,6 @@ _SCHEMA_FILENAME = "routing-graph.schema.json"
 # parents[0]=local_chat_gateway, [1]=src, [2]=local-chat-gateway, [3]=deploy, [4]=raiz.
 _RAIZ_REPOSITORIO = Path(__file__).resolve().parents[4]
 _GITHUB_DIR = _RAIZ_REPOSITORIO / ".github"
-_ORCAMENTO_BYTES_CONTEXTO = 32 * 1024
-_MARCADOR_TRUNCAMENTO = "\n[... truncado por orcamento de contexto ...]"
 _SEGMENTO_PROIBIDO = "hooks"
 # RK-03: `.github/hooks/` NUNCA e lido por `montar_contexto` -- causa raiz
 # do bug de injecao cruzada de contexto de 2026-09-29. Qualquer caminho cujo
@@ -184,6 +185,7 @@ class DecisaoTurno:
     """Nome do agente de origem quando houve handoff/transicao neste turno
     (R-042 / `agent-contracts` § 0: `Handoff: <origem> -> <destino>`)."""
     handoff_motivo: str | None = None
+    motivo_workflow: str | None = None
     """Motivo do handoff para exibicao transparente no chat (R-042)."""
 
 
@@ -356,6 +358,7 @@ def _resolver_decisao_rota(
         agente_exibido=decisao_rota.escolhido,
         handoff_origem=handoff_origem,
         handoff_motivo=handoff_motivo,
+        motivo_workflow=decisao_rota.motivo_workflow,
     )
 
 
@@ -538,7 +541,7 @@ def _caminho_contexto_seguro(caminho: Path, github_dir: Path) -> bool:
         resolvido.relative_to(github_dir.resolve())
     except ValueError:
         return False
-    if _SEGMENTO_PROIBIDO in resolvido.parts:
+    if any(segment.casefold() == _SEGMENTO_PROIBIDO for segment in (*caminho.parts, *resolvido.parts)):
         return False
     return True
 
@@ -569,63 +572,63 @@ def _ler_artefato_allowlist(
         return ""
 
 
+class ContextCompilationError(ValueError):
+    """An essential block could not be compiled within the configured budget."""
+
+
+@dataclass(frozen=True)
+class CompiledContext:
+    text: str
+    bytes_used: int
+    sources: tuple[str, ...]
+    omissions: tuple[tuple[str, str], ...]
+
+
+@lru_cache(maxsize=128)
+def _ler_artefato_com_revisao(path: Path, revision: tuple[int, int, int, int]) -> str:
+    return _ler_arquivo_real(path)
+
+
+def _leitor_versionado(path: Path) -> str:
+    stat = path.stat()
+    revision = (stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size, stat.st_ino)
+    return _ler_artefato_com_revisao(path.resolve(), revision)
+
+
 def montar_contexto(
     agente: str,
     workflow: governance.Workflow | str | None,
     etapa: int,
     leitor_arquivo: Callable[[Path], str] | None = None,
     github_dir: Path | None = None,
+    *,
+    stack_context: StackContext | None = None,
+    budget_bytes: int = DEFAULT_GOVERNANCE_CONTEXT_BUDGET_BYTES,
 ) -> str:
-    """Monta o `system_message` injetavel via allowlist deterministica.
+    """Compatibility entry point for consumers that only need the message."""
+    return compilar_contexto(
+        agente, workflow, etapa,
+        leitor_arquivo=leitor_arquivo, github_dir=github_dir,
+        stack_context=stack_context, budget_bytes=budget_bytes,
+    ).text
 
-    Allowlist fixa (Secao 4 do Plano de Planejamento):
-        1. `.github/agents/<agente>.agent.md` (persona do agente).
-        2. `.github/copilot-instructions.md` (nucleo).
 
-    Banner R-042 sempre presente no inicio do retorno:
-        `Agente Ativo: <agente>\n[WORKFLOW: <workflow> / ETAPA: <etapa>]\n\n`
-
-    Orcamento de bytes: o resultado e truncado em 32 KB (UTF-8), com
-    marcador de truncamento explicito ao final.
-
-    Limitacao documentada (RK-02): nesta etapa (T3), as skills referenciadas
-    no frontmatter `skills:` do `.agent.md` NAO sao incluidas -- apenas a
-    persona + nucleo. Incluir skills fica para uma subtask futura, se o
-    orcamento/tempo permitir.
-
-    RK-03 (critico): `.github/hooks/` NUNCA e lido -- `_caminho_contexto_seguro`
-    bloqueia qualquer caminho resolvido cujo segmento contenha `hooks` antes
-    de qualquer chamada a `leitor_arquivo`.
-
-    Bug real de producao (2026-10-01, Addendum 5): `github_dir` existe
-    precisamente porque o antigo default `_GITHUB_DIR` (calculado de
-    `Path(__file__).resolve().parents[4]`) resolve para o local de
-    INSTALACAO do pacote -- correto em dev local (instalacao editavel), mas
-    incorreto dentro do container Docker (`/usr/local/lib/python3.12/
-    site-packages/...` em vez do volume real `/governance:ro`). Chamadores
-    de producao (`routes.py`) DEVEM propagar `settings.governance_github_dir`
-    explicitamente; o fallback para `_GITHUB_DIR` existe apenas para
-    compatibilidade com chamadas antigas/testes que nao fornecem o parametro.
-
-    Args:
-        agente: Identificador do agente ativo (ex.: `python-developer`).
-        workflow: Workflow ativo (enum `governance.Workflow` ou `str`), ou
-            `None` se a sessao ainda estiver no router.
-        etapa: Numero da etapa atual dentro do workflow.
-        leitor_arquivo: Funcao injetavel `Callable[[Path], str]` usada para
-            ler cada artefato da allowlist; se omitida, usa leitura real de
-            arquivo (`Path.read_text`). Permite mock em testes sem tocar o
-            filesystem real.
-        github_dir: Raiz de `.github/` a usar nesta chamada (ex.:
-            `/governance/.github` dentro do container). Se omitido, usa o
-            fallback `_GITHUB_DIR` (apenas para compatibilidade retroativa).
-
-    Returns:
-        str: `system_message` pronto para injecao via `stream_chat`, com
-        banner + persona + nucleo, truncado em 32 KB se necessario.
-    """
-    leitor = leitor_arquivo if leitor_arquivo is not None else _ler_arquivo_real
-    base_github = github_dir if github_dir is not None else _GITHUB_DIR
+def compilar_contexto(
+    agente: str,
+    workflow: governance.Workflow | str | None,
+    etapa: int,
+    *,
+    leitor_arquivo: Callable[[Path], str] | None = None,
+    github_dir: Path | None = None,
+    stack_context: StackContext | None = None,
+    budget_bytes: int = DEFAULT_GOVERNANCE_CONTEXT_BUDGET_BYTES,
+    require_core: bool = False,
+    selected_skills: frozenset[str] = frozenset(),
+    knowledge: KnowledgeContext | None = None,
+) -> CompiledContext:
+    """Compile complete trusted blocks and keep omissions in separate metadata."""
+    leitor = leitor_arquivo if leitor_arquivo is not None else _leitor_versionado
+    base_github = (github_dir if github_dir is not None else _GITHUB_DIR).resolve()
 
     banner = f"Agente Ativo: {agente}\n[WORKFLOW: {workflow} / ETAPA: {etapa}]\n\n"
 
@@ -658,37 +661,89 @@ def montar_contexto(
         "`run_in_terminal` diretamente -- nunca delegue para "
         "testar/confirmar o que voce mesmo ja pode executar.\n\n"
     )
-    partes_iniciais = [banner, _NOTA_GATEWAY_HEADLESS]
+    partes = [banner, _NOTA_GATEWAY_HEADLESS]
+    used = sum(len(part.encode("utf-8")) for part in partes)
+    sources: list[str] = []
+    omissions: list[tuple[str, str]] = []
+    seen: set[str] = set()
 
-    caminho_persona = base_github / "agents" / f"{agente}.agent.md"
-    caminho_nucleo = base_github / "copilot-instructions.md"
+    core = (
+        base_github / "agents" / f"{agente}.agent.md",
+        base_github / "copilot-instructions.md",
+    )
+    for path in core:
+        content = _ler_artefato_allowlist(path, leitor, base_github)
+        if not content:
+            if require_core:
+                raise ContextCompilationError("required_context_missing")
+            continue
+        source = path.resolve().relative_to(base_github).as_posix()
+        sources.append(source)
+        if content not in seen:
+            block = content + "\n\n"
+            used += len(block.encode("utf-8"))
+            partes.append(block)
+            seen.add(content)
 
-    partes = list(partes_iniciais)
-    for caminho in (caminho_persona, caminho_nucleo):
-        conteudo = _ler_artefato_allowlist(caminho, leitor, base_github)
-        if conteudo:
-            partes.append(conteudo)
-            partes.append("\n\n")
+    if used > budget_bytes:
+        raise ContextCompilationError("required_context_exceeds_budget")
 
-    texto = "".join(partes)
-    return _truncar_por_orcamento(texto)
+    if stack_context is not None:
+        manifest = stack_context.manifest.resolve().relative_to(base_github).as_posix()
+        sources.append(manifest)
+        stack_block = (
+            f"Stack: {stack_context.stack} | Papel: {stack_context.role} | "
+            f"Ordem de testes: {stack_context.test_order}\n"
+            f"Skills elegíveis: {', '.join(path.parent.name for path in stack_context.skills)}\n\n"
+        )
+        if stack_context.unavailable_tools:
+            stack_block += "Ferramentas indisponíveis: " + ", ".join(stack_context.unavailable_tools) + "\n\n"
+        used += len(stack_block.encode("utf-8"))
+        if used > budget_bytes:
+            raise ContextCompilationError("required_context_exceeds_budget")
+        partes.append(stack_block)
+        selected_paths = []
+        for path in stack_context.skills:
+            if path.parent.name in selected_skills:
+                selected_paths.append(path)
+            else:
+                omissions.append((path.relative_to(base_github).as_posix(), "progressive_disclosure"))
+        for path in (*stack_context.adapters, *selected_paths):
+            if not _caminho_contexto_seguro(path, base_github):
+                omissions.append(("optional_artifact", "outside_context_root"))
+                continue
+            source = path.resolve().relative_to(base_github).as_posix()
+            content = _ler_artefato_allowlist(path, leitor, base_github)
+            if not content:
+                omissions.append((source, "unavailable"))
+                continue
+            if content in seen:
+                omissions.append((source, "duplicate"))
+                continue
+            block = content + "\n\n"
+            size = len(block.encode("utf-8"))
+            if used + size > budget_bytes:
+                omissions.append((source, "budget"))
+                continue
+            seen.add(content)
+            used += size
+            partes.append(block)
+            sources.append(source)
 
+    if knowledge is not None:
+        omissions.extend(knowledge.omissions)
+        for record in knowledge.records:
+            source = f"knowledge:{record.citation}"
+            if record.validation_status != "verified" or record.freshness_status != "current":
+                omissions.append((source, "unverified_or_stale"))
+                continue
+            block = record.render()
+            size = len(block.encode("utf-8"))
+            if used + size > budget_bytes:
+                omissions.append((source, "budget"))
+                continue
+            partes.append(block)
+            used += size
+            sources.append(source)
 
-def _truncar_por_orcamento(texto: str) -> str:
-    """Trunca `texto` em `_ORCAMENTO_BYTES_CONTEXTO` bytes UTF-8.
-
-    Args:
-        texto: Texto completo (banner + artefatos concatenados).
-
-    Returns:
-        str: `texto` inalterado se couber no orcamento, ou a versao truncada
-        com `_MARCADOR_TRUNCAMENTO` ao final.
-    """
-    codificado = texto.encode("utf-8")
-    if len(codificado) <= _ORCAMENTO_BYTES_CONTEXTO:
-        return texto
-
-    marcador_bytes = _MARCADOR_TRUNCAMENTO.encode("utf-8")
-    limite = max(_ORCAMENTO_BYTES_CONTEXTO - len(marcador_bytes), 0)
-    truncado = codificado[:limite].decode("utf-8", errors="ignore")
-    return truncado + _MARCADOR_TRUNCAMENTO
+    return CompiledContext("".join(partes), used, tuple(sources), tuple(omissions))

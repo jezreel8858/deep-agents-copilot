@@ -5,13 +5,13 @@ from pathlib import Path
 
 import pytest
 
-from governance_runner.runner.sdk_adapter import SDKRequest, SDKResponse
+from governance_runner.runner.sdk_adapter import SDKRequest, SDKResponse, _ClienteSDKReal
 from governance_runner.synth import exporter
 from governance_runner.synth.golden import GOLDEN_REL_PATH, resolver_caminho_golden
 from governance_runner.synth.storage import SynthRepository
 
 
-class ClienteFalso:
+class ClienteFalso(_ClienteSDKReal):
     """Dublê offline: sempre delega para 'bug-triage' via tool_hook (gera falhas)."""
 
     def __init__(self) -> None:

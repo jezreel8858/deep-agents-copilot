@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from tests.governance_audit._helpers import catalog_agent_ids
 
 import pytest
 import yaml
@@ -48,15 +49,10 @@ def test_ssot_counts_match_canonical_repository_topology() -> None:
     counts = collect_ssot_counts(REPO_ROOT)
 
     assert counts.total_agent_files == counts.root_agent_files + counts.stack_agent_files
-    assert counts.total_agent_files == 64
-    assert counts.root_agent_files == 32
-    assert counts.stack_agent_files == 32
-    assert counts.catalog_root_entries == 40
-    assert counts.routing_graph_nodes == 40
-    assert counts.total_skills == 81
-    assert counts.tier1_skills == 15
-    assert counts.tier2_skills == 65
-    assert counts.tier3_skills == 1
+    catalog_ids = catalog_agent_ids()
+    assert counts.total_agent_files == counts.catalog_root_entries == counts.routing_graph_nodes == len(catalog_ids)
+    skills = REPO_ROOT / ".github" / "skills"
+    assert counts.total_skills == len(list(skills.glob("*/SKILL.md")))
     assert counts.tier1_skills + counts.tier2_skills + counts.tier3_skills == counts.total_skills
     assert counts.total_canonical_workflows == 10
     assert counts.generic_instructions == 6
