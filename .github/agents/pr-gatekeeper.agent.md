@@ -61,6 +61,8 @@ Gating:
 
 ## Formato de Saída
 
+Use `verification-before-completion` ao declarar uma validação ou entrega concluída.
+
 > **REGRA MANDATÓRIA DE RENDERIZAÇÃO**: NUNCA encapsular a resposta inteira em um único bloco de código markdown global (```markdown ou ````markdown). A resposta deve ser emitida diretamente em markdown e cada artefato copiável deve ser um bloco isolado e autocontido (Blocos 1 a 5 abaixo).
 
 ### Bloco 1: Mensagem de Commit

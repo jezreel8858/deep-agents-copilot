@@ -122,7 +122,7 @@ def test_trajectory_invariants_and_tooling_isolation(casos_workflows, all_agents
     """
     Valida as invariantes declaradas em cada etapa da trajetória:
     - Se 'proibir_mutacao: true', o agente NÃO PODE possuir tools mutativas de escrita.
-    - Todo agente da cadeia DEVE possuir a ferramenta 'run_subagent' (R-042).
+    - Os três papéis de entrega preservam delegação plana, sem 'run_subagent'.
     - O banner obrigatório exigido deve estar presente no contrato do agente.
     """
     mutation_tools = {"insert_edit_into_file", "create_file", "replace_string_in_file"}
@@ -147,11 +147,9 @@ def test_trajectory_invariants_and_tooling_isolation(casos_workflows, all_agents
                         fm = {}
             tools = set(fm.get("tools", []))
             
-            # 1. run_subagent compulsório em todos os executores da cadeia
-            assert "run_subagent" in tools, (
-                f"[{cid}:{agente_id}] Agente na cadeia de workflow não possui 'run_subagent'"
-            )
-            
+            if agente_id in {"arch-advisor", "developer", "test-engineer"}:
+                assert "run_subagent" not in tools, f"[{cid}:{agente_id}] Delegação deve ser plana"
+
             # 2. Invariante de proibição de mutação direta
             if invariantes.get("proibir_mutacao") is True:
                 prohibited = tools.intersection(mutation_tools)
@@ -177,7 +175,7 @@ def test_edge_scenario_intent_drift(casos_workflows):
     assert drift_case is not None, "Cenário de intent_drift deve existir"
 
     cenario = drift_case["cenario"]
-    assert cenario["turno_1"]["agente_ativo"] == "spring-boot-developer"
+    assert cenario["turno_1"]["agente_ativo"] == "developer"
     esperado = cenario["turno_2"]["comportamento_esperado"]
     assert esperado["deriva_detectada"] is True
     assert esperado["motivo"] == "deriva_de_intencao"

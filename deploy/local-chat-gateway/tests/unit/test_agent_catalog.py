@@ -279,8 +279,8 @@ class TestTraduzirToolsParaSdkHeadless:
 
 _AUTORIZADOS_BASH = frozenset(
     {
-        "angular-developer",
-        "angular-test-engineer",
+        "developer",
+        "test-engineer",
         "bug-triage",
         "code-review",
         "code-style-enforcer",
@@ -288,24 +288,10 @@ _AUTORIZADOS_BASH = frozenset(
         "database-specialist",
         "debugger",
         "deep-search",
-        "ejb-developer",
-        "ejb-test-engineer",
-        "informix-database-specialist",
-        "oracle-database-specialist",
         "performance-agent",
         "pr-gatekeeper",
-        "python-developer",
-        "python-test-engineer",
-        "react-developer",
-        "react-test-engineer",
         "runtime-verifier",
         "security-reviewer",
-        "spring-boot-developer",
-        "spring-boot-test-engineer",
-        "spring-reactive-developer",
-        "spring-reactive-test-engineer",
-        "struts-developer",
-        "struts-test-engineer",
     }
 )
 
@@ -358,7 +344,7 @@ class TestCatalogoRealBashPorTools:
             resultado[str(frontmatter["name"])] = frontmatter
         return resultado
 
-    def test_conjunto_exato_dos_27_agents_com_bash(self) -> None:
+    def test_conjunto_exato_dos_agents_com_bash(self) -> None:
         frontmatters = self._frontmatters_reais()
         com_bash = {
             nome
@@ -366,24 +352,16 @@ class TestCatalogoRealBashPorTools:
             if _agent_autorizado_para_shell_nativo(fm)
         }
         assert com_bash == set(_AUTORIZADOS_BASH)
-        assert len(_AUTORIZADOS_BASH) == 27
 
-    def test_37_agents_negados_e_nenhum_ganha_bash(self) -> None:
+    def test_roles_fora_da_allowlist_sao_negados(self) -> None:
         frontmatters = self._frontmatters_reais()
         negados = {
             nome
             for nome, fm in frontmatters.items()
             if not _agent_autorizado_para_shell_nativo(fm)
         }
-        ganhos = sorted(
-            nome
-            for nome, fm in frontmatters.items()
-            if _agent_autorizado_para_shell_nativo(fm)
-            and nome not in _AUTORIZADOS_BASH
-        )
-        assert len(frontmatters) == 64
-        assert len(negados) == 37
-        assert ganhos == []
+        assert negados == frontmatters.keys() - _AUTORIZADOS_BASH
+        assert "arch-advisor" in negados
 
     def test_routers_e_consultivos_permanecem_negados(self) -> None:
         frontmatters = self._frontmatters_reais()
@@ -395,6 +373,7 @@ class TestCatalogoRealBashPorTools:
             or nome.endswith("-arch-advisor")
             or nome
             in {
+                "arch-advisor",
                 "plan-critic",
                 "agent-auditor",
                 "governance-maintainer",

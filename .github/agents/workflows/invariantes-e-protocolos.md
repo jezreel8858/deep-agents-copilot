@@ -10,7 +10,7 @@ Para garantir que a cadeia sequencial seja seguida à risca e nenhum agente desv
 ```yaml
 handoff_payload:
   versao: "1.2"
-  para: "<stack>-test-engineer"
+  para: "test-engineer"
   motivo: "Hipótese de bug confirmada — criar teste de regressão que falhe"
   emissor:
     nome: "bug-triage"
@@ -23,7 +23,7 @@ handoff_payload:
     total_etapas: 5
     nome_etapa: "red_test_reproduction"
     proximos_agentes_permitidos:
-      - "<stack>-developer"
+      - "developer"
     politica_desvio: "strict"  # proíbe delegar fora da lista sem evento R-042
   contexto:
     solicitacao_original: "Botão de login quebra com erro 500 ao clicar"
@@ -76,17 +76,17 @@ Todo agent delegado DEVE encerrar sua entrega emitindo o bloco YAML `receipt` (i
 ## 5. Regras de Não-Desvio (Invariantes de Execução)
 
 1. **Invariante de Fast-Path**: Se a mensagem de entrada descreve um bug, erro, crash ou falha visual de layout, o `@agent-router` NUNCA deve invocar `@prompt-structuring`. O ingresso no `WORKFLOW-BUG-FIX` via `@bug-triage` é mandatório.
-2. **Invariante de Teste Prévio (TDD)**: No `WORKFLOW-BUG-FIX`, é terminantemente proibido invocar o especialista de correção (`<stack>-developer`) sem antes ter o teste automatizado que reproduza a falha (Estado 2 obrigatório antes do Estado 3).
+2. **Invariante de Teste Prévio (TDD)**: No `WORKFLOW-BUG-FIX`, é terminantemente proibido invocar o especialista de correção (`developer`) sem antes ter o teste automatizado que reproduza a falha (Estado 2 obrigatório antes do Estado 3).
 3. **Invariante de Grafo em Refatoração**: No `WORKFLOW-REFACTORING`, o `@refactor-planner` NUNCA deve realizar varredura manual de pastas; deve invocar compulsoriamente o `@codegraph-engine` para cálculo do blast radius (R-045).
 4. **Invariante Anti Beco Sem Saída (R-047)**: Ao concluir seu estado, o agente ativo DEVE despachar via `run_subagent` para a próxima etapa do workflow OU invocar `ask_questions` caso dependa de decisão humana.
 5. **Invariante de Deriva e Reset de Workflow (R-042 / R-052)**: Caso o usuário mude o escopo no meio do workflow (ex.: durante um bugfix, peça uma nova funcionalidade), ou **ao concluir qualquer workflow com sucesso**, o agente ativo encerra seu ciclo e DEVE acionar retorno imediato ao `@agent-router` com `motivo: "deriva_de_intencao"` ou `"conclusao_de_workflow_anterior"`. É expressamente proibido ao último agente ativo reter a sessão para a próxima solicitação (Anti Sticky-Agent).
-6. **Invariante de Separação Declarador/Executor em Circuit Breaker**: Nenhum agente estritamente read-only/advisory (`runtime-verifier`, `@code-review`, `@refactor-planner`, `@agent-auditor`, etc. — mesma classe validada em `test_readonly_advisory_agents_do_not_contain_mutation_tools`) pode executar a mutação de reversão (`git checkout`/`git restore`) de um Circuit Breaker. Esse agente apenas DETECTA e DECLARA o veredito; a execução física é sempre delegada, via `run_subagent`, ao especialista com ferramentas de edição/terminal que originou o diff (`<stack>-developer`/`<stack>-test-engineer` em Workflow 1; domain router/specialist por nó do DAG em Workflow 2). Violação desta invariante é tratada com a mesma severidade de uma violação de contrato de agent (ver § 8.1, item 2).
+6. **Invariante de Separação Declarador/Executor em Circuit Breaker**: Nenhum agente estritamente read-only/advisory (`runtime-verifier`, `@code-review`, `@refactor-planner`, `@agent-auditor`, etc. — mesma classe validada em `test_readonly_advisory_agents_do_not_contain_mutation_tools`) pode executar a mutação de reversão (`git checkout`/`git restore`) de um Circuit Breaker. Esse agente apenas DETECTA e DECLARA o veredito; a execução física é sempre delegada, via `run_subagent`, ao especialista com ferramentas de edição/terminal que originou o diff (`developer`/`test-engineer` em Workflow 1; domain router/specialist por nó do DAG em Workflow 2). Violação desta invariante é tratada com a mesma severidade de uma violação de contrato de agent (ver § 8.1, item 2).
 7. **Invariante de Resolução de Papel Genérico**: Nenhum agente invoca `run_subagent` com um nome `specialist-<papel>` literal — todo despacho tático passa primeiro pela resolução do domain router para o `id` concreto do catálogo (§ 1.3).
-8. **Invariante de Colaboração Dual-Stack em Migração (WORKFLOW-FRAMEWORK-MIGRATION)**: Em toda migração **cross-stack** (stack de origem legada ≠ stack de destino moderno — ex.: `ejb-router`→`spring-boot-router`, `struts-router`→`spring-boot-router`), o `@tech-solution-architect` NUNCA elabora blueprint ou renderiza o bloco `### 🗺️ Pipeline de Execução do Workflow` citando apenas o domain router de destino. Ambos os routers (origem e destino) DEVEM constar explicitamente como agentes participantes em TODAS as etapas do pipeline (1 a 6), com o router de origem atuando como oráculo de comportamento legado até o sign-off da auditoria reversa de órfãos pós-migração (Estado 6). Omitir o router de origem é tratado como a mesma classe de violação que pular um estado do workflow (ver § 3.7, item "Invariante de Colaboração Dual-Stack").
+8. **Invariante de Colaboração Dual-Stack em Migração (WORKFLOW-FRAMEWORK-MIGRATION)**: Em toda migração **cross-stack** (stack de origem legada ≠ stack de destino moderno — ex.: `agent-router`→`agent-router`, `agent-router`→`agent-router`), o `@tech-solution-architect` NUNCA elabora blueprint ou renderiza o bloco `### 🗺️ Pipeline de Execução do Workflow` citando apenas o domain router de destino. Ambos os routers (origem e destino) DEVEM constar explicitamente como agentes participantes em TODAS as etapas do pipeline (1 a 6), com o router de origem atuando como oráculo de comportamento legado até o sign-off da auditoria reversa de órfãos pós-migração (Estado 6). Omitir o router de origem é tratado como a mesma classe de violação que pular um estado do workflow (ver § 3.7, item "Invariante de Colaboração Dual-Stack").
 9. **Invariante de Exclusividade do Motor de Grafo em Migração (R-045)**: `@codegraph-engine` é co-agente OBRIGATÓRIO (nunca sub-rotina meramente permitida) nas Etapas 1, 3, 4, 5 e 6 do `WORKFLOW-FRAMEWORK-MIGRATION`. `@tech-solution-architect` e os domain routers NUNCA mapeiam blast radius, dependências, ciclos ou auditoria reversa de símbolos manualmente durante uma migração — toda essa análise estrutural é delegada via `run_subagent` ao `@codegraph-engine`, com o mesmo rigor já aplicado em `WORKFLOW-REFACTORING` (Invariante 3). O `sign_off_codegraph_engine` (zero ciclos/dead-code novos e zero órfãos detectados) é pré-requisito do veredito final na Etapa 6, junto ao sign-off do domain router de origem.
 10. **Invariante de Fallback Proibido do Motor de Grafo (Falha de Tool Call)**: Se a chamada de tool do `@codegraph-engine` (ex.: `module_map`, `query`, `impact_analysis`) **falhar ou retornar erro/timeout**, é terminantemente proibido a qualquer agente (incluindo `@tech-solution-architect` e domain routers) recorrer a varredura manual substituta (`list_dir`, `grep`/`grep_search` em massa no repositório inteiro, leitura sequencial de dezenas de arquivos) como compensação silenciosa. A única ação permitida é: **(a)** retry da mesma consulta ao `@codegraph-engine` (build incremental se o índice estiver desatualizado) ou **(b)** declarar explicitamente ao usuário via relatório de 3 linhas (Causa/Local/Ação sugerida) que a análise estrutural determinística falhou e aguardar decisão (`ask_questions`) antes de prosseguir com qualquer heurística manual. Tratar a falha do tool como "gap silencioso" e prosseguir com grep manual é a mesma classe de violação de R-045 (ver `regr-023` e `regr-028`).
 11. **Invariante de Checkpoint Humano Não-Satisfeito por Continuação Genérica**: Em qualquer Etapa marcada como *Checkpoint Humano Obrigatório* (ex.: Estado 2b de `WORKFLOW-FRAMEWORK-MIGRATION`, Estado 3b de `WORKFLOW-FEATURE-DEVELOPMENT`, Estado 2b de `WORKFLOW-GOVERNANCE-MAINTENANCE`), se o Dashboard/relatório apresentado contiver **qualquer item marcado `⚠️`, `[⏳ PENDENTE]` ou `[⚠️ DIVERGENTE]`** exigindo decisão de negócio ou arquitetura, uma resposta genérica do usuário ("prossiga", "continue", clique em sugestão automática de continuação) **NUNCA** é interpretada como aprovação explícita das decisões pendentes específicas. O agente ativo DEVE, antes de avançar para a próxima etapa mutativa: **(a)** re-listar objetivamente cada item pendente com opções concretas (ex.: manter `[PENDENTE]` para implementação nesta fase vs. reclassificar `[DESACOPLADO]` com justificativa) via `ask_questions`; **(b)** só então prosseguir com a decisão explicitamente escolhida. É proibido o agente decidir unilateralmente a reclassificação de itens `⚠️`/`[⏳ PENDENTE]` da Matriz De-Para com base apenas em um "prossiga" genérico.
-12. **Invariante de Re-Banner em Transição de Fase (Extensão de R-048)**: Toda transição de um agente estritamente Advisory/Analítico (ex.: `@tech-solution-architect` na Etapa 1/2) para um agente ou papel que passa a **mutar arquivos** (codemod, implementação, criação de entidade/repositório) DEVE emitir um novo banner `Agente Ativo: <domain-router-DESTINO ou <stack>-developer>` **antes** da primeira tool call mutativa daquela etapa — mesmo dentro do mesmo workflow e da mesma sessão. É proibido a mesma resposta encadear dezenas de tool calls de implementação sob a identidade do agente analítico anterior sem declarar explicitamente o handoff de execução (mesma classe de violação de `regr-024`).
+12. **Invariante de Re-Banner em Transição de Fase (Extensão de R-048)**: Toda transição de um agente estritamente Advisory/Analítico (ex.: `@tech-solution-architect` na Etapa 1/2) para um agente ou papel que passa a **mutar arquivos** (codemod, implementação, criação de entidade/repositório) DEVE emitir um novo banner `Agente Ativo: <developer ou test-engineer>` **antes** da primeira tool call mutativa daquela etapa — mesmo dentro do mesmo workflow e da mesma sessão. É proibido a mesma resposta encadear dezenas de tool calls de implementação sob a identidade do agente analítico anterior sem declarar explicitamente o handoff de execução (mesma classe de violação de `regr-024`).
 13. **Invariante de Exaustão de Símbolos e Tríplice Redundância Pós-Migração (WORKFLOW-FRAMEWORK-MIGRATION)**: É terminantemente proibido:
     **(a) Avançar para codemod sem Symbol Exhaustion de 100%**: A Matriz De-Para (Etapa 2) deve ter correspondência auditada mecanicamente via `@codegraph-engine` para 100% dos métodos públicos/privados, queries e nós condicionais do legado. Proibido inventário parcial por mera amostragem de happy path.
     **(b) Aceitar código com omissão silenciosa de AST**: A Etapa 3 exige o Anti-Omission AST Validator no sandbox para comprovar que branches de exceção e tabelas de persistência secundária foram portadas.
@@ -103,7 +103,7 @@ Todo agent delegado DEVE encerrar sua entrega emitindo o bloco YAML `receipt` (i
 
 ---
 
-16. **Invariante de Proibição Estrita de Terceirização ao Usuário em Etapas Analíticas e Diagnósticas (R-057 / Smell 2.25)**: É expressamente vedado a qualquer agente participante de etapas analíticas, diagnósticas, de auditoria ou triagem (ex.: Etapa 1 de `WORKFLOW-BUG-FIX` com `@bug-triage`, Etapa 1 de `WORKFLOW-GOVERNANCE-MAINTENANCE` com `@agent-auditor`, Etapa 1 de `WORKFLOW-TECHNICAL-ANALYSIS`, etc.), ao constatar falta de ferramentas de escrita ou identificar a necessidade de alterações de código ou governança, encerrar seu turno emitindo instruções para que o usuário execute edições manuais. O agente analítico DEVE compulsoriamente avançar para o checkpoint de aprovação ou transferir deterministamente o controle para o agente executor competente (ex.: `@governance-maintainer`, `@<stack>-developer`).
+16. **Invariante de Proibição Estrita de Terceirização ao Usuário em Etapas Analíticas e Diagnósticas (R-057 / Smell 2.25)**: É expressamente vedado a qualquer agente participante de etapas analíticas, diagnósticas, de auditoria ou triagem (ex.: Etapa 1 de `WORKFLOW-BUG-FIX` com `@bug-triage`, Etapa 1 de `WORKFLOW-GOVERNANCE-MAINTENANCE` com `@agent-auditor`, Etapa 1 de `WORKFLOW-TECHNICAL-ANALYSIS`, etc.), ao constatar falta de ferramentas de escrita ou identificar a necessidade de alterações de código ou governança, encerrar seu turno emitindo instruções para que o usuário execute edições manuais. O agente analítico DEVE compulsoriamente avançar para o checkpoint de aprovação ou transferir deterministamente o controle para o agente executor competente (ex.: `@governance-maintainer`, `@developer`).
 
 17. **Invariante de Visibilidade Progressiva, Red-Teaming de Solution Space e Painel de Evidências em Síntese de Prompt (WORKFLOW-PROMPT-SYNTHESIS)**: É terminantemente proibido:
     **(a) Execução Blackbox**: Emitir o prompt final diretamente ou apenas a listagem de checkboxes [✅] sem apresentar o Painel de Evidências por Etapa com o detalhamento de cada uma das 5 etapas (Elicitação no Problem Space, Grounding de Arquivos Reais, Mapeamento de Não-Escopo, Síntese de Caching e Quality Gate).
@@ -128,7 +128,7 @@ Todo agent delegado DEVE encerrar sua entrega emitindo o bloco YAML `receipt` (i
 ---
 
 20. **Invariante de Blueprint Técnico e Decomposição Obrigatórios em Features Complexas (WORKFLOW-FEATURE-DEVELOPMENT / R-058 / Smell 2.27)**: É terminantemente proibido:
-    **(a) Bypass Prematuro para Implementadores de Código**: Despachar solicitações de novas funcionalidades que envolvam novo schema de persistência (mesmo Firestore/BaaS), máquina de estados finita com 3+ transições, concorrência/transações atômicas ou integração de infraestrutura (plugins nativos, push notifications) diretamente para domain routers (`@angular-router`, `@spring-boot-router`, `@python-router`, etc.) ou executores de código sem a passagem compulsória pelo Estado 3 (`@tech-solution-architect`) para elaboração de Technical Blueprint e aprovação no Checkpoint 3b (`ask_questions`).
+    **(a) Bypass Prematuro para Implementadores de Código**: Despachar solicitações de novas funcionalidades que envolvam novo schema de persistência (mesmo Firestore/BaaS), máquina de estados finita com 3+ transições, concorrência/transações atômicas ou integração de infraestrutura (plugins nativos, push notifications) diretamente para domain routers (`@agent-router`, `@agent-router`, `@agent-router`, etc.) ou executores de código sem a passagem compulsória pelo Estado 3 (`@tech-solution-architect`) para elaboração de Technical Blueprint e aprovação no Checkpoint 3b (`ask_questions`).
     **(b) Despejo de Lacunas Arquiteturais (Anti-Gap Dumping)**: O `@agent-router` identificar lacunas arquiteturais conceituais (ex.: matriz de papéis/permissões, formato de payload/coleções de banco, escopo de tokens de push notification) e despejá-las no bloco de "Lacunas para handoff" para que o especialista de implementação resolva no improviso durante a codificação.
     **(c) Omissão do `@feature-planner` em Demandas Multi-Task**: Omitir a decomposição formal de subtasks atômicas `[S]` e `[P]` quando a feature contiver 3 ou mais frentes de trabalho ou tarefas interdependentes, deixando a ordem de implementação a critério arbitrário do executor tático.
 
@@ -151,8 +151,8 @@ Para que o usuário nunca fique no escuro quanto ao fluxo em andamento, o `@agen
 ```markdown
 ### 🗺️ Pipeline de Execução: WORKFLOW-BUG-FIX (5 etapas)
 - [▶] **Etapa 1: Triagem & RCA Estruturado (2 Fontes)** → `@bug-triage` *(Em Andamento: 5 Whys/Fishbone, evidência dupla e classificação flaky vs regressão real)*
-- [⏳] **Etapa 2: Red Test de Caracterização & Baseline** → `<stack>-test-engineer` *(Pendente: teste automatizado que falha comprovando o bug)*
-- [⏳] **Etapa 3: Correção Cirúrgica Mínima** → `<stack>-developer` *(Pendente: blast radius estimado & rollback plan declarados, diff cirúrgico R-002/R-046)*
+- [⏳] **Etapa 2: Red Test de Caracterização & Baseline** → `test-engineer` *(Pendente: teste automatizado que falha comprovando o bug)*
+- [⏳] **Etapa 3: Correção Cirúrgica Mínima** → `developer` *(Pendente: blast radius estimado & rollback plan declarados, diff cirúrgico R-002/R-046)*
 - [⏳] **Etapa 4: Validação Green Test & Mini Mutation-Check** → `runtime-verifier` *(Pendente: 100% testes passando, linter limpo e mini mutation anti falso-verde)*
 - [⏳] **Etapa 5: Quality Gate, Observação Pós-Fix / Canary & Quality Review Loop (§ 1.5)** → `@code-review` / `@pr-gatekeeper` *(Pendente: revisão final, autorreflexão R-033, loop de qualidade até 3x se achados não-bloqueantes e canary para bugs críticos)*
 ```
@@ -202,19 +202,19 @@ Para que o usuário nunca fique no escuro quanto ao fluxo em andamento, o `@agen
 - [▶] **Etapa 1: Triagem de Vulnerabilidade & Advisory** → `@security-reviewer` *(Em Andamento: análise de CVE, CVSS e changelog)*
 - [⏳] **Etapa 2: Mapeamento de Blast Radius da Dependência** → `@codegraph-engine` *(Pendente: mapa de impacto e consumidores R-045)*
 - [⏳] **Etapa 3: Bump de Manifesto & Sincronização de Lockfile** → `specialist-developer` *(Pendente: atualização de dependências e lockfile)*
-- [⏳] **Etapa 4: Adaptação de Breaking Changes & Compilação** → `<stack>-developer` / `<stack>-test-engineer` *(Pendente: compatibilização de APIs e compilação limpa)*
+- [⏳] **Etapa 4: Adaptação de Breaking Changes & Compilação** → `developer` / `test-engineer` *(Pendente: compatibilização de APIs e compilação limpa)*
 - [⏳] **Etapa 5: Verificação de Regressão, SCA & Quality Review Loop (§ 1.5)** → `runtime-verifier` + `@code-review` + `@security-reviewer` *(Pendente: 100% testes verdes, scan SCA limpo e loop de qualidade até 3x)*
 ```
 
 #### WORKFLOW 7: `WORKFLOW-FRAMEWORK-MIGRATION` (6 estados / 7 etapas no grafo com Gate R-064 — Cross-Stack exige Router Origem + Destino + Grafo)
 ```markdown
 ### 🗺️ Pipeline de Execução: WORKFLOW-FRAMEWORK-MIGRATION (6 etapas)
-- [▶] **Etapa 1 (Estado 0/1/1b): Pre-Flight Assessment, 5D & Symbol Exhaustion** → `@tech-solution-architect` + `@codegraph-engine` (obrigatório) + `@domain-router-ORIGEM` (ex.: `@ejb-router`) + `@business-rules-extractor` *(Em Andamento: inventário 100% de símbolos/AST + blast radius/ciclos do legado + extração 5D)*
-- [⏳] **Etapa 2 (Estado 2/2b): Migration Phasing & Blueprint com Matriz De-Para** → `@tech-solution-architect` + `@domain-router-ORIGEM` + `@domain-router-DESTINO` + `@docs-engineer` + `@plan-critic` (§ 10.7) *(Pendente: mapeamento de 100% dos símbolos na matriz + fases B1..BN + revisão pré-HITL + checkpoint humano)*
-- [⏳] **Etapa 2b / Etapa 3 (Gate 2 R-064): Plano de Implementação Técnica** → `<stack>-arch-advisor` + `@docs-engineer` + `@plan-critic` (§ 10.7) + `ask_questions` *(Pendente: plano R-064 em `docs/plans/implementation/` aprovado antes do codemod)*
-- [⏳] **Etapa 3 / Etapa 4 (Estado 3): Codemod & Transformação em Lote com Anti-Omission** → `@domain-router-DESTINO` (executor) + `@domain-router-ORIGEM` (oráculo consultivo contínuo) + `@codegraph-engine` (obrigatório, blast radius por lote) *(Pendente: codemods no sandbox R-046 + validação anti-omissão AST)*
-- [⏳] **Etapa 4: Refinamento & Paridade Funcional (Dual-Verification Expandido)** → `@domain-router-DESTINO` + `@domain-router-ORIGEM` + `@business-rules-extractor` + `@codegraph-engine` (obrigatório, find_cycles/dead-code) *(Pendente: Golden Master + 100% regras de negócio cobertas + zero ciclos/dead-code novos)*
-- [⏳] **Etapa 5: Baseline & Quality Gate de Migração** → `runtime-verifier` + `@code-review` + sign-off de `@domain-router-ORIGEM` + sign-off de `@codegraph-engine` *(Pendente: build limpo, testes verdes e PR preliminar)*
+- [▶] **Etapa 1 (Estado 0/1/1b): Pre-Flight Assessment, 5D & Symbol Exhaustion** → `@tech-solution-architect` + `@codegraph-engine` (obrigatório) + `@arch-advisor com contexto de origem` + `@business-rules-extractor` *(Em Andamento: inventário 100% de símbolos/AST + blast radius/ciclos do legado + extração 5D)*
+- [⏳] **Etapa 2 (Estado 2/2b): Migration Phasing & Blueprint com Matriz De-Para** → `@tech-solution-architect` + `@arch-advisor com contexto de origem` + `@arch-advisor com contexto de destino` + `@docs-engineer` + `@plan-critic` (§ 10.7) *(Pendente: mapeamento de 100% dos símbolos na matriz + fases B1..BN + revisão pré-HITL + checkpoint humano)*
+- [⏳] **Etapa 2b / Etapa 3 (Gate 2 R-064): Plano de Implementação Técnica** → `arch-advisor` + `@docs-engineer` + `@plan-critic` (§ 10.7) + `ask_questions` *(Pendente: plano R-064 em `docs/plans/implementation/` aprovado antes do codemod)*
+- [⏳] **Etapa 3 / Etapa 4 (Estado 3): Codemod & Transformação em Lote com Anti-Omission** → `@developer` (executor) + `@arch-advisor com contexto de origem` (oráculo consultivo contínuo) + `@codegraph-engine` (obrigatório, blast radius por lote) *(Pendente: codemods no sandbox R-046 + validação anti-omissão AST)*
+- [⏳] **Etapa 4: Refinamento & Paridade Funcional (Dual-Verification Expandido)** → `@arch-advisor com contexto de destino` + `@arch-advisor com contexto de origem` + `@business-rules-extractor` + `@codegraph-engine` (obrigatório, find_cycles/dead-code) *(Pendente: Golden Master + 100% regras de negócio cobertas + zero ciclos/dead-code novos)*
+- [⏳] **Etapa 5: Baseline & Quality Gate de Migração** → `runtime-verifier` + `@code-review` + sign-off de `@arch-advisor com contexto de origem` + sign-off de `@codegraph-engine` *(Pendente: build limpo, testes verdes e PR preliminar)*
 - [⏳] **Etapa 6: Post-Migration Verification, Redundancy Gate & Quality Review Loop (§ 1.5)** → `@code-review` + `@test-strategy` + `@business-rules-extractor` + `@runtime-verifier` *(Pendente: tríplice auditoria: reverse orphan audit + mutation parity resilience + differential shadow replay e loop de qualidade até 3x)*
 ```
 
@@ -227,7 +227,7 @@ Para que o usuário nunca fique no escuro quanto ao fluxo em andamento, o `@agen
 - [⏳] **Etapa 4: Changelog, SemVer, Docs & Release Packaging** → `@pr-gatekeeper` + `@docs-engineer` *(Pendente: validação SemVer, documentação, compilação de changelog e draft de release)*
 - [⏳] **Etapa 5: Release Verdict & Executive Summary** → `@code-review` + `@code-style-enforcer` + `ask_questions` *(Pendente: matriz de risco consolidada e decisão Go/No-Go)*
 ```
-**Nota obrigatória (Invariantes 8 e 9, § 5)**: se a migração for cross-stack, `@domain-router-ORIGEM` NUNCA é omitido do bloco acima após a Etapa 1 — ele permanece listado até a Etapa 5. `@codegraph-engine` é co-agente obrigatório (R-045) nas Etapas 1, 3, 4 e 5 — nunca apenas sub-rotina opcional.
+**Nota obrigatória (Invariantes 8 e 9, § 5)**: se a migração for cross-stack, `@arch-advisor com contexto de origem` NUNCA é omitido do bloco acima após a Etapa 1 — ele permanece listado até a Etapa 5. `@codegraph-engine` é co-agente obrigatório (R-045) nas Etapas 1, 3, 4 e 5 — nunca apenas sub-rotina opcional.
 
 #### WORKFLOW 9: `WORKFLOW-PROMPT-SYNTHESIS` (5 etapas)
 ```markdown
@@ -321,11 +321,11 @@ flowchart LR
 Nenhum workflow mutativo pode deixar o repositório em estado quebrado, sujo ou entrar em loops infinitos de autocorreção.
 
 1. **Orçamento Rígido de Autocorreção (Circuit Breaker)**:
-   - Em `WORKFLOW-BUG-FIX` (Etapa 4), o `<stack>-test-engineer` possui um teto absoluto de **3 tentativas** para corrigir testes quebrados (mesmo `max_iteracoes: 3` declarado no sub-catálogo de domínio — precedência de workflow, ver § 3.1 Estado 4).
+   - Em `WORKFLOW-BUG-FIX` (Etapa 4), o `test-engineer` possui um teto absoluto de **3 tentativas** para corrigir testes quebrados (ver § 3.1 Estado 4).
    - Se os testes não passarem na 3ª tentativa, o fluxo **NÃO** prossegue para o Quality Gate nem continua tentando cegamente.
 2. **Ativação Compulsória do Estado de Rollback (Estado 4b) — Separação Declarador/Executor**:
-   - **2a. `WORKFLOW-BUG-FIX` (contrato corrigido)**: o `runtime-verifier` (agente estritamente read-only, sem ferramentas de mutação) apenas DETECTA o esgotamento do teto e DECLARA o veredito de bloqueio. A reversão física dos diffs (`git checkout -- <arquivos>`) é sempre EXECUTADA pelo `<stack>-developer`/`<stack>-test-engineer` ativo (que possuem `run_in_terminal` + `insert_edit_into_file`) via `run_subagent` acionado pelo `runtime-verifier`, estritamente amparado pelo `rollback_plan` previamente declarado no Estado 3. **Um agente read-only nunca executa a mutação de rollback diretamente** — essa separação declarador/executor é invariante de arquitetura (ver Seção 5, item 6).
-   - **2b. `WORKFLOW-REFACTORING` (Estado 5b — contrato corrigido)**: o `@refactor-planner` não possui **nenhuma** ferramenta de edição ou terminal em seu frontmatter (nem `run_in_terminal`) — é ainda mais estritamente read-only que o `runtime-verifier`. Ele DETECTA a violação (via relatório `@business-rules-extractor` modo Validate) e DECIDE o escopo do rollback (quais nós do DAG Mikado precisam reverter, com base na árvore de dependências que ele mesmo desenhou no Estado 3 — pode ser rollback parcial dos últimos micro-lotes, não necessariamente do plano inteiro). A EXECUÇÃO física da reversão é sempre delegada, nó a nó, ao domain router/specialist que aplicou aquele nó especificamente (`@angular-router`, `@spring-boot-router`, `@spring-reactive-router`, `@database-router`, `@python-router`, `@struts-router` — cada um reverte apenas os arquivos que executou), registrando compulsoriamente o `blast_radius_revertido` no `workflow_state`.
+   - **2a. `WORKFLOW-BUG-FIX` (contrato corrigido)**: o `runtime-verifier` (agente estritamente read-only, sem ferramentas de mutação) apenas DETECTA o esgotamento do teto e DECLARA o veredito de bloqueio. A reversão física dos diffs (`git checkout -- <arquivos>`) é sempre EXECUTADA pelo `developer`/`test-engineer` ativo (que possuem `run_in_terminal` + `insert_edit_into_file`) via `run_subagent` acionado pelo `runtime-verifier`, estritamente amparado pelo `rollback_plan` previamente declarado no Estado 3. **Um agente read-only nunca executa a mutação de rollback diretamente** — essa separação declarador/executor é invariante de arquitetura (ver Seção 5, item 6).
+   - **2b. `WORKFLOW-REFACTORING` (Estado 5b — contrato corrigido)**: o `@refactor-planner` não possui **nenhuma** ferramenta de edição ou terminal em seu frontmatter (nem `run_in_terminal`) — é ainda mais estritamente read-only que o `runtime-verifier`. Ele DETECTA a violação (via relatório `@business-rules-extractor` modo Validate) e DECIDE o escopo do rollback (quais nós do DAG Mikado precisam reverter, com base na árvore de dependências que ele mesmo desenhou no Estado 3 — pode ser rollback parcial dos últimos micro-lotes, não necessariamente do plano inteiro). A EXECUÇÃO física da reversão é sempre delegada, nó a nó, ao domain router/specialist que aplicou aquele nó especificamente (`@agent-router`, `@agent-router`, `@agent-router`, `@agent-router`, `@agent-router`, `@agent-router` — cada um reverte apenas os arquivos que executou), registrando compulsoriamente o `blast_radius_revertido` no `workflow_state`.
    - Em ambos os casos, o agente responsável gera um relatório compacto de falha (3 linhas: Causa, Local, Ação sugerida) e aciona `ask_questions` para decisão humana:
      - *Opção A: Ajustar a estratégia de teste manualmente.*
      - *Opção B: Revisar hipótese de causa raiz.*
@@ -402,7 +402,7 @@ Etapa Inicial (Elicitação / RCA / Escopo)
                    ▼
   [ GATE 2: PLANO DE IMPLEMENTAÇÃO TÉCNICA (UNIVERSAL) ]
   ├─ Arquivo: docs/plans/implementation/<AAAAMMDD-HHMMSS>-<workflow>-<identificador-curto>.md
-  ├─ Autoria: <stack>-arch-advisor (domínio específico) ou especialista técnico do workflow
+  ├─ Autoria: arch-advisor (domínio específico) ou especialista técnico do workflow
   ├─ Tiers: Tier Full (complexo/alto risco) ou Tier Light (cirúrgico/≤20 linhas/1 arquivo)
   ├─ Materialização: Orquestrador Raiz
   └─ Checkpoint: ask_questions obrigatório (Aprovar / Solicitar Ajustes)
@@ -415,33 +415,33 @@ Etapa de Execução / Mutação de Código (Batch Execution R-046 / R-059)
 
 | Workflow Canônico | Gate 1: Plano de Planejamento (`docs/plans/`) | Gate 2: Plano de Implementação (`docs/plans/implementation/`) |
 |---|---|---|
-| **WORKFLOW-BUG-FIX** | `@bug-triage` (RCA, evidências e escopo como insumo em `docs/plans/`) | `<stack>-arch-advisor` (SEMPRE emite o plano em `docs/plans/implementation/`, podendo ser delta enxuto referenciando o plano do bug-triage) |
-| **WORKFLOW-REFACTORING** | `@refactor-planner` (diagnóstico e Mikado DAG) | `<stack>-arch-advisor` (detalhamento técnico de blast radius e allowlist de arquivos) |
-| **WORKFLOW-FEATURE-DEVELOPMENT** | `@requirements-analyst` / `@tech-solution-architect` | `<stack>-arch-advisor` (arquitetura e etapas técnicas) |
+| **WORKFLOW-BUG-FIX** | `@bug-triage` (RCA, evidências e escopo como insumo em `docs/plans/`) | `arch-advisor` (SEMPRE emite o plano em `docs/plans/implementation/`, podendo ser delta enxuto referenciando o plano do bug-triage) |
+| **WORKFLOW-REFACTORING** | `@refactor-planner` (diagnóstico e Mikado DAG) | `arch-advisor` (detalhamento técnico de blast radius e allowlist de arquivos) |
+| **WORKFLOW-FEATURE-DEVELOPMENT** | `@requirements-analyst` / `@tech-solution-architect` | `arch-advisor` (arquitetura e etapas técnicas) |
 | **WORKFLOW-GOVERNANCE-MAINTENANCE** | `@agent-auditor` / `@repo-hygiene-auditor` | Especialista analítico do lote (`@governance-maintainer` ou `@agent-auditor` — plano tipo `governance`) |
-| **WORKFLOW-DEPENDENCY-VULNERABILITY** | Especialista de segurança / scan (`@security-reviewer`) | `<stack>-arch-advisor` (estratégia técnica de adaptação de breaking changes) |
-| **WORKFLOW-FRAMEWORK-MIGRATION** | `@tech-solution-architect` (5D Assessment e De-Para) | `<stack>-arch-advisor` (estratégia técnica de paridade e codemod) |
+| **WORKFLOW-DEPENDENCY-VULNERABILITY** | Especialista de segurança / scan (`@security-reviewer`) | `arch-advisor` (estratégia técnica de adaptação de breaking changes) |
+| **WORKFLOW-FRAMEWORK-MIGRATION** | `@tech-solution-architect` (5D Assessment e De-Para) | `arch-advisor` (estratégia técnica de paridade e codemod) |
 
 ### 10.3 Isenções e Regras de Exceção
 
 1. **Exceções Formais (Não exigem Plano do Arch-Advisor)**:
-   - **(a) Tarefas Testes-Only**: Autoria ou manutenção exclusiva de suítes de testes (`*-test-engineer` / `@test-strategy`) sem qualquer alteração em código de produção da aplicação. Opera estritamente sob o plano de testes / test-strategy aprovado.
+   - **(a) Tarefas Testes-Only**: Autoria ou manutenção exclusiva de suítes de testes (`test-engineer` / `@test-strategy`) sem qualquer alteração em código de produção da aplicação. Opera estritamente sob o plano de testes / test-strategy aprovado.
    - **(b) Documentação Pura (`docs_only`)**: A isenção `isencao_r064: docs_only` aplica-se **exclusivamente** a documentação pura em `docs/**` (exceto `docs/plans/**`), `README.md` ou `CHANGELOG.md`, sendo **estritamente proibida** (`isencao_r064` inválida) quando o escopo tocar `.github/agents/**`, `.github/skills/**`, `.github/prompts/**`, `.github/instructions/**`, `CLAUDE.md`, `AGENTS.md`, `tools/**`, `tests/**` ou arquivos `.py`/`.json`/`.yaml`.
 2. **NÃO São Exceções (Exigem Plano de Implementação R-064)**:
    - **Hotfix**: Correções urgentes NÃO possuem isenção de plano; são classificadas estritamente em Tier `light` ou Tier `full` conforme os critérios técnicos da regra, gerando plano e exigindo aprovação humana.
-   - **Retry R-053**: Tentativas subsequentes de compilação ou execução dentro do escopo de plano já aprovado reutilizam o mesmo `plan_ref` (sem novo plano). Caso haja mudança de escopo de arquivos ou persistam mais de 2 falhas consecutivas, o fluxo interrompe a execução e retorna ao `<stack>-arch-advisor`.
+   - **Retry R-053**: Tentativas subsequentes de compilação ou execução dentro do escopo de plano já aprovado reutilizam o mesmo `plan_ref` (sem novo plano). Caso haja mudança de escopo de arquivos ou persistam mais de 2 falhas consecutivas, o fluxo interrompe a execução e retorna ao `arch-advisor`.
 3. **Fast-Path Determinístico (R-041, Tier 1)**: Para correções pontuais, refatorações com alvo definido e análises diretas, o Plano de Planejamento (`docs/plans/`) pode ser dispensado, mas o **Plano de Implementação (`docs/plans/implementation/`) permanece 100% obrigatório** antes de tocar em código.
 4. **Workflows Read-Only**: `WORKFLOW-TECHNICAL-ANALYSIS`, `WORKFLOW-RELEASE-READINESS` e `WORKFLOW-PROMPT-SYNTHESIS` são isentos do Plano de Implementação (não realizam mutação de código na aplicação), podendo produzir apenas o Plano de Planejamento quando a profundidade analítica demandar alinhamento prévio.
-5. **Zero Discovery pelo Router (R-054)**: O `@agent-router` e os routers de stack não inspecionam o sistema de arquivos para descobrir planos; eles apenas propagam e exigem o parâmetro `plan_ref` e `status: approved` no payload de despacho downstream.
+5. **Zero Discovery pelo Router (R-054)**: O `@agent-router` não inspeciona o sistema de arquivos para descobrir planos; eles apenas propagam e exigem o parâmetro `plan_ref` e `status: approved` no payload de despacho downstream.
 
 ### 10.4 Pré-condição de Codificação Universal (R-064) & Contrato do Plano
 
-Nenhum agente codificador (desenvolvedores `*-developer`, engenheiros de teste `*-test-engineer` quando alterando código de produção, especialistas de banco de dados `oracle-database-specialist`, `informix-database-specialist`, `database-specialist` ou qualquer codificador de workflows presentes e futuros) pode criar ou editar código sem `plan_ref` de plano de implementação aprovado em `docs/plans/implementation/` elaborado pelo `<stack>-arch-advisor` (ou fallback de governança) e aprovado por humano.
+Nenhum agente codificador (desenvolvedores `developer`, engenheiros de teste `test-engineer` quando alterando código de produção, especialistas de banco de dados `database-specialist`, `database-specialist`, `database-specialist` ou qualquer codificador de workflows presentes e futuros) pode criar ou editar código sem `plan_ref` de plano de implementação aprovado em `docs/plans/implementation/` elaborado pelo `arch-advisor` (ou fallback de governança) e aprovado por humano.
 
 1. **Pré-condição no Codificador (Linha de Guarda)**: Se um agente codificador receber despacho sem `plan_ref` com `status: approved` ou for solicitado a editar arquivo fora da allowlist do plano, deve compulsoriamente abortar a edição e retornar imediatamente ao router com:
    ```yaml
    handoff_payload:
-     para: "@<stack>-router" # ou @agent-router
+     para: "@agent-router"
      motivo: "pre_condicao_plano"
      contexto:
        mensagem: "Execução de código bloqueada por ausência de plan_ref aprovado em docs/plans/implementation/ (R-064)"
@@ -464,20 +464,20 @@ Nenhum agente codificador (desenvolvedores `*-developer`, engenheiros de teste `
 
 ### 10.5 Tiers de Plano de Implementação e Hotfix
 
-A autoria do Plano de Implementação pelo `<stack>-arch-advisor` divide-se em dois níveis técnicos determinísticos:
+A autoria do Plano de Implementação pelo `arch-advisor` divide-se em dois níveis técnicos determinísticos:
 
 1. **Tier `full` (Plano Completo)**:
    - **Gatilhos**: >3 arquivos afetados, OU >1 camada arquitetural, OU migração/schema/DDL de banco de dados, OU autenticação/segurança/dados sensíveis, OU introdução de nova biblioteca/dependência, OU baixa confiança/complexidade alta.
    - **Estrutura**: Documento estruturado em `docs/plans/implementation/` contendo análise de blast radius, decomposição de tarefas com granularidade micro-batch, dependências, matriz de risco, estratégia de rollback e allowlist de arquivos.
 2. **Tier `light` (Plano Mínimo / Fast Delta)**:
    - **Gatilhos**: Diff cirúrgico descritível em 1 frase, ≤20 linhas modificadas, 1 único arquivo, 1 única camada, e ausência total dos gatilhos de Tier `full`.
-   - **Estrutura**: Documento conciso em `docs/plans/implementation/` (ou delta enxuto de 1 parágrafo referenciando o plano de triagem) AINDA elaborado pelo `<stack>-arch-advisor` (modo validar delta) com frontmatter canônico e submetido à aprovação humana via `ask_questions`.
+   - **Estrutura**: Documento conciso em `docs/plans/implementation/` (ou delta enxuto de 1 parágrafo referenciando o plano de triagem) AINDA elaborado pelo `arch-advisor` (modo validar delta) com frontmatter canônico e submetido à aprovação humana via `ask_questions`.
    - **Hotfix**: Correções emergenciais utilizam obrigatoriamente Tier `light` ou `full` segundo seus critérios técnicos — não há exceção sem plano para hotfix.
 
 ### 10.6 Stacks sem Arch-Advisor e Fallback Fora de Stack
 
 1. **Codificadores Fora de Stack de Domínio (Fail-Closed R-064)**: Em fluxos de governança (`WORKFLOW-GOVERNANCE-MAINTENANCE`), o plano (`plan_type: "governance"`) é estruturado pelo `@agent-auditor` e obrigatoriamente materializado fisicamente em `docs/plans/governance/<AAAAMMDD-HHMMSS>-governance-maintenance-<slug>.md` (via `@docs-engineer` ou `@governance-maintainer` em modo `DRAFT`) ANTES do checkpoint `ask_questions`. O fluxo opera em modo **Fail-Closed**: nenhuma mutação de lote pode iniciar sem `plan_ref` físico existente em `docs/plans/<tipo>/` com `approved: true`.
-2. **Stack sem Arch-Advisor Dedicado**: Caso uma stack tecnológica do projeto não possua ainda um `<stack>-arch-advisor` especializado no catálogo, adota-se o mesmo fallback explícito: o plano técnico é elaborado pelo especialista analítico disponível ou router de stack, validado por humano e persistido sob o contrato de `docs/plans/implementation/`.
+2. **Stack sem Arch-Advisor Dedicado**: Caso uma stack tecnológica do projeto não possua ainda um `arch-advisor` especializado no catálogo, adota-se o mesmo fallback explícito: o plano técnico é elaborado pelo especialista analítico disponível ou router de stack, validado por humano e persistido sob o contrato de `docs/plans/implementation/`.
 
 ### 10.7 Quality Gate Universal de Revisão Cética Pré-HITL (`@plan-critic` / ADR-0014)
 
@@ -535,11 +535,11 @@ Todo workflow regido por um plano físico R-064 (`active_plan_ref` em `docs/plan
 
 | `plan_type` | Diretório Canônico | Agente Executor Primário | Revisor Pós-Execução Canônico (Read-Only, Agency Score 0) | Co-Revisores Especializados (Quando Aplicável) |
 | :--- | :--- | :--- | :--- | :--- |
-| `governance` | `docs/plans/governance/` | `@governance-maintainer` / `@governance-factory` | `@agent-auditor` | `@python-test-engineer` (Tier 1 determinístico `pytest` em 5a) |
-| `implementation` | `docs/plans/implementation/` | Developers de stack (`@python-developer`, `@java-developer`, `@react-developer`, etc.) | `@code-review` | `@security-reviewer` (superfície de segurança/auth/CWE), `@adr-sentinel` (invariantes de ADRs) |
+| `governance` | `docs/plans/governance/` | `@governance-maintainer` / `@governance-factory` | `@agent-auditor` | `@test-engineer` (Tier 1 determinístico `pytest` em 5a) |
+| `implementation` | `docs/plans/implementation/` | Developers de stack (`@developer`, `@java-developer`, `@developer`, etc.) | `@code-review` | `@security-reviewer` (superfície de segurança/auth/CWE), `@adr-sentinel` (invariantes de ADRs) |
 | `architecture` | `docs/plans/architecture/` | Developers de stack / `@docs-engineer` | `@code-review` | `@adr-sentinel` (obrigatório), `@security-reviewer` |
 | `requirements` | `docs/plans/requirements/` | Developers de stack | `@code-review` | `@requirements-analyst` (rastreabilidade EARS `REQ-NN`) |
-| `test-strategy` | `docs/plans/test-strategy/` | Test Engineers (`@python-test-engineer`, `@java-test-engineer`, `@qa-automation`) | `@code-review` | `@agent-auditor` (quando envolver `tests/governance_audit/`) |
+| `test-strategy` | `docs/plans/test-strategy/` | Test Engineers (`@test-engineer`, `@java-test-engineer`, `@qa-automation`) | `@code-review` | `@agent-auditor` (quando envolver `tests/governance_audit/`) |
 
 #### 2. Protocolo de Verificação em 3 Níveis (`plan-conformance-patterns` N1 / N2 / N3)
 
@@ -550,7 +550,7 @@ Ao concluir a escrita, o agente executor promove o plano de `status: "APPROVED"`
    - Validar a integridade do frontmatter YAML R-064 (`status: "REVIEW_PENDING"`, `approved: true`, linhagem OTel e metadados pós-execução).
 2. **N2 — Completude 1:1 da Matriz De-Para e Checklist**:
    - Auditar que todas as tarefas planejadas (`T-01..T-NN` / `[GOVERNANCE_TASKS]` / requisitos EARS `REQ-NN`) foram efetivamente cumpridas e marcadas (`[x]`), sem omissões silenciosas, stubs incompletos ou placeholders;
-   - Em planos de governança com requisito Q3 (R-055), confirmar que a Onda 4B (`@python-router` → `@python-arch-advisor` → `@python-test-engineer`) materializou e validou o sensor determinístico em `tests/governance_audit/` (Estado 5a).
+   - Em planos de governança com requisito Q3 (R-055), confirmar que a Onda 4B (`@agent-router` → `@arch-advisor` → `@test-engineer`) materializou e validou o sensor determinístico em `tests/governance_audit/` (Estado 5a).
 3. **N3 — Aderência Semântica e Invariantes de Governança/Arquitetura**:
    - Inspecionar cirurgicamente o conteúdo semântico do diff contra as especificações do plano aprovado, invariantes de workflow (`W-01`..`W-09`), regras globais (`R-001`..`R-065`) e ADRs vigentes;
    - Confirmar que os portões determinísticos de Tier 1 (`pytest`, `python -m tools.governance_sync --check`, `get_errors`) passaram sem regressões.

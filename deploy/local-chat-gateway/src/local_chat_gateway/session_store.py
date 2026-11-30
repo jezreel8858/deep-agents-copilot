@@ -426,6 +426,36 @@ class SessionStore:
                 .values(**valores)
             )
 
+    def reiniciar_workflow_obsoleto(self, session_id: str, agente_obsoleto: str) -> bool:
+        """Volta ao router e encerra checkpoints da topologia anterior na mesma transacao."""
+        with self._engine.begin() as conn:
+            reset = conn.execute(
+                update(sessions_table)
+                .where(
+                    sessions_table.c.session_id == session_id,
+                    sessions_table.c.agente_ativo == agente_obsoleto,
+                )
+                .values(
+                    fase="router",
+                    workflow=None,
+                    etapa=0,
+                    agente_ativo=None,
+                    aprovacoes=None,
+                )
+            )
+            if reset.rowcount != 1:
+                return False
+
+            conn.execute(
+                update(checkpoints_table)
+                .where(
+                    checkpoints_table.c.session_id == session_id,
+                    checkpoints_table.c.resolved == 0,
+                )
+                .values(resolved=1)
+            )
+        return True
+
     def record_checkpoint(
         self, checkpoint_id: str, session_id: str, question: str
     ) -> None:

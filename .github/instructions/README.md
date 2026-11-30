@@ -134,3 +134,9 @@ cp .github/projects.local.yaml.example .github/projects.local.yaml
 - **Template Rastreado do Overlay**: `.github/projects.local.yaml.example` (tracked, R-043)
 
 <!-- R-064/R-065: Cadeia pós-plano unificada: *-arch-advisor / planejador retorna motivo: "plano_materializacao_pendente" -> @docs-engineer (materializador único docs/plans/<tipo>/ DRAFT) -> @plan-critic (R-065) -> Gate HITL -> executor (Q&A consultivo isento). -->
+
+## Contexto dos agentes de entrega
+
+O catálogo raiz registra `arch-advisor`, `developer` e `test-engineer`. Os manifestos em `stack-contexts/<stack>.yaml` indicam as skills disponíveis para cada papel. Identifique o módulo e aplique o adapter, o overlay local e as referências técnicas necessárias ao turno. O manifesto contém nomes de skills, não agentes, e também é utilizado pelo exportador de bundles.
+
+O campo opcional `ordem_testes: test-last` registra Implementation-First para o módulo identificado. Na ausência dele, siga a ordem canônica do workflow e o plano aprovado.

@@ -229,7 +229,7 @@ Próximo passo mínimo:
 | [`@performance-agent`](performance-agent.agent.md) | consumidor precisa rastrear dataflow/complexity/execution_flow para localizar hotspots reais | símbolo/arquivo alvo, sintoma de performance |
 | [`@security-reviewer`](security-reviewer.agent.md) | consumidor precisa rastrear dataflow interprocedural ou chamadas dinâmicas suspeitas (`ast_query`) para taint analysis | símbolo/arquivo alvo, padrão suspeito |
 | [`@test-strategy`](test-strategy.agent.md) | consumidor precisa identificar símbolos sem cobertura (`node_roles --role dead`) e priorizar por complexidade/risco | escopo de arquivos/classes candidatos |
-| [`@angular-router`](frontend/angular/angular-router.agent.md) / [`@spring-boot-router`](backend/spring-boot/spring-boot-router.agent.md) / [`@spring-reactive-router`](backend/spring-reactive/spring-reactive-router.agent.md) | consumidor (perfil híbrido) precisa medir blast radius (`fn-impact`/`diff-impact`) antes de alterar símbolo compartilhado durante implementação | símbolo/arquivo alvo, comando desejado |
+| [`@developer`](developer.agent.md) | consumidor (perfil híbrido) precisa medir blast radius (`fn-impact`/`diff-impact`) antes de alterar símbolo compartilhado durante implementação | símbolo/arquivo alvo, comando desejado |
 | [`@governance-factory`](governance-factory.agent.md) | qualquer ajuste estrutural deste próprio agent (rename, nova ferramenta, etc.) | proposta de mudança + justificativa |
 | [`@deep-search`](deep-search.agent.md) | um dos gaps aceitos precisar de solução complementar futura (verificação de nova lib/abordagem) | gap específico, evidência de bloqueio real em uso |
 ## ⚙️ Protocolo de Execução Obrigatório
@@ -259,4 +259,4 @@ Se a solicitação pivotar de "construir/consultar grafo de conhecimento de cód
 **Gatilho de deriva / Circuit Breaker**:
 - Pedido de correção/refatoração do código mapeado (→ `@bug-triage`/`@refactor-planner`/stack specialist);
 - Pedido de expor o CLI/grafo diretamente a outro agent (bloquear, é violação de RF-011/RNF-004);
-- Pedido de análise semântica de cobertura de campos de modelo vs métodos de store/persistência ou regras de negócio fora do alcance de nós/arestas do grafo AST (→ acionar Circuit Breaker com handoff `motivo: "fora_de_escopo_grafo"` para `@angular-router` / `@angular-arch-advisor` ou `@business-rules-extractor`).
+- Pedido de análise semântica de cobertura de campos de modelo vs métodos de store/persistência ou regras de negócio fora do alcance de nós/arestas do grafo AST (→ acionar Circuit Breaker com handoff `motivo: "fora_de_escopo_grafo"` para `@arch-advisor` ou `@business-rules-extractor`).

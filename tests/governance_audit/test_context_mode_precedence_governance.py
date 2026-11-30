@@ -163,13 +163,9 @@ def test_governance_maintainer_and_peer_agents_align_with_context_mode_precedenc
     )
 
     peer_files = [
-        AGENTS_DIR / "backend" / "ejb" / "ejb-test-engineer.agent.md",
-        AGENTS_DIR / "backend" / "python" / "python-test-engineer.agent.md",
-        AGENTS_DIR / "backend" / "spring-boot" / "spring-boot-test-engineer.agent.md",
-        AGENTS_DIR / "backend" / "spring-reactive" / "spring-reactive-test-engineer.agent.md",
-        AGENTS_DIR / "backend" / "struts" / "struts-test-engineer.agent.md",
+        AGENTS_DIR / "developer.agent.md",
+        AGENTS_DIR / "test-engineer.agent.md",
         AGENTS_DIR / "database-specialist.agent.md",
-        AGENTS_DIR / "frontend" / "angular" / "angular-test-engineer.agent.md",
     ]
 
     for pf in peer_files:
@@ -180,59 +176,17 @@ def test_governance_maintainer_and_peer_agents_align_with_context_mode_precedenc
 
 
 EXECUTOR_AGENT_NAMES = {
-    "react-developer.agent.md",
-    "react-test-engineer.agent.md",
-    "spring-boot-developer.agent.md",
-    "spring-boot-test-engineer.agent.md",
-    "angular-developer.agent.md",
-    "angular-test-engineer.agent.md",
-    "spring-reactive-developer.agent.md",
-    "spring-reactive-test-engineer.agent.md",
-
     "adapter-generator.agent.md",
-    
-    
-    
-    
-    "angular-test-engineer.agent.md",
-    
-    
     "binding-initializer.agent.md",
     "business-rules-extractor.agent.md",
     "database-specialist.agent.md",
+    "developer.agent.md",
     "docs-engineer.agent.md",
-    
-    
-    
-    
-    
-    
     "governance-factory.agent.md",
     "governance-maintainer.agent.md",
-    
-    
-    
-    
     "pr-gatekeeper.agent.md",
-    "python-developer.agent.md",
-    "python-test-engineer.agent.md",
     "requirements-analyst.agent.md",
-    "spring-boot-developer.agent.md",
-    "spring-boot-test-engineer.agent.md",
-    "react-developer.agent.md",
-    "react-test-engineer.agent.md",
-    
-    
-    
-    
-    "spring-reactive-test-engineer.agent.md",
-    
-    
-    
-    
-    
-    
-    
+    "test-engineer.agent.md",
 }
 
 
@@ -246,7 +200,7 @@ def test_all_mutating_agents_declare_r056_and_explicit_prohibition():
         p for p in AGENTS_DIR.glob("**/*.agent.md")
         if "templates" not in p.parts
     ]
-    assert len(agent_files) >= 40, "Deve haver ao menos 40 agents no catálogo"
+    assert agent_files
 
     mutating_agents = [
         af for af in agent_files
@@ -341,7 +295,7 @@ def test_all_agents_with_ctx_execute_declare_ctx_batch_execute():
         p for p in AGENTS_DIR.glob("**/*.agent.md")
         if "templates" not in p.parts
     ]
-    assert len(agent_files) >= 40
+    assert agent_files
 
     missing_batch = []
     for af in agent_files:
@@ -402,7 +356,7 @@ def test_all_non_router_agents_declare_ctx_batch_execute_and_ctx_execute():
         p for p in all_agents
         if not p.name.endswith("-router.agent.md") and p.name not in CONTEXT_MODE_NAME_EXEMPT_FILES
     ]
-    assert len(non_routers) >= 50, f"Esperado ao menos 55 agentes não-roteadores, encontrados {len(non_routers)}"
+    assert non_routers
 
     missing_batch = []
     missing_exec = []
@@ -668,7 +622,7 @@ def test_all_non_router_agents_absence_of_native_editor_tools():
         p for p in all_agents
         if not p.name.endswith("-router.agent.md") and p.name != "agent-router.agent.md"
     ]
-    assert len(non_routers) >= 50, f"Esperado ao menos 55 agentes nao-roteadores, encontrados {len(non_routers)}"
+    assert non_routers
 
     violations = []
     for af in non_routers:
@@ -715,7 +669,7 @@ def test_all_non_router_agents_declare_all_ctx_tools():
         p for p in all_agents
         if not p.name.endswith("-router.agent.md") and p.name not in CONTEXT_MODE_NAME_EXEMPT_FILES
     ]
-    assert len(non_routers) >= 50
+    assert non_routers
 
     violations = []
     for af in non_routers:
@@ -751,7 +705,7 @@ def test_all_non_router_agents_contain_execution_protocol_block():
         p for p in all_agents
         if not p.name.endswith("-router.agent.md") and p.name not in CONTEXT_MODE_NAME_EXEMPT_FILES
     ]
-    assert len(non_routers) >= 50
+    assert non_routers
 
     violations = []
     for af in non_routers:
@@ -933,9 +887,9 @@ def _parse_frontmatter_dict(md_path: Path) -> dict:
     return yaml.safe_load(parts[1]) or {}
 
 
-def test_eligible_53_agents_declare_ctx_resume_index_search() -> None:
-    """Os 54 agents operacionais elegiveis (todos os .agent.md em .github/agents recursivamente,
-    excluindo pastas templates/workflows, os 9 *-router.agent.md e prompt-structuring.agent.md; agent-root e elegivel)
+def test_eligible_agents_declare_ctx_resume_index_search() -> None:
+    """Os agentes operacionais elegíveis (todos os .agent.md em .github/agents recursivamente,
+    excluindo pastas templates/workflows, o agent-router e prompt-structuring.agent.md; agent-root e elegivel)
     declaram context-mode/ctx_resume, context-mode/ctx_index e context-mode/ctx_search em tools:.
     """
     eligible_agents: list[Path] = []
@@ -947,10 +901,9 @@ def test_eligible_53_agents_declare_ctx_resume_index_search() -> None:
             continue
         eligible_agents.append(agent_path)
 
-    assert len(eligible_agents) == 54, (
-        f"Esperados 54 agents operacionais elegiveis, encontrados {len(eligible_agents)}: "
-        f"{[p.name for p in eligible_agents]}"
-    )
+    assert {"arch-advisor.agent.md", "developer.agent.md", "test-engineer.agent.md"} <= {
+        path.name for path in eligible_agents
+    }
 
     required_tools = {
         "context-mode/ctx_resume",
@@ -972,7 +925,7 @@ def test_eligible_53_agents_declare_ctx_resume_index_search() -> None:
 
 
 def test_routers_and_prompt_structuring_forbid_ctx_resume_and_ctx_index_r054() -> None:
-    """Os 9 routers (*-router.agent.md) e prompt-structuring.agent.md NAO declaram
+    """O agent-router e prompt-structuring.agent.md NAO declaram
     context-mode/ctx_resume nem context-mode/ctx_index em tools: (R-054; routers possuem
     context-mode/ctx_search, o que e permitido).
     """
@@ -981,10 +934,7 @@ def test_routers_and_prompt_structuring_forbid_ctx_resume_and_ctx_index_r054() -
         for p in AGENTS_DIR.rglob("*-router.agent.md")
         if not any(part in {"templates", "workflows"} for part in p.relative_to(AGENTS_DIR).parts)
     )
-    assert len(router_files) == 9, (
-        f"Esperados 9 routers (*-router.agent.md), encontrados {len(router_files)}: "
-        f"{[p.name for p in router_files]}"
-    )
+    assert [path.name for path in router_files] == ["agent-router.agent.md"]
 
     prompt_structuring = AGENTS_DIR / "prompt-structuring.agent.md"
     assert prompt_structuring.exists(), "prompt-structuring.agent.md deve existir em .github/agents"

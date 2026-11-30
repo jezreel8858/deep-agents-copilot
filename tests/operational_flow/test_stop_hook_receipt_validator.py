@@ -96,7 +96,7 @@ def test_mutation_without_receipt_is_blocked(tmp_path: Path) -> None:
         {
             "cwd": str(repo),
             "workflow_trace_id": "wf-trace-audit-01",
-            "last_assistant_message": "Agente Ativo: spring-boot-developer\nImplementação concluída com sucesso!",
+            "last_assistant_message": "Agente Ativo: developer\nImplementação concluída com sucesso!",
         },
     )
     assert code == 2
@@ -106,7 +106,7 @@ def test_mutation_without_receipt_is_blocked(tmp_path: Path) -> None:
     entries = load_audit_entries(repo / ".context" / "audit", workflow_trace_id="wf-trace-audit-01")
     assert len(entries) == 1
     assert entries[0]["decision"] == "block"
-    assert entries[0]["agent"] == "@spring-boot-developer"
+    assert entries[0]["agent"] == "@developer"
 
 
 @pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível no ambiente")
@@ -114,14 +114,14 @@ def test_valid_receipt_within_allowed_files_approves_and_appends_jsonl(tmp_path:
     repo = _init_temp_git_repo(tmp_path)
     (repo / "src" / "service" / "PedidoService.java").write_text("class PedidoService { int x = 2; }\n", encoding="utf-8")
 
-    msg = """Agente Ativo: spring-boot-developer
+    msg = """Agente Ativo: developer
 
 ```yaml
 receipt:
   receipt_id: "rcpt-001"
   n: 1
-  agent: "@spring-boot-developer"
-  banner_ref: "spring-boot-developer"
+  agent: "@developer"
+  banner_ref: "developer"
   handoff_seq: 1
   artefato: "src/service/PedidoService.java"
   plan_ref: "docs/plans/implementation/20261120-020000-feature-demo.md"
@@ -172,14 +172,14 @@ def test_out_of_scope_git_mutation_triggers_plan_drift_block(tmp_path: Path) -> 
     repo = _init_temp_git_repo(tmp_path)
     (repo / "src" / "service" / "OutroService.java").write_text("class OutroService { int hack = 1; }\n", encoding="utf-8")
 
-    msg = """Agente Ativo: spring-boot-developer
+    msg = """Agente Ativo: developer
 
 ```yaml
 receipt:
   receipt_id: "rcpt-002"
   n: 1
-  agent: "@spring-boot-developer"
-  banner_ref: "spring-boot-developer"
+  agent: "@developer"
+  banner_ref: "developer"
   handoff_seq: 1
   artefato: "src/service/PedidoService.java"
   plan_ref: "docs/plans/implementation/20261120-020000-feature-demo.md"
@@ -228,8 +228,8 @@ def test_micro_task_target_files_violation_is_blocked(tmp_path: Path) -> None:
 receipt:
   receipt_id: "rcpt-004"
   n: 1
-  agent: "@spring-boot-developer"
-  banner_ref: "spring-boot-developer"
+  agent: "@developer"
+  banner_ref: "developer"
   handoff_seq: 1
   artefato: "src/service/PedidoService.java"
   plan_ref: "docs/plans/implementation/20261120-020000-feature-demo.md"
@@ -269,8 +269,8 @@ def test_micro_task_valid_target_files_subset_approves(tmp_path: Path) -> None:
 receipt:
   receipt_id: "rcpt-005"
   n: 2
-  agent: "@spring-boot-developer"
-  banner_ref: "spring-boot-developer"
+  agent: "@developer"
+  banner_ref: "developer"
   handoff_seq: 2
   artefato: "src/dto/PedidoDto.java"
   plan_ref: "docs/plans/implementation/20261120-020000-feature-demo.md"
@@ -314,8 +314,8 @@ def test_draft_plan_execution_is_blocked(tmp_path: Path) -> None:
 receipt:
   receipt_id: "rcpt-003"
   n: 1
-  agent: "@spring-boot-developer"
-  banner_ref: "spring-boot-developer"
+  agent: "@developer"
+  banner_ref: "developer"
   handoff_seq: 1
   artefato: "src/service/PedidoService.java"
   plan_ref: "docs/plans/implementation/20261120-020000-feature-demo.md"
@@ -351,7 +351,7 @@ def test_audit_log_harvest_lessons_groups_recurring_failures(tmp_path: Path) -> 
             "event": "subagentstop",
             "session_id": "s1",
             "workflow_trace_id": "wf-trace-harvest",
-            "agent": "@spring-boot-developer",
+            "agent": "@developer",
             "status": "blocked",
             "plan_ref": "docs/plans/implementation/20261120-020000-feature-demo.md",
             "decision": "block",
@@ -363,7 +363,7 @@ def test_audit_log_harvest_lessons_groups_recurring_failures(tmp_path: Path) -> 
             "event": "subagentstop",
             "session_id": "s2",
             "workflow_trace_id": "wf-trace-harvest",
-            "agent": "@spring-boot-developer",
+            "agent": "@developer",
             "status": "blocked",
             "plan_ref": "docs/plans/implementation/20261120-020000-feature-demo.md",
             "decision": "block",
@@ -377,7 +377,7 @@ def test_audit_log_harvest_lessons_groups_recurring_failures(tmp_path: Path) -> 
     assert harvested["total_failures_analyzed"] == 2
     assert harvested["candidates_count"] == 1
     candidate = harvested["candidates"][0]
-    assert candidate["agent"] == "@spring-boot-developer"
+    assert candidate["agent"] == "@developer"
     assert candidate["rule_code"] == "R-064:plan_drift"
     assert candidate["occurrences"] == 2
     assert "planner-preflight-checklist.md" in candidate["suggested_hardening_target"]

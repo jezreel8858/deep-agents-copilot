@@ -1,0 +1,33 @@
+stack: spring-reactive
+skills:
+  arch-advisor:
+  - agent-contracts
+  - context-mode
+  - handoff-governance
+  - spring-reactive-implementation-patterns
+  - spring-reactive-webflux-patterns
+  developer:
+  - agent-contracts
+  - code-tracing
+  - context-mode
+  - efficient-batch-code-modification
+  - embedded-runtime-governance
+  - handoff-governance
+  - performance-engineering-patterns
+  - spring-reactive-implementation-patterns
+  - spring-reactive-performance-patterns
+  - spring-reactive-webflux-patterns
+  - terminal-governance
+  test-engineer:
+  - agent-contracts
+  - code-tracing
+  - context-mode
+  - efficient-batch-code-modification
+  - embedded-runtime-governance
+  - handoff-governance
+  - spring-reactive-implementation-patterns
+  - terminal-governance
+  - test-coverage-governance
+  - test-implementation-backend
+adapters:
+- spring-boot-backend.instructions.md

@@ -3,7 +3,7 @@
   "domain": "governanca-ai-generica",
   "generated_at": "2026-10-08",
   "summary": {
-    "total_skills": 81
+    "total_skills": 82
   },
   "skills": [
     {
@@ -1306,6 +1306,19 @@
         "@requirements-analyst",
         "@tech-solution-architect"
       ]
+    },
+    {
+      "name": "verification-before-completion",
+      "tier": 2,
+      "category": "quality",
+      "path": ".github/skills/verification-before-completion/SKILL.md",
+      "tools": [],
+      "related_agents": [
+        "@developer",
+        "@test-engineer",
+        "@pr-gatekeeper"
+      ],
+      "description": "Define como reunir evidência atual para concluir mudanças de software. Use quando for declarar uma correção concluída, testes aprovados ou uma entrega pronta para revisão. Não use para substituir a estratégia de testes ou aprovar integração."
     }
   ],
   "metadata": {

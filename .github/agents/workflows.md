@@ -17,21 +17,9 @@ Conforme documentado no framework *Building Effective Agents* (Anthropic) e nas 
 - **Agents (Sistemas Exploratórios)**: Sistemas onde o modelo decide dinamicamente a próxima ferramenta em loop aberto. Indicados para tarefas amplas de pesquisa ou problemas com espaço de busca desconhecido.
 - **Fast-Path Determinístico**: Gatilhos explícitos de erro, refatoração estrutural ou diagnóstico técnico bypassam etapas genéricas de estruturação de prompt e ingressam imediatamente no workflow correspondente.
 
-### 1.3 Convenção de Nomenclatura: Resolução da Tríade Canônica (`<stack>-*`)
+### 1.3 Papéis de entrega e contexto técnico
 
-Para permanecer agnóstico de stack (R-038), os workflows canônicos referenciam os executores táticos através dos papéis consolidados da **tríade canônica** (`<stack>-arch-advisor`, `<stack>-developer`, `<stack>-test-engineer`). Cada domínio resolve esses papéis para o agente concreto do seu sub-catálogo (`*-catalog.yaml`):
-
-| Papel Canônico | Angular | React | Spring Boot | Spring Reactive | EJB | Struts | Python |
-|---|---|---|---|---|---|---|---|
-| `<stack>-arch-advisor` | `angular-arch-advisor` | `react-arch-advisor` | `spring-boot-arch-advisor` | `spring-reactive-arch-advisor` | `ejb-arch-advisor` | `struts-arch-advisor` | `python-arch-advisor` |
-| `<stack>-developer` | `angular-developer` | `react-developer` | `spring-boot-developer` | `spring-reactive-developer` | `ejb-developer` | `struts-developer` | `python-developer` |
-| `<stack>-test-engineer` | `angular-test-engineer` | `react-test-engineer` | `spring-boot-test-engineer` | `spring-reactive-test-engineer` | `ejb-test-engineer` | `struts-test-engineer` | `python-test-engineer` |
-
-**Regras de Resolução (obrigatórias):**
-1. **Proibido invocar `run_subagent` com tokens genéricos não cadastrados** — o domain router SEMPRE resolve para o `id` concreto do seu sub-catálogo antes de despachar.
-2. **Match de `proximos_agentes_permitidos` em `politica_desvio: "strict"`**: a validação de conformidade ocorre pelo agente concreto da tríade delegado.
-3. **Banco de dados é exceção nomeada**: sub-rotinas de schema/DDL nunca usam papel genérico — referenciam sempre `@database-specialist` (agente único, cross-stack) por nome literal.
-4. **Stack não identificada**: se o `@bug-triage`/`@refactor-planner` não conseguir inferir a stack (nenhum domain router aplicável), o estado correspondente aciona `ask_questions` para confirmar a stack antes de resolver o papel genérico — nunca infere silenciosamente.
+`arch-advisor` elabora a proposta técnica, `developer` executa mudanças de produção e `test-engineer` cuida dos testes. O agent-router despacha o papel indicado pela etapa e inclui o módulo, o binding, o plano aplicável e as restrições de execução. Em migrações de framework, o contexto de origem e o de destino devem permanecer identificáveis para verificação de paridade.
 
 ### 1.4 Padrão Gerador–Avaliador Cético (Generator-Evaluator Skeptical Pattern)
 

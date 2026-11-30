@@ -26,6 +26,7 @@ RUBRIC_REL = (
 DOCS_ENGINEER_REL = ".github/agents/docs-engineer.agent.md"
 PLAN_CRITIC_REL = ".github/agents/plan-critic.agent.md"
 AGENT_ROUTER_REL = ".github/agents/agent-router.agent.md"
+ARCH_ADVISOR_REL = ".github/agents/arch-advisor.agent.md"
 ROUTING_GRAPH_REL = ".github/agents/routing-graph.yaml"
 HANDOFF_SKILL_REL = ".github/skills/handoff-governance/SKILL.md"
 WORKFLOW_GOV_MAINT_REL = (
@@ -35,40 +36,17 @@ INVARIANTES_PROTOCOLOS_REL = (
     ".github/agents/workflows/invariantes-e-protocolos.md"
 )
 
-LIST_A_FILES: tuple[str, ...] = (
-    ".github/agents/agent-auditor.agent.md",
-    ".github/agents/feature-planner.agent.md",
-    ".github/agents/refactor-planner.agent.md",
-    ".github/agents/test-strategy.agent.md",
-    ".github/agents/governance-factory.agent.md",
-    ".github/agents/backend/database/database-arch-advisor.agent.md",
-    ".github/agents/backend/ejb/ejb-arch-advisor.agent.md",
-    ".github/agents/backend/spring-boot/spring-boot-arch-advisor.agent.md",
-    ".github/agents/backend/spring-reactive/spring-reactive-arch-advisor.agent.md",
-    ".github/agents/backend/struts/struts-arch-advisor.agent.md",
-    ".github/agents/frontend/angular/angular-arch-advisor.agent.md",
-    ".github/agents/frontend/react/react-arch-advisor.agent.md",
-)
-
 LIST_B_FILES: tuple[str, ...] = (
     ".github/agents/feature-planner.agent.md",
     ".github/agents/refactor-planner.agent.md",
     ".github/agents/test-strategy.agent.md",
-    ".github/agents/backend/database/database-arch-advisor.agent.md",
-    ".github/agents/backend/ejb/ejb-arch-advisor.agent.md",
-    ".github/agents/backend/spring-boot/spring-boot-arch-advisor.agent.md",
-    ".github/agents/backend/spring-reactive/spring-reactive-arch-advisor.agent.md",
-    ".github/agents/backend/struts/struts-arch-advisor.agent.md",
-    ".github/agents/frontend/angular/angular-arch-advisor.agent.md",
-    ".github/agents/frontend/react/react-arch-advisor.agent.md",
-    ".github/agents/backend/database/database-router.agent.md",
-    ".github/agents/backend/ejb/ejb-router.agent.md",
-    ".github/agents/backend/python/python-router.agent.md",
-    ".github/agents/backend/spring-boot/spring-boot-router.agent.md",
-    ".github/agents/backend/spring-reactive/spring-reactive-router.agent.md",
-    ".github/agents/backend/struts/struts-router.agent.md",
-    ".github/agents/frontend/angular/angular-router.agent.md",
-    ".github/agents/frontend/react/react-router.agent.md",
+    ARCH_ADVISOR_REL,
+)
+
+LIST_A_FILES: tuple[str, ...] = (
+    *LIST_B_FILES,
+    ".github/agents/agent-auditor.agent.md",
+    ".github/agents/governance-factory.agent.md",
 )
 
 MOTIVO_TARGET_FILES: tuple[str, ...] = (
@@ -104,13 +82,10 @@ def _read_utf8(rel: str) -> str:
 
 
 def test_deve_existir_todos_arquivos_quando_listas_fixadas_inv00() -> None:
-    """Garante existência física das 20 entradas distintas da união A∪B."""
-    assert len(LIST_A_FILES) == 12
-    assert len(LIST_B_FILES) == 18
-    overlap = set(LIST_A_FILES) & set(LIST_B_FILES)
+    """Os autores ativos de planos devem existir e integrar ambos os contratos."""
+    assert set(LIST_B_FILES) <= set(LIST_A_FILES)
+    assert ARCH_ADVISOR_REL in LIST_B_FILES
     union_files = sorted(set(LIST_A_FILES) | set(LIST_B_FILES))
-    assert len(overlap) == 10
-    assert len(union_files) == 20
     for rel_path in union_files:
         target = REPO_ROOT / rel_path
         assert target.is_file(), f"Arquivo ausente em A∪B: {rel_path}"

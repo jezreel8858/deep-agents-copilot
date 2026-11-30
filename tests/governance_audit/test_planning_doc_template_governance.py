@@ -17,31 +17,19 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parents[2]
 AGENTS_DIR = REPO_ROOT / ".github" / "agents"
 
-ALL_TWELVE_AGENTS = [
+PLAN_AUTHOR_AGENTS = [
     "tech-solution-architect",
     "requirements-analyst",
     "business-rules-extractor",
     "refactor-planner",
     "feature-planner",
-    "ejb-arch-advisor",
-    "python-arch-advisor",
-    "spring-boot-arch-advisor",
-    "spring-reactive-arch-advisor",
-    "struts-arch-advisor",
-    "angular-arch-advisor",
-    "react-arch-advisor",
+    "arch-advisor",
 ]
 
 IMPLEMENTATION_AGENTS = [
     "refactor-planner",
     "feature-planner",
-    "ejb-arch-advisor",
-    "python-arch-advisor",
-    "spring-boot-arch-advisor",
-    "spring-reactive-arch-advisor",
-    "struts-arch-advisor",
-    "angular-arch-advisor",
-    "react-arch-advisor",
+    "arch-advisor",
 ]
 
 PLANNING_AGENTS = [
@@ -51,13 +39,7 @@ PLANNING_AGENTS = [
 ]
 
 ARCH_ADVISOR_AGENTS = [
-    "ejb-arch-advisor",
-    "python-arch-advisor",
-    "spring-boot-arch-advisor",
-    "spring-reactive-arch-advisor",
-    "struts-arch-advisor",
-    "angular-arch-advisor",
-    "react-arch-advisor",
+    "arch-advisor",
 ]
 
 
@@ -84,8 +66,8 @@ def _parse_frontmatter(content: str) -> tuple[dict, str]:
 
 
 @pytest.mark.parametrize("agent_name", IMPLEMENTATION_AGENTS)
-def test_nine_implementation_agents_have_frontmatter_and_gfm_checklist(agent_name: str):
-    """2. Os 9 agents de IMPLEMENTAÇÃO mencionam front-matter related-planning-doc e {paralelizavel/responsavel}."""
+def test_implementation_plan_authors_have_frontmatter_and_gfm_checklist(agent_name: str):
+    """2. Os agentes autores de planos de implementação mencionam front-matter related-planning-doc e {paralelizavel/responsavel}."""
     path = _find_agent_file(agent_name)
     content = path.read_text(encoding="utf-8")
     assert "related-planning-doc" in content, (
@@ -133,7 +115,7 @@ def test_no_implementation_agent_references_obsolete_checklist_notation(agent_na
 
 @pytest.mark.parametrize("agent_name", IMPLEMENTATION_AGENTS)
 def test_implementation_agents_have_defensive_checklist(agent_name: str):
-    """6. Os 9 agents de IMPLEMENTAÇÃO contêm a seção 'Checklist Defensivo Pré-Code-Review' (R-046 / R-051)."""
+    """6. Os agentes autores de planos de implementação contêm a seção 'Checklist Defensivo Pré-Code-Review' (R-046 / R-051)."""
     path = _find_agent_file(agent_name)
     agent_content = path.read_text(encoding="utf-8")
     assert "Checklist Defensivo" in agent_content, (

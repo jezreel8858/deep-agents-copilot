@@ -1,0 +1,31 @@
+stack: struts
+skills:
+  arch-advisor:
+  - agent-contracts
+  - context-mode
+  - documentation-writing-patterns
+  - handoff-governance
+  - java-jdk-backend-governance
+  - security-review-patterns
+  - specialist-hybrid-advisory-implementation-patterns
+  developer:
+  - agent-contracts
+  - code-tracing
+  - context-mode
+  - efficient-batch-code-modification
+  - embedded-runtime-governance
+  - handoff-governance
+  - java-jdk-backend-governance
+  - performance-engineering-patterns
+  - terminal-governance
+  test-engineer:
+  - agent-contracts
+  - code-tracing
+  - context-mode
+  - efficient-batch-code-modification
+  - embedded-runtime-governance
+  - handoff-governance
+  - terminal-governance
+  - test-coverage-governance
+  - test-implementation-backend
+adapters: []

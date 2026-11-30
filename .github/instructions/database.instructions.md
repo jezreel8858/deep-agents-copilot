@@ -98,3 +98,8 @@ SELECT * FROM usuario WHERE id = '" + id + "'
 
 <!-- R-064/R-065: Cadeia pós-plano unificada: *-arch-advisor / planejador retorna motivo: "plano_materializacao_pendente" -> @docs-engineer (materializador único docs/plans/<tipo>/ DRAFT) -> @plan-critic (R-065) -> Gate HITL -> executor (Q&A consultivo isento). -->
 
+
+## Práticas específicas por SGBD
+
+- Oracle: siga a convenção do projeto para scripts versionados e repetíveis. Preserve a compatibilidade entre especificação e corpo de packages, verifique locks e integridade antes da migração e documente rollback. Meça operações em lote com `BULK COLLECT` e `FORALL` quando aplicável.
+- Informix: valide compatibilidade da versão, isolamento, locks e o plano de execução. Use as convenções do projeto para rotinas SPL, fragmentação e atualização de estatísticas. Inclua reversão verificável para migrações.

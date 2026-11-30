@@ -1,0 +1,17 @@
+stack: database
+skills:
+  arch-advisor:
+  - agent-contracts
+  - context-mode
+  - handoff-governance
+  - performance-engineering-patterns
+  developer:
+  - agent-contracts
+  - context-mode
+  - efficient-batch-code-modification
+  - handoff-governance
+  - terminal-governance
+  test-engineer:
+  - test-implementation-backend
+adapters:
+- database.instructions.md

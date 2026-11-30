@@ -18,9 +18,9 @@ flowchart TD
 
     CatGlobal -- "Arquitetura Global / Domínio" --> A1["@codegraph-engine / @ddd-bounded-context-mapper / @adr-sentinel"]
     CatGlobal -- "Segurança & Compliance" --> A2["@security-reviewer / @compliance-guardrails"]
-    CatGlobal -- "Performance & Otimização" --> A3["@performance-agent / @database-arch-advisor"]
-    CatGlobal -- "Arquitetura de Tela / Frontend" --> A4["@angular-router → @angular-arch-advisor (Read-Only)"]
-    CatGlobal -- "Arquitetura de Serviço / Backend" --> A5["@spring-boot-router / @spring-reactive-router / @ejb-router / @struts-router / @database-router / @python-router (Advisors)"]
+    CatGlobal -- "Performance & Otimização" --> A3["@performance-agent / @arch-advisor"]
+    CatGlobal -- "Arquitetura de Tela / Frontend" --> A4["@agent-router → @arch-advisor (Read-Only)"]
+    CatGlobal -- "Arquitetura de Serviço / Backend" --> A5["@agent-router / @agent-router / @agent-router / @agent-router / @agent-router / @agent-router (Advisors)"]
     CatGlobal -- "Solução Cross-Stack / Contratos" --> A6["@tech-solution-architect"]
     CatGlobal -- "Infraestrutura / DevOps / CI-CD" --> A7["@devops-engineer (Read-Only)"]
     CatGlobal -- "Múltiplas Dimensões Independentes [P]" --> FanOut["<b>1d. Fan-out Multidimensional</b><br/>Fan-out/Fan-in (handoff-governance § 5.1)<br/>Ação: Dispara N especialistas em paralelo"]
@@ -51,8 +51,8 @@ flowchart TD
 1. **Estado 1 — Despacho para Especialista Analítico**: O router direciona sem desvios para o agente cujo domínio ou stack cobre a pergunta:
    - *Arquitetura Estrutural & Grafo*: `@codegraph-engine` (dependências/ciclos), `@ddd-bounded-context-mapper` (domínios/God Classes), `@adr-sentinel` (conformidade arquitetural).
    - *Segurança & Governança*: `@security-reviewer` (OWASP/CVE/secrets), `@compliance-guardrails` (LGPD/SOC 2).
-   - *Engenharia de Performance*: `@performance-agent` (CWV/N+1/profiling), `@database-arch-advisor` (planos de execução SQL Oracle/Informix).
-   - *Arquitetura de Telas & Fluxos por Stack*: `@angular-arch-advisor` (reatividade de estado, memory leaks, detecção de mudança, SSR), `@spring-boot-arch-advisor` (concorrência, camada de persistência, clean architecture), `@spring-reactive-arch-advisor` (reatividade não-bloqueante, backpressure, event-loop), `@ejb-arch-advisor` (transações distribuídas, Stateless pools).
+   - *Engenharia de Performance*: `@performance-agent` (CWV/N+1/profiling), `@arch-advisor` (planos de execução SQL Oracle/Informix).
+   - *Arquitetura de Telas & Fluxos por Stack*: `@arch-advisor` (reatividade de estado, memory leaks, detecção de mudança, SSR), `@arch-advisor` (concorrência, camada de persistência, clean architecture), `@arch-advisor` (reatividade não-bloqueante, backpressure, event-loop), `@arch-advisor` (transações distribuídas, Stateless pools).
    - *Viabilidade Técnica & Contratos*: `@tech-solution-architect` (Technical Blueprint, OpenAPI, modelo de dados).
    - *Infraestrutura & DevOps*: `@devops-engineer` (Dockerfile, Kubernetes, pipelines CI/CD, Infrastructure-as-Code — read-only).
    - *Sub-rotina 1d (Fan-out Multidimensional)*: Se a solicitação abranger **2+ categorias independentes simultâneas** (ex.: "avalie segurança E performance deste módulo"), marcada `[P]` por R-018, o `@agent-router` aplica o padrão **Fan-out/Fan-in (Orchestrator-Workers)** já definido em `handoff-governance/SKILL.md` § 5.1: dispara os N especialistas em paralelo (cada um estritamente read-only, sem efeito colateral, portanto seguro paralelizar) e agrega os achados em UM relatório único no Estado 3 (fan-in obrigatório — nunca fragmentar em múltiplas respostas sem síntese).

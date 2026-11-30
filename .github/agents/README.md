@@ -37,14 +37,6 @@
 | Agent | `runtime-verifier` | 🩺 ***(NEW)*** Verifica saúde do ambiente (build limpo, dependências, serviços dependentes) antes de disparar testes/codificadores; read-only, nunca corrige |
 | Agent | `pr-gatekeeper` | 📦 Prepara PR pós-aprovação do quality gate (v2.0.0) — diff, commit semântico, matriz de risco, plano de rollback e `CHANGELOG.md` consumindo a SSOT `git-governance`; nunca executa `git commit`/`push` |
 | Agent | `database-specialist` | 🗄️ ***(NEW)*** Migrações de schema (Flyway/Liquibase/Alembic), otimização de query e integridade referencial; rollback sempre documentado |
-| Agent | `angular-router` | 🅰️ **Frontend Angular Router** (`frontend/angular/`) — supervisor hierárquico do ecossistema Angular; orquestra e despacha para os 3 especialistas de frontend mapeados em `.github/agents/frontend/angular/angular-catalog.yaml` (`angular-arch-advisor`, `angular-developer`, `angular-test-engineer`) |
-| Agent | `react-router` | ⚛️ **Frontend React Router** (`frontend/react/`) — supervisor hierárquico do ecossistema React; orquestra e despacha para os 3 especialistas de frontend mapeados em `.github/agents/frontend/react/react-catalog.yaml` (`react-arch-advisor`, `react-developer`, `react-test-engineer`) |
-| Agent | `spring-boot-router` | ☕ **Backend Spring Boot Router** (`backend/spring-boot/`) — supervisor hierárquico do ecossistema Spring Boot; orquestra e despacha para os 3 especialistas backend mapeados em `.github/agents/backend/spring-boot/spring-boot-catalog.yaml` (`spring-boot-arch-advisor`, `spring-boot-developer`, `spring-boot-test-engineer`) |
-| Agent | `spring-reactive-router` | ⚛️ **Backend Spring Reactive Router** (`backend/spring-reactive/`) — supervisor hierárquico do ecossistema WebFlux/Reactor; orquestra e despacha para os 3 especialistas reativos mapeados em `.github/agents/backend/spring-reactive/spring-reactive-catalog.yaml` (`spring-reactive-arch-advisor`, `spring-reactive-developer`, `spring-reactive-test-engineer`) |
-| Agent | `ejb-router` | 🏛️ **Backend Java Legado EJB Router** (`backend/ejb/`) — supervisor hierárquico do ecossistema Java Legado EJB; orquestra e despacha para os 3 especialistas backend mapeados em `.github/agents/backend/ejb/ejb-catalog.yaml` (`ejb-arch-advisor`, `ejb-developer`, `ejb-test-engineer`) |
-| Agent | `database-router` | 🗄️ **Backend Database Router** (`backend/database/`) — supervisor hierárquico do ecossistema de Banco de Dados; orquestra e despacha para os 3 especialistas mapeados em `.github/agents/backend/database/database-catalog.yaml` (`database-arch-advisor`, `oracle-database-specialist`, `informix-database-specialist`) |
-| Agent | `python-router` | 🐍 **Backend Python Router** (`backend/python/`) — supervisor hierárquico do ecossistema Python Backend; orquestra e despacha para os 3 especialistas backend mapeados em `.github/agents/backend/python/python-catalog.yaml` (`python-arch-advisor`, `python-developer`, `python-test-engineer`) |
-| Agent | `struts-router` | ☕ **Backend Java Legado Struts Router** (`backend/struts/`) — supervisor hierárquico do ecossistema Java Legado Struts; orquestra e despacha para os 3 especialistas backend mapeados em `.github/agents/backend/struts/struts-catalog.yaml` (`struts-arch-advisor`, `struts-developer`, `struts-test-engineer`) |
 | Agent | `docs-engineer` | 📝 ***(FUSÃO)*** Autoria e curadoria de documentação técnica em `.md` — modos `author`/`curate`; substitui docs-writer + docs-curator, que já delegavam entre si a mesma decisão |
 | Agent | `code-review` | 🔎 Revisa código (diff/PR) antes do merge por correção, segurança, convenções, impacto, testes e performance; classifica achados por severidade; read-only; delega para `bug-triage`/`tech-solution-architect`/`test-strategy`/`refactor-planner` |
 | Agent | `requirements-analyst` | 🧾 ***(NEW)*** Elicita e estrutura requisitos funcionais/não-funcionais a partir de pedido de negócio ambíguo (EARS, INVEST, Gherkin, FURPS+); detecta *solution-jumping* via Five Whys; prospectivo (não confundir com `business-rules-extractor`, que é reverso) |
@@ -60,6 +52,14 @@
 | Agent | `adr-sentinel` | 📜 ***(NEW)*** Audita propostas técnicas, blueprints e diffs contra Architectural Decision Records (ADRs) documentados no projeto; read-only |
 | Agent | `plan-critic` | 🧐 ***(NEW)*** Revisor Cético Universal Pré-HITL dos planos R-064 nas 8 categorias de `docs/plans/<tipo>/` (Two-Tier Hybrid, Dupla Lente, Context Firewall); read-only |
 | Agent | `repo-hygiene-auditor` | 🧹 ***(NEW)*** Audita higiene estrutural, documentação essencial (README/CONTRIBUTING/LICENSE) e práticas de CI/CD; read-only |
+
+### Agentes de entrega
+
+- `arch-advisor` faz consultoria técnica e prepara planos de implementação.
+- `developer` executa mudanças de produção no escopo aprovado.
+- `test-engineer` implementa e valida os testes conforme o workflow.
+
+O agent-router seleciona o papel pela intenção e pela etapa. Os [adapters e manifestos de contexto](../instructions/README.md) fornecem as práticas de cada stack.
 
 ## 3) Roteamento Rápido
 
@@ -80,13 +80,6 @@
 | ⚡ Binding context faltando (Health Check) | `binding-initializer` |
 | ⚡ Gerar adapters após /add-project-context | `adapter-generator` |
 | 📋 Extrair/documentar/validar regras de negócio | `business-rules-extractor` |
-| 🅰️ Frontend Angular Router (supervisor que despacha para os 8 especialistas em `frontend/angular/`) | `angular-router` |
-| ⚛️ Frontend React Router (supervisor que despacha para os 8 especialistas em `frontend/react/`) | `react-router` |
-| ☕ Backend Spring Boot Router (supervisor que despacha para os 7 especialistas em `backend/spring-boot/`) | `spring-boot-router` |
-| ⚛️ Backend Spring Reactive Router (supervisor que despacha para os 7 especialistas em `backend/spring-reactive/`) | `spring-reactive-router` |
-| 🏛️ Backend Java Legado EJB Router (supervisor que despacha para os 3 especialistas em `backend/ejb/`) | `ejb-router` |
-| 🐍 Backend Python Router (supervisor que despacha para os 7 especialistas em `backend/python/`) | `python-router` |
-| ☕ Backend Java Legado Struts Router (supervisor que despacha para os 3 especialistas em `backend/struts/`) | `struts-router` |
 | 📝 Escrever/gerar/curar documentação técnica em `.md` (qualquer domínio) | `docs-engineer` |
 | 🔎 Revisar código (diff/PR) antes do merge, por severidade | `code-review` |
 | 🧾 Elicitar/estruturar requisitos a partir de pedido ambíguo (pré-técnico) | `requirements-analyst` |

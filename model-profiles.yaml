@@ -7,22 +7,15 @@ tier_map:
   orchestration:
     - agent-root
     - agent-router
-    - database-router
-    - ejb-router
-    - python-router
-    - spring-boot-router
-    - spring-reactive-router
-    - struts-router
-    - angular-router
-    - react-router
     - templates/router-agent
     - prompt:agent-router
     - prompt:implement
   standard:
+    - arch-advisor
+    - developer
+    - test-engineer
     - adr-sentinel
     - agent-auditor
-    - informix-database-specialist
-    - oracle-database-specialist
     - bug-triage
     - business-rules-extractor
     - code-review
@@ -77,11 +70,6 @@ tier_map:
     - prompt:init-context
     - prompt:templates/prompt-template
     - prompt:visualize-graph
-  stack-arch:
-    - "*-arch-advisor"
-  stack-squad:
-    - "*-developer"
-    - "*-test-engineer"
 
 profiles:
   default:
@@ -92,16 +80,13 @@ profiles:
       standard: Claude Sonnet 5.5
       light: Gemini 4 Carbon
       utility: Gemini 4 Hydrogen
-      stack-arch: Claude Sonnet 5.5
-      stack-squad: Gemini 4 Carbon
 
   balanceado:
     extends: default
-    description: "Substitui Opus por Sonnet no tier premium; otimiza stack-arch e revisores selecionados com Gemini 4 Carbon."
+    description: "Substitui Opus por Sonnet no tier premium; otimiza revisores selecionados com Gemini 4 Carbon."
     quality_warning: "Arquitetura e debug profundo perdem raciocínio premium."
     tiers:
       premium: Claude Sonnet 5.5
-      stack-arch: Gemini 4 Carbon
     agents:
       security-reviewer: Gemini 4 Carbon
       code-review: Gemini 4 Carbon
@@ -116,8 +101,6 @@ profiles:
       standard: Claude Haiku 5.5
       light: Claude Haiku 5.5
       utility: Claude Haiku 5.5
-      stack-arch: Gemini 4 Hydrogen
-      stack-squad: Claude Haiku 5.5
     agents:
       security-reviewer: Claude Haiku 5.5
       code-review: Claude Haiku 5.5

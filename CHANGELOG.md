@@ -4,6 +4,12 @@ Todas as mudanças significativas nesta base de governança são documentadas aq
 
 Formato: [Semantic Versioning](https://semver.org/) | [Conventional Commits](https://www.conventionalcommits.org/)
 
+## [Unreleased]
+
+### Added
+
+- Skill de verificação antes da conclusão, adaptada do Superpowers, com mapa de compatibilidade para as demais práticas.
+
 ## [2.62.0] — 2026-11-22
 
 ### Removed

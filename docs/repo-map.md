@@ -96,7 +96,7 @@ deep-agents-copilot/
 │   │   ├── frontend/angular/                    # Domínio Frontend Angular (sub-catálogo + 8 especialistas)
 │   │   └── backend/                             # Domínios Backend (Spring Boot, Reactive, EJB, Python, DB)
 │   │
-│   ├── skills/                                  # 81 Skills Especializadas
+│   ├── skills/                                  # 82 Skills Especializadas
 │   │   ├── .index.json                          # Índice estruturado JSON de skills
 │   │   ├── README.md                            # Catálogo descritivo de skills
 │   │   ├── agent-contracts/                     # Contratos de saída (references/receipt-step-delta-schema.yaml)

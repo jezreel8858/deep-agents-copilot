@@ -26,6 +26,9 @@ from typing import Any
 from local_chat_gateway.config import Settings
 
 
+_IS_WINDOWS = os.name == "nt"
+
+
 def _env_minimo(extra: dict[str, str] | None = None) -> dict[str, str]:
     """Monta env MINIMO para subprocesso stdio (mitigacao #3).
 
@@ -35,7 +38,7 @@ def _env_minimo(extra: dict[str, str] | None = None) -> dict[str, str]:
     para o subprocesso MCP).
     """
     base = {"PATH": os.environ.get("PATH", "")}
-    if os.name == "nt" and "SYSTEMROOT" in os.environ:
+    if _IS_WINDOWS and "SYSTEMROOT" in os.environ:
         base["SYSTEMROOT"] = os.environ["SYSTEMROOT"]
     if extra:
         base.update(extra)
@@ -55,7 +58,7 @@ def _comando_e_args_stdio(command: str, args: list[str]) -> tuple[str, list[str]
     Em outros SOs (Linux/Docker, onde o gateway tambem roda), `command` e
     executado diretamente, sem wrapper.
     """
-    if os.name == "nt":
+    if _IS_WINDOWS:
         return "cmd.exe", ["/c", command, *args]
     return command, args
 

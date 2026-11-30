@@ -36,6 +36,7 @@ PROMPTS_DIR = BASE_DIR / ".github" / "prompts"
 # Lista canônica dos 24 agentes classificados formalmente como "Gather-only"
 # aprovada no WORKFLOW-GOVERNANCE-MAINTENANCE (R-064)
 GATHER_ONLY_AGENTS = [
+    "arch-advisor",
     "adr-sentinel",
     "bug-triage",
     "code-review",
@@ -52,14 +53,6 @@ GATHER_ONLY_AGENTS = [
     "runtime-verifier",
     "security-reviewer",
     "test-strategy",
-    "database-arch-advisor",
-    "ejb-arch-advisor",
-    "python-arch-advisor",
-    "spring-boot-arch-advisor",
-    "spring-reactive-arch-advisor",
-    "struts-arch-advisor",
-    "angular-arch-advisor",
-    "react-arch-advisor",
 ]
 
 GATHER_ONLY_AGENT_FILES = {f"{name}.agent.md" for name in GATHER_ONLY_AGENTS}
@@ -77,9 +70,9 @@ COMPUTE_READONLY_AGENTS = [
 
 # Agentes que obrigatoriamente possuem context-mode/ctx_execute (inclui database-specialist e os 7 COMPUTE_READONLY_AGENTS)
 EXPECTED_CTX_EXECUTE_AGENTS = [
+    "developer",
+    "test-engineer",
     "database-specialist",
-    "informix-database-specialist",
-    "oracle-database-specialist",
     "governance-maintainer",
     "governance-factory",
     "docs-engineer",
@@ -123,8 +116,8 @@ def test_gather_only_agents_do_not_have_ctx_execute(all_agent_files):
       '## CRÍTICO: ESCOPO E NÃO-ESCOPO' nem na cláusula CONSOLIDAR;
     - usam CLAUSE_BATCH_ONLY no bloco <execution_protocol>.
     """
-    assert len(GATHER_ONLY_AGENTS) == 24, (
-        f"Esperados 24 agentes em GATHER_ONLY_AGENTS, encontrados {len(GATHER_ONLY_AGENTS)}"
+    assert len(GATHER_ONLY_AGENTS) == 17, (
+        f"Esperados 17 agentes em GATHER_ONLY_AGENTS, encontrados {len(GATHER_ONLY_AGENTS)}"
     )
     assert "database-specialist" not in GATHER_ONLY_AGENTS, (
         "'database-specialist' é executor DDL/DML e NÃO deve pertencer a GATHER_ONLY_AGENTS"

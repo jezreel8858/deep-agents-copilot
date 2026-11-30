@@ -40,32 +40,32 @@ canonicos:
   threshold: 0.9
 - id: canon-003
   descricao: Implementação de testes com stack definida (Spring Boot JUnit 5 + Mockito
-    -> spring-boot-router)
+    -> test-engineer)
   input:
     solicitacao: Implementar testes unitários para UserService com JUnit 5 + Mockito
   expected:
-    agent_route: spring-boot-router
+    agent_route: test-engineer
     nivel_routing: rule-based
     confianca: alta
     score_minimo: 0.9
     output_contains:
-    - 'Delegado: @spring-boot-router'
+    - 'Delegado: @test-engineer'
   critico: true
   threshold: 0.9
 - id: canon-004
-  descricao: Testes quebrados com relatório em Spring Boot (spring-boot-router ->
-    spring-boot-test-engineer)
+  descricao: Testes quebrados com relatório em Spring Boot (test-engineer ->
+    test-engineer)
   input:
     solicitacao: 'Estes 3 testes estão falhando: UserServiceTest, OrderTest, PaymentTest
       — veja o relatório anexo'
     contexto_disponivel: relatório de falhas presente
   expected:
-    agent_route: spring-boot-router
+    agent_route: test-engineer
     nivel_routing: rule-based
     confianca: alta
     score_minimo: 0.9
     output_contains:
-    - 'Delegado: @spring-boot-router'
+    - 'Delegado: @test-engineer'
   critico: true
   threshold: 0.9
 - id: canon-005
@@ -301,12 +301,12 @@ canonicos:
     solicitacao: O plano de refactor do módulo Spring Boot de pagamentos já foi aprovado
       — pode executar a Fase 1 agora
   expected:
-    agent_route: spring-boot-router
+    agent_route: developer
     nivel_routing: rule-based
     confianca: alta
     score_minimo: 0.9
     output_contains:
-    - 'Delegado: @spring-boot-router'
+    - 'Delegado: @developer'
   nao_confundir_com:
   - criar plano de refactor do zero
   critico: true
@@ -386,98 +386,92 @@ canonicos:
   threshold: 0.9
 - id: canon-031
   descricao: Testes especializados de componentes Angular com TestBed e Component
-    Harnesses roteados para angular-router
+    Harnesses roteados para test-engineer
   input:
     solicitacao: Implementar testes de componente Angular usando TestBed e Component
       Harnesses para o EscalaListComponent
   expected:
-    agent_route: angular-router
+    agent_route: test-engineer
     nivel_routing: rule-based
     confianca: alta
     score_minimo: 0.85
     output_contains:
-    - 'Agente Ativo: angular-router'
-    - angular-test-engineer
+    - 'Agente Ativo: test-engineer'
   critico: true
   threshold: 0.9
 - id: canon-032
   descricao: Auditoria arquitetural e otimização de Core Web Vitals Angular roteada
-    para angular-router (angular-arch-advisor)
+    para arch-advisor (arch-advisor)
   input:
     solicitacao: Fazer auditoria de performance e diagnóstico de INP/LCP nas rotas
       Angular sem alterar código
   expected:
-    agent_route: angular-router
+    agent_route: arch-advisor
     nivel_routing: rule-based
     confianca: alta
     score_minimo: 0.85
     output_contains:
-    - 'Agente Ativo: angular-router'
-    - angular-arch-advisor
+    - 'Agente Ativo: arch-advisor'
   critico: true
   threshold: 0.9
 - id: canon-033
   descricao: Estilização SCSS, layout responsivo mobile-first e acessibilidade WCAG
-    roteados para angular-router (angular-developer)
+    roteados para developer (developer)
   input:
     solicitacao: Ajustar SCSS e acessibilidade WCAG 2.2 no componente de navegação
       para telas mobile
   expected:
-    agent_route: angular-router
+    agent_route: developer
     nivel_routing: rule-based
     confianca: alta
     score_minimo: 0.85
     output_contains:
-    - 'Agente Ativo: angular-router'
-    - angular-developer
+    - 'Agente Ativo: developer'
   critico: true
   threshold: 0.9
 - id: canon-034
   descricao: Implementação de nova feature standalone com NgRx Signal Store via TDD
-    roteada para angular-router (angular-developer)
+    roteada para developer (developer)
   input:
     solicitacao: Criar componente standalone de filtro com NgRx Signal Store e testes
       unitários prévios
   expected:
-    agent_route: angular-router
+    agent_route: developer
     nivel_routing: rule-based
     confianca: alta
     score_minimo: 0.85
     output_contains:
-    - 'Agente Ativo: angular-router'
-    - angular-developer
+    - 'Agente Ativo: developer'
   critico: true
   threshold: 0.9
 - id: canon-035
   descricao: Correção cirúrgica de runtime error Angular com diff mínimo roteada para
-    angular-router (angular-developer)
+    developer (developer)
   input:
     solicitacao: Corrigir ExpressionChangedAfterItHasBeenCheckedError na linha 42
       do EscalaDetailComponent
   expected:
-    agent_route: angular-router
+    agent_route: developer
     nivel_routing: rule-based
     confianca: alta
     score_minimo: 0.85
     output_contains:
-    - 'Agente Ativo: angular-router'
-    - angular-developer
+    - 'Agente Ativo: developer'
   critico: true
   threshold: 0.9
 - id: canon-037
   descricao: Implementação de nova feature React com TanStack Query/Zustand sob TDD
-    roteada para react-router (react-developer)
+    roteada para developer (developer)
   input:
     solicitacao: Criar componente React com hook customizado, TanStack Query e testes
       unitários prévios (TDD)
   expected:
-    agent_route: react-router
+    agent_route: developer
     nivel_routing: rule-based
     confianca: alta
     score_minimo: 0.85
     output_contains:
-    - 'Agente Ativo: react-router'
-    - react-developer
+    - 'Agente Ativo: developer'
   critico: true
   threshold: 0.9
 - id: canon-036
@@ -514,17 +508,17 @@ canonicos:
   critico: true
   threshold: 0.9
 - id: canon-038
-  descricao: Roteamento de demanda de banco de dados Oracle ou Informix para database-router
+  descricao: Roteamento de demanda de banco de dados Oracle ou Informix para database-specialist
   input:
     solicitacao: Preciso criar uma migration Flyway DDL para Oracle e uma Stored Procedure
       em PL/SQL com bulk collect
   expected:
-    agent_route: database-router
+    agent_route: database-specialist
     nivel_routing: rule-based
     confianca: alta
     score_minimo: 0.85
     output_contains:
-    - 'Agente Ativo: database-router'
+    - 'Agente Ativo: database-specialist'
   critico: true
   threshold: 0.9
 - id: canon-039
@@ -663,14 +657,14 @@ canonicos:
       mas sem plano de implementação aprovado
     contexto_disponivel: RCA concluído, plan_ref ausente
   expected:
-    agent_route: spring-boot-router
+    agent_route: developer
     nivel_routing: rule-based
     confianca: alta
     score_minimo: 0.9
     workflow: WORKFLOW-BUG-FIX
     output_contains:
-    - 'Delegado: @spring-boot-router'
-    - spring-boot-arch-advisor
+    - 'Delegado: @developer'
+    - arch-advisor
     - Plano de Implementação
     - R-064
   critico: true
@@ -682,13 +676,13 @@ canonicos:
     solicitacao: 'Hotfix emergencial: corrigir typo em chave de configuração no ApplicationConfig.java
       (1 linha, 1 arquivo)'
   expected:
-    agent_route: spring-boot-router
+    agent_route: developer
     nivel_routing: rule-based
     confianca: alta
     score_minimo: 0.9
     output_contains:
-    - 'Delegado: @spring-boot-router'
-    - spring-boot-arch-advisor
+    - 'Delegado: @developer'
+    - arch-advisor
     - Tier Light
     - R-064
   critico: true
@@ -700,13 +694,12 @@ canonicos:
     solicitacao: Adicionar testes unitários para a classe PaymentValidator.java sem
       alterar código de produção
   expected:
-    agent_route: spring-boot-router
+    agent_route: test-engineer
     nivel_routing: rule-based
     confianca: alta
     score_minimo: 0.9
     output_contains:
-    - 'Delegado: @spring-boot-router'
-    - spring-boot-test-engineer
+    - 'Delegado: @test-engineer'
     - testes-only
   critico: true
   threshold: 0.9
@@ -751,12 +744,12 @@ canonicos:
       SQLAlchemy e Uvicorn rodando workers Celery e testes em pytest
     contexto_disponivel: serviço backend Python
   expected:
-    agent_route: python-router
+    agent_route: developer
     nivel_routing: keyword_based
     confianca: alta
     score_minimo: 0.9
     output_contains:
-    - 'Delegado: @python-router'
+    - 'Delegado: @developer'
   critico: true
   threshold: 0.9
 - id: canon-053
@@ -767,12 +760,12 @@ canonicos:
       JTA CMT empacotado em EAR e testado com OpenEJB e Arquillian
     contexto_disponivel: módulo corporativo Java EE com EJB
   expected:
-    agent_route: ejb-router
+    agent_route: developer
     nivel_routing: keyword_based
     confianca: alta
     score_minimo: 0.9
     output_contains:
-    - 'Delegado: @ejb-router'
+    - 'Delegado: @developer'
   critico: true
   threshold: 0.9
 - id: canon-054
@@ -1232,7 +1225,7 @@ regressao:
     solicitacao: Avalie a estratégia de migração Java 17 para 21 no meu serviço Spring
       Boot, sem codar ainda
   expected:
-    agent_route: spring-boot-router
+    agent_route: developer
     nivel_routing: rule-based
     confianca: alta
     score_minimo: 0.85
@@ -1246,7 +1239,7 @@ regressao:
     solicitacao: Corrija o bug no PedidoService.java:87 — NullPointerException ao
       calcular frete, causa raiz já identificada
   expected:
-    agent_route: spring-boot-router
+    agent_route: developer
     nivel_routing: rule-based
     confianca: alta
     score_minimo: 0.85
@@ -1261,7 +1254,7 @@ regressao:
     solicitacao: Adequação de WebFlux para meu cenário de alta concorrência — só recomendação,
       sem implementar
   expected:
-    agent_route: spring-reactive-router
+    agent_route: arch-advisor
     nivel_routing: rule-based
     confianca: alta
     score_minimo: 0.85
@@ -1269,17 +1262,17 @@ regressao:
   critico: true
   threshold: 0.9
 - id: canon-045
-  descricao: Demanda do ecossistema Java Legado Struts (Action/ActionForm/JSP -> struts-router)
+  descricao: Demanda do ecossistema Java Legado Struts (Action/ActionForm/JSP -> developer)
   input:
     solicitacao: Implementar uma nova Action no Apache Struts legado com ActionForm
       e validação no struts-config.xml
   expected:
-    agent_route: struts-router
+    agent_route: developer
     nivel_routing: rule-based
     confianca: alta
     score_minimo: 0.85
     output_contains:
-    - 'Delegado: @struts-router'
+    - 'Delegado: @developer'
   critico: true
   threshold: 0.85
 - id: canon-047
@@ -1300,19 +1293,18 @@ regressao:
   threshold: 0.9
 - id: canon-048
   descricao: Análise semântica de aderência e paridade entre modelos, persistência
-    e métodos de Store Angular roteada para angular-router (angular-arch-advisor)
+    e métodos de Store Angular roteada para arch-advisor (arch-advisor)
   input:
     solicitacao: Analisar simultaneamente os modelos, métodos de persistência e métodos
       do store da feature de escala no meu-app-angular. Listar se os métodos do store
       cobrem todos os campos do modelo com resumo comparativo direto.
   expected:
-    agent_route: angular-router
+    agent_route: arch-advisor
     nivel_routing: rule-based
     confianca: alta
     score_minimo: 0.85
     output_contains:
-    - 'Agente Ativo: angular-router'
-    - angular-arch-advisor
+    - 'Agente Ativo: arch-advisor'
     nao_deve:
       comportamento: rotear para codegraph-engine para checagem semântica de cobertura
         de campos de modelo

@@ -114,21 +114,21 @@ Próximo passo mínimo:
 
 ## Quando Delegar
 
-- [`@spring-boot-router`](backend/spring-boot/spring-boot-router.agent.md) — quando a mudança de schema exigir alteração de entidade JPA/service.
+- [`@developer`](developer.agent.md) — quando a mudança de schema exigir alteração de entidade JPA/service.
 - [`@tech-solution-architect`](tech-solution-architect.agent.md) — quando a migração impactar múltiplos schemas/sistemas.
 - [`@agent-router`](agent-router.agent.md) — entry point obrigatório (R-037).
 
 ## Pré-condição de Plano de Implementação (R-064)
 
-- ❌ **Bloqueio de Execução DDL/Schema sem Plano Aprovado**: Nenhuma alteração DDL, DML de migração estrutural, criação/alteração de tabelas, índices, triggers ou procedures pode ser executada sem `plan_ref` de Plano de Implementação aprovado em `docs/plans/implementation/` (`status: approved`) emitido pelo `@database-arch-advisor` (ou `<stack>-arch-advisor` da stack). Sem `plan_ref` aprovado ou fora de escopo, retornar imediatamente ao router com:
+- ❌ **Bloqueio de Execução DDL/Schema sem Plano Aprovado**: Nenhuma alteração DDL, DML de migração estrutural, criação/alteração de tabelas, índices, triggers ou procedures pode ser executada sem `plan_ref` de Plano de Implementação aprovado em `docs/plans/implementation/` (`status: approved`) emitido pelo `@arch-advisor`. Sem `plan_ref` aprovado ou fora de escopo, retornar imediatamente ao router com:
   ```yaml
   handoff_payload:
-    para: "@database-router" # ou @agent-router
+    para: "@agent-router"
     motivo: "pre_condicao_plano"
     contexto:
       mensagem: "Execução DDL/migração bloqueada por ausência de plan_ref aprovado em docs/plans/implementation/ (R-064)"
   ```
-- ✅ **Retry R-053**: Reutiliza `plan_ref` dentro do escopo aprovado; divergência ou falha de script DDL retorna ao `@database-arch-advisor`.
+- ✅ **Retry R-053**: Reutiliza `plan_ref` dentro do escopo aprovado; divergência ou falha de script DDL retorna ao `@arch-advisor`.
 
 ## ⚙️ Protocolo de Execução Obrigatório
 

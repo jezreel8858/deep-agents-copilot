@@ -222,10 +222,6 @@ agents:
     related_agents:
     - agent-router
     - tech-solution-architect
-    - angular-router
-    - spring-boot-router
-    - spring-reactive-router
-    - database-router
     - database-specialist
     - codegraph-engine
     - test-strategy
@@ -495,7 +491,7 @@ agents:
       e sincronização em lote de artefatos declarativos de governanca (.github/** exceto *.py,
       CLAUDE.md, README.md, CHANGELOG.md e docs/plans/governance/*.md). Possui veto Fail-Closed
       contra editar *.py/conftest.py/pyproject.toml ou rodar pytest, delegando demandas Python
-      ao python-router (1º python-arch-advisor -> 2º python-developer / python-test-engineer).
+      ao agent-router (1º arch-advisor -> 2º developer / test-engineer).
     keywords:
     - manutenção de governanca
     - refatorar governanca
@@ -618,6 +614,7 @@ agents:
     - mcp-atlassian/jira_add_comment
     - mcp-atlassian/jira_transition_issue
     related_skills:
+    - verification-before-completion
     - git-governance
     - agent-contracts
     - terminal-governance
@@ -1522,333 +1519,123 @@ agents:
     - terminal-governance
     - context-mode
     estimated_time_minutes: 25
-  angular-router:
-    id: angular-router
+  arch-advisor:
+    id: arch-advisor
     model: Claude Sonnet 5.5
-    priority: 8.5
-    version: 2.0.0
-    domain: Supervisor hierarquico e roteador do dominio Angular
-    description: Roteador de domínio Angular e supervisor hierárquico — recebe solicitações
-      de frontend Angular do agent-router central e despacha para os 3 especialistas
-      consolidados do catálogo Angular (angular-arch-advisor, angular-developer e angular-test-engineer).
-    keywords:
-    - angular
-    - angular router
-    - frontend router
-    - orquestrador angular
-    - standalone
-    - signals
-    - rxjs
-    prerequisite_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/frontend/angular/angular-catalog.yaml
-    related_agents:
-    - agent-router
-    - angular-arch-advisor
-    - angular-developer
-    - angular-test-engineer
-    tools:
-    - read_file
-    - file_search
-    - grep_search
-    - list_dir
-    - ask_questions
-    - run_subagent
-    - context-mode/ctx_search
-    related_skills:
-    - agent-contracts
-    - handoff-governance
-    - context-mode
-    estimated_time_minutes: 15
-  react-router:
-    id: react-router
+    priority: 8.0
     version: 1.0.0
-    model: Claude Sonnet 5.5
-    priority: 8.5
-    domain: Supervisor hierarquico e roteador do dominio React
-    description: Roteador de domínio React e supervisor hierárquico — recebe solicitações
-      de frontend React do agent-router central e despacha para os 3 especialistas
-      do catálogo React (react-arch-advisor, react-developer e react-test-engineer).
+    domain: Entrega de software com contexto do projeto
+    description: Avalia arquitetura e elabora planos de implementação e testes, com
+      contexto técnico do projeto e acesso somente para leitura.
+    role: advisory
     keywords:
-    - react
-    - react router
-    - frontend router
-    - orquestrador react
-    - server components
-    - hooks
-    - tanstack query
-    - zustand
+    - arquitetura técnica
+    - plano de implementação
+    - impacto técnico
     prerequisite_docs:
     - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/frontend/react/react-catalog.yaml
+    - .github/instructions/README.md
     related_agents:
     - agent-router
-    - react-arch-advisor
-    - react-developer
-    - react-test-engineer
+    - developer
+    - test-engineer
     tools:
-    - read_file
     - file_search
     - grep_search
     - list_dir
-    - ask_questions
-    - run_subagent
     - context-mode/ctx_search
+    - context-mode/ctx_batch
+    - context-mode/ctx_index
+    - context-mode/ctx_resume
     related_skills:
     - agent-contracts
-    - handoff-governance
     - context-mode
-    estimated_time_minutes: 15
-  database-router:
-    id: database-router
-    version: 2.0.0
+    - specialist-hybrid-advisory-implementation-patterns
+    - design-pattern-selection-patterns
+    - integration-contract-analysis
+    estimated_time_minutes: 20
+  developer:
+    id: developer
     model: Claude Sonnet 5.5
-    description: Roteador de domínio de Banco de Dados e supervisor hierárquico —
-      recebe solicitações de banco (Oracle e Informix) do agent-router central e despacha
-      para os 3 especialistas do catálogo database (database-arch-advisor, oracle-database-specialist
-      e informix-database-specialist).
+    priority: 8.0
+    version: 1.0.0
+    domain: Entrega de software com contexto do projeto
+    description: Implementa mudanças de produção aprovadas, incluindo features, correções
+      e otimizações, conforme o contexto técnico do projeto.
+    role: implementer
+    keywords:
+    - implementar feature
+    - alterar código de produção
+    - aplicar correção
+    prerequisite_docs:
+    - CLAUDE.md
+    - .github/instructions/README.md
+    related_agents:
+    - agent-router
+    - arch-advisor
+    - test-engineer
     tools:
-    - read_file
     - file_search
     - grep_search
     - list_dir
-    - ask_questions
-    - run_subagent
     - context-mode/ctx_search
-    domain: Supervisor hierarquico e roteador do dominio Banco de Dados
-    priority: 8.92
-    keywords:
-    - database
-    - database router
-    - oracle
-    - informix
-    - sql
-    - plsql
-    - spl
-    - migracao de banco
-    prerequisite_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/backend/database/database-catalog.yaml
-    related_agents:
-    - agent-router
-    - database-arch-advisor
-    - oracle-database-specialist
-    - informix-database-specialist
+    - context-mode/ctx_batch
+    - context-mode/ctx_index
+    - context-mode/ctx_resume
+    - get_errors
+    - run_in_terminal
+    - context-mode/ctx_execute
     related_skills:
+    - verification-before-completion
     - agent-contracts
-    - handoff-governance
     - context-mode
-    estimated_time_minutes: 15
-  ejb-router:
-    id: ejb-router
+    - specialist-hybrid-advisory-implementation-patterns
+    - efficient-batch-code-modification
+    - code-tracing
+    - plan-conformance-patterns
+    estimated_time_minutes: 20
+  test-engineer:
+    id: test-engineer
     model: Claude Sonnet 5.5
-    priority: 8.9
-    version: 2.0.0
-    domain: Supervisor hierarquico e roteador do dominio Java Legado EJB
-    description: Roteador de domínio Java Legado EJB e supervisor hierárquico — recebe
-      solicitações de backend EJB legado (EJB 2.x/3.x, JTA, MDB, EAR/WAR/JAR) do agent-router
-      central e despacha para os 3 especialistas do catálogo EJB (ejb-arch-advisor, ejb-developer e ejb-test-engineer).
+    priority: 8.0
+    version: 1.0.0
+    domain: Entrega de software com contexto do projeto
+    description: Projeta, implementa e corrige testes automatizados com o runner e a
+      ordem de execução definidos pelo projeto e pelo workflow.
+    role: tester
     keywords:
-    - ejb
-    - ejb router
-    - backend ejb
-    - java legado
-    - stateless
-    - stateful
-    - mdb
-    - jta
-    - cmt
-    - ear
+    - escrever testes
+    - implementar testes automatizados
+    - corrigir suíte de testes
     prerequisite_docs:
     - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/backend/ejb/ejb-catalog.yaml
+    - .github/instructions/README.md
     related_agents:
     - agent-router
-    - ejb-arch-advisor
-    - ejb-developer
-    - ejb-test-engineer
+    - arch-advisor
+    - developer
     tools:
-    - read_file
     - file_search
     - grep_search
     - list_dir
-    - ask_questions
-    - run_subagent
     - context-mode/ctx_search
+    - context-mode/ctx_batch
+    - context-mode/ctx_index
+    - context-mode/ctx_resume
+    - get_errors
+    - run_in_terminal
+    - context-mode/ctx_execute
     related_skills:
+    - verification-before-completion
     - agent-contracts
-    - handoff-governance
     - context-mode
-    estimated_time_minutes: 15
-  python-router:
-    id: python-router
-    model: Claude Sonnet 5.5
-    priority: 8.92
-    version: 3.0.0
-    domain: Supervisor hierarquico e roteador do dominio Python Backend e automacao/testes Python do repositorio
-    description: Roteador de domínio Python Backend e supervisor hierárquico — recebe
-      solicitações de backend Python (FastAPI, Flask, Django, Pydantic, SQLAlchemy,
-      pytest), automação/ferramental Python do repositório (tools/**/*.py, scripts/**/*.py)
-      e suítes de testes/auditoria (tests/**/*.py, incluindo tests/governance_audit/**/*.py)
-      do agent-router central e despacha para os 3 especialistas da tríade consolidada
-      Python (1º python-arch-advisor -> 2º python-developer e python-test-engineer).
-    keywords:
-    - python
-    - python router
-    - backend python
-    - fastapi
-    - flask
-    - django
-    - pytest
-    - pydantic
-    - sqlalchemy
-    - asyncio
-    prerequisite_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/backend/python/python-catalog.yaml
-    related_agents:
-    - agent-router
-    - python-arch-advisor
-    - python-developer
-    - python-test-engineer
-    tools:
-    - read_file
-    - file_search
-    - grep_search
-    - list_dir
-    - ask_questions
-    - run_subagent
-    - context-mode/ctx_search
-    related_skills:
-    - agent-contracts
-    - handoff-governance
-    - context-mode
-    - embedded-runtime-governance
-    estimated_time_minutes: 15
-  spring-boot-router:
-    id: spring-boot-router
-    model: Claude Sonnet 5.5
-    priority: 8.7
-    version: 2.0.0
-    domain: Supervisor hierarquico e roteador do dominio Spring Boot
-    description: Roteador de domínio Spring Boot e supervisor hierárquico — recebe
-      solicitações de backend Java/Spring Boot do agent-router central e despacha
-      para os 3 especialistas do catálogo Spring Boot (spring-boot-arch-advisor, spring-boot-developer e spring-boot-test-engineer).
-    keywords:
-    - spring boot
-    - spring boot router
-    - backend router
-    - java lts
-    - jdk
-    - jpa
-    - hikaricp
-    prerequisite_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/backend/spring-boot/spring-boot-catalog.yaml
-    related_agents:
-    - agent-router
-    - spring-boot-arch-advisor
-    - spring-boot-developer
-    - spring-boot-test-engineer
-    tools:
-    - read_file
-    - file_search
-    - grep_search
-    - list_dir
-    - ask_questions
-    - run_subagent
-    - context-mode/ctx_search
-    related_skills:
-    - agent-contracts
-    - handoff-governance
-    - context-mode
-    estimated_time_minutes: 15
-  spring-reactive-router:
-    id: spring-reactive-router
-    model: Claude Sonnet 5.5
-    priority: 8.8
-    version: 2.0.0
-    domain: Supervisor hierarquico e roteador do dominio Spring Reactive
-    description: Roteador de domínio Spring Reactive e supervisor hierárquico — recebe
-      solicitações de backend reativo (WebFlux/Reactor/R2DBC) do agent-router central
-      e despacha para os 3 especialistas
-      consolidados (spring-reactive-arch-advisor, spring-reactive-developer e spring-reactive-test-engineer).
-    keywords:
-    - spring webflux
-    - spring reactive router
-    - project reactor
-    - backend reativo
-    - backpressure
-    - r2dbc
-    prerequisite_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/backend/spring-reactive/spring-reactive-catalog.yaml
-    related_agents:
-    - agent-router
-    - spring-reactive-arch-advisor
-    - spring-reactive-developer
-    - spring-reactive-test-engineer
-    tools:
-    - read_file
-    - file_search
-    - grep_search
-    - list_dir
-    - ask_questions
-    - run_subagent
-    - context-mode/ctx_search
-    related_skills:
-    - agent-contracts
-    - handoff-governance
-    - context-mode
-    estimated_time_minutes: 15
-  struts-router:
-    id: struts-router
-    version: 2.0.0
-    model: Claude Sonnet 5.5
-    description: Roteador de domínio Java Legado Struts e supervisor hierárquico —
-      recebe solicitações de backend Struts legado (Struts 1.x/2.x, Actions, FormBeans,
-      ActionServlet, Tiles) do agent-router central e despacha para os 7 especialistas
-      do catálogo Struts (struts-arch-advisor, struts-developer e struts-test-engineer).
-    tools:
-    - read_file
-    - file_search
-    - grep_search
-    - list_dir
-    - ask_questions
-    - run_subagent
-    - context-mode/ctx_search
-    domain: Supervisor hierarquico e roteador do dominio Java Legado Struts
-    priority: 8.92
-    keywords:
-    - struts
-    - struts router
-    - java legado
-    - action
-    - formbean
-    - tiles
-    - jsp
-    prerequisite_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/backend/struts/struts-catalog.yaml
-    related_agents:
-    - agent-router
-    - struts-arch-advisor
-    - struts-developer
-    - struts-test-engineer
-    related_skills:
-    - agent-contracts
-    - handoff-governance
-    - context-mode
-    estimated_time_minutes: 15
+    - specialist-hybrid-advisory-implementation-patterns
+    - test-coverage-governance
+    - test-implementation-backend
+    - test-implementation-frontend
+    estimated_time_minutes: 20
+
 metadata:
-  total_agents: 38
+  total_agents: 35
   last_updated: '2026-11-20T00:00:00Z'
   changelog: '2026-11-20 (50) — Implementação e validação determinística completa do roadmap P1–P8 de governança e observabilidade: (P1) Stop-Hook mecânico R-068 em tools/hooks/validate_step_receipt.js registrado em .github/hooks/context-mode.json; (P2) Plan-Drift Guard R-064 validando mutações Git contra allowed_files e bloqueando execução em planos DRAFT; (P3) Decomposição em micro-tarefas (task_id, target_files, verification_command_output) em receipt-step-delta-schema.yaml; (P4) Trilha append-only .context/audit/<trace>.jsonl e CLI forense tools/audit_log_query.py; (P5) Eval A/B de utilidade de skills (treatment vs. baseline) em tests/evals/skill_ab_eval.py; (P6) Pipeline unificado Factory -> Eval -> Audit em tools/toolsmith_verify.py; (P7) Self-Improvement Loop pós-falha integrado ao /plan-lessons-harvester via audit_log_query --harvest-lessons; (P8) Empacotamento por stack e exportador multi-runtime (copilot, claude-code, cursor) em tools/export_bundle.py. Validado via python -m tools.toolsmith_verify --core — 100% PASS.'

@@ -802,6 +802,20 @@ async def _preparar_turno_de_governanca(
     Raises:
         HTTPException: 429 se `GATEWAY_MAX_PREMIUM_PER_DAY` foi atingido.
     """
+    catalogo = request.app.state.catalogo
+    record = session_store.get_session(session_id)
+    agente_anterior = record.agente_ativo if record is not None else None
+    if (
+        agente_anterior
+        and agente_anterior not in catalogo.agentes
+        and session_store.reiniciar_workflow_obsoleto(session_id, agente_anterior)
+    ):
+        return (
+            "[GOVERNANCA] O agente anterior desta sessao saiu do catalogo. "
+            "Reenvie o objetivo do turno para um novo roteamento. "
+            "O fluxo anterior e suas aprovacoes foram encerrados."
+        )
+
     hoje = time.strftime("%Y-%m-%d", time.gmtime())
     if session_store.is_daily_budget_exhausted(hoje):
         raise HTTPException(
@@ -834,7 +848,6 @@ async def _preparar_turno_de_governanca(
 
     grafo = request.app.state.grafo
     tabela_transicao = request.app.state.tabela_transicao
-    catalogo = request.app.state.catalogo
     sessao_atual = _sessao_atual(session_store.get_session(session_id))
     decisao = governance_pipeline.preparar_turno(
         sessao_atual, mensagem_atual, grafo, tabela_transicao

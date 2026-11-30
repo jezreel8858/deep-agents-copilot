@@ -1,0 +1,30 @@
+stack: spring-boot
+skills:
+  arch-advisor:
+  - agent-contracts
+  - context-mode
+  - specialist-hybrid-advisory-implementation-patterns
+  - spring-boot-backend-patterns
+  developer:
+  - agent-contracts
+  - code-tracing
+  - context-mode
+  - efficient-batch-code-modification
+  - embedded-runtime-governance
+  - handoff-governance
+  - performance-engineering-patterns
+  - spring-boot-implementation-patterns
+  - spring-boot-performance-patterns
+  - terminal-governance
+  test-engineer:
+  - agent-contracts
+  - code-tracing
+  - context-mode
+  - efficient-batch-code-modification
+  - embedded-runtime-governance
+  - handoff-governance
+  - terminal-governance
+  - test-coverage-governance
+  - test-implementation-spring-boot
+adapters:
+- spring-boot-backend.instructions.md
