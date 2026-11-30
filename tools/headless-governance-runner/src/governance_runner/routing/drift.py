@@ -92,7 +92,7 @@ _STACK_KEYWORDS: dict[str, tuple[str, ...]] = {
 }
 
 _READ_ONLY_MARKERS: frozenset[str] = frozenset(
-    {"auditor", "review", "reviewer", "gatekeeper", "audit"}
+    {"arch-advisor", "auditor", "review", "reviewer", "gatekeeper", "audit"}
 )
 
 _BYPASS_PHRASES: frozenset[str] = frozenset(
@@ -155,7 +155,9 @@ def _tem_marcador_nova_solicitacao(texto_norm: str) -> bool:
 
 def _agente_e_read_only(agente_ativo: str) -> bool:
     agente_norm = _normalizar(agente_ativo)
-    return any(marcador in agente_norm for marcador in _READ_ONLY_MARKERS)
+    return agente_norm == "tech-solution-architect" or any(
+        marcador in agente_norm for marcador in _READ_ONLY_MARKERS
+    )
 
 
 def _stack_do_agente(agente_ativo: str) -> str | None:

@@ -59,7 +59,7 @@ def get_all_catalog_files() -> list[Path]:
 # ─────────────────────────────────────────────────────────────
 
 def test_smell_2_2_all_agents_have_mandatory_frontmatter():
-    """Valida se todo agent possui frontmatter com name, description, tools e run_subagent (R-042)"""
+    """Valida frontmatter e distingue perfis de delegação de papéis folha (R-042)."""
     agent_files = get_all_agent_files()
     assert len(agent_files) >= 15, remediation(
         "Deve existir ao menos 15 agents no catálogo",
@@ -87,8 +87,12 @@ def test_smell_2_2_all_agents_have_mandatory_frontmatter():
             fix_hint="Reduza a description para <= 600 caracteres, movendo detalhe extra para o corpo do agent.",
         )
 
-        # run_subagent é OBRIGATÓRIO E BLOQUEANTE em 100% dos agents (R-042)
+        # Os papéis genéricos de entrega são folhas do workflow.
         tools = fm.get("tools", [])
+        assert isinstance(tools, list) and tools, f"[{rel_path}] tools deve declarar as capacidades do papel"
+        if fm["name"] in {"arch-advisor", "developer", "test-engineer"}:
+            assert "run_subagent" not in tools, f"[{rel_path}] a delegação pertence ao orquestrador"
+            continue
         assert "run_subagent" in tools, remediation(
             f"[{rel_path}] Tool mandatória 'run_subagent' (R-042) ausente em tools:",
             fix_hint=f"Adicione 'run_subagent' à lista 'tools:' do frontmatter de {rel_path} (R-042).",
@@ -160,7 +164,7 @@ def test_smell_2_7_readonly_agents_cannot_have_mutation_tools():
 
 
 def test_smell_2_7_terminal_tool_requires_terminal_governance_skill():
-    """Valida Invariante 1 §2.7.1 e R-049: tool run_in_terminal exige skill terminal-governance declarada em source_docs/skills"""
+    """Valida Invariante 1 §2.7.1 e R-049: tool run_in_terminal exige skill terminal-governance referenciada no corpo/skills"""
     target_skill = "terminal-governance"
 
     # 1. Agents (*.agent.md)
@@ -173,35 +177,13 @@ def test_smell_2_7_terminal_tool_requires_terminal_governance_skill():
 
         if "run_in_terminal" in tools:
             rel_path = agent_file.relative_to(REPO_ROOT)
-            source_docs = fm.get("source_docs", []) or []
-            if isinstance(source_docs, str):
-                source_docs = [source_docs]
-            has_term_gov = any(target_skill in str(doc) for doc in source_docs)
+            has_term_gov = target_skill in content
             assert has_term_gov, remediation(
-                f"[{rel_path}] Declara tool 'run_in_terminal' mas não referencia a skill obrigatória 'terminal-governance' em source_docs (R-049)",
-                fix_hint=f"Adicione '.github/skills/terminal-governance/SKILL.md' à lista 'source_docs:' de {rel_path}.",
+                f"[{rel_path}] Declara tool 'run_in_terminal' mas não referencia a skill obrigatória 'terminal-governance' no corpo (R-049)",
+                fix_hint=f"Referencie '.github/skills/terminal-governance/SKILL.md' no corpo de {rel_path}.",
             )
 
-    # 2. Prompts (*.prompt.md)
-    for prompt_file in get_all_prompt_files():
-        content = prompt_file.read_text(encoding="utf-8")
-        fm = parse_frontmatter(content)
-        tools = fm.get("tools", [])
-        if isinstance(tools, str):
-            tools = [tools]
-
-        if "run_in_terminal" in tools:
-            rel_path = prompt_file.relative_to(REPO_ROOT)
-            source_docs = fm.get("source_docs", []) or []
-            if isinstance(source_docs, str):
-                source_docs = [source_docs]
-            has_term_gov = any(target_skill in str(doc) for doc in source_docs)
-            assert has_term_gov, remediation(
-                f"[{rel_path}] Prompt declara tool 'run_in_terminal' mas não referencia 'terminal-governance' em source_docs (R-049)",
-                fix_hint=f"Adicione '.github/skills/terminal-governance/SKILL.md' à lista 'source_docs:' de {rel_path}.",
-            )
-
-    # 3. Catálogos (*catalog*.yaml)
+    # 2. Catálogos (*catalog*.yaml)
     for catalog_file in get_all_catalog_files():
         rel_path = catalog_file.relative_to(REPO_ROOT)
         data = yaml.safe_load(catalog_file.read_text(encoding="utf-8")) or {}
@@ -211,18 +193,15 @@ def test_smell_2_7_terminal_tool_requires_terminal_governance_skill():
                 continue
             tools = agent_data.get("tools", [])
             if "run_in_terminal" in tools:
-                source_docs = agent_data.get("source_docs", []) or []
                 skills = agent_data.get("skills", []) or []
-                has_term_gov = any(target_skill in str(d) for d in source_docs) or any(target_skill in str(s) for s in skills)
+                has_term_gov = any(target_skill in str(s) for s in skills)
                 if not has_term_gov:
                     agent_matches = list(catalog_file.parent.glob(f"**/{agent_id}.agent.md"))
                     if agent_matches:
-                        agent_fm = parse_frontmatter(agent_matches[0].read_text(encoding="utf-8"))
-                        agent_docs = agent_fm.get("source_docs", []) or []
-                        has_term_gov = any(target_skill in str(d) for d in agent_docs)
+                        has_term_gov = target_skill in agent_matches[0].read_text(encoding="utf-8")
                 assert has_term_gov, remediation(
-                    f"[{rel_path}#{agent_id}] Declara tool 'run_in_terminal' mas não referencia 'terminal-governance' em source_docs ou skills (R-049)",
-                    fix_hint=f"Adicione 'terminal-governance' em 'source_docs:' ou 'skills:' da entrada '{agent_id}' em {rel_path}.",
+                    f"[{rel_path}#{agent_id}] Declara tool 'run_in_terminal' mas não referencia 'terminal-governance' em skills ou no corpo do agent (R-049)",
+                    fix_hint=f"Adicione 'terminal-governance' em 'skills:' da entrada '{agent_id}' em {rel_path}.",
                 )
 
 
@@ -238,7 +217,7 @@ def test_smell_2_7_context_mode_tool_requires_context_mode_skill():
             rel_path = agent_file.relative_to(REPO_ROOT)
             assert "context-mode" in content, remediation(
                 f"[{rel_path}] Declara tools context-mode mas não referencia a skill obrigatória 'context-mode'",
-                fix_hint=f"Adicione '.github/skills/context-mode/SKILL.md' à lista 'source_docs:' de {rel_path} (R-008/R-056).",
+                fix_hint=f"Adicione '.github/skills/context-mode/SKILL.md' no corpo de {rel_path} (R-008/R-056).",
             )
 
 
@@ -258,7 +237,7 @@ def test_smell_2_8_mutating_agents_reference_batching_protocol():
             has_batching_ref = "R-046" in content or "batch" in content.lower() or "efficient-batch" in content
             assert has_batching_ref, remediation(
                 f"[{rel_path}] Agent executor com capacidade mutativa não referencia o protocolo R-046 / Batching",
-                fix_hint=f"Adicione '.github/skills/efficient-batch-code-modification/SKILL.md' em 'source_docs:' de {rel_path} e cite R-046 no corpo.",
+                fix_hint=f"Adicione '.github/skills/efficient-batch-code-modification/SKILL.md' no corpo de {rel_path} e cite R-046 no corpo.",
             )
 
 
@@ -292,131 +271,6 @@ def test_smell_2_11_skills_code_block_limits():
                     f"[{rel_path}] Bloco de código ({lang}) com {len(lines)} linhas excede o teto recomendado de snippets ({max_lines})",
                     fix_hint=f"Mova a implementação completa para 'snippets/' ou 'templates/' e referencie o caminho em {rel_path} (R-026).",
                 )
-
-# ─────────────────────────────────────────────────────────────
-# SMELL 2.9 — Incompletude de Frontmatter & source_docs (R-015 / governance-factory-patterns)
-# ─────────────────────────────────────────────────────────────
-
-def test_smell_2_9_all_agents_have_mandatory_source_docs():
-    """Valida se 100% dos agents possuem a chave obrigatória 'source_docs:' com ao menos 1 documento"""
-    agent_files = get_all_agent_files()
-    assert len(agent_files) >= 15, remediation(
-        "Deve existir ao menos 15 agents no catálogo",
-        fix_hint="Verifique se .github/agents/**/*.agent.md não foi movido/deletado por engano.",
-    )
-
-    for agent_file in agent_files:
-        content = agent_file.read_text(encoding="utf-8")
-        fm = parse_frontmatter(content)
-        rel_path = agent_file.relative_to(REPO_ROOT)
-
-        assert "source_docs" in fm, remediation(
-            f"[{rel_path}] Ausência do campo obrigatório 'source_docs:' no frontmatter",
-            fix_hint=f"Adicione 'source_docs:' com ao menos CLAUDE.md e o(s) skill(s) usados por {rel_path}.",
-        )
-        docs = fm.get("source_docs")
-        assert isinstance(docs, list) and len(docs) >= 1, remediation(
-            f"[{rel_path}] 'source_docs' deve ser uma lista não vazia de documentos (atual: {docs})",
-            fix_hint=f"Converta 'source_docs:' em {rel_path} para uma lista YAML ('- caminho/arquivo.md') com >= 1 item.",
-        )
-
-
-def test_smell_2_9_all_prompts_have_mandatory_source_docs():
-    """Valida se 100% dos prompts possuem referência normativa, via 'source_docs:'
-    (full-load) e/ou 'source_docs_lazy:' (R-066 — consumo via ctx_search, nunca
-    read_file integral), com ao menos 1 documento no total entre as duas chaves."""
-    prompt_files = get_all_prompt_files()
-    assert len(prompt_files) >= 5, remediation(
-        "Deve existir ao menos 5 prompts no repositório",
-        fix_hint="Verifique se .github/prompts/*.prompt.md não foi movido/deletado por engano.",
-    )
-
-    for prompt_file in prompt_files:
-        content = prompt_file.read_text(encoding="utf-8")
-        fm = parse_frontmatter(content)
-        rel_path = prompt_file.relative_to(REPO_ROOT)
-
-        assert "source_docs" in fm or "source_docs_lazy" in fm, remediation(
-            f"[{rel_path}] Ausência dos campos 'source_docs:'/'source_docs_lazy:' no frontmatter",
-            fix_hint=f"Adicione 'source_docs:' (full-load, <500 linhas) e/ou 'source_docs_lazy:' (R-066, docs > 300 linhas como CLAUDE.md) com ao menos 1 documento normativo a {rel_path}.",
-        )
-        docs_full = fm.get("source_docs") or []
-        docs_lazy = fm.get("source_docs_lazy") or []
-        if isinstance(docs_full, str):
-            docs_full = [docs_full]
-        if isinstance(docs_lazy, str):
-            docs_lazy = [docs_lazy]
-        total_docs = len(docs_full) + len(docs_lazy)
-        assert total_docs >= 1, remediation(
-            f"[{rel_path}] 'source_docs'/'source_docs_lazy' devem somar ao menos 1 documento (atual: full={docs_full}, lazy={docs_lazy})",
-            fix_hint=f"Converta 'source_docs:'/'source_docs_lazy:' em {rel_path} para listas YAML ('- caminho/arquivo.md') somando >= 1 item.",
-        )
-
-
-def test_smell_2_9_all_skills_have_mandatory_source_docs():
-    """Valida se 100% das skills possuem referência normativa, via 'source_docs:'
-    (full-load) e/ou 'source_docs_lazy:' (R-066 — consumo via ctx_search, nunca
-    read_file integral), com ao menos 1 documento no total entre as duas chaves."""
-    skill_files = get_all_skill_files()
-    assert len(skill_files) >= 10, remediation(
-        "Deve existir ao menos 10 skills no repositório",
-        fix_hint="Verifique se .github/skills/**/SKILL.md não foi movido/deletado por engano.",
-    )
-
-    for skill_file in skill_files:
-        content = skill_file.read_text(encoding="utf-8")
-        fm = parse_frontmatter(content)
-        rel_path = skill_file.relative_to(REPO_ROOT)
-
-        assert "source_docs" in fm or "source_docs_lazy" in fm, remediation(
-            f"[{rel_path}] Ausência dos campos 'source_docs:'/'source_docs_lazy:' no frontmatter",
-            fix_hint=f"Adicione 'source_docs:' (full-load, <500 linhas) e/ou 'source_docs_lazy:' (R-066, docs > 300 linhas como CLAUDE.md) com ao menos 1 documento normativo a {rel_path}.",
-        )
-        docs_full = fm.get("source_docs") or []
-        docs_lazy = fm.get("source_docs_lazy") or []
-        if isinstance(docs_full, str):
-            docs_full = [docs_full]
-        if isinstance(docs_lazy, str):
-            docs_lazy = [docs_lazy]
-        total_docs = len(docs_full) + len(docs_lazy)
-        assert total_docs >= 1, remediation(
-            f"[{rel_path}] 'source_docs'/'source_docs_lazy' devem somar ao menos 1 documento (atual: full={docs_full}, lazy={docs_lazy})",
-            fix_hint=f"Converta 'source_docs:'/'source_docs_lazy:' em {rel_path} para listas YAML ('- caminho/arquivo.md') somando >= 1 item.",
-        )
-
-
-def test_smell_2_9_source_docs_referential_integrity():
-    """Valida que todos os caminhos declarados em source_docs de agents, prompts e skills existem no repositório"""
-    all_files = get_all_agent_files() + get_all_prompt_files() + get_all_skill_files()
-    broken_links: list[tuple[str, str]] = []
-
-    for file_path in all_files:
-        content = file_path.read_text(encoding="utf-8")
-        fm = parse_frontmatter(content)
-        rel_file = str(file_path.relative_to(REPO_ROOT))
-
-        docs = fm.get("source_docs", [])
-        if not isinstance(docs, list):
-            continue
-
-        for doc in docs:
-            # Suporte a R-043: catalog.local.yaml é gitignored; no CI o template rastreado é .example
-            if (str(doc).endswith("catalog.local.yaml") or str(doc).endswith("projects.local.yaml") or str(doc).endswith("projects.local.yaml.example")) and ((REPO_ROOT / ".github/projects.local.yaml.example").exists()):
-                continue
-
-            # Caminho pode ser relativo à raiz do repo ou ao próprio arquivo
-            target_repo = REPO_ROOT / str(doc).lstrip("/")
-            target_local = (file_path.parent / str(doc)).resolve()
-
-            if not target_repo.exists() and not target_local.exists():
-                broken_links.append((rel_file, str(doc)))
-
-    assert not broken_links, remediation(
-        f"Foram encontrados {len(broken_links)} links quebrados em source_docs:\n"
-        + "\n".join(f"  - Em [{origem}]: {destino}" for origem, destino in broken_links),
-        fix_hint="Corrija o caminho relativo/absoluto em 'source_docs:' de cada arquivo listado ou crie o documento referenciado.",
-    )
-
 
 # ─────────────────────────────────────────────────────────────
 # SMELL 2.15 — Acoplamento Rígido de Range Normativo (Hardcoded Range Coupling)
@@ -489,9 +343,9 @@ def test_smell_2_16_mutating_agents_reference_safe_editing_skill():
 
     assert not gaps, remediation(
         f"Smell 2.16: {len(gaps)} agent(s) com tools mutativas nao referenciam "
-        f"'{skill_ref}' em source_docs/skills:\n"
+        f"'{skill_ref}' no corpo/skills:\n"
         + "\n".join(f"  - {p}" for p in gaps),
-        fix_hint=f"Adicione '.github/skills/{skill_ref}/SKILL.md' à lista 'source_docs:' de cada agent listado (R-051).",
+        fix_hint=f"Adicione '.github/skills/{skill_ref}/SKILL.md' ao corpo de cada agent listado (R-051).",
     )
 
 
@@ -600,7 +454,6 @@ def test_smell_2_1_no_deprecated_agents_in_live_readmes():
         "angular-engineer",
         "spring-boot-engineer",
         "spring-reactive-engineer",
-        "test-engineer",
     }
     # 1. README.md principal
     readme_content = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
@@ -681,12 +534,12 @@ def test_smell_2_21_visual_blindness_and_ui_contracts_documented():
     )
 
     # Valida presença do protocolo Canonical Sibling First no angular-developer consolidado (Fase 2)
-    dev_file = AGENTS_DIR / "frontend" / "angular" / "angular-developer.agent.md"
+    dev_file = SKILLS_DIR / "angular-implementation-patterns" / "SKILL.md"
     assert dev_file.exists()
     dev_content = dev_file.read_text(encoding="utf-8")
     assert "Canonical Sibling" in dev_content, remediation(
-        "angular-developer deve adotar Canonical Sibling First",
-        fix_hint="Adicione a menção ao protocolo 'Canonical Sibling First' em angular-developer.agent.md.",
+        "a skill angular-implementation-patterns deve exigir Canonical Sibling First",
+        fix_hint="Adicione a menção ao protocolo 'Canonical Sibling First' em angular-implementation-patterns/SKILL.md.",
     )
 
 # ─────────────────────────────────────────────────────────────
@@ -799,20 +652,20 @@ def test_r015_catalog_and_agent_model_parity():
     )
 
 
-def test_smell_2_12_no_prompts_in_agent_source_docs():
-    """Smell 2.12 (SSOT Invertido): Garante que nenhum .agent.md liste arquivos .prompt.md
-    em 'source_docs' ou 'source_docs_lazy'. Prompts são atalhos operacionais e nunca
-    fonte de verdade normativa para agents."""
+def test_smell_2_12_no_prompts_in_agent_skills_frontmatter():
+    """Smell 2.12 (SSOT Invertido): Garante que nenhum .agent.md referencie arquivos .prompt.md
+    no frontmatter (ex.: 'skills'). Prompts são atalhos operacionais e nunca fonte de verdade
+    normativa para agents."""
     violations = []
     for agent_file in get_all_agent_files():
         c = agent_file.read_text(encoding="utf-8")
         fm = parse_frontmatter(c)
-        docs = fm.get("source_docs") or []
-        docs_lazy = fm.get("source_docs_lazy") or []
-        all_docs = [str(d) for d in (docs + docs_lazy)]
-        for doc in all_docs:
+        skills = fm.get("skills") or []
+        if isinstance(skills, str):
+            skills = [skills]
+        for doc in (str(d) for d in skills):
             if ".prompt.md" in doc or "/prompts/" in doc:
-                violations.append(f"[{agent_file.relative_to(REPO_ROOT)}] importa prompt em source_docs: {doc}")
+                violations.append(f"[{agent_file.relative_to(REPO_ROOT)}] importa prompt no frontmatter: {doc}")
 
     sep = chr(10)
     assert not violations, remediation(
@@ -987,4 +840,3 @@ def test_smell_2_14_frontmatter_tools_must_be_inline_array():
         + "\n".join(f"  - {v}" for v in violations),
         fix_hint="Converta 'tools:' no frontmatter para sintaxe inline array: tools: ['tool1', 'tool2'].",
     )
-

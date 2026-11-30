@@ -141,3 +141,9 @@ ctx search "BusinessException validar"
    - Em caso de erro de timeout (`ETIMEDOUT`, `timed out`, `taskkill`) em `ctx_execute` ou `ctx_batch`, o agente tem **tolerância zero para repetir a mesma chamada/runtime**.
    - É permitido no **máximo 1 retry**, contanto que haja **troca obrigatória de estratégia** (migrar de `python`/`shell` para `language: "javascript"` puro com `fs` nativo, ou dividir o lote em comandos menores/escopo restrito).
    - Se ocorrer um **2º timeout**, o **Circuit Breaker Fail-Fast** abre imediatamente: o agente deve abortar novas tentativas de spawn, registrar a evidência e acionar o fallback canônico ou reportar o bloqueio em formato Compact Error Reporting (R-020).
+
+## Evidências de projeto no gateway
+
+Quando há uma geração de conhecimento publicada e o Context Mode local está disponível, o gateway consulta `ctx_search` no escopo do worktree do projeto. A primeira busca pode continuar em segundo plano. Consultas equivalentes no mesmo projeto e commit podem aproveitar o resultado por até 45 segundos. Os caminhos retornados ajudam a localizar evidências. O trecho entregue ao compilador é relido do commit publicado e inclui arquivo, faixa de linhas e SHA. Resultados sem caminho verificável, de outra revisão ou fora do projeto são descartados.
+
+Com o provedor indisponível, o gateway usa candidatos do CodeGraph ou dos documentos acompanhados pelo Git, conforme as fontes presentes. O compilador insere o material depois das regras centrais e do contexto de stack, dentro do orçamento de bytes.

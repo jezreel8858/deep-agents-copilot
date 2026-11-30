@@ -5,9 +5,8 @@ Verifica a conformidade contratual entre agents declarantes de 'run_subagent' e 
 obrigatoriedade de emissão de 'telemetry_entry' (tag [HANDOFF], session_id, sequence_index).
 
 Quality Gate Bloqueante (R-042 / R-046):
-Garante que 100% dos agents com capacidade de delegação ('run_subagent') referenciem
-formalmente a governança de handoff ('handoff-governance' e 'agent-contracts' em source_docs:),
-impedindo merges que introduzam deriva silenciosa na telemetria de sessões de agents.
+Garante contrato de telemetria de handoff ('telemetry_entry', [HANDOFF], session_id, sequence_index)
+nas skills de governança e nas declarações de execution protocol/routers, impedindo deriva silenciosa.
 """
 
 from __future__ import annotations
@@ -18,8 +17,6 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
-
-from tools.agent_source_docs_sync.sync_required_source_docs import sync_agent_source_docs
 
 HANDOFF_SKILL = REPO_ROOT / ".github" / "skills" / "handoff-governance" / "SKILL.md"
 CONTRACTS_SKILL = REPO_ROOT / ".github" / "skills" / "agent-contracts" / "SKILL.md"
@@ -56,32 +53,6 @@ def test_telemetry_schema_and_contracts_declared_in_governance_skills():
     assert "session_id" in evals_text
     assert "outcome_summary" in evals_text
     assert "call_stack_depth" in evals_text
-
-
-def test_agents_with_run_subagent_reference_handoff_governance():
-    """
-    Quality gate bloqueante determinístico:
-    Invoca o motor de sincronização canônica de source_docs em modo check,
-    validando que 100% dos agentes com 'run_subagent' referenciam formalmente
-    'handoff-governance' e 'agent-contracts' em seu frontmatter YAML (drift = 0).
-    """
-    report, exit_code = sync_agent_source_docs(mode="check")
-
-    assert not report.errors, (
-        f"[GOVERNANCE QUALITY GATE / R-042] Erros de validação ao auditar source_docs:\n"
-        + "\n".join(f"  - {e}" for e in report.errors)
-    )
-
-    assert exit_code == 0 and not report.has_drift, (
-        f"[GOVERNANCE QUALITY GATE / R-042] {len(report.drifted)} agente(s) com 'run_subagent' "
-        f"apresentam drift nas referências obrigatórias de source_docs:\n"
-        + "\n".join(f"  - {d}" for d in report.drifted)
-        + "\nRemediação determinística: execute 'python tools/agent_source_docs_sync/sync_required_source_docs.py --apply'."
-    )
-
-    assert report.total_scanned == 63, (
-        f"Esperado 63 agentes auditados no catálogo, obtido {report.total_scanned}."
-    )
 
 
 def test_execution_protocol_and_router_declarations_for_telemetry_emission():

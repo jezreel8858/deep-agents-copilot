@@ -13,11 +13,6 @@ triggers:
   - "netty pooledbytebuf"
   - "r2dbc pool sizing"
   - "direct memory leak netty"
-source_docs:
-  - .github/skills/performance-engineering-patterns/SKILL.md
-  - .github/agents/backend/spring-reactive/spring-reactive-router.agent.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 

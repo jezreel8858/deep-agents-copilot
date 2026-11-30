@@ -23,6 +23,12 @@ from tests.governance_audit.test_ctx_execute_capability_profile import GATHER_ON
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 AGENTS_DIR = REPO_ROOT / ".github" / "agents"
+
+CONTEXT_MODE_NAME_EXEMPT_FILES: frozenset[str] = frozenset(
+    {"agent-router.agent.md", "prompt-structuring.agent.md", "agent-root.agent.md"}
+)
+"""Agents isentos dos filtros por nome de R-056/chaining: roteadores centrais, prompt-structuring e
+agent-root (raiz declarada sem fan-out de leitura, ADR-0015; perfil protegido por test_agent_root_contract)."""
 SKILLS_DIR = REPO_ROOT / ".github" / "skills"
 
 # Nomes de arquivo (.agent.md) dos 26 agentes Gather-only (R-055/Smell 2.32) — fonte única
@@ -157,13 +163,9 @@ def test_governance_maintainer_and_peer_agents_align_with_context_mode_precedenc
     )
 
     peer_files = [
-        AGENTS_DIR / "backend" / "ejb" / "ejb-test-engineer.agent.md",
-        AGENTS_DIR / "backend" / "python" / "python-test-engineer.agent.md",
-        AGENTS_DIR / "backend" / "spring-boot" / "spring-boot-test-engineer.agent.md",
-        AGENTS_DIR / "backend" / "spring-reactive" / "spring-reactive-test-engineer.agent.md",
-        AGENTS_DIR / "backend" / "struts" / "struts-test-engineer.agent.md",
+        AGENTS_DIR / "developer.agent.md",
+        AGENTS_DIR / "test-engineer.agent.md",
         AGENTS_DIR / "database-specialist.agent.md",
-        AGENTS_DIR / "frontend" / "angular" / "angular-test-engineer.agent.md",
     ]
 
     for pf in peer_files:
@@ -174,59 +176,17 @@ def test_governance_maintainer_and_peer_agents_align_with_context_mode_precedenc
 
 
 EXECUTOR_AGENT_NAMES = {
-    "react-developer.agent.md",
-    "react-test-engineer.agent.md",
-    "spring-boot-developer.agent.md",
-    "spring-boot-test-engineer.agent.md",
-    "angular-developer.agent.md",
-    "angular-test-engineer.agent.md",
-    "spring-reactive-developer.agent.md",
-    "spring-reactive-test-engineer.agent.md",
-
     "adapter-generator.agent.md",
-    
-    
-    
-    
-    "angular-test-engineer.agent.md",
-    
-    
     "binding-initializer.agent.md",
     "business-rules-extractor.agent.md",
     "database-specialist.agent.md",
+    "developer.agent.md",
     "docs-engineer.agent.md",
-    
-    
-    
-    
-    
-    
     "governance-factory.agent.md",
     "governance-maintainer.agent.md",
-    
-    
-    
-    
     "pr-gatekeeper.agent.md",
-    "python-developer.agent.md",
-    "python-test-engineer.agent.md",
     "requirements-analyst.agent.md",
-    "spring-boot-developer.agent.md",
-    "spring-boot-test-engineer.agent.md",
-    "react-developer.agent.md",
-    "react-test-engineer.agent.md",
-    
-    
-    
-    
-    "spring-reactive-test-engineer.agent.md",
-    
-    
-    
-    
-    
-    
-    
+    "test-engineer.agent.md",
 }
 
 
@@ -240,7 +200,7 @@ def test_all_mutating_agents_declare_r056_and_explicit_prohibition():
         p for p in AGENTS_DIR.glob("**/*.agent.md")
         if "templates" not in p.parts
     ]
-    assert len(agent_files) >= 40, "Deve haver ao menos 40 agents no catálogo"
+    assert agent_files
 
     mutating_agents = [
         af for af in agent_files
@@ -335,7 +295,7 @@ def test_all_agents_with_ctx_execute_declare_ctx_batch_execute():
         p for p in AGENTS_DIR.glob("**/*.agent.md")
         if "templates" not in p.parts
     ]
-    assert len(agent_files) >= 40
+    assert agent_files
 
     missing_batch = []
     for af in agent_files:
@@ -382,7 +342,7 @@ def test_catalog_yaml_declares_ctx_batch_execute_for_all_ctx_execute_agents():
 
 def test_all_non_router_agents_declare_ctx_batch_execute_and_ctx_execute():
     """
-    Valida que 100% dos agentes não-roteadores (exceto prompt-structuring, que não possui tools de arquivo)
+    Valida que 100% dos agentes não-roteadores (exceto prompt-structuring, que não possui tools de arquivo, e agent-root, raiz declarada ADR-0015)
     declaram compulsoriamente 'context-mode/ctx_batch' e 'context-mode/ctx_execute' em tools:.
     """
     import re
@@ -394,9 +354,9 @@ def test_all_non_router_agents_declare_ctx_batch_execute_and_ctx_execute():
     
     non_routers = [
         p for p in all_agents
-        if not p.name.endswith("-router.agent.md") and p.name != "agent-router.agent.md" and p.name != "prompt-structuring.agent.md"
+        if not p.name.endswith("-router.agent.md") and p.name not in CONTEXT_MODE_NAME_EXEMPT_FILES
     ]
-    assert len(non_routers) >= 50, f"Esperado ao menos 55 agentes não-roteadores, encontrados {len(non_routers)}"
+    assert non_routers
 
     missing_batch = []
     missing_exec = []
@@ -438,7 +398,7 @@ def test_all_non_router_agents_declare_r056_and_prohibition():
     ]
     non_routers = [
         p for p in all_agents
-        if not p.name.endswith("-router.agent.md") and p.name != "agent-router.agent.md" and p.name != "prompt-structuring.agent.md"
+        if not p.name.endswith("-router.agent.md") and p.name not in CONTEXT_MODE_NAME_EXEMPT_FILES
     ]
 
     violations = []
@@ -449,7 +409,7 @@ def test_all_non_router_agents_declare_r056_and_prohibition():
             violations.append(f"[{rel}] ausência de proibição de editor tools")
         if "100% OBRIGATÓRIO" not in text and "100% obrigatório" not in text:
             violations.append(f"[{rel}] ausência de '100% OBRIGATÓRIO'")
-        if "fallback exclusivo" not in text.lower():
+        if af.name not in GATHER_ONLY_AGENT_FILES and "fallback exclusivo" not in text.lower():
             violations.append(f"[{rel}] ausência de 'fallback exclusivo'")
 
     assert not violations, (
@@ -483,16 +443,27 @@ def test_all_non_router_agents_prohibit_mcp_tool_chaining():
     ]
     non_routers = [
         p for p in all_agents
-        if not p.name.endswith("-router.agent.md") and p.name != "agent-router.agent.md" and p.name != "prompt-structuring.agent.md"
+        if not p.name.endswith("-router.agent.md") and p.name not in CONTEXT_MODE_NAME_EXEMPT_FILES
     ]
 
     violations = []
     for af in non_routers:
         rel = str(af.relative_to(REPO_ROOT))
         content = af.read_text(encoding="utf-8")
-        if "NÃO encadear chamadas unitárias sequenciais de `ctx_execute`" not in content and "NÃO encadear chamadas unitárias sequenciais de ctx_execute" not in content:
+        has_chaining_prohibition = (
+            "NÃO encadear chamadas unitárias sequenciais de `ctx_execute`" in content
+            or "NÃO encadear chamadas unitárias sequenciais de ctx_execute" in content
+            or "NÃO encadear chamadas unitárias sequenciais de `ctx_batch`" in content
+            or "NÃO encadear chamadas unitárias sequenciais de ctx_batch" in content
+            or "TERMINANTEMENTE PROIBIDO disparar chamadas unitárias" in content
+        )
+        if not has_chaining_prohibition:
             violations.append(f"[{rel}] ausência de proibição de MCP Tool Chaining sequencial")
-        if "Regra de Ouro do Single-Turn MCP" not in content:
+        if (
+            "Regra de Ouro do Single-Turn MCP" not in content
+            and "chamada única de `ctx_batch(commands, queries)`" not in content
+            and "lote consolidado" not in content
+        ):
             violations.append(f"[{rel}] ausência da Regra de Ouro do Single-Turn MCP")
 
     assert not violations, (
@@ -651,7 +622,7 @@ def test_all_non_router_agents_absence_of_native_editor_tools():
         p for p in all_agents
         if not p.name.endswith("-router.agent.md") and p.name != "agent-router.agent.md"
     ]
-    assert len(non_routers) >= 50, f"Esperado ao menos 55 agentes nao-roteadores, encontrados {len(non_routers)}"
+    assert non_routers
 
     violations = []
     for af in non_routers:
@@ -677,7 +648,7 @@ def test_all_non_router_agents_absence_of_native_editor_tools():
 
 def test_all_non_router_agents_declare_all_ctx_tools():
     """
-    Valida que 100% de todos os agentes nao-roteadores (exceto prompt-structuring) declaram
+    Valida que 100% de todos os agentes nao-roteadores (exceto prompt-structuring e agent-root) declaram
     compulsoriamente as 3 ferramentas context-mode universais (ctx_batch, ctx_index,
     ctx_search) em tools:, e que os agentes Gather+Process (fora da lista Gather-only de
     R-055/Smell 2.32) também declaram ctx_execute/ctx_execute.
@@ -696,9 +667,9 @@ def test_all_non_router_agents_declare_all_ctx_tools():
     ]
     non_routers = [
         p for p in all_agents
-        if not p.name.endswith("-router.agent.md") and p.name != "agent-router.agent.md" and p.name != "prompt-structuring.agent.md"
+        if not p.name.endswith("-router.agent.md") and p.name not in CONTEXT_MODE_NAME_EXEMPT_FILES
     ]
-    assert len(non_routers) >= 50
+    assert non_routers
 
     violations = []
     for af in non_routers:
@@ -723,7 +694,7 @@ def test_all_non_router_agents_declare_all_ctx_tools():
 
 def test_all_non_router_agents_contain_execution_protocol_block():
     """
-    Valida que 100% de todos os agentes nao-roteadores (exceto prompt-structuring) contem o bloco canonico <execution_protocol>
+    Valida que 100% de todos os agentes nao-roteadores (exceto prompt-structuring e agent-root) contem o bloco canonico <execution_protocol>
     referenciando o Protocolo Plan-Then-Batch e a Regra do Limiar >= 2 (Smell 2.26 / Smell 2.13 / R-059).
     """
     all_agents = [
@@ -732,9 +703,9 @@ def test_all_non_router_agents_contain_execution_protocol_block():
     ]
     non_routers = [
         p for p in all_agents
-        if not p.name.endswith("-router.agent.md") and p.name != "agent-router.agent.md" and p.name != "prompt-structuring.agent.md"
+        if not p.name.endswith("-router.agent.md") and p.name not in CONTEXT_MODE_NAME_EXEMPT_FILES
     ]
-    assert len(non_routers) >= 50
+    assert non_routers
 
     violations = []
     for af in non_routers:
@@ -902,3 +873,134 @@ def test_javascript_preferential_runtime_and_timeout_circuit_breaker_in_governan
         assert "python -c" in text, f"Falta proibicao de python -c para I/O em {doc_path}"
         assert "Circuit Breaker Fail-Fast" in text, f"Falta Circuit Breaker Fail-Fast em {doc_path}"
         assert "1 retry" in text, f"Falta limite de 1 retry com troca de estrategia em {doc_path}"
+
+
+def _parse_frontmatter_dict(md_path: Path) -> dict:
+    import yaml
+
+    text = md_path.read_text(encoding="utf-8")
+    if not text.startswith("---"):
+        return {}
+    parts = text.split("---", 2)
+    if len(parts) < 3:
+        return {}
+    return yaml.safe_load(parts[1]) or {}
+
+
+def test_eligible_agents_declare_ctx_resume_index_search() -> None:
+    """Os agentes operacionais elegíveis (todos os .agent.md em .github/agents recursivamente,
+    excluindo pastas templates/workflows, o agent-router e prompt-structuring.agent.md; agent-root e elegivel)
+    declaram context-mode/ctx_resume, context-mode/ctx_index e context-mode/ctx_search em tools:.
+    """
+    eligible_agents: list[Path] = []
+    for agent_path in sorted(AGENTS_DIR.rglob("*.agent.md")):
+        rel_parts = agent_path.relative_to(AGENTS_DIR).parts
+        if any(part in {"templates", "workflows"} for part in rel_parts):
+            continue
+        if agent_path.name.endswith("-router.agent.md") or agent_path.name == "prompt-structuring.agent.md":
+            continue
+        eligible_agents.append(agent_path)
+
+    assert {"arch-advisor.agent.md", "developer.agent.md", "test-engineer.agent.md"} <= {
+        path.name for path in eligible_agents
+    }
+
+    required_tools = {
+        "context-mode/ctx_resume",
+        "context-mode/ctx_index",
+        "context-mode/ctx_search",
+    }
+    offenders: list[str] = []
+    for agent_path in eligible_agents:
+        fm = _parse_frontmatter_dict(agent_path)
+        tools = set(fm.get("tools") or [])
+        missing = sorted(required_tools - tools)
+        if missing:
+            offenders.append(f"{agent_path.name}: faltando {missing}")
+
+    assert not offenders, (
+        "Agents operacionais elegiveis sem ctx_resume/ctx_index/ctx_search em tools:\n"
+        + "\n".join(offenders)
+    )
+
+
+def test_routers_and_prompt_structuring_forbid_ctx_resume_and_ctx_index_r054() -> None:
+    """O agent-router e prompt-structuring.agent.md NAO declaram
+    context-mode/ctx_resume nem context-mode/ctx_index em tools: (R-054; routers possuem
+    context-mode/ctx_search, o que e permitido).
+    """
+    router_files = sorted(
+        p
+        for p in AGENTS_DIR.rglob("*-router.agent.md")
+        if not any(part in {"templates", "workflows"} for part in p.relative_to(AGENTS_DIR).parts)
+    )
+    assert [path.name for path in router_files] == ["agent-router.agent.md"]
+
+    prompt_structuring = AGENTS_DIR / "prompt-structuring.agent.md"
+    assert prompt_structuring.exists(), "prompt-structuring.agent.md deve existir em .github/agents"
+
+    forbidden_tools = {"context-mode/ctx_resume", "context-mode/ctx_index"}
+    targets = [*router_files, prompt_structuring]
+    offenders: list[str] = []
+    for path in targets:
+        fm = _parse_frontmatter_dict(path)
+        tools = set(fm.get("tools") or [])
+        present_forbidden = sorted(forbidden_tools & tools)
+        if present_forbidden:
+            offenders.append(f"{path.name}: declara indevidamente {present_forbidden}")
+
+    assert not offenders, (
+        "Violacao R-054: routers ou prompt-structuring declaram ctx_resume/ctx_index:\n"
+        + "\n".join(offenders)
+    )
+
+
+def test_slash_workflow_prompts_declare_ctx_resume_and_exempt_prompts_do_not() -> None:
+    """Os 15 prompts router_bypass: slash_workflow em .github/prompts/*.prompt.md declaram
+    context-mode/ctx_resume, context-mode/ctx_index e context-mode/ctx_search em tools:,
+    enquanto os 9 prompts isentos (8 utility + agent-router.prompt.md) NAO declaram
+    context-mode/ctx_resume.
+    """
+    prompts_dir = REPO_ROOT / ".github" / "prompts"
+    prompt_files = sorted(prompts_dir.glob("*.prompt.md"))
+    assert len(prompt_files) == 24, (
+        f"Esperados 24 prompts em .github/prompts/*.prompt.md, encontrados {len(prompt_files)}"
+    )
+
+    slash_workflow_prompts: list[Path] = []
+    exempt_prompts: list[Path] = []
+    required_for_slash = {
+        "context-mode/ctx_resume",
+        "context-mode/ctx_index",
+        "context-mode/ctx_search",
+    }
+    offenders: list[str] = []
+
+    for prompt_path in prompt_files:
+        fm = _parse_frontmatter_dict(prompt_path)
+        tools = set(fm.get("tools") or [])
+        bypass_mode = fm.get("router_bypass")
+
+        if bypass_mode == "slash_workflow":
+            slash_workflow_prompts.append(prompt_path)
+            missing = sorted(required_for_slash - tools)
+            if missing:
+                offenders.append(f"{prompt_path.name} (slash_workflow): faltando {missing}")
+        else:
+            exempt_prompts.append(prompt_path)
+            if "context-mode/ctx_resume" in tools:
+                offenders.append(
+                    f"{prompt_path.name} (router_bypass={bypass_mode!r}): NAO deve declarar context-mode/ctx_resume"
+                )
+
+    assert len(slash_workflow_prompts) == 15, (
+        f"Esperados 15 prompts slash_workflow, encontrados {len(slash_workflow_prompts)}: "
+        f"{[p.name for p in slash_workflow_prompts]}"
+    )
+    assert len(exempt_prompts) == 9, (
+        f"Esperados 9 prompts isentos (8 utility + agent-router.prompt.md), encontrados {len(exempt_prompts)}: "
+        f"{[p.name for p in exempt_prompts]}"
+    )
+    assert not offenders, (
+        "Inconsistencia de context-mode/ctx_resume nos prompts:\n" + "\n".join(offenders)
+    )

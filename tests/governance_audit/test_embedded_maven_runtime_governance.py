@@ -4,9 +4,9 @@ import json
 import re
 import pytest
 from _embedded_runtime_common import (
-    BASH, LOCK, MACHINE_PATH, REPO, SCRIPT_DIR, SCRIPTS, SKILL, SKILL_NAME, agent_files, git_mode, parse_lock, run_bash,
+    BASH, LOCK, MACHINE_PATH, REPO, SCRIPT_DIR, SCRIPTS, SKILL, SKILL_NAME, git_mode, parse_lock, run_bash,
 )
-from _helpers import remediation
+from _helpers import read_stack_context, remediation
 SH = [s for s in SCRIPTS]
 ALL_SCRIPTS = SH + ["mvn-test.cmd"]
 LOOSE = re.compile(
@@ -69,12 +69,25 @@ def test_deve_listar_skill_quando_index_json():
     idx = json.loads((REPO / ".github/skills/.index.json").read_text(encoding="utf-8"))
     entry = [s for s in idx["skills"] if s["name"] == SKILL_NAME]
     assert len(entry) == 1 and entry[0]["path"].endswith(f"{SKILL_NAME}/SKILL.md")
-@pytest.mark.parametrize("agent", agent_files(), ids=lambda p: p.stem)
-def test_deve_referenciar_skill_quando_agent_executa_testes(agent):
-    assert agent.is_file(), f"agent ausente: {agent}"
-    assert SKILL_NAME in agent.read_text(encoding="utf-8", errors="replace")
-@pytest.mark.parametrize("agent", agent_files(), ids=lambda p: p.stem)
-def test_nao_deve_instruir_comando_solto_quando_agent_de_execucao(agent):
+@pytest.mark.parametrize(
+    "stack,roles",
+    [
+        ("ejb", ("developer", "test-engineer")),
+        ("python", ("arch-advisor", "developer", "test-engineer")),
+        ("spring-boot", ("developer", "test-engineer")),
+        ("spring-reactive", ("developer", "test-engineer")),
+        ("struts", ("developer", "test-engineer")),
+    ],
+)
+def test_deve_referenciar_skill_quando_contexto_executa_testes(stack, roles):
+    context = read_stack_context(stack)
+    for role in roles:
+        assert SKILL_NAME in context["skills"][role], f"{stack}: {role} perdeu o runtime embutido"
+
+
+@pytest.mark.parametrize("role", ["agent-router", "arch-advisor", "developer", "test-engineer"])
+def test_nao_deve_instruir_comando_solto_quando_agent_de_execucao(role):
+    agent = REPO / '.github' / 'agents' / f'{role}.agent.md'
     bad = []
     for n, l in enumerate(agent.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
         if re.search(r"nunca|NÃO|não|NAO|proibid", l, re.I):

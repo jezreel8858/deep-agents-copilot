@@ -1,4 +1,4 @@
-# Agent Execution Protocol Sync (R-059 / R-060 / R-051 / R-042 / R-066)
+# Agent Execution Protocol Sync (R-059 / R-060 / R-051 / R-042)
 
 > Ferramenta determinística para sincronização atômica do bloco `<execution_protocol>` com cabeçalho H2 CommonMark (`## ⚙️ Protocolo de Execução Obrigatório`) em todos os agentes executores e prompts elegíveis do ecossistema a partir de uma fonte canônica única, utilizando **Composição Dinâmica por Capabilities**.
 
@@ -18,7 +18,6 @@ Com a **Composição Dinâmica por Capabilities**, o protocolo elimina ruído, r
 - **Cláusulas Condicionais por Capabilities:** Inspecionadas no frontmatter YAML:
   * **Validação Agrupada com `get_errors` (R-051):** Injetada apenas se o artefato declarar ferramentas de mutação/edição (`replace_string_in_file`, `create_file`, `insert_edit_into_file`, `get_errors`) ou for executor com sandbox de execução (`ctx_execute`).
   * **Telemetria de Handoff (R-042):** Injetada apenas se `run_subagent` estiver na lista de `tools:`.
-  * **Progressive Disclosure (R-066):** Injetada apenas se `source_docs_lazy:` estiver declarado.
 
 ---
 

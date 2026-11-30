@@ -1,6 +1,6 @@
 ---
 name: devops-agent-patterns
-description: "Define diretrizes e padrões para diretrizes consolidadas para revisão especializada de artefatos DevOps — Dockerfile, Kubernetes manifests, GitHub Actions/CI pipelines e Infrastructure-as-Code. Complementa o adapter genérico devops.instructions.md com critérios de revisão acionáveis por um agent especialista. Use quando atuar em revisar dockerfile, revisar kubernetes, revisar pipeline. Não use para tarefas fora do escopo de devops-agent-patterns ou implementação direta de código de negócio não relacionado."
+description: "Define diretrizes e padrões para diretrizes consolidadas para revisão especializada de artefatos DevOps — Dockerfile, Kubernetes manifests, GitHub Actions/CI pipelines e Infrastructure-as-Code. Complementa o adapter genérico de instruções DevOps com critérios de revisão acionáveis por um agent especialista. Use quando atuar em revisar dockerfile, revisar kubernetes, revisar pipeline. Não use para tarefas fora do escopo de devops-agent-patterns ou implementação direta de código de negócio não relacionado."
 tier: 2
 category: quality
 triggers:
@@ -13,10 +13,6 @@ triggers:
   - "helm chart"
   - "github actions"
   - "deployment strategy"
-source_docs:
-  - .github/instructions/devops.instructions.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 

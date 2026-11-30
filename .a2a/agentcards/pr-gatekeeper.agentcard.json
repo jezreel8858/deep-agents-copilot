@@ -15,6 +15,7 @@
     "git hygiene"
   ],
   "skills": [
+    "verification-before-completion",
     "git-governance",
     "agent-contracts",
     "terminal-governance",
@@ -47,7 +48,7 @@
     "data_sensitivity": "internal"
   },
   "model_preferences": {
-    "recommended_model": "Gemini 4 Argon",
+    "recommended_model": "Gemini 4 Carbon",
     "cost_tier": "1x"
   },
   "input_contract": {

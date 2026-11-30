@@ -11,11 +11,6 @@ triggers:
   - "fronteira ativa"
   - "grill with docs"
   - "glossário ubíquo"
-source_docs:
-  - .github/skills/structured-intake-patterns/SKILL.md
-  - .github/skills/requirements-engineering-patterns/SKILL.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 

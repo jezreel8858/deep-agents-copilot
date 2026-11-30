@@ -2,11 +2,10 @@
 test_hybrid_model_routing_and_zero_noise_governance.py — Quality Gate Determinístico de Modelo Híbrido e Política Zero-Noise.
 
 Valida as seguintes garantias de governança:
-(a) Todos os 14 agents developers e test-engineers das stacks DEVEM utilizar o modelo "Grok 4.7";
-(b) Qualquer agent com papel test-writer (unit/integration/component) DEVE utilizar o modelo "Gemini 3.8 Flash";
-(c) Todos os 30 agents executores DEVEM declarar '.github/skills/terminal-governance/SKILL.md' em source_docs;
-(d) Todos os 30 agents executores DEVEM citar expressamente 'Zero-Noise Test Policy (terminal-governance/SKILL.md §3.1)';
-(e) .github/copilot-instructions.md DEVE formalizar a regra R-021.2 (Retry-Rate Model Escalation).
+(a) Os papéis de execução seguem o perfil padrão de modelo;
+(b) A autoria de testes cabe ao test-engineer;
+(c) Os papéis de execução devem citar expressamente 'Zero-Noise Test Policy (terminal-governance/SKILL.md §3.1)';
+(d) .github/copilot-instructions.md DEVE formalizar a regra R-021.2 (Retry-Rate Model Escalation).
 """
 from __future__ import annotations
 
@@ -19,21 +18,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 AGENTS_DIR = REPO_ROOT / ".github" / "agents"
 COPILOT_INSTRUCTIONS = REPO_ROOT / ".github" / "copilot-instructions.md"
 
-PROMOTED_ROLES = ("developer", "test-engineer")
-
-PROMOTED_AGENTS = [
-    "angular-developer", "angular-test-engineer",
-    "spring-boot-developer", "spring-boot-test-engineer",
-    "spring-reactive-developer", "spring-reactive-test-engineer",
-    "ejb-developer", "ejb-test-engineer",
-    "struts-developer", "struts-test-engineer",
-    "python-developer", "python-test-engineer",
-    "react-developer", "react-test-engineer",
-]
-
-TEST_WRITER_AGENTS: list[str] = []
-
-ALL_30_EXECUTORS = PROMOTED_AGENTS + TEST_WRITER_AGENTS
+DELIVERY_EXECUTORS = {"developer", "test-engineer"}
 
 
 def parse_frontmatter(content: str) -> dict:
@@ -49,64 +34,28 @@ def parse_frontmatter(content: str) -> dict:
 
 
 def get_executor_agent_files() -> list[Path]:
-    files = []
-    for p in AGENTS_DIR.glob("**/*.agent.md"):
-        if "templates" in p.parts:
-            continue
-        stem = p.name.replace(".agent.md", "")
-        if stem in ALL_30_EXECUTORS:
-            files.append(p)
-    return files
+    return [AGENTS_DIR / f"{role}.agent.md" for role in sorted(DELIVERY_EXECUTORS)]
 
 
-def test_promoted_executor_agents_use_claude_sonnet_5():
-    """Valida (a): developers e test-engineers das stacks devem usar Grok 4.7."""
-    agent_files = get_executor_agent_files()
-    assert len(agent_files) == len(ALL_30_EXECUTORS), f"Esperados {len(ALL_30_EXECUTORS)} agents executores, encontrados {len(agent_files)}"
-
-    for agent_file in agent_files:
-        stem = agent_file.name.replace(".agent.md", "")
-        if stem in PROMOTED_AGENTS:
-            content = agent_file.read_text(encoding="utf-8")
-            fm = parse_frontmatter(content)
-            model = fm.get("model")
-            assert model == "Gemini 4 Argon", remediation(
-                f"Agent '{stem}' possui model '{model}' no frontmatter, esperado 'Gemini 4 Argon'",
-                fix_hint=f"Edite {agent_file.relative_to(REPO_ROOT)} definindo model: \"Gemini 4 Argon\""
-            )
+def test_delivery_executors_follow_standard_model_profile():
+    profiles = yaml.safe_load((REPO_ROOT / "model-profiles.yaml").read_text(encoding="utf-8"))
+    expected = profiles["profiles"]["default"]["tiers"]["standard"]
+    catalog = yaml.safe_load((AGENTS_DIR / "catalog.yaml").read_text(encoding="utf-8"))["agents"]
+    for file in get_executor_agent_files():
+        role = file.name.removesuffix(".agent.md")
+        frontmatter = parse_frontmatter(file.read_text(encoding="utf-8"))
+        assert frontmatter["model"] == catalog[role]["model"] == expected
 
 
-def test_test_writers_use_gemini_38_flash():
-    """Valida (b): test-writers (unit/integration/component) devem usar Gemini 3.8 Flash."""
-    agent_files = get_executor_agent_files()
-    for agent_file in agent_files:
-        stem = agent_file.name.replace(".agent.md", "")
-        if stem in TEST_WRITER_AGENTS:
-            content = agent_file.read_text(encoding="utf-8")
-            fm = parse_frontmatter(content)
-            model = fm.get("model")
-            assert model == "Gemini 3.8 Flash", remediation(
-                f"Agent '{stem}' possui model '{model}' no frontmatter, esperado 'Gemini 3.8 Flash'",
-                fix_hint=f"Edite {agent_file.relative_to(REPO_ROOT)} definindo model: \"Gemini 3.8 Flash\""
-            )
+def test_test_authoring_stays_with_test_engineer():
+    tester = (AGENTS_DIR / "test-engineer.agent.md").read_text(encoding="utf-8")
+    developer = (AGENTS_DIR / "developer.agent.md").read_text(encoding="utf-8")
+    assert "Implemente testes" in tester
+    assert "NÃO escrever teste" in developer
+    assert "despacho ao test-engineer" in developer
 
 
-def test_all_30_executors_declare_terminal_governance_in_source_docs():
-    """Valida (c): Todos os 30 agents executores devem referenciar terminal-governance/SKILL.md em source_docs."""
-    agent_files = get_executor_agent_files()
-    for agent_file in agent_files:
-        stem = agent_file.name.replace(".agent.md", "")
-        content = agent_file.read_text(encoding="utf-8")
-        fm = parse_frontmatter(content)
-        source_docs = fm.get("source_docs") or []
-        has_tg = any("terminal-governance/SKILL.md" in doc for doc in source_docs)
-        assert has_tg, remediation(
-            f"Agent '{stem}' não referencia .github/skills/terminal-governance/SKILL.md em source_docs",
-            fix_hint=f"Adicione '.github/skills/terminal-governance/SKILL.md' em source_docs de {agent_file.relative_to(REPO_ROOT)}"
-        )
-
-
-def test_all_30_executors_cite_zero_noise_test_policy_literal():
+def test_delivery_executors_cite_zero_noise_test_policy():
     """Valida conformidade textual da menção explícita à Zero-Noise Test Policy."""
     agent_files = get_executor_agent_files()
     expected_phrase = "Zero-Noise Test Policy (terminal-governance/SKILL.md §3.1)"
@@ -117,22 +66,6 @@ def test_all_30_executors_cite_zero_noise_test_policy_literal():
             f"Agent '{stem}' não cita literalmente '{expected_phrase}'",
             fix_hint=f"Padronize o bullet de testes em {agent_file.relative_to(REPO_ROOT)} com '{expected_phrase}'"
         )
-
-
-def test_stack_catalogs_model_parity_for_promoted_agents():
-    """Valida paridade de catálogo: *-catalog.yaml deve refletir 'Claude Sonnet 5.5' para os 18 promovidos."""
-    catalog_files = list(AGENTS_DIR.glob("**/*-catalog.yaml"))
-    for cat in catalog_files:
-        content = cat.read_text(encoding="utf-8")
-        data = yaml.safe_load(content) or {}
-        agents_dict = data.get("agents") or {}
-        for agent_id, agent_info in agents_dict.items():
-            if agent_id in PROMOTED_AGENTS:
-                model = agent_info.get("model")
-                assert model == "Grok 4.7", remediation(
-                    f"Catálogo {cat.relative_to(REPO_ROOT)} declara model '{model}' para '{agent_id}', esperado 'Grok 4.7'",
-                    fix_hint=f"Atualize a entrada de '{agent_id}' no catálogo {cat.relative_to(REPO_ROOT)} para model: 'Grok 4.7'"
-                )
 
 
 def test_copilot_instructions_has_retry_rate_escalation_rule():

@@ -1,120 +1,25 @@
-"""
-test_test_fixer_retry_cap.py — Validação determinística da heurística de classificação
-e teto numérico de tentativas (retry cap) em especialistas test-engineer.
+"""Verifica classificação de falhas e limite de correções no papel de teste."""
 
-Quality Gate que garante:
-1. Todos os engenheiros de teste (<stack>-test-engineer.agent.md) contêm a heurística de classificação binária:
-   "bug real na aplicação" (com handoff para <stack>-developer) vs.
-   "drift de implementação/flakiness" (corrigir o teste).
-2. Todos os <stack>-test-engineer.agent.md contêm cláusula restritiva explícita (❌)
-   com cap numérico explícito (máximo 2 tentativas) antes de escalar para @bug-triage.
-"""
-from __future__ import annotations
-
-import re
 from pathlib import Path
-import pytest
-
-from tests.governance_audit._helpers import remediation
-
-REPO_ROOT = Path(__file__).resolve().parents[2]
-AGENTS_BACKEND_DIR = REPO_ROOT / ".github" / "agents" / "backend"
-AGENTS_FRONTEND_DIR = REPO_ROOT / ".github" / "agents" / "frontend"
-
-ALL_TEST_FIXER_STACKS = ["ejb", "spring-boot", "spring-reactive", "python", "struts", "angular"]
 
 
-def resolve_test_fixer_file(stack: str) -> Path:
-    if stack == "angular":
-        return AGENTS_FRONTEND_DIR / "angular" / "angular-test-engineer.agent.md"
-    if stack in ("spring-boot", "spring-reactive", "ejb", "struts", "python"):
-        return AGENTS_BACKEND_DIR / stack / f"{stack}-test-engineer.agent.md"
-    return AGENTS_BACKEND_DIR / stack / f"{stack}-test-engineer.agent.md"
+POLICY = Path(__file__).resolve().parents[2] / ".github/agents/test-engineer.agent.md"
 
 
-@pytest.mark.parametrize("stack", ALL_TEST_FIXER_STACKS)
-def test_test_fixer_classification_heuristic_and_bug_fixer_handoff(stack: str):
-    """
-    Valida que o <stack>-test-engineer.agent.md possui a heurística de classificação binária
-    (bug real vs drift/flakiness) e formaliza handoff para o developer da stack.
-    """
-    tf_path = resolve_test_fixer_file(stack)
-    assert tf_path.exists(), remediation(
-        f"Arquivo do test-engineer não encontrado: {tf_path}",
-        fix_hint=f"Verifique a existência do agente {stack}-test-engineer.agent.md."
-    )
-
-    content = tf_path.read_text(encoding="utf-8")
-
-    # (a) Classificação binária: bug real vs drift/flakiness
-    has_classification = bool(
-        re.search(
-            r"classificar.*?(?:bug\s+real).*?(?:drift|flakiness)",
-            content,
-            re.IGNORECASE | re.DOTALL,
-        )
-    )
-    assert has_classification, remediation(
-        f"[{tf_path.name}] Heurística de classificação binária (bug real vs drift/flakiness) ausente.",
-        fix_hint=(
-            "Adicione a diretriz: '✅ Antes de corrigir, classificar a falha como \"teste quebrado "
-            "por bug real na aplicação\" (...) vs. \"teste quebrado por drift de implementação/flakiness\"...'"
-        ),
-    )
-
-    # Handoff formal para o developer da respectiva stack
-    expected_bug_fixer = f"{stack}-developer"
-    has_handoff = bool(
-        re.search(
-            rf"handoff\s+para\s+[`@]*{re.escape(expected_bug_fixer)}",
-            content,
-            re.IGNORECASE,
-        )
-    )
-    assert has_handoff, remediation(
-        f"[{tf_path.name}] Handoff para @{expected_bug_fixer} não formalizado na classificação.",
-        fix_hint=f"Formalize o handoff explicitamente: 'handoff para `@{expected_bug_fixer}`, NÃO corrigir o teste'."
-    )
+def _diagnosis_policy() -> str:
+    return POLICY.read_text(encoding="utf-8").split("## Diagnóstico e correção de testes", 1)[1].split("## ", 1)[0]
 
 
-@pytest.mark.parametrize("stack", ALL_TEST_FIXER_STACKS)
-def test_test_fixer_retry_cap_and_escalation(stack: str):
-    """
-    Valida que o <stack>-test-engineer.agent.md possui cap numérico explícito (2 tentativas)
-    e regra de escalada (handoff para @bug-triage com ask_questions).
-    """
-    tf_path = resolve_test_fixer_file(stack)
-    assert tf_path.exists(), remediation(
-        f"Arquivo do test-engineer não encontrado: {tf_path}",
-        fix_hint=f"Verifique a existência do agente {stack}-test-engineer.agent.md."
-    )
+def test_test_fixer_classifies_application_bugs_and_test_failures():
+    policy = _diagnosis_policy()
+    assert "bug real na aplicação" in policy
+    assert "handoff para developer" in policy
+    assert "drift de implementação ou flakiness" in policy
+    assert "corrija somente o teste autorizado" in policy
 
-    content = tf_path.read_text(encoding="utf-8")
 
-    # (b) Cap numérico explícito (2 tentativas / CAP RÍGIDO)
-    has_cap = bool(
-        re.search(
-            r"-\s*❌\s*[^\n]*(?:CAP\s+R[ÍI]GIDO|[Cc][Aa][Pp])[^\n]*2\s+tentativas",
-            content,
-        )
-    )
-    assert has_cap, remediation(
-        f"[{tf_path.name}] Cláusula proibitiva com CAP numérico explícito (2 tentativas) ausente.",
-        fix_hint=(
-            "Adicione a cláusula: '❌ NÃO tentar auto-correção indefinidamente — CAP RÍGIDO "
-            "de no máximo 2 tentativas de correção do mesmo teste; se falhar novamente, escalar...'"
-        ),
-    )
-
-    # Escalação para bug-triage
-    has_escalation = bool(
-        re.search(
-            r"escalar\s+para\s+[`@]*bug-triage",
-            content,
-            re.IGNORECASE,
-        )
-    )
-    assert has_escalation, remediation(
-        f"[{tf_path.name}] Escalação para @bug-triage após exaustão do cap ausente.",
-        fix_hint="Adicione a instrução de escalação para '@bug-triage' com ask_questions."
-    )
+def test_test_fixer_caps_retries_and_escalates():
+    policy = _diagnosis_policy()
+    assert "no máximo 2 novas tentativas" in policy
+    assert "total de 3 tentativas (R-053)" in policy
+    assert "router para escalar a bug-triage" in policy

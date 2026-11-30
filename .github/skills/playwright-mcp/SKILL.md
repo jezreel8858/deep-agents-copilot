@@ -10,9 +10,6 @@ triggers:
   - "testar e2e com mcp"
   - "inspecionar rede no browser"
   - "acessibility tree"
-source_docs:
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 ---
 
 # Playwright MCP — Automação de Navegador via Accessibility Tree

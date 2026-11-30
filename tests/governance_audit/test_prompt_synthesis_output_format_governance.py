@@ -22,10 +22,10 @@ TEMPLATE_CANONICAL = REPO_ROOT / "templates" / "prompt-synthesis-output.md"
 
 def test_no_residual_xml_prompt_synthesis():
     """Caso 1: Valida ausência de XML residual em workflows/workflow-prompt-synthesis.md
-    (§3.9, fatiado de workflows.md — R-066/F3) e craft-prompt.prompt.md.
+    (§3.9, fatiado de workflows.md) e craft-prompt.prompt.md.
 
     Nota de escopo ([2.52.2]): `<execution_protocol>` é também o nome do bloco
-    operacional legítimo de Plan-Then-Batch/R-066 (propagado por
+    operacional legítimo de Plan-Then-Batch (propagado por
     tools/agent_protocol_sync/sync_execution_protocol.py para todo .agent.md/*.prompt.md,
     incluindo o próprio craft-prompt.prompt.md). Esse bloco é removido do texto ANTES
     da varredura de tags XML residuais, para não colidir com o escaneamento do antigo

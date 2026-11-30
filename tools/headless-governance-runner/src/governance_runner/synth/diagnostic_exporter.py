@@ -1,5 +1,5 @@
 """
-diagnostic_exporter — Exportacao deterministica bit-a-bit (YAML + MD) e guardas de path (B3-02 / CA-05 / CA-07).
+diagnostic_exporter — Exportacao deterministica bit-a-bit (YAML + MD) e guardas de path (B3-02 / CA-05 / CA-07 / P5).
 
 Invariantes:
 - Denylist imutavel de escrita (.github/agents/routing-graph.yaml, .github/agents/agent-router.agent.md,
@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, Sequence
 
 import yaml
 
@@ -94,10 +94,10 @@ def _verificar_denylist(alvo: Path, raiz_repo: Path) -> None:
 
 
 def ensure_allowed_write_path(
-    target_path: str | Path,
-    *,
-    repo_root: Path | None = None,
-    allow_root: bool | Path | str = False,
+        target_path: str | Path,
+        *,
+        repo_root: Path | None = None,
+        allow_root: bool | Path | str = False,
 ) -> Path:
     """Valida se target_path eh seguro para escrita, rejeitando traversal, symlinks externos e denylist."""
     raiz = (repo_root if repo_root is not None else _REPO_ROOT_PADRAO).resolve(strict=False)
@@ -156,6 +156,10 @@ def sanitizar_excerto_md(texto: str, *, max_len: int = MAX_EXCERPT_LEN) -> str:
     return escapado
 
 
+def _lista_md(valores: Sequence[str]) -> str:
+    return "[" + ", ".join(repr(sanitizar_excerto_md(valor)) for valor in valores) + "]"
+
+
 def _fmt_float_opt(val: float | None) -> float | None:
     if val is None:
         return None
@@ -164,7 +168,7 @@ def _fmt_float_opt(val: float | None) -> float | None:
 
 def serializar_diagnostico_dict(diag: DiagnosticoAssertividade) -> dict[str, Any]:
     """Converte DiagnosticoAssertividade em dicionario canonico pronto para YAML/JSON."""
-    return {
+    _payload: dict[str, Any] = {
         "aviso": diag.aviso,
         "colisoes": [
             {
@@ -235,6 +239,83 @@ def serializar_diagnostico_dict(diag: DiagnosticoAssertividade) -> dict[str, Any
             for s in diag.sugestoes
         ],
     }
+    payload = _payload
+    if diag.por_workflow or diag.colisoes_workflow:
+        payload["resumo"].update(
+            {
+                "banner_coverage": _fmt_float_opt(diag.resumo.banner_coverage),
+                "workflow_accuracy": _fmt_float_opt(diag.resumo.workflow_accuracy),
+                "workflow_macro_f1": _fmt_float_opt(diag.resumo.workflow_macro_f1),
+                "workflow_route_consistency_rate": _fmt_float_opt(diag.resumo.workflow_route_consistency_rate),
+            }
+        )
+        payload["workflows"] = {
+            "colisoes": [
+                {
+                    "edges": list(c.edges),
+                    "gatilho_norm": c.gatilho_norm,
+                    "tipo": c.tipo,
+                    "workflows": list(c.workflows),
+                }
+                for c in diag.colisoes_workflow
+            ],
+            "matriz_confusao": {
+                k: {o: int(v) for o, v in sorted(sub.items())}
+                for k, sub in sorted(diag.matriz_confusao_workflow.items())
+            },
+            "metricas": [
+                {
+                    "f1": _fmt_float_opt(m.f1),
+                    "fn": int(m.fn),
+                    "fp": int(m.fp),
+                    "precision": _fmt_float_opt(m.precision),
+                    "recall": _fmt_float_opt(m.recall),
+                    "suporte": int(m.suporte),
+                    "tp": int(m.tp),
+                    "workflow_id": m.workflow_id,
+                }
+                for m in diag.por_workflow
+            ],
+        }
+    tem_skill_ab = bool(
+        diag.por_skill_ab
+        or diag.skill_ab_run_id
+        or diag.skills_orfas.sem_cobertura_ab
+        or diag.skills_orfas.uncoverable
+    )
+    if tem_skill_ab:
+        payload["resumo"].update(
+            {
+                "mean_skill_delta_utility": _fmt_float_opt(diag.resumo.mean_skill_delta_utility),
+                "skills_avaliadas": int(diag.resumo.skills_avaliadas),
+                "skills_redundantes": int(diag.resumo.skills_redundantes),
+                "skills_sem_cobertura": int(diag.resumo.skills_sem_cobertura),
+            }
+        )
+        payload["skills_ab"] = {
+            "metricas": [
+                {
+                    "casos": int(m.casos),
+                    "mean_baseline_score": round(float(m.mean_baseline_score), 6),
+                    "mean_delta_utility": round(float(m.mean_delta_utility), 6),
+                    "mean_treatment_score": round(float(m.mean_treatment_score), 6),
+                    "min_delta_utility": round(float(m.min_delta_utility), 6),
+                    "missing_clauses": list(m.missing_clauses),
+                    "passed": int(m.passed),
+                    "redundant": bool(m.redundant),
+                    "redundant_cases": int(m.redundant_cases),
+                    "skill_name": m.skill_name,
+                    "triggered_antipatterns": list(m.triggered_antipatterns),
+                }
+                for m in diag.por_skill_ab
+            ],
+            "orfas": {
+                "sem_cobertura_ab": list(diag.skills_orfas.sem_cobertura_ab),
+                "uncoverable": list(diag.skills_orfas.uncoverable),
+            },
+            "skill_ab_run_id": diag.skill_ab_run_id,
+        }
+    return payload
 
 
 def renderizar_diagnostico_yaml(diag: DiagnosticoAssertividade) -> str:
@@ -290,9 +371,9 @@ def renderizar_diagnostico_md(diag: DiagnosticoAssertividade) -> str:
         )
 
     linhas.extend(["", "## Rotas Órfãs"])
-    linhas.append(f"- `sem_golden`: {list(diag.orfas.sem_golden)}")
-    linhas.append(f"- `sem_avaliacao`: {list(diag.orfas.sem_avaliacao)}")
-    linhas.append(f"- `uncoverable`: {list(diag.orfas.uncoverable)}")
+    linhas.append(f"- `sem_golden`: {_lista_md(diag.orfas.sem_golden)}")
+    linhas.append(f"- `sem_avaliacao`: {_lista_md(diag.orfas.sem_avaliacao)}")
+    linhas.append(f"- `uncoverable`: {_lista_md(diag.orfas.uncoverable)}")
 
     linhas.extend(["", "## Colisões Estáticas de Keywords"])
     if not diag.colisoes:
@@ -300,12 +381,76 @@ def renderizar_diagnostico_md(diag: DiagnosticoAssertividade) -> str:
     else:
         for col in diag.colisoes:
             kw_s = sanitizar_excerto_md(col.keyword_norm)
-            linhas.append(f"- `{kw_s}` ({col.tipo}): {list(col.edges)}")
+            linhas.append(f"- `{kw_s}` ({col.tipo}): {_lista_md(col.edges)}")
+
+    if diag.por_workflow or diag.colisoes_workflow:
+        linhas.extend(
+            [
+                "",
+                "## Workflows",
+                f"- **Macro-F1**: {_fmt_num_md(diag.resumo.workflow_macro_f1)}",
+                f"- **Acurácia**: {_fmt_num_md(diag.resumo.workflow_accuracy)}",
+                f"- **Consistência workflow×rota**: {_fmt_num_md(diag.resumo.workflow_route_consistency_rate)}",
+                f"- **Banner coverage**: {_fmt_num_md(diag.resumo.banner_coverage)}",
+                "",
+                "| workflow_id | suporte | tp | fp | fn | precision | recall | f1 |",
+                "| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+            ]
+        )
+        for m in diag.por_workflow:
+            linhas.append(
+                f"| {sanitizar_excerto_md(m.workflow_id)} | {m.suporte} | {m.tp} | {m.fp} | {m.fn} | "
+                f"{_fmt_num_md(m.precision)} | {_fmt_num_md(m.recall)} | {_fmt_num_md(m.f1)} |"
+            )
+        linhas.extend(["", "### Colisões de Gatilhos de Workflows"])
+        if not diag.colisoes_workflow:
+            linhas.append("- Nenhuma colisão detectada.")
+        else:
+            for c in diag.colisoes_workflow:
+                linhas.append(
+                    f"- `{sanitizar_excerto_md(c.gatilho_norm)}` ({c.tipo}): {_lista_md(c.workflows)} {_lista_md(c.edges)}"
+                )
+
+    tem_skill_ab = bool(
+        diag.por_skill_ab
+        or diag.skill_ab_run_id
+        or diag.skills_orfas.sem_cobertura_ab
+        or diag.skills_orfas.uncoverable
+    )
+    if tem_skill_ab:
+        linhas.extend(
+            [
+                "",
+                "## Avaliação Pareada de Skills (A/B)",
+                f"- `skill_ab_run_id`: `{sanitizar_excerto_md(diag.skill_ab_run_id or 'none')}`",
+                f"- **Skills Avaliadas**: {diag.resumo.skills_avaliadas}",
+                f"- **Skills Redundantes**: {diag.resumo.skills_redundantes}",
+                f"- **Skills sem Cobertura A/B**: {diag.resumo.skills_sem_cobertura}",
+                f"- **Delta Utility Médio**: {_fmt_num_md(diag.resumo.mean_skill_delta_utility)}",
+                f"- `sem_cobertura_ab`: {_lista_md(diag.skills_orfas.sem_cobertura_ab)}",
+                f"- `uncoverable`: {_lista_md(diag.skills_orfas.uncoverable)}",
+            ]
+        )
+        if diag.por_skill_ab:
+            linhas.extend(
+                [
+                    "",
+                    "| skill_name | casos | passed | baseline | treatment | delta_utility | min_delta | redundant |",
+                    "| :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |",
+                ]
+            )
+            for m in diag.por_skill_ab:
+                linhas.append(
+                    f"| {sanitizar_excerto_md(m.skill_name)} | {m.casos} | {m.passed} | "
+                    f"{_fmt_num_md(m.mean_baseline_score)} | {_fmt_num_md(m.mean_treatment_score)} | "
+                    f"{_fmt_num_md(m.mean_delta_utility)} | {_fmt_num_md(m.min_delta_utility)} | "
+                    f"{'sim' if m.redundant else 'nao'} |"
+                )
 
     linhas.extend(["", "## Divergências `routing-graph.yaml` × `agent-router.agent.md`"])
-    linhas.append(f"- `nos_nao_citados`: {list(diag.divergencias_router_md.nos_nao_citados)}")
-    linhas.append(f"- `citados_fora_do_grafo`: {list(diag.divergencias_router_md.citados_fora_do_grafo)}")
-    linhas.append(f"- `rotas_fantasma`: {list(diag.divergencias_router_md.rotas_fantasma)}")
+    linhas.append(f"- `nos_nao_citados`: {_lista_md(diag.divergencias_router_md.nos_nao_citados)}")
+    linhas.append(f"- `citados_fora_do_grafo`: {_lista_md(diag.divergencias_router_md.citados_fora_do_grafo)}")
+    linhas.append(f"- `rotas_fantasma`: {_lista_md(diag.divergencias_router_md.rotas_fantasma)}")
 
     linhas.extend([
         "",
@@ -324,12 +469,12 @@ def renderizar_diagnostico_md(diag: DiagnosticoAssertividade) -> str:
 
 
 def exportar_diagnostico(
-    diag: DiagnosticoAssertividade,
-    *,
-    out_dir: str | Path | None = None,
-    formato: FormatoDiagnostico = "both",
-    repo_root: Path | None = None,
-    allow_root: bool | Path | str = False,
+        diag: DiagnosticoAssertividade,
+        *,
+        out_dir: str | Path | None = None,
+        formato: FormatoDiagnostico = "both",
+        repo_root: Path | None = None,
+        allow_root: bool | Path | str = False,
 ) -> ResultadoExportDiagnostico:
     """Exporta diagnostic-<eval_run_id>.yaml e/ou .md com escrita deterministica LF e guardas de path."""
     if formato not in FORMATOS_DIAGNOSTICO:

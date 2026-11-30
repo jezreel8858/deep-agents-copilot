@@ -40,7 +40,7 @@ def remediation(message: str, *, fix_hint: str) -> str:
 def read_workflows_full_content(repo_root: Path) -> str:
     """Reconstrói o conteúdo completo e equivalente ao antigo `workflows.md`
     monolítico, concatenando o índice raiz + os 9 arquivos de workflow +
-    o arquivo transversal de invariantes/protocolos (R-066 / F3 — fatiamento
+    o arquivo transversal de invariantes/protocolos (fatiamento
     de `.github/agents/workflows.md` em `.github/agents/workflows/`).
     """
     agents_dir = repo_root / ".github" / "agents"
@@ -114,13 +114,17 @@ def extract_frontmatter_model(file_path: Path) -> str:
 def is_governance_target_file(file_path: Path, agents_dir: Path, prompts_dir: Path) -> bool:
     """Determina se o arquivo markdown é um agent ou prompt governado que DEVE conter model:.
 
-    Exclui documentações e workflows (README.md, QUICK-START.md, workflows.md, workflows/**).
+    Exclui documentações, workflows e evals (README.md, QUICK-START.md, workflows.md, workflows/**, evals/**).
     """
     try:
         rel = file_path.relative_to(agents_dir).as_posix()
-        if rel in ("README.md", "workflows.md") or rel.startswith("workflows/"):
+        if (
+            rel in ("README.md", "workflows.md")
+            or rel.startswith("workflows/")
+            or rel.startswith("evals/")
+        ):
             return False
-        return True
+        return file_path.name.endswith(".agent.md") or rel.startswith("templates/")
     except ValueError:
         pass
 
@@ -220,3 +224,40 @@ def load_profiles(repo_root: Path) -> dict[str, Any]:
     data = safe_load_yaml_unique(content)
     assert isinstance(data, dict), "model-profiles.yaml deve ser um dicionário YAML válido"
     return data
+
+# --- Post-Plan Materialization & R-064 Discovery Helpers (P-01) ---
+TRANSVERSAL_SCORE_0_PLANNERS: tuple[str, ...] = (
+    "feature-planner",
+    "refactor-planner",
+    "test-strategy",
+    "bug-triage",
+    "requirements-analyst",
+)
+
+
+def discover_arch_advisors(agents_root: Path | None = None) -> list[Path]:
+    """Retorna todos os arquivos *-arch-advisor.agent.md descobertos dinamicamente."""
+    base = agents_root or (Path(__file__).resolve().parents[2] / ".github" / "agents")
+    return sorted(base.rglob("*-arch-advisor.agent.md"))
+
+
+def discover_routers(agents_root: Path | None = None) -> list[Path]:
+    """Retorna todos os arquivos *-router.agent.md descobertos dinamicamente."""
+    base = agents_root or (Path(__file__).resolve().parents[2] / ".github" / "agents")
+    return sorted(base.rglob("*-router.agent.md"))
+
+
+def read_stack_context(stack: str) -> dict[str, Any]:
+    """Read the canonical context for a named stack, independent of legacy agent paths."""
+    repo = Path(__file__).resolve().parents[2]
+    path = repo / ".github" / "instructions" / "stack-contexts" / f"{stack}.yaml"
+    context = safe_load_yaml_unique(path.read_text(encoding="utf-8"))
+    assert context["stack"] == stack, f"{path} deve declarar stack: {stack}"
+    return context
+
+
+def catalog_agent_ids() -> set[str]:
+    """Return the concrete agent IDs listed by the canonical catalog."""
+    repo = Path(__file__).resolve().parents[2]
+    catalog = repo / ".github" / "agents" / "catalog.yaml"
+    return set(safe_load_yaml_unique(catalog.read_text(encoding="utf-8"))["agents"])

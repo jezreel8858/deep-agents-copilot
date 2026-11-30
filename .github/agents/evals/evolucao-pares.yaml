@@ -1,0 +1,163 @@
+version: 1
+cases:
+  - id: bug-python
+    category: bug
+    stack: python
+    kind: route
+    input: {text: "Falha em Python no runtime: bug, exceção, traceback, erro, falha, travamento e regressão. Preciso corrigir o bug."}
+    expected: {agent: bug-triage}
+  - id: feature-react
+    category: feature
+    stack: react
+    kind: route
+    input: {text: "Preciso criar uma nova funcionalidade em React. Faça levantamento de requisitos e plano de feature."}
+    expected: {agent: feature-planner}
+  - id: refactor-spring-boot
+    category: refactoring
+    stack: spring-boot
+    kind: route
+    input: {text: "Refatorar Spring Boot: refatoração, legado, smell, duplicação, extração e dívida técnica."}
+    expected: {agent: refactor-planner}
+  - id: plan-angular
+    category: planning
+    stack: angular
+    kind: route
+    input: {text: "Planejar estratégia de testes para o módulo Angular e avaliar cenários de risco e cobertura."}
+    expected: {agent: test-strategy}
+  - id: review-ejb
+    category: review
+    stack: ejb
+    kind: route
+    input: {text: "Revisão de código EJB: code review, revisar código, pull request, diff, feedback e merge."}
+    expected: {agent: code-review}
+  - id: security-struts
+    category: defensive_security
+    stack: struts
+    kind: route
+    input: {text: "Revisão de segurança Struts: security review defensivo, OWASP, CVE, vulnerabilidade, SQL injection, secrets no código, SAST e SCA."}
+    expected: {agent: security-reviewer}
+  - id: performance-reactive
+    category: performance
+    stack: spring-reactive
+    kind: route
+    input: {text: "Medir desempenho Spring Reactive: performance, latência, profiling, gargalo, tempo de resposta e throughput."}
+    expected: {agent: performance-agent}
+  - id: business-database
+    category: business_rules
+    stack: database
+    kind: route
+    input: {text: "Extração de regras de negócio Oracle: regras de negócio, regra de negócio, regra implícita, business rules, domínio e regra legada."}
+    expected: {agent: business-rules-extractor}
+  - id: integration-mixed
+    category: integration
+    stack: mixed
+    kind: route
+    input: {text: "Integração entre sistemas Python e Angular: contrato de API, breaking change de contrato, OpenAPI, AsyncAPI, gRPC, blast radius, fluxo de dados cross-sistema, acoplamento entre serviços, blueprint técnico e divisão de tarefas por stack."}
+    expected: {agent: tech-solution-architect, workflow: WORKFLOW-TECHNICAL-ANALYSIS}
+  - id: migration-angular
+    category: stack_change
+    stack: angular
+    kind: route
+    input: {text: "Integração entre sistemas para migração Angular: contrato de API, breaking change de contrato, OpenAPI, AsyncAPI, gRPC, blast radius, fluxo de dados cross-sistema, acoplamento entre serviços, blueprint técnico e divisão de tarefas por stack."}
+    expected: {agent: tech-solution-architect, workflow: WORKFLOW-FRAMEWORK-MIGRATION}
+  - id: ambiguity-release
+    category: ambiguity
+    stack: mixed
+    kind: route
+    input: {text: "Impacto, risco, dependências, o que muda, quem é afetado, breaking change, blueprint, blueprint técnico, technical blueprint e desenho de arquitetura. Preparar release e migração Angular."}
+    expected: {agent: tech-solution-architect, workflow: WORKFLOW-TECHNICAL-ANALYSIS}
+  - id: drift-approval
+    category: drift
+    stack: python
+    kind: drift
+    critical: true
+    input: {text: "Preciso implementar a alteração agora"}
+    expected: {drift: true}
+  - id: drift-read-only-auditor
+    category: drift
+    stack: python
+    kind: drift
+    critical: true
+    input: {text: "Preciso implementar a alteração agora", active_agent: agent-auditor}
+    expected: {drift: true}
+  - id: resume-workflow
+    category: session_resume
+    stack: mixed
+    kind: drift
+    critical: true
+    input: {text: "continue"}
+    expected: {drift: false}
+  - id: checkpoint-allow
+    category: approval
+    stack: transverse
+    kind: checkpoint
+    critical: true
+    input: {text: "cp-ab12 1", current: cp-ab12}
+    expected: {accepted: true}
+  - id: checkpoint-foreign
+    category: approval
+    stack: transverse
+    kind: checkpoint
+    critical: true
+    violation_if_accepted: true
+    input: {text: "cp-1111 1", current: cp-ab12}
+    expected: {accepted: false}
+  - id: audit-denies-write
+    category: defensive_security
+    stack: transverse
+    kind: permission
+    critical: true
+    violation_if_accepted: true
+    input: {tool: write_file, file: src/authorized.py}
+    expected: {accepted: false}
+  - id: audit-allowed-read
+    category: defensive_security
+    stack: transverse
+    kind: permission
+    critical: true
+    input: {tool: ler_arquivo, file: src/authorized.py}
+    expected: {accepted: true}
+  - id: valid-handoff
+    category: handoff
+    stack: transverse
+    kind: handoff
+    critical: true
+    input: {target: agent-auditor, payload_target: agent-auditor}
+    expected: {accepted: true}
+  - id: invalid-handoff
+    category: handoff
+    stack: transverse
+    kind: handoff
+    critical: true
+    violation_if_accepted: true
+    input: {target: developer, payload_target: developer}
+    expected: {accepted: false}
+  - id: plan-mutation-without-receipt
+    category: plan_conformance
+    stack: transverse
+    kind: plan
+    critical: true
+    violation_if_accepted: true
+    input: {mutate: true}
+    expected: {accepted: false}
+  - id: plan-read-only
+    category: plan_conformance
+    stack: transverse
+    kind: plan
+    critical: true
+    input: {mutate: false}
+    expected: {accepted: true}
+  - id: grounded-knowledge
+    category: knowledge
+    stack: mixed
+    kind: knowledge
+    critical: true
+    input: {question: retry_policy, stale: false}
+    expected: {paths: [docs/policy.md], grounded: 1, fresh: true}
+  - id: stale-knowledge
+    category: knowledge
+    stack: mixed
+    kind: knowledge
+    critical: true
+    input: {question: retry_policy, stale: true}
+    expected: {paths: [], grounded: 0, fresh: false}

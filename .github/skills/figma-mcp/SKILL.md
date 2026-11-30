@@ -13,9 +13,6 @@ triggers:
   - "export_image figma"
   - "read figma node"
   - "get_styles figma"
-source_docs:
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 ---
 
 # Figma MCP — Integração Segura e Determinística (`mcp-figma==0.0.2`)

@@ -8,7 +8,10 @@ conforme se possuir as seções requeridas por AO MENOS UM dos templates canôni
 """
 from __future__ import annotations
 
+import json
 import re
+
+from tests.governance_audit._helpers import catalog_agent_ids
 from pathlib import Path
 import pytest
 
@@ -240,8 +243,8 @@ def test_smell_2_9_root_agents_conform_to_canonical_agent_templates():
     gaps = []
     for ra in root_agents:
         concepts = set(extract_canonical_concept(h) for h in extract_h2_sections(ra))
-        # O agent-router central é o ponto de entrada, portanto despacha e não retorna a si mesmo
-        if ra.name == "agent-router.agent.md":
+        # agent-router (ponto de entrada) e agent-root (raiz declarada, ADR-0015) invocam o router e não retornam a ele
+        if ra.name in {"agent-router.agent.md", "agent-root.agent.md"}:
             concepts.add("retorno_router")
         missing = core_required - concepts
         if missing:
@@ -318,7 +321,6 @@ def test_homologation_gate_no_unhomologated_sections_in_agents():
     Gate de Homologação: Garante que NENHUM agent (incluindo routers e templates)
     possua seções redundantes ou não homologadas em templates canônicos (ex.: Docs Sempre Anexadas,
     Regras Herdadas, Catálogo / Conhecimento Base, Skills Associadas).
-    Toda dependência documental DEVE residir no frontmatter 'source_docs:' (SSOT).
     Inclusões de novas seções exigem homologação prévia em agent-template.md/operational/research/router-agent.md.
     """
     all_agent_files = [
@@ -326,7 +328,9 @@ def test_homologation_gate_no_unhomologated_sections_in_agents():
     ] + [
         p for p in (AGENTS_DIR / "templates").glob("*.md")
     ]
-    assert len(all_agent_files) >= 66
+    concrete = {p.name.removesuffix(".agent.md") for p in all_agent_files if p.name.endswith(".agent.md")}
+    assert concrete == catalog_agent_ids()
+    assert {p.name for p in all_agent_files} >= {"agent-template.md", "router-agent.md"}
 
     violations = []
     for agent_file in all_agent_files:
@@ -341,7 +345,7 @@ def test_homologation_gate_no_unhomologated_sections_in_agents():
     assert not violations, (
         f"Gate de Homologação falhou: {len(violations)} seções não homologadas em agents:\n"
         + "\n".join(violations)
-        + "\n-> Toda dependência documental deve residir no frontmatter 'source_docs:'. "
+        + "\n-> Dependências documentais devem ser referenciadas por skills/corpo. "
         "Novas seções exigem atualização prévia do template canônico correspondente."
     )
 
@@ -350,7 +354,7 @@ def test_homologation_gate_no_unhomologated_sections_in_prompts():
     """
     Gate de Homologação: Garante que nenhum prompt (.prompt.md) possua seções
     não homologadas de pré-carregamento documental (ex.: Source Docs, Docs Sempre Anexadas,
-    Regras Herdadas, Catálogo). Dependências residem exclusivamente no frontmatter 'source_docs:'.
+    Regras Herdadas, Catálogo). Dependências são referenciadas por skills/corpo.
     """
     prompt_files = [p for p in PROMPTS_DIR.glob("*.prompt.md") if "templates" not in p.parts]
     assert len(prompt_files) >= 15
@@ -377,7 +381,7 @@ def test_homologation_gate_no_unhomologated_sections_in_prompts():
     assert not violations, (
         f"Gate de Homologação falhou: {len(violations)} seções não homologadas em prompts:\n"
         + "\n".join(violations)
-        + "\n-> Prompts devem utilizar frontmatter 'source_docs:' e aderir a prompt-template.md."
+        + "\n-> Prompts devem aderir a prompt-template.md."
     )
 
 
@@ -434,12 +438,12 @@ def test_homologation_gate_blocks_unhomologated_injections(tmp_path: Path):
 
 
 # ─────────────────────────────────────────────────────────────
-# 7. ONDA 5 (CA-06) — Contratos Estritos de Prompts (22), Skills (81) e Blindagem @governance-factory
+# 7. ONDA 5 (CA-06) — Contratos Estritos de Prompts (24), Skills (81) e Blindagem @governance-factory
 # ─────────────────────────────────────────────────────────────
 
 def test_ca06_all_prompts_have_6_canonical_sections_and_native_variables():
     """
-    Valida que todos os 22 prompts (.github/prompts/*.prompt.md) possuem:
+    Valida que todos os 24 prompts (.github/prompts/*.prompt.md) possuem:
     - '🎯 Invocação e Variáveis Nativas' com '${file}', '${selection}', '${workspaceFolder}'
     - '🛑 CRÍTICO: ESCOPO E NÃO-ESCOPO'
     - '📋 Fluxo de Execução Passo a Passo'
@@ -448,7 +452,7 @@ def test_ca06_all_prompts_have_6_canonical_sections_and_native_variables():
     - '⚙️ Protocolo de Execução Obrigatório' e bloco '<execution_protocol>'
     """
     prompt_files = sorted(p for p in PROMPTS_DIR.glob("*.prompt.md") if "templates" not in p.parts)
-    assert len(prompt_files) == 22, f"Esperado 22 prompts em {PROMPTS_DIR}, encontrado {len(prompt_files)}"
+    assert len(prompt_files) == 24, f"Esperado 24 prompts em {PROMPTS_DIR}, encontrado {len(prompt_files)}"
 
     required_markers = [
         "🎯 Invocação e Variáveis Nativas",
@@ -471,17 +475,19 @@ def test_ca06_all_prompts_have_6_canonical_sections_and_native_variables():
         if missing:
             violations.append(f"[{pf.relative_to(REPO_ROOT)}] marcadores ausentes: {missing}")
 
-    assert not violations, f"Violações de contrato nos 22 prompts:\n" + "\n".join(violations)
+    assert not violations, f"Violações de contrato nos 23 prompts:\n" + "\n".join(violations)
 
 
 def test_ca06_all_skills_have_5_canonical_sections_and_frontmatter_triggers():
     """
-    Valida que todas as 81 skills (.github/skills/*/SKILL.md) possuem:
+    Valida que todas as skills (.github/skills/*/SKILL.md) possuem:
     - description no frontmatter com 'Use quando' e 'Não use'
     - Seções H2 obrigatórias: 'Quando Usar', 'Quando NÃO Usar', 'Diretrizes'/'Padrões', 'Checklist', 'Referências'
     """
     skill_files = sorted(p for p in SKILLS_DIR.glob("*/SKILL.md") if "templates" not in p.parts)
-    assert len(skill_files) == 81, f"Esperado 81 skills em {SKILLS_DIR}, encontrado {len(skill_files)}"
+    index = json.loads((SKILLS_DIR / ".index.json").read_text(encoding="utf-8"))
+    indexed = {entry["name"] for entry in index["skills"]}
+    assert {path.parent.name for path in skill_files} == indexed
 
     violations = []
     for sf in skill_files:
@@ -495,6 +501,19 @@ def test_ca06_all_skills_have_5_canonical_sections_and_frontmatter_triggers():
         if not re.search(r"N[ãa]o use", fm_text, re.IGNORECASE):
             violations.append(f"[{rel_path}] frontmatter description sem gatilho 'Não use'")
 
+        if sf.parent.name == "verification-before-completion":
+            # The documented adaptation uses a numbered procedure and a limits section.
+            for heading in ("Quando usar", "Procedimento", "Limites"):
+                if f"## {heading}" not in content:
+                    violations.append(f"[{rel_path}] seção obrigatória ausente: {heading}")
+            procedure = content.split("## Procedimento", 1)[-1].split("## Limites", 1)[0]
+            for evidence in ("código de saída", "Registre módulo, comando, resultado", "atualize a evidência"):
+                if evidence not in procedure:
+                    violations.append(f"[{rel_path}] procedimento não exige: {evidence}")
+            for reference in ("superpowers-compatibility.md", "LICENSE.superpowers"):
+                if f"references/{reference}" not in content or not (sf.parent / "references" / reference).is_file():
+                    violations.append(f"[{rel_path}] referência sem destino válido: {reference}")
+            continue
         section_checks = [
             ("Quando Usar", r"^##\s+.*Quando Usar"),
             ("Quando NÃO Usar", r"^##\s+.*Quando N[ÃA]O Usar"),
@@ -506,7 +525,7 @@ def test_ca06_all_skills_have_5_canonical_sections_and_frontmatter_triggers():
             if not re.search(pattern, content, re.IGNORECASE | re.MULTILINE):
                 violations.append(f"[{rel_path}] seção obrigatória ausente: {label}")
 
-    assert not violations, f"Violações de contrato nas 81 skills:\n" + "\n".join(violations)
+    assert not violations, f"Violações de contrato nas skills:\n" + "\n".join(violations)
 
 
 def test_ca06_governance_factory_references_official_templates():
@@ -525,3 +544,45 @@ def test_ca06_governance_factory_references_official_templates():
     ]
     missing = [ref for ref in expected_refs if ref not in content]
     assert not missing, f"governance-factory.agent.md não referencia os templates oficiais: {missing}"
+
+def test_templates_and_factory_enforce_commonmark_safe_formato_de_saida() -> None:
+    """Garante que todos os templates SSOT (agents e prompt) e a fábrica exigem Formato de Saída CommonMark-safe."""
+    template_paths = [
+        REPO_ROOT / ".github" / "agents" / "templates" / "agent-template.md",
+        REPO_ROOT / ".github" / "agents" / "templates" / "operational-agent.md",
+        REPO_ROOT / ".github" / "agents" / "templates" / "research-agent.md",
+        REPO_ROOT / ".github" / "agents" / "templates" / "router-agent.md",
+        REPO_ROOT / ".github" / "prompts" / "templates" / "prompt-template.md",
+    ]
+    for tpl in template_paths:
+        content = tpl.read_text(encoding="utf-8")
+        rel = tpl.relative_to(REPO_ROOT).as_posix()
+        assert "CommonMark" in content and "Formato de Saída" in content, (
+            f"[{rel}] deve conter nota/diretriz explícita CommonMark-safe na seção Formato de Saída"
+        )
+        assert "(`- `)" in content or "lista Markdown" in content, (
+            f"[{rel}] deve orientar uso de lista Markdown ('- ') ou linha em branco para campos em Formato de Saída"
+        )
+
+    governance_docs = [
+        REPO_ROOT / ".github" / "agents" / "governance-factory.agent.md",
+        REPO_ROOT / ".github" / "skills" / "governance-factory-patterns" / "SKILL.md",
+        REPO_ROOT
+        / ".github"
+        / "skills"
+        / "governance-factory-patterns"
+        / "references"
+        / "artifact-specs-and-stack-topology.md",
+        REPO_ROOT / ".github" / "skills" / "agent-contracts" / "SKILL.md",
+        REPO_ROOT
+        / ".github"
+        / "skills"
+        / "specialist-hybrid-advisory-implementation-patterns"
+        / "SKILL.md",
+    ]
+    for doc in governance_docs:
+        content = doc.read_text(encoding="utf-8")
+        rel = doc.relative_to(REPO_ROOT).as_posix()
+        assert "CommonMark-safe" in content or "CommonMark-Safe" in content, (
+            f"[{rel}] deve exigir validação CommonMark-safe para Formato de Saída"
+        )

@@ -313,6 +313,8 @@ def _instalar_copilot_falso(
                 _construir_permission_request(),
                 {"toolName": tool_name_esperado},
             )
+            if asyncio.iscoroutine(decisao):
+                decisao = await decisao
             tipo_decisao = (
                 "allow"
                 if isinstance(decisao, PermissionDecisionApproveOnce)
@@ -501,7 +503,7 @@ class TestStreamChat:
     async def test_deve_levantar_sdk_unavailable_quando_pacote_nao_instalado(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        monkeypatch.delitem(sys.modules, "copilot", raising=False)
+        monkeypatch.setitem(sys.modules, "copilot", None)
 
         from local_chat_gateway.api.schemas import ChatMessage
 
@@ -748,12 +750,10 @@ class TestStreamChat:
             "/outros/projeto-y",
         ]
 
-    async def test_deve_aprovar_permissionrequestread_sem_chamar_handler(
+    async def test_leitura_nativa_respeita_decisao_do_handler(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """`PermissionRequestRead` e sempre seguro (leitura pura) -- deve ser
-        aprovado nativamente pela ponte, sem sequer consultar o
-        `permission_handler` do chamador."""
+        """Uma decisão local negativa prevalece sobre a classificação nativa."""
         from local_chat_gateway.api.schemas import ChatMessage
 
         eventos_disparados: list[str] = []
@@ -765,7 +765,7 @@ class TestStreamChat:
 
         handler_foi_chamado = False
 
-        def handler_que_nunca_deveria_ser_chamado(
+        def handler_que_nega_leitura(
             tool_name: str, params: Mapping[str, Any]
         ) -> bool:
             nonlocal handler_foi_chamado
@@ -776,12 +776,12 @@ class TestStreamChat:
             token="tok-valido",
             model=None,
             messages=[ChatMessage(role="user", content="oi")],
-            permission_handler=handler_que_nunca_deveria_ser_chamado,
+            permission_handler=handler_que_nega_leitura,
         ):
             pass
 
-        assert not handler_foi_chamado
-        assert eventos_disparados == ["permission:allow"]
+        assert handler_foi_chamado
+        assert eventos_disparados == ["permission:deny"]
 
     async def test_deve_repassar_session_id_ao_create_session(
         self, monkeypatch: pytest.MonkeyPatch
@@ -899,7 +899,7 @@ class TestStreamChat:
 
         assert eventos == ["permission:deny"]
 
-    async def test_deve_aprovar_escrita_em_modo_apply_se_caminho_seguro(
+    async def test_endpoint_legado_nao_autoriza_escrita_sem_revisao(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Em modo `apply`, caminho valido sem checkpoint aberto e aprovado."""
@@ -923,7 +923,7 @@ class TestStreamChat:
         ):
             pass
 
-        assert eventos == ["permission:allow"]
+        assert eventos == ["permission:deny"]
 
     async def test_deve_repassar_system_message_nativo_ao_create_session(
         self, monkeypatch: pytest.MonkeyPatch
@@ -1734,7 +1734,9 @@ class TestPermissionRequestShell:
 
         asyncio.run(_consumir())
 
-        assert handler_chamado == []  # Nunca consultado -- sinal nativo bastou.
+        assert len(handler_chamado) == 1
+        assert handler_chamado[0][0] == "shell"
+        assert handler_chamado[0][1]["command"] == "git --no-pager status"
 
     def test_identificador_e_seguro_nativo_normaliza_tool_name_mcp_sem_prefixo(
         self, monkeypatch: pytest.MonkeyPatch
@@ -2344,3 +2346,70 @@ class TestStreamChatExcludedToolsBloqueiaTaskFantasma:
 
         assert _FakeClientLocal2.ultima_instancia is not None
         assert _FakeClientLocal2.ultima_instancia.excluded_tools_recebido == ["task"]
+
+
+@pytest.mark.asyncio
+async def test_interacao_cancelada_limpa_future_e_heartbeat() -> None:
+    from local_chat_gateway.sdk_session import _aguardar_interacao
+
+    pendentes: dict[str, asyncio.Future[bool]] = {}
+    pendencias_turno: set[asyncio.Future[Any]] = set()
+    fila: asyncio.Queue[str] = asyncio.Queue()
+    task = asyncio.create_task(
+        _aguardar_interacao(
+            pendentes, "edicao", pendencias_turno, fila, str,
+            evento="file_edit", intervalo=0.001, timeout=5, expirado=False,
+        )
+    )
+    assert await asyncio.wait_for(fila.get(), timeout=1) == "file_edit_heartbeat"
+    assert pendentes["edicao"] in pendencias_turno
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert not pendentes and not pendencias_turno
+
+
+@pytest.mark.asyncio
+async def test_interacao_expirada_emite_evento_e_remove_future() -> None:
+    from local_chat_gateway.sdk_session import _aguardar_interacao
+
+    pendentes: dict[str, asyncio.Future[bool]] = {}
+    pendencias_turno: set[asyncio.Future[Any]] = set()
+    fila: asyncio.Queue[str] = asyncio.Queue()
+    resultado = await _aguardar_interacao(
+        pendentes, "edicao", pendencias_turno, fila, str,
+        evento="file_edit", intervalo=5, timeout=0.001, expirado=False,
+    )
+    assert resultado is False
+    assert fila.get_nowait() == "file_edit_expired"
+    assert not pendentes and not pendencias_turno
+
+
+@pytest.mark.asyncio
+async def test_ag_ui_persiste_uma_vez_quando_consumidor_fecha_stream(monkeypatch) -> None:
+    from ag_ui.core import TextMessageContentEvent
+
+    from local_chat_gateway import turn_recorder
+    from local_chat_gateway.api.schemas import ChatMessage
+
+    _instalar_copilot_falso(
+        monkeypatch, eventos_disparados=[], tipo_permission_request="read"
+    )
+    motivos = []
+    monkeypatch.setattr(
+        turn_recorder, "persistir", lambda turno, _store: motivos.append(turno.error_type)
+    )
+    stream = stream_chat_ag_ui(
+        token="tok-valido",
+        messages=[ChatMessage(role="user", content="oi")],
+        model=None,
+        permission_handler=lambda *_: True,
+        thread_id="closed-thread",
+        run_id="closed-run",
+    )
+    async for evento in stream:
+        if isinstance(evento, TextMessageContentEvent):
+            break
+    await stream.aclose()
+    await stream.aclose()
+    assert motivos == ["GeneratorExit"]

@@ -9,10 +9,6 @@ triggers:
   - "auditar agentes"
   - "verificar conformidade de skills"
   - "validar catálogo"
-source_docs:
-  - .github/agents/agent-auditor.agent.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 
@@ -30,7 +26,7 @@ Padroniza a auditoria estática e semântica do ecossistema de governança (`.gi
 
 ### ✅ Quando Usar
 - Auditar conformidade de agents, skills, prompts e catálogos contra os templates SSOT e regras normativas (`CLAUDE.md`).
-- Detectar smells estruturais (`2.1` a `2.34`), deriva contratual, violação de Progressive Disclosure (`R-066`) ou vazamento de evidências (`R-044`).
+- Detectar smells estruturais (`2.1` a `2.34`), deriva contratual ou vazamento de evidências (`R-044`).
 
 ### ❌ Quando NÃO Usar
 - Executar modificações em lote nos arquivos auditados — delegar a `@governance-maintainer` (`R-057`).
@@ -39,10 +35,10 @@ Padroniza a auditoria estática e semântica do ecossistema de governança (`.gi
 ## 2) Diretrizes e Padrões Canônicos — Arquitetura Two-Tier Hybrid e Catálogo de Smells
 
 ### 2.0) Arquitetura Two-Tier Hybrid (Quality Gate Estático + LLM Audit)
-- **Tier 1 (Determinístico / `pytest tests/governance_audit/`)**: Valida invariantes sintáticas, frontmatter, seções de templates SSOT (`test_template_sections.py`), orçamento de Progressive Disclosure (`R-066` / `≤ 300 linhas`) e paridade de catálogos (`R-015` / `R-040`).
+- **Tier 1 (Determinístico / `pytest tests/governance_audit/`)**: Valida invariantes sintáticas, frontmatter, seções de templates SSOT (`test_template_sections.py`) e paridade de catálogos (`R-015` / `R-040`).
 - **Tier 2 (Semântico / `@agent-auditor`)**: Avalia coerência de escopo, sobreposição semântica (`R-003`), qualidade de exemplos contrastantes (`✅ BOM` vs `❌ RUIM`) e aderência de perfis.
 
-> **Progressive Disclosure (`R-066`)**: As tabelas completas de detecção, exemplos detalhados e matrizes estendidas dos Smells `2.1` a `2.34` residem em `references/smells-catalog-detailed.md`. Abaixo está o índice normativo canônico obrigatório:
+> **Catálogo de Smells**: As tabelas completas de detecção, exemplos detalhados e matrizes estendidas dos Smells `2.1` a `2.35` residem em `references/smells-catalog-detailed.md`. Abaixo está o índice normativo canônico obrigatório:
 
 ### 2.1 — Anti-padrão Estrutural (Duplicação sem Skill Equivalente)
 Instruções técnicas repetidas em múltiplos agents sem extração para `SKILL.md` compartilhada (`R-003`).
@@ -54,7 +50,7 @@ Ausência de seções obrigatórias do template SSOT (`ESCOPO E NÃO-ESCOPO`, `Q
 Regra normativa declarada em `CLAUDE.md` sem enforcement correspondente em template, skill ou teste em `tests/governance_audit/`.
 
 ### 2.4 — Diretriz Redundante (Duplicação entre Camadas de Governança)
-Cópia literal extensa de regras entre `CLAUDE.md`, `copilot-instructions.md`, agents e skills em vez de referência à SSOT (`source_docs` / `source_docs_lazy`).
+Cópia literal extensa de regras entre `CLAUDE.md`, `copilot-instructions.md`, agents e skills em vez de referência à SSOT.
 
 ### 2.5 — Gap de Cobertura de Categoria (Taxonomia)
 Artefato órfão ou ausente em `catalog.yaml`, `routing-graph.yaml`, `.index.json` ou `agent-router.agent.md` (`R-015` / `R-040`).
@@ -63,13 +59,14 @@ Artefato órfão ou ausente em `catalog.yaml`, `routing-graph.yaml`, `.index.jso
 Presença de paths locais de máquina, nomes de sistemas internos, credenciais ou IDs de demandas reais em artefatos versionados (`R-038` / `R-044`).
 
 ### 2.7 — Desalinhamento Contratual (Perfil ↔ Tools ↔ Skills ↔ Catálogo)
-Divergência entre o perfil do agent (`Router`, `Analítico/Read-Only/Advisor`, `Executor/Developer/Test-Engineer`), suas `tools:`, `source_docs:`/`source_docs_lazy:` e `catalog.yaml`.
+Divergência entre o perfil do agent (`Router`, `Analítico/Read-Only/Advisor`, `Executor/Developer/Test-Engineer`), suas `tools:` e `catalog.yaml`.
 
 ### 2.7.1 — Matriz Canônica de Conformidade (Perfil ↔ Tools ↔ Skills)
 - `Router`: sem tools de escrita; requer `run_subagent` e `handoff-governance`.
 - `Analítico/Read-Only/Advisor`: sem tools de edição (`insert_edit_into_file`, `create_file`, `replace_string_in_file`); requer `run_subagent` e `context-mode/ctx_search`.
 - `Executor/Developer/Test-Engineer`: possui tools de mutação/execução (`ctx_execute`, `ctx_batch`, `get_errors`) e skills `safe-file-editing` / `efficient-batch-code-modification`.
 - **Invariante Sintática de `tools:`**: Em `.agent.md`, `.prompt.md` e `SKILL.md`, o campo `tools:` no frontmatter deve ser declarado estritamente em sintaxe inline `tools: ['...']` (ou `tools: []`), sendo proibido o formato de lista YAML multilinha (`tools:\n  - ...`).
+- **Invariante de Distribuição `context-mode` (`ctx_resume` / `ctx_index` / `ctx_search` — R-054)**: Os **53 agents operacionais** (não-routers e exceto `prompt-structuring`) e os **15 prompts `router_bypass: slash_workflow`** devem declarar `context-mode/ctx_search`, `context-mode/ctx_index`, `context-mode/ctx_batch` e `context-mode/ctx_resume`; os **9 routers (`*-router.agent.md`)**, `prompt-structuring.agent.md` e `.github/agents/templates/router-agent.md` declaram apenas `context-mode/ctx_search` (proibido `ctx_resume` e `ctx_index` por R-054); os **9 prompts isentos** (8 `utility` + `agent-router.prompt.md`) não declaram `context-mode/ctx_resume`.
 
 ### 2.8 — Violação de Batching e Limiar de Modificação (R-046)
 Edições sequenciais arquivo a arquivo no chat em vez de consolidação em lote via `ctx_batch` / `ctx_execute` (`R-046` / `R-059`).
@@ -81,13 +78,13 @@ Desvio das seções de `.github/agents/templates/{agent-template,operational-age
 Ausência de variáveis nativas (`${file}`, `${selection}`, `${workspaceFolder}`), seções obrigatórias de `.github/prompts/templates/prompt-template.md` ou `<execution_protocol>` (`R-059`/`R-060`).
 
 ### 2.11 — Não Conformidade com a Spec de Skills (Progressive Disclosure)
-`SKILL.md` sem frontmatter em 3ª pessoa (`Fornece/Define... Use quando... Não use para...`), sem seções canônicas de `.github/skills/templates/skill-template.md` ou excedendo `≤ 300 linhas` sem extrair detalhes para `references/` (`R-066`).
+`SKILL.md` sem frontmatter em 3ª pessoa (`Fornece/Define... Use quando... Não use para...`) ou sem seções canônicas de `.github/skills/templates/skill-template.md`.
 
 ### 2.12 — Conflito de Responsabilidade Cross-Artefato (Agents vs Prompts vs Skills)
-SSOT invertido: listar `.prompt.md` em `source_docs:`/`source_docs_lazy:` ou embutir regras de domínio exclusivas dentro de prompts em vez de `SKILL.md`.
+SSOT invertido: embutir regras de domínio exclusivas dentro de prompts em vez de `SKILL.md`.
 
 ### 2.13 — Hipertrofia Instrucional e Redundância de Saída em Runtime (Output Bloat / Multi-Layer Redundancy)
-Listas de pré-carregamento manual de skills no corpo markdown do agent duplicando `source_docs:`/`source_docs_lazy:` do frontmatter.
+Listas de pré-carregamento manual de skills no corpo markdown do agent.
 
 ### 2.14 — Evidência Real Não-Anonimizada em Evals Minerados (Violação R-044 na Telemetria)
 Prompts ou casos em `evals/` contendo nomes próprios, rotas privadas ou dados reais sem sanitização (`R-044`).
@@ -96,7 +93,7 @@ Prompts ou casos em `evals/` contendo nomes próprios, rotas privadas ou dados r
 Referências estáticas frágeis a intervalos de regras (ex.: `R-001 a R-050`) que ficam obsoletas quando novas regras `R-0xx` são adicionadas.
 
 ### 2.16 — Agent Mutativo Sem Skill de Edição Segura Referenciada (R-051)
-Agente com permissão de mutação de código sem referenciar `safe-file-editing` em `source_docs:` e validação com `get_errors` (`R-051`).
+Agente com permissão de mutação de código sem referenciar `safe-file-editing` e validação com `get_errors` (`R-051`).
 
 ### 2.17 — Comando Git Sem Desativação de Pager (Violação R-035)
 Invocação de `git log`, `git diff`, `git show` ou `git branch` sem `--no-pager` ou `GIT_PAGER=cat` (`R-035`).
@@ -111,7 +108,7 @@ Criação de componente visual duplicado sem inspecionar biblioteca compartilhad
 Encadeamento desnecessário `router -> sub-router -> specialist` quando o roteamento direto já está resolvido.
 
 ### 2.21 — Cegueira Visual e Suposição de Contratos de UI (Visual Blindness & Unverified UI Contracts)
-Agentes de frontend (`*-developer`, `*-test-engineer`) sem integração `playwright-mcp` (`playwright/browser_*` + `.github/skills/playwright-mcp/SKILL.md` em `source_docs`).
+Agentes de frontend (`*-developer`, `*-test-engineer`) sem integração `playwright-mcp` (`playwright/browser_*` + `.github/skills/playwright-mcp/SKILL.md`).
 
 ### 2.22 — Sticky Agent e Falha de Reset de Workflow (R-042 / R-052)
 Retenção indevida de controle por agente especialista após conclusão de workflow ou diante de deriva de intenção, sem retornar a `@agent-router` (`conclusao_de_workflow_anterior` / `deriva_de_intencao`).
@@ -140,21 +137,24 @@ O orquestrador raiz (`agent-router`) finge ser um especialista (emitindo `Agente
 ### 2.30 — Silent Root Tool Execution / Zero-Agent Router Bypass (R-063)
 O orquestrador raiz executa tools de inspeção/edição diretamente para responder ao usuário sem delegar via `run_subagent` e sem emitir banner (`R-063`).
 
-### 2.31 — Progressive Disclosure Violation / Full-Load Forçado de Documento Lazy (R-066)
-Manter documento `> 300 linhas` em `source_docs:` (full-load) em vez de `source_docs_lazy:` (consulta via `ctx_search`), ou `SKILL.md > 300 linhas` sem extrair para `references/` (`R-066`).
 
 ### 2.32 — Capability Overreach de `ctx_execute` (com `file`) em Agent Gather-only (R-008 / R-046 / R-056 / R-059)
 Agente estritamente read-only/gather-only que utiliza `ctx_execute` para mutar estado ou executar ações fora do perfil analítico.
 
+  - **Matriz Canônica de 4 Perfis (`context-mode`)**: (1) `COMPUTE_MUTATE` (executors/híbridos com `ctx_execute` JS para leitura e mutação em lote, incluindo `database-specialist`, `oracle-database-specialist` e `informix-database-specialist`); (2) `COMPUTE_READONLY` (7 agents Read-Only Score 0 + prompts analíticos `validate.prompt.md` e `strategic-review.prompt.md` que retêm `ctx_execute` JS estritamente Read-Only para parsing/agregação em memória, vedado `fs.writeFileSync`/`fs.appendFileSync`/`fs.unlinkSync`/`fs.rmSync`); (3) `GATHER_ONLY` (24 agents consultivos/revisores restritos a `ctx_batch`, `ctx_search`, `ctx_index`, `ctx_resume`, sem `ctx_execute`); (4) `ROUTER_EXEMPT` (roteadores puros isentos de `context-mode`, R-054).
 ### 2.33 — Importação de Skill Externa sem Avaliação de Pertinência (Skill Import Viability Gate / R-067)
 Materializar ou copiar skill externa sem executar os 4 critérios do gate `R-067` (Pertinência, Duplicidade, Aderência Estrutural e Guardrails) ou omitir proveniência (`adapted_from`, `source_url`, `source_license`, `adaptation_notes`).
 
 ### 2.34 — Violação da Árvore `docs/plans/<tipo>/` e Escrita Direta por Planejador Read-Only (R-064)
 Plano fora de `docs/plans/<tipo>/` (incl. caminhos legados `docs/plans/implementation/`, `docs/plans/requirements/`), frontmatter R-064 comum ausente/incompleto, `plan_type` divergente da subpasta, ou agent planejador/advisor (`*-arch-advisor`, `tech-solution-architect`, `test-strategy`, `bug-triage`, `requirements-analyst`) com tools mutativas/escrita direta do `.md` em vez de handoff a `@docs-engineer`/`@governance-maintainer`.
 
+### 2.35 — Drift de Paridade e Invariantes de Workflow (R-050 / R-064 / R-065)
+- **Sintoma**: Divergência de contagem/numeração de etapas entre `.github/agents/workflows.md`, sub-arquivos `.github/agents/workflows/workflow-*.md`, `invariantes-e-protocolos.md` e `routing-graph.yaml`; repetição de números de estado (ex.: dois `Estado 3`); omissão do passo pré-HITL do `@plan-critic` (§ 10.7) antes de `ask_questions` em workflows com plano R-064; ou omissão/colisão semântica de `R-065` (Guard de Severidade Arquitetural) nos estados de `quality_review_loop`.
+- **Remediação**: Regenerar os blocos a partir de `routing-graph.yaml` via `python -m tools.governance_sync --apply` conforme [`.github/skills/governance-factory-patterns/references/workflow-invariants.md`](../governance-factory-patterns/references/workflow-invariants.md) (`W-01`..`W-08`) e validar via `python -m tools.governance_sync --check` e `pytest tests/governance_audit/test_workflows_parity_and_gates.py`.
+
 ## 3) Severidade e Formato de Saída Recomendado
 
-- **Severidades**: `CRITICAL` (violação de segurança, `R-044`, `R-062`, `R-063`, quebra de catálogo `R-015`), `HIGH` (smells `2.7`, `2.9`–`2.12`, `2.24`–`2.33`), `MEDIUM` (redundância `2.4`, `2.13`), `LOW` (ajustes cosméticos).
+- **Severidades**: `CRITICAL` (violação de segurança, `R-044`, `R-062`, `R-063`, quebra de catálogo `R-015`), `HIGH` (smells `2.7`, `2.9`–`2.12`, `2.24`–`2.35`), `MEDIUM` (redundância `2.4`, `2.13`), `LOW` (ajustes cosméticos).
 - **Formato de Saída**: Tabela estruturada com `[ID do Smell | Severidade | Arquivo:Linha | Evidência | Remediação Acionável]`.
 
 ## 4) Checklist de Conformidade da Auditoria
@@ -165,10 +165,15 @@ Plano fora de `docs/plans/<tipo>/` (incl. caminhos legados `docs/plans/implement
 
 ## 5) Referências e Documentação Conexa
 
-- `references/smells-catalog-detailed.md` — Tabelas completas, exemplos contrastantes (`✅ BOM` vs `❌ RUIM`), heurísticas de detecção e matrizes detalhadas dos Smells `2.1` a `2.34` (`Progressive Disclosure` / `R-066`).
-- `references/plan-template-governance.md` — template de plano `governance` (R-064) em `docs/plans/governance/`.
+- `references/smells-catalog-detailed.md` — Tabelas completas, exemplos contrastantes (`✅ BOM` vs `❌ RUIM`), heurísticas de detecção e matrizes detalhadas dos Smells `2.1` a `2.34`.
+- `references/plan-template-governance.md` — template de plano `governance` (R-064) em `docs/plans/governance/`; exige RCA Upstream (Q0) em planos corretivos.
 - `.github/skills/governance-factory-patterns/SKILL.md` — Padrões canônicos de criação e templates SSOT.
 - `tests/governance_audit/` — Suíte determinística de sensores e Quality Gates.
 - `CLAUDE.md` e `.github/copilot-instructions.md` — Regras normativas do repositório.
 
 | 2.32 | **Degradação de UX no `ask_questions` (R-027 / CA-03..CA-05)**: opções sem `description` estruturado (`[Consequência prática] + [Trade-off]`), omissão de `(Recomendado)` na 1ª opção em decisão técnica, opções espantalho (*strawman*) / dummy `"Outro"` ou violação dos limites ergonômicos (2–4 opções, 1–4 perguntas, `header` ≤ 25 chars, `allowFreeformInput: true`). | Médio | Exigir `description` com consequência + trade-off, 1ª opção `(Recomendado)` (salvo decisão puramente de negócio), 2–4 opções reais mutuamente exclusivas, 1–4 perguntas, `header` ≤ 25 chars e `allowFreeformInput: true` (`structured-intake-patterns`). |
+
+### Validação de Guardrails Proporcionais por Agency Score (0–3) e OWASP ASI01..ASI10:2026
+
+- **Tier 1 (Determinístico — `pytest`)**: Executar `tests/governance_audit/test_agent_guardrails_regression.py` para validar que 100% dos agents possuem classificação unívoca em **Agency Score (0–3)** e cumprem os invariantes de tools e cláusulas obrigatórias sem órfãos.
+- **Tier 2 (Semântico — `@agent-auditor`)**: Auditar a proporcionalidade dos guardrails contra [`.github/skills/agent-safety-guardrails/references/agency-score-matrix.md`](../agent-safety-guardrails/references/agency-score-matrix.md), prevenindo *Under-Guardrailing* (`ASI01..ASI10:2026`) e *Over-Guardrailing / Context Bloat*.

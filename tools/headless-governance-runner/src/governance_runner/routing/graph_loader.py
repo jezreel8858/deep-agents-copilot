@@ -175,6 +175,7 @@ def _construir_condicoes(bruto: dict[str, Any] | None) -> CondicaoAresta:
         regra=bruto.get("regra"),
         gatilho=bruto.get("gatilho"),
         keywords=tuple(bruto.get("keywords", ())),
+        sinais_intencao=tuple(tuple(grupo) for grupo in bruto.get("sinais_intencao", ())),
         sinal=bruto.get("sinal"),
         sinal_r006=bruto.get("sinal_r006"),
         nao_confundir_com=tuple(bruto.get("nao_confundir_com", ())),
@@ -277,7 +278,30 @@ def _construir_workflows(bruto: list[dict[str, Any]], nos_ids: frozenset[str]) -
                     proxima=proxima,
                 )
             )
-        workflows.append(WorkflowSpec(id=workflow_id, nome=item.get("nome", ""), etapas=tuple(etapas)))
+        gatilhos_bruto = item.get("gatilhos", ())
+        if gatilhos_bruto is None:
+            gatilhos_bruto = ()
+        if not isinstance(gatilhos_bruto, (list, tuple)) or any(
+            not isinstance(g, str) or not g.strip() for g in gatilhos_bruto
+        ):
+            raise GraphValidationError(
+                f"Workflow '{workflow_id_bruto}' possui 'gatilhos' inválido: esperado lista de strings não vazias."
+            )
+        gatilhos_tup = tuple(g.strip() for g in gatilhos_bruto)
+        fast_path_bruto = item.get("fast_path", False)
+        if not isinstance(fast_path_bruto, bool):
+            raise GraphValidationError(
+                f"Workflow '{workflow_id_bruto}' possui 'fast_path' inválido: esperado booleano."
+            )
+        workflows.append(
+            WorkflowSpec(
+                id=workflow_id,
+                nome=item.get("nome", ""),
+                etapas=tuple(etapas),
+                gatilhos=gatilhos_tup,
+                fast_path=fast_path_bruto,
+            )
+        )
     return tuple(workflows)
 
 

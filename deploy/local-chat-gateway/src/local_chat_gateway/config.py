@@ -12,6 +12,8 @@ from typing import Literal
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+DEFAULT_GOVERNANCE_CONTEXT_BUDGET_BYTES = 96 * 1024
+
 PermissionMode = Literal["read_only", "propose", "apply"]
 
 FORBIDDEN_GATEWAY_API_KEY = "change-me"
@@ -19,6 +21,17 @@ FORBIDDEN_GATEWAY_API_KEY = "change-me"
 
 class InvalidGatewayConfigurationError(RuntimeError):
     """Erro de dominio: configuracao de startup do gateway e insegura ou invalida."""
+
+
+def _default_governance_github_dir() -> Path:
+    mounted = Path("/governance/.github")
+    if mounted.is_dir():
+        return mounted
+    for parent in Path(__file__).resolve().parents:
+        local = parent / ".github"
+        if (local / "agents" / "routing-graph.yaml").is_file():
+            return local
+    return mounted
 
 
 class Settings(BaseSettings):
@@ -46,11 +59,13 @@ class Settings(BaseSettings):
     gateway_permission_mode: PermissionMode = Field(
         default="read_only", alias="GATEWAY_PERMISSION_MODE"
     )
-    # T6/PR-6 (Q-04): feature flag default OFF -- quando False, o `permission_handler`
-    # de `stream_chat` permanece o `_conservative_permission_handler` read-only atual
-    # (sem alteracao de comportamento); quando True, delega a `PermissionPolicyStub`.
+    # A política de leitura e escopo vale em todos os modos. A flag habilita
+    # pedidos de escrita sujeitos às guardas do workflow e à revisão do diff.
     gateway_governance_permissions: bool = Field(
         default=False, alias="GATEWAY_GOVERNANCE_PERMISSIONS"
+    )
+    governance_context_budget_bytes: int = Field(
+        default=DEFAULT_GOVERNANCE_CONTEXT_BUDGET_BYTES, gt=0, alias="GATEWAY_GOVERNANCE_CONTEXT_BUDGET_BYTES"
     )
     gov_max_premium_requests: int = Field(default=15, alias="GOV_MAX_PREMIUM_REQUESTS")
     gateway_max_premium_per_day: int = Field(
@@ -127,7 +142,7 @@ class Settings(BaseSettings):
     # `docker-compose.yml`). Default aqui ja aponta para o caminho correto
     # dentro do container -- normalmente nao precisa ser alterado.
     governance_github_dir: Path = Field(
-        default=Path("/governance/.github"), alias="GOVERNANCE_GITHUB_DIR"
+        default_factory=_default_governance_github_dir, alias="GOVERNANCE_GITHUB_DIR"
     )
 
     @field_validator("governance_graph_path", "governance_schema_path", mode="before")
@@ -159,7 +174,7 @@ class Settings(BaseSettings):
         nem `None`.
         """
         if isinstance(valor, str) and valor.strip() == "":
-            return Path("/governance/.github")
+            return _default_governance_github_dir()
         return valor
 
     # ------------------------------------------------------------------

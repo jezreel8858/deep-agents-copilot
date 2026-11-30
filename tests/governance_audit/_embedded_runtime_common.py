@@ -23,7 +23,20 @@ MACHINE_PATH = re.compile(
     r"(?<![A-Za-z0-9])[A-Za-z]:[\\/]|/Users/|/home/[a-z]|workspace[\\/]",
     re.I,
 )
-BASH = shutil.which("bash")
+def _resolve_bash() -> str | None:
+    git_bin = shutil.which("git")
+    if git_bin:
+        git_path = Path(git_bin).resolve()
+        for candidate in (
+            git_path.parents[1] / "bin" / "bash.exe",
+            git_path.parents[1] / "usr" / "bin" / "bash.exe",
+        ):
+            if candidate.exists():
+                return str(candidate)
+    return shutil.which("bash")
+
+
+BASH = _resolve_bash()
 def agent_files() -> list[Path]:
     out: list[Path] = []
     base = REPO / ".github" / "agents"
@@ -51,3 +64,13 @@ def git_mode(rel: str) -> str | None:
     return r.stdout.split()[0] if r.stdout.strip() else None
 def run_bash(args: list[str], timeout: int = 30) -> subprocess.CompletedProcess:
     return subprocess.run([BASH, *args], cwd=REPO, capture_output=True, text=True, timeout=timeout)
+
+# --- Dynamic Discovery Helpers (P-01 / R-064) ---
+def discover_arch_advisor_files() -> list[Path]:
+    """Descoberta dinamica de todos os agentes *-arch-advisor.agent.md."""
+    return sorted((REPO / ".github" / "agents").rglob("*-arch-advisor.agent.md"))
+
+
+def discover_router_files() -> list[Path]:
+    """Descoberta dinamica de todos os agentes *-router.agent.md."""
+    return sorted((REPO / ".github" / "agents").rglob("*-router.agent.md"))

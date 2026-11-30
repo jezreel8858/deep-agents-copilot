@@ -112,6 +112,20 @@
                   "type": "string"
                 }
               },
+              "sinais_intencao": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  }
+                }
+              },
               "sinal": {
                 "type": "string"
               },
@@ -158,71 +172,746 @@
     "workflows": {
       "type": "array",
       "items": {
-        "type": "object",
-        "required": [
-          "id",
-          "estados"
-        ],
-        "properties": {
-          "id": {
-            "type": "string"
+        "$ref": "#/definitions/routing_workflow"
+      }
+    },
+    "workflows_auxiliares": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/routing_workflow"
+      }
+    },
+    "documentacao_workflows": {
+      "$ref": "#/definitions/workflow_documentation"
+    }
+  },
+  "additionalProperties": true,
+  "definitions": {
+    "workflow_state_ref": {
+      "type": "object",
+      "properties": {
+        "workflow": {
+          "type": "string",
+          "pattern": "^WORKFLOW-[A-Z0-9-]+$"
+        },
+        "etapa": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "workflow",
+        "etapa"
+      ]
+    },
+    "workflow_doc_text": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "estado": {
+              "$ref": "#/definitions/workflow_state_ref"
+            },
+            "campo": {
+              "enum": [
+                "nome",
+                "agent",
+                "gate",
+                "checkpoint_humano",
+                "checkpoint_final",
+                "requires_plan",
+                "etapa",
+                "min_fontes_rca",
+                "max_tentativas_autofix"
+              ]
+            },
+            "prefixo": {
+              "type": "string"
+            },
+            "sufixo": {
+              "type": "string"
+            },
+            "opcao_agent": {
+              "type": "integer",
+              "minimum": 0
+            }
           },
-          "nome": {
-            "type": "string"
-          },
-          "regra": {
-            "type": "string"
-          },
-          "fast_path": {
-            "type": "boolean"
-          },
-          "gatilhos": {
-            "type": "array",
-            "items": {
+          "additionalProperties": false,
+          "required": [
+            "estado"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "valor": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            },
+            "prefixo": {
+              "type": "string"
+            },
+            "sufixo": {
               "type": "string"
             }
           },
-          "estados": {
-            "type": "array",
-            "minItems": 1,
-            "items": {
-              "type": "object",
-              "required": [
-                "etapa",
-                "nome"
-              ],
-              "properties": {
-                "etapa": {
-                  "type": "integer",
-                  "minimum": 1
-                },
-                "nome": {
-                  "type": "string"
-                },
-                "agent": {
-                  "type": "string"
-                },
-                "agents_permitidos": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "sub_rotinas_permitidas": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "checkpoint_humano": {}
+          "required": [
+            "valor"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "partes": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/workflow_doc_text"
               },
-              "additionalProperties": true
+              "minItems": 1
+            },
+            "prefixo": {
+              "type": "string"
+            },
+            "sufixo": {
+              "type": "string"
             }
+          },
+          "required": [
+            "partes"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "total_estados": {
+              "type": "string",
+              "pattern": "^WORKFLOW-[A-Z0-9-]+$"
+            },
+            "prefixo": {
+              "type": "string"
+            },
+            "sufixo": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "total_estados"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "total_passos": {
+              "type": "string",
+              "pattern": "^WORKFLOW-[A-Z0-9-]+$"
+            },
+            "prefixo": {
+              "type": "string"
+            },
+            "sufixo": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "total_passos"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "workflow_doc_pipeline_step": {
+      "type": "object",
+      "properties": {
+        "estado": {
+          "$ref": "#/definitions/workflow_state_ref"
+        },
+        "campo": {
+          "enum": [
+            "nome",
+            "agent",
+            "gate",
+            "checkpoint_humano",
+            "checkpoint_final",
+            "requires_plan",
+            "etapa",
+            "min_fontes_rca",
+            "max_tentativas_autofix"
+          ]
+        },
+        "prefixo": {
+          "type": "string"
+        },
+        "sufixo": {
+          "type": "string"
+        },
+        "numero": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            }
+          ]
+        },
+        "titulo": {
+          "$ref": "#/definitions/workflow_doc_text"
+        },
+        "cabecalho": {
+          "$ref": "#/definitions/workflow_doc_text"
+        },
+        "responsaveis": {
+          "$ref": "#/definitions/workflow_doc_text"
+        },
+        "detalhe": {
+          "$ref": "#/definitions/workflow_doc_text"
+        },
+        "status": {
+          "enum": [
+            "▶",
+            "⏳",
+            "✅",
+            "⏭",
+            "⏭️",
+            "⚠️"
+          ]
+        },
+        "opcao_agent": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "estado"
+          ]
+        },
+        {
+          "required": [
+            "titulo"
+          ]
+        },
+        {
+          "required": [
+            "cabecalho"
+          ]
+        }
+      ]
+    },
+    "workflow_doc_mermaid_node": {
+      "type": "object",
+      "properties": {
+        "estado": {
+          "$ref": "#/definitions/workflow_state_ref"
+        },
+        "campo": {
+          "enum": [
+            "nome",
+            "agent",
+            "gate",
+            "checkpoint_humano",
+            "checkpoint_final",
+            "requires_plan",
+            "etapa",
+            "min_fontes_rca",
+            "max_tentativas_autofix"
+          ]
+        },
+        "prefixo": {
+          "type": "string"
+        },
+        "sufixo": {
+          "type": "string"
+        },
+        "rotulo": {
+          "$ref": "#/definitions/workflow_doc_text"
+        },
+        "forma": {
+          "enum": [
+            "processo",
+            "decisao",
+            "terminal",
+            "hexagono",
+            "entrada",
+            "circulo"
+          ]
+        },
+        "terminal": {
+          "type": "boolean"
+        },
+        "gate": {
+          "type": "string",
+          "minLength": 1
+        },
+        "checkpoint": {
+          "type": "string",
+          "minLength": 1
+        },
+        "contratos": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
           }
         },
-        "additionalProperties": true
-      }
+        "papel_r064": {
+          "enum": [
+            "critico",
+            "hitl"
+          ]
+        },
+        "opcao_agent": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "rotulo"
+          ]
+        },
+        {
+          "required": [
+            "estado"
+          ]
+        }
+      ]
+    },
+    "workflow_doc_mermaid_edge": {
+      "type": "object",
+      "properties": {
+        "de": {
+          "type": "string",
+          "pattern": "^[a-zA-Z_][a-zA-Z0-9_-]*$"
+        },
+        "para": {
+          "type": "string",
+          "pattern": "^[a-zA-Z_][a-zA-Z0-9_-]*$"
+        },
+        "condicao": {
+          "$ref": "#/definitions/workflow_doc_text"
+        },
+        "limite": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "tipo": {
+          "enum": [
+            "normal",
+            "pontilhada"
+          ]
+        },
+        "excecao_ciclo": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "de",
+        "para"
+      ]
+    },
+    "workflow_doc_mermaid_body": {
+      "type": "object",
+      "properties": {
+        "nos": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-zA-Z_][a-zA-Z0-9_-]*$"
+          },
+          "additionalProperties": {
+            "$ref": "#/definitions/workflow_doc_mermaid_node"
+          }
+        },
+        "transicoes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/workflow_doc_mermaid_edge"
+          }
+        },
+        "comentario": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "nos",
+        "transicoes"
+      ]
+    },
+    "workflow_doc_block": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            },
+            "arquivo": {
+              "type": "string",
+              "minLength": 1
+            },
+            "tipo": {
+              "const": "mermaid"
+            },
+            "nos": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "pattern": "^[a-zA-Z_][a-zA-Z0-9_-]*$"
+              },
+              "additionalProperties": {
+                "$ref": "#/definitions/workflow_doc_mermaid_node"
+              }
+            },
+            "transicoes": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/workflow_doc_mermaid_edge"
+              }
+            },
+            "comentario": {
+              "type": "string"
+            },
+            "direcao": {
+              "enum": [
+                "TD",
+                "TB",
+                "BT",
+                "LR",
+                "RL"
+              ]
+            },
+            "incluir": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9_-]+$"
+              },
+              "uniqueItems": true
+            },
+            "gate_r064": {
+              "type": "boolean"
+            },
+            "isencao_r064": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "arquivo",
+            "tipo",
+            "direcao",
+            "nos",
+            "transicoes"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            },
+            "arquivo": {
+              "type": "string",
+              "minLength": 1
+            },
+            "tipo": {
+              "const": "matriz"
+            },
+            "linhas": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "workflow": {
+                    "type": "string",
+                    "pattern": "^WORKFLOW-[A-Z0-9-]+$"
+                  },
+                  "passos": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/definitions/workflow_doc_text"
+                    },
+                    "minItems": 1
+                  },
+                  "fast_path": {
+                    "$ref": "#/definitions/workflow_doc_text"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "workflow",
+                  "passos"
+                ]
+              },
+              "minItems": 1
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "arquivo",
+            "tipo",
+            "linhas"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            },
+            "arquivo": {
+              "type": "string",
+              "minLength": 1
+            },
+            "tipo": {
+              "const": "pipelines"
+            },
+            "fluxos": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "workflow": {
+                    "type": "string",
+                    "pattern": "^WORKFLOW-[A-Z0-9-]+$"
+                  },
+                  "numero": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "total": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "titulo": {
+                    "$ref": "#/definitions/workflow_doc_text"
+                  },
+                  "titulo_pipeline": {
+                    "$ref": "#/definitions/workflow_doc_text"
+                  },
+                  "passos": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/definitions/workflow_doc_pipeline_step"
+                    },
+                    "minItems": 1
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "workflow",
+                  "passos"
+                ]
+              },
+              "minItems": 1
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "arquivo",
+            "tipo",
+            "fluxos"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            },
+            "arquivo": {
+              "type": "string",
+              "minLength": 1
+            },
+            "tipo": {
+              "const": "linhas"
+            },
+            "linhas": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/workflow_doc_text"
+              },
+              "minItems": 1
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "arquivo",
+            "tipo",
+            "linhas"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            },
+            "arquivo": {
+              "type": "string",
+              "minLength": 1
+            },
+            "tipo": {
+              "const": "tabela"
+            },
+            "colunas": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/workflow_doc_text"
+              },
+              "minItems": 1
+            },
+            "linhas": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/definitions/workflow_doc_text"
+                },
+                "minItems": 1
+              },
+              "minItems": 1
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "arquivo",
+            "tipo",
+            "colunas"
+          ]
+        }
+      ]
+    },
+    "workflow_documentation": {
+      "type": "object",
+      "properties": {
+        "blocos": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/workflow_doc_block"
+          },
+          "minItems": 1
+        },
+        "subgrafos": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          },
+          "additionalProperties": {
+            "$ref": "#/definitions/workflow_doc_mermaid_body"
+          }
+        },
+        "valores": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "blocos"
+      ]
+    },
+    "routing_workflow": {
+      "type": "object",
+      "required": [
+        "id",
+        "estados"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "nome": {
+          "type": "string"
+        },
+        "regra": {
+          "type": "string"
+        },
+        "fast_path": {
+          "type": "boolean"
+        },
+        "gatilhos": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "estados": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "etapa",
+              "nome"
+            ],
+            "properties": {
+              "etapa": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "nome": {
+                "type": "string"
+              },
+              "agent": {
+                "type": "string"
+              },
+              "agents_permitidos": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "sub_rotinas_permitidas": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "checkpoint_humano": {}
+            },
+            "additionalProperties": true
+          }
+        }
+      },
+      "additionalProperties": true
     }
-  },
-  "additionalProperties": true
+  }
 }

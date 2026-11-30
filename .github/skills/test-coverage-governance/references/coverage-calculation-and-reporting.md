@@ -1,6 +1,6 @@
 # Cálculo, Interpretação e Relatório de Cobertura — Detalhes
 
-> Referência detalhada (lazy) extraída de `test-coverage-governance/SKILL.md` (R-066). Seções 5–10 originais.
+> Referência detalhada (lazy) extraída de `test-coverage-governance/SKILL.md`. Seções 5–10 originais.
 
 ## 5) Como Calcular Cobertura
 

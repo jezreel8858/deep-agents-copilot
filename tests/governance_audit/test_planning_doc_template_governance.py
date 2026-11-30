@@ -3,10 +3,9 @@ test_planning_doc_template_governance.py — Validação determinística de conf
 dos templates de documentação de planejamento e implementação (R-064 / R-051 / R-055).
 
 Valida:
-1. Os 12 agents listados referenciam 'documentation-writing-patterns' em 'source_docs:'.
-2. Os 9 agents de categoria IMPLEMENTAÇÃO mencionam 'related-planning-doc' e '{paralelizavel'/'responsavel}'.
-3. Os 3 agents de categoria PLANEJAMENTO mencionam 'Alternativas Rejeitadas' ou 'related-plan'.
-4. Nenhum agent de categoria IMPLEMENTAÇÃO ainda referencia notações legadas ('[ ] Nó N' ou '[S]'/'[P]').
+1. Os 9 agents de categoria IMPLEMENTAÇÃO mencionam 'related-planning-doc' e '{paralelizavel'/'responsavel}'.
+2. Os 3 agents de categoria PLANEJAMENTO mencionam 'Alternativas Rejeitadas' ou 'related-plan'.
+3. Nenhum agent de categoria IMPLEMENTAÇÃO ainda referencia notações legadas ('[ ] Nó N' ou '[S]'/'[P]').
 """
 from __future__ import annotations
 
@@ -18,31 +17,19 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parents[2]
 AGENTS_DIR = REPO_ROOT / ".github" / "agents"
 
-ALL_TWELVE_AGENTS = [
+PLAN_AUTHOR_AGENTS = [
     "tech-solution-architect",
     "requirements-analyst",
     "business-rules-extractor",
     "refactor-planner",
     "feature-planner",
-    "ejb-arch-advisor",
-    "python-arch-advisor",
-    "spring-boot-arch-advisor",
-    "spring-reactive-arch-advisor",
-    "struts-arch-advisor",
-    "angular-arch-advisor",
-    "react-arch-advisor",
+    "arch-advisor",
 ]
 
 IMPLEMENTATION_AGENTS = [
     "refactor-planner",
     "feature-planner",
-    "ejb-arch-advisor",
-    "python-arch-advisor",
-    "spring-boot-arch-advisor",
-    "spring-reactive-arch-advisor",
-    "struts-arch-advisor",
-    "angular-arch-advisor",
-    "react-arch-advisor",
+    "arch-advisor",
 ]
 
 PLANNING_AGENTS = [
@@ -52,13 +39,7 @@ PLANNING_AGENTS = [
 ]
 
 ARCH_ADVISOR_AGENTS = [
-    "ejb-arch-advisor",
-    "python-arch-advisor",
-    "spring-boot-arch-advisor",
-    "spring-reactive-arch-advisor",
-    "struts-arch-advisor",
-    "angular-arch-advisor",
-    "react-arch-advisor",
+    "arch-advisor",
 ]
 
 
@@ -84,23 +65,9 @@ def _parse_frontmatter(content: str) -> tuple[dict, str]:
         return {}, normalized
 
 
-@pytest.mark.parametrize("agent_name", ALL_TWELVE_AGENTS)
-def test_twelve_agents_reference_documentation_writing_patterns(agent_name: str):
-    """1. Os 12 agents listados referenciam 'documentation-writing-patterns' em source_docs:."""
-    path = _find_agent_file(agent_name)
-    content = path.read_text(encoding="utf-8")
-    fm, _ = _parse_frontmatter(content)
-    source_docs = fm.get("source_docs", [])
-    has_pattern_doc = any("documentation-writing-patterns" in str(doc) for doc in source_docs)
-    assert has_pattern_doc, (
-        f"Agente '{agent_name}' ({path.relative_to(REPO_ROOT)}) não referencia "
-        f"'documentation-writing-patterns' em frontmatter.source_docs: {source_docs}"
-    )
-
-
 @pytest.mark.parametrize("agent_name", IMPLEMENTATION_AGENTS)
-def test_nine_implementation_agents_have_frontmatter_and_gfm_checklist(agent_name: str):
-    """2. Os 9 agents de IMPLEMENTAÇÃO mencionam front-matter related-planning-doc e {paralelizavel/responsavel}."""
+def test_implementation_plan_authors_have_frontmatter_and_gfm_checklist(agent_name: str):
+    """2. Os agentes autores de planos de implementação mencionam front-matter related-planning-doc e {paralelizavel/responsavel}."""
     path = _find_agent_file(agent_name)
     content = path.read_text(encoding="utf-8")
     assert "related-planning-doc" in content, (
@@ -146,23 +113,9 @@ def test_no_implementation_agent_references_obsolete_checklist_notation(agent_na
     )
 
 
-@pytest.mark.parametrize("agent_name", ARCH_ADVISOR_AGENTS)
-def test_arch_advisors_reference_security_review_patterns(agent_name: str):
-    """5. Os 7 <stack>-arch-advisors referenciam 'security-review-patterns' em source_docs: (R-046 / R-051)."""
-    path = _find_agent_file(agent_name)
-    agent_content = path.read_text(encoding="utf-8")
-    fm, _ = _parse_frontmatter(agent_content)
-    source_docs = fm.get("source_docs", [])
-    has_sec_review = any("security-review-patterns" in str(doc) for doc in source_docs)
-    assert has_sec_review, (
-        f"Arch advisor '{agent_name}' ({path.relative_to(REPO_ROOT)}) não referencia "
-        f"'security-review-patterns' em frontmatter.source_docs: {source_docs}"
-    )
-
-
 @pytest.mark.parametrize("agent_name", IMPLEMENTATION_AGENTS)
 def test_implementation_agents_have_defensive_checklist(agent_name: str):
-    """6. Os 9 agents de IMPLEMENTAÇÃO contêm a seção 'Checklist Defensivo Pré-Code-Review' (R-046 / R-051)."""
+    """6. Os agentes autores de planos de implementação contêm a seção 'Checklist Defensivo Pré-Code-Review' (R-046 / R-051)."""
     path = _find_agent_file(agent_name)
     agent_content = path.read_text(encoding="utf-8")
     assert "Checklist Defensivo" in agent_content, (
@@ -267,6 +220,7 @@ def _workflow_slugs() -> set[str]:
     """Deriva slugs de workflow dos arquivos `workflow-<slug>.md` (sem hardcode), incluindo alias 'governance'."""
     slugs = {p.stem.removeprefix("workflow-") for p in WORKFLOWS_DIR.glob("workflow-*.md")}
     slugs.add("governance")
+    slugs.add("feature")
     return slugs
 
 
@@ -346,3 +300,34 @@ def test_templates_principais_declaram_parecer_revisor_cetico_pre_hitl():
         assert "Parecer do Revisor Cético Pré-HITL (R-064)" in txt, (
             f"Template {tpl.name} sem seção 'Parecer do Revisor Cético Pré-HITL (R-064)'"
         )
+
+
+def test_lessons_idempotency_frontmatter_optional_keys():
+    """Valida que as chaves opcionais lessons_extracted, lessons_applied_to e lessons_at estão documentadas e têm tipos válidos nos planos."""
+    import yaml
+    r064_ref = (REPO_ROOT / ".github" / "skills" / "plan-conformance-patterns" / "references" / "plan-frontmatter-r064.md").read_text(encoding="utf-8")
+    gov_tmpl = (REPO_ROOT / ".github" / "skills" / "governance-audit-patterns" / "references" / "plan-template-governance.md").read_text(encoding="utf-8")
+    for key in ("lessons_extracted", "lessons_applied_to", "lessons_at"):
+        assert key in r064_ref, f"Chave opcional {key} ausente em plan-frontmatter-r064.md"
+        assert key in gov_tmpl, f"Chave opcional {key} ausente em plan-template-governance.md"
+
+    plans_root = REPO_ROOT / "docs" / "plans"
+    iso_date_re = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+    for plan_file in sorted(plans_root.rglob("*.md")):
+        if plan_file.name == "README.md":
+            continue
+        text = plan_file.read_text(encoding="utf-8")
+        m = re.match(r"^---\s*\n(.*?)\n---", text, re.DOTALL)
+        if not m:
+            continue
+        fm = yaml.safe_load(m.group(1)) or {}
+        if "lessons_extracted" in fm:
+            assert isinstance(fm["lessons_extracted"], bool), f"{plan_file}: lessons_extracted deve ser bool"
+        if "lessons_applied_to" in fm:
+            assert isinstance(fm["lessons_applied_to"], list) and all(
+                isinstance(x, str) and x.strip() for x in fm["lessons_applied_to"]
+            ), f"{plan_file}: lessons_applied_to deve ser list[str]"
+        if "lessons_at" in fm:
+            assert isinstance(fm["lessons_at"], str) and iso_date_re.match(fm["lessons_at"]), (
+                f"{plan_file}: lessons_at deve ser string ISO AAAA-MM-DD"
+            )

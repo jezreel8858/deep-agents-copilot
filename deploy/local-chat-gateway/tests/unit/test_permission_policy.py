@@ -836,3 +836,40 @@ def test_deve_considerar_inseguro_comando_git_encadeado_com_ampersand_dentro_de_
         )
         is False
     )
+
+
+def test_scoped_policy_covers_project_reads_and_declines_missing_scope(tmp_path):
+    from local_chat_gateway.permission_policy import decidir_chamada_escopada
+
+    project = tmp_path / "project"
+    governance = tmp_path / "governance"
+    outside = tmp_path / "elsewhere" / "README.md"
+    common = {"workspace_root": project, "governance_root": governance, "working_directory": project}
+    assert decidir_chamada_escopada("read", {"path": "README.md"}, **common).allowed
+    assert not decidir_chamada_escopada("read", {}, **common).allowed
+    assert not decidir_chamada_escopada("read", {"cwd": str(project)}, **common).allowed
+    assert not decidir_chamada_escopada("read", {"path": str(outside)}, **common).allowed
+    assert not decidir_chamada_escopada("unregistered", {}, **common).allowed
+    assert not decidir_chamada_escopada("write", {"path": "README.md"}, **common).allowed
+    assert decidir_chamada_escopada("shell", {"command": "git status"}, **common).allowed
+    unavailable = dict(common, workspace_root=None)
+    assert not decidir_chamada_escopada("read", {"path": "README.md"}, **unavailable).allowed
+    assert not decidir_chamada_escopada("mcp_codegraph_query", {}, **unavailable).allowed
+    assert not decidir_chamada_escopada("mcp_codegraph_query", {}, **common).allowed
+    assert decidir_chamada_escopada("mcp_codegraph_query", {"project": str(project)}, **common).allowed
+    assert decidir_chamada_escopada("mcp_context-mode_ctx_search", {"scope": "worktree"}, **common).allowed
+    assert not decidir_chamada_escopada("mcp_context-mode_ctx_search", {"scope": "session"}, **common).allowed
+
+
+def test_governance_read_has_a_separate_allowlist(tmp_path):
+    from local_chat_gateway.permission_policy import decidir_chamada_escopada
+
+    governance = tmp_path / ".github"
+    governance.mkdir()
+    intentions = governance / "copilot-instructions.md"
+    registry = governance / "projects.local.yaml"
+    intentions.touch()
+    registry.touch()
+    scope = {"workspace_root": None, "governance_root": governance, "working_directory": tmp_path}
+    assert decidir_chamada_escopada("read", {"path": str(intentions)}, **scope).allowed
+    assert not decidir_chamada_escopada("read", {"path": str(registry)}, **scope).allowed

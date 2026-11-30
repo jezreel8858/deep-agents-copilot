@@ -8,11 +8,6 @@ triggers:
   - "core web vitals react"
   - "react compiler"
   - "code splitting"
-source_docs:
-  - .github/skills/performance-engineering-patterns/SKILL.md
-  - .github/agents/frontend/react/react-arch-advisor.agent.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 

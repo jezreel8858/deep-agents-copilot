@@ -10,12 +10,6 @@ triggers:
   - "playwright visual verification"
   - "validar layout multi-viewport"
   - "inspecionar arvore acessibilidade aom"
-source_docs:
-  - .github/skills/frontend-componentization-patterns/SKILL.md
-  - .github/skills/design-system-component-contracts/SKILL.md
-  - .github/skills/playwright-mcp/SKILL.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 

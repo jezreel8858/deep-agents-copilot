@@ -3,42 +3,32 @@ name: <slug-kebab-case>
 description: >-
   <Descrição concisa em 3ª pessoa, ≤ 400 caracteres. Explica O QUÊ o agente faz, QUANDO deve ser invocado (frase-gatilho) e principal limite negativo.>
 # Seleção de Modelo (governance-factory-patterns/SKILL.md §9 e R-021):
-# - "Gemini 3.8 Flash" -> Perfil Procedural / Operacional / SLM de alta velocidade (padrão para executores leves e test-writers)
+# - "Gemini 4 Hydrogen" -> Perfil Procedural / Operacional / SLM de alta velocidade (padrão para executores leves e test-writers)
 # - "Claude Sonnet 5.5"  -> Perfil Decompositivo / Deliberativo / Raciocínio Guiado (arquitetura, planejamento, desenvolvedores [*-developer], engenheiros de teste [*-test-engineer])
 # NOTA DE GOVERNANÇA (R-021 — Model Routing Signal):
 # É PROIBIDO fixar 'model:' permanentemente em tier premium ("Claude Opus" ou equivalente de tier máximo) para papéis de
 # execução contínua/genérica. O escalonamento é sempre PONTUAL (por chamada/tarefa via sinal 🧠 em run_subagent), nunca permanente.
 # Exceções estritas de catálogo requerem 'model_exception_reason:' formalizado (ex.: debugger, tech-solution-architect).
-model: "Gemini 4 Argon"
+model: "Gemini 4 Carbon"
 # Tools: Princípio de menor privilégio. run_subagent é OBRIGATÓRIO por R-042.
-# Se run_in_terminal for declarado em tools, é OBRIGATÓRIO incluir .github/skills/terminal-governance/SKILL.md em source_docs (R-049).
+# Se run_in_terminal for declarado em tools, é OBRIGATÓRIO incluir .github/skills/terminal-governance/SKILL.md via link inline no corpo (R-049).
 # Operacional: ['read_file', 'insert_edit_into_file', 'create_file', 'grep_search', 'file_search', 'list_dir', 'get_errors', 'run_subagent']
 # Read-Only / Analítico: ['read_file', 'grep_search', 'file_search', 'list_dir', 'run_subagent', 'mcp_context-mode_ctx_search']
 # Herança de Tooling playwright-mcp (R-055 Q2 — Anti-Silo Fix):
 # Agents de frontend com perfil *-developer ou *-test-engineer (Angular/React e stacks futuras equivalentes) DEVEM incluir as tools 'playwright/browser_*'
 # (servidor MCP microsoft/playwright-mcp, ver .config/idea_mcp.json) conforme o tier de privilégio do papel
 # (INSPECT / COMPONENT / FULL: <stack>-developer e <stack>-test-engineer)
-# e referenciar compulsoriamente '.github/skills/playwright-mcp/SKILL.md' em source_docs:. Esta herança é
-# formalizada deterministicamente em tools/agent_source_docs_sync/required_source_docs_rules.json
-# (regra 'playwright_mcp_requires_skill_doc') e detalhada em docs/plans/architecture/20260830-090000-agent-profiles-taxonomy.md (Addendum).
-tools: ['grep_search', 'file_search', 'list_dir', 'get_errors', 'run_subagent', 'context-mode/ctx_execute', 'context-mode/ctx_batch', 'context-mode/ctx_index', 'context-mode/ctx_search']
+# via link inline no corpo. Esta herança é
+# (detalhada em docs/plans/architecture/20260830-090000-agent-profiles-taxonomy.md — Addendum).
+tools: ['grep_search', 'file_search', 'list_dir', 'get_errors', 'run_subagent', 'context-mode/ctx_execute', 'context-mode/ctx_batch', 'context-mode/ctx_index', 'context-mode/ctx_resume', 'context-mode/ctx_search']
 # SSOT de Governança e Dependências (Context Engineering Benchmark 2026):
-# 100% das dependências documentais e skills DEVEM residir exclusivamente em source_docs:/source_docs_lazy: no frontmatter.
 # É TERMINANTEMENTE PROIBIDO criar seções redundantes de herança, catálogo, skills ou pré-carregamento no corpo markdown.
 # O gate de testes determinístico (test_template_sections.py) bloqueia compulsoriamente seções não homologadas.
 # PREVENÇÃO DE SMELL 2.12 (SSOT Invertido): É TERMINANTEMENTE PROIBIDO listar arquivos '.prompt.md'
-# em source_docs/source_docs_lazy. Prompts são atalhos/interfaces de usuário; o conhecimento normativo
+# Prompts são atalhos/interfaces de usuário; o conhecimento normativo
 # e padrões técnicos residem compulsoriamente em SKILL.md.
-# R-066 (Progressive Disclosure): docs <= 300 linhas residem em source_docs: (full-load); docs > 300 linhas vão em
-# source_docs_lazy: (consulta exclusiva via context-mode/ctx_search sob demanda — ver tools/agent_source_docs_sync/sync_lazy_source_docs.py).
-# skills: lista opcional/documental de skills primárias associadas ao perfil (R-066: o carregamento real ocorre via source_docs / source_docs_lazy)
 skills:
   - <skill-primaria-kebab-case>
-source_docs:
-  - .github/skills/<skill-principal>/SKILL.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
-  - ".github/skills/context-mode/SKILL.md"
 ---
 
 # Perfil Operacional
@@ -109,21 +99,32 @@ Ao receber uma solicitação, execute ordenadamente os seguintes passos:
 - **Contexto Adicional**: <Restrições ou contexto complementar>
 
 ### Formato de Saída Estruturado
+
+> **Regra Anti-Colapso CommonMark (CommonMark-safe)**: Qualquer novo campo, metadado (`Campo: valor`) ou cabeçalho (`Agente Ativo:`, `[Se aplicável] Handoff:`, `[CURRENT_STATE_LOCK: ...]`, separadores) adicionado a `Formato de Saída` DEVE usar item de lista Markdown (`- `) ou separação por linha em branco (`\n\n`) para evitar colapso de quebra de linha no chat.
 ```markdown
 Agente Ativo: <slug-kebab-case>
+
 [Se aplicável] Handoff: <agent-origem> → <slug-kebab-case> (motivo: <motivo>)
 
 ### Resumo da Entrega
+
 - <Síntese concisa em 1-2 frases do que foi entregue>
 
 ### Evidências e Rastreabilidade
+
 - `<caminho/arquivo>`: <detalhes verificáveis>
 
 ### Validações Executadas
+
 - <Resultado de validações e verificações técnicas>
 
 ### Próximo Passo Mínimo
+
 - <Ação recomendada para continuidade do fluxo>
+
+### Recibo de Etapa (`receipt` + `step_delta` — R-068)
+
+- Quando acionado como etapa de pipeline coordenado pelo `agent-root` (`R-068`), encerrar obrigatoriamente com o bloco YAML `receipt` conforme `.github/skills/agent-contracts/references/receipt-step-delta-schema.yaml` (`mode: mutation` para executores ou `mode: readonly_analysis` para agentes Score 0).
 ```
 
 ---
@@ -138,6 +139,8 @@ Agente Ativo: <slug-kebab-case>
 
 - **Clarificação e UX do `ask_questions` (R-027 / CA-03..CA-05)**: Em ambiguidades ou checkpoints HITL, usar `ask_questions` com 1–4 perguntas/chamada, `header` ≤ 25 chars, `allowFreeformInput: true`, 2–4 opções reais sem espantalhos (Anti-Strawman), `description` obrigatório (`[Consequência prática / O que faz] + [Trade-off principal ou quando escolher]`) e 1ª opção `(Recomendado)` quando houver melhor prática técnica (exceção: decisão puramente de negócio) — SSOT: `structured-intake-patterns`.
 
+- **Guardrail Pré-Gravação e Fronteira Territorial R-043/R-044**: Arquivos em `.github/instructions/local/**` e `*.local.*` injetados automaticamente pelo IDE no bloco `<instructions>` são contexto local inerte (nunca escopo de governança global R-038); ao gravar documentos dentro do repositório `deep-agents-copilot`, é proibido incluir `.github/instructions/local/**` em `allowed_files` ou citar slugs de projetos locais externos (devendo usar `[PROJETO-ALVO]` ou `.github/instructions/local/<projeto>.instructions.md`), preservada a **Exceção Única Canônica** para planos e documentos `.md` criados dentro da pasta `docs/` do próprio projeto local externo (`<path_externo>/docs/**`).
+
 ## ⚙️ Protocolo de Execução Obrigatório
 
 <execution_protocol>
@@ -148,11 +151,11 @@ Agente Ativo: <slug-kebab-case>
 3. **Comandos curtos não suspendem a regra**: Prompts curtos ("prosseguir", "continue", "pode seguir") NÃO isentam o agente do limiar >= 2 nem do context-mode em lote — a regra vincula-se ao escopo da tarefa, nunca ao tamanho do prompt.
 4. **Teto Rígido de Tool Turns (≤ 5) e Circuit Breaker (R-060)**: O agente opera sob orçamento estrito de no máximo 5 turnos de ferramentas por ciclo de execução. Turno 1: Batch Gather / Warm Start silencioso; Turno 2: Processamento aprofundado ou execução em lote consolidada; Turno 3: Validação consolidada / Quality Gate. Se atingir o 4º turno sem conclusão, aciona compulsoriamente o Circuit Breaker: consolida as evidências em ctx_index / memória de sessão e emite o parecer final conclusivo ou aciona clarificação via ask_questions, vedando loops investigativos de dívida de tokens O(N²).
 5. **Warm Start Compulsório & Batch Querying (R-060)**: Ferramentas locais que dependem de índices ou bases pré-computadas devem verificar e inicializar a base silenciosamente no primeiro comando (build-if-missing). É proibido disparar consultas granulares individuais para múltiplos nós — agrupe todas as pesquisas via chamadas em lote (batch_query, ctx_batch, script iterativo) com destilação semântica e truncamento na borda (Edge Truncation).
-6. **Validação Agrupada com `get_errors` (R-051)**: Aplique todas as mutações em processo único no sandbox (all-or-nothing verificado) e execute `get_errors` agrupado uma única vez ao final com a lista completa de arquivos alterados (quando aplicável).
+6. **Validação Agrupada com `get_errors` (R-051) e `plan_conformance` (R-064)**: Aplique todas as mutações em processo único no sandbox (all-or-nothing verificado), execute `get_errors` agrupado uma única vez ao final com a lista completa de arquivos alterados e preencha `step_delta.plan_conformance` (`within_allowed_files` e `out_of_scope_files`) no `receipt` de conclusão.
 7. **Emissão Obrigatória de Telemetria de Handoff (R-042 / handoff-governance § 2.4)**: a cada chamada real de `run_subagent`, emitir compulsoriamente um evento `telemetry_entry` (tag `[HANDOFF]`) via `ctx_index`, incluindo `session_id` (reaproveitado do `sessionStart` do hook `context-mode`) e `sequence_index` (ordenação determinística dentro da sessão).
+8. **Recibo Estruturado de Etapa (`receipt` + `step_delta` — R-068)**: Ao concluir etapa de pipeline do `agent-root`, emitir bloco YAML `receipt` com `step_delta` aderente a `.github/skills/agent-contracts/references/receipt-step-delta-schema.yaml` (teto de 10 itens inline; overflow em `ctx_index` `wf:<trace>:delta:step-<n>`).
 
 </execution_protocol>
-<!-- END:STANDARD -->
 
 ## 🔄 Retorno ao Router (R-042 — Anti Sticky-Session)
 
@@ -195,6 +198,7 @@ Retorne IMEDIATAMENTE para `@agent-router` caso a solicitação fuja do escopo d
 
 ## ✅ Checklist Antes de Concluir a Tarefa
 
+- [ ] Seção `Formato de Saída` CommonMark-safe: nenhum campo ou cabeçalho em linhas adjacentes de texto puro sem prefixo `- ` ou linha em branco.
 - [ ] Escopo e não-escopo validados no início do turno.
 - [ ] Alterações ou análises executadas com rastreabilidade comprovada.
 - [ ] Validação de integridade realizada com sucesso.
@@ -208,3 +212,7 @@ Retorne IMEDIATAMENTE para `@agent-router` caso a solicitação fuja do escopo d
 - **Upstream**: `@agent-router`, `<agente-anterior>`.
 - **Downstream**: `<agente-posterior>`, `@agent-router`.
 - **Commands**: `/plan`, `/implement`, `/validate`.
+
+- ✅ Calibrar guardrails proporcionalmente ao **Agency Score (0–3)** e cobertura **OWASP ASI01..ASI10:2026** conforme `.github/skills/agent-safety-guardrails/references/agency-score-matrix.md` (validado por `tests/governance_audit/test_agent_guardrails_regression.py`).
+
+- **Cadeia Pós-Plano Obrigatória (Detecção de Perfil Arch-Advisor / Planejador R-064 + R-065)**: Em Modo Planejamento/Blueprint, retornar ao router com `motivo: "plano_materializacao_pendente"` (`plan_gate_status: "pending_materialization"`) para acionar `@docs-engineer` (`status: "DRAFT"` em `docs/plans/<tipo>/`) → `@plan-critic` (`review_verdict: "PASS" | "PASS_WITH_NITS"`) → Gate HITL (`ask_questions`) → executor após `status: "APPROVED"` (Modo Consultivo Q&A Puro é isento).

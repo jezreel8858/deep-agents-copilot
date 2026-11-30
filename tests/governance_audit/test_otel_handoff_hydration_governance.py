@@ -1,4 +1,5 @@
 from pathlib import Path
+from tests.governance_audit._helpers import catalog_agent_ids
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -21,7 +22,7 @@ def test_clause_otel_passthrough_and_context_hydration_in_ssot_and_agents() -> N
     skill_path = REPO_ROOT / ".github" / "skills" / "handoff-governance" / "SKILL.md"
     skill_text = skill_path.read_text(encoding="utf-8")
     skill_lines = skill_text.splitlines()
-    assert len(skill_lines) <= 300, f"R-066 violado: handoff-governance/SKILL.md tem {len(skill_lines)} linhas (> 300)."
+    assert len(skill_lines) <= 300, f"Orçamento de instruções violado: handoff-governance/SKILL.md tem {len(skill_lines)} linhas (> 300)."
     assert "CLAUSE_OTEL_PASSTHROUGH" in skill_text
     assert "CLAUSE_CONTEXT_HYDRATION" in skill_text
     assert "N/A — pré-plano" in skill_text
@@ -31,7 +32,7 @@ def test_clause_otel_passthrough_and_context_hydration_in_ssot_and_agents() -> N
     assert "CLAUSE_CONTEXT_HYDRATION" in router_text
 
     agent_files = sorted((REPO_ROOT / ".github" / "agents").rglob("*.agent.md"))
-    assert len(agent_files) == 63, f"Esperado 63 agents, obtido {len(agent_files)}"
+    assert {path.name.removesuffix(".agent.md") for path in agent_files} == catalog_agent_ids()
     for full_p in agent_files:
         txt = full_p.read_text(encoding="utf-8")
         assert "CLAUSE_OTEL_PASSTHROUGH" in txt, f"Falta CLAUSE_OTEL_PASSTHROUGH em {full_p}"

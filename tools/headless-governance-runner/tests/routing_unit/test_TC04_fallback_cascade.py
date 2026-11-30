@@ -97,3 +97,29 @@ class TestTC04FallbackCascade:
         # Assert
         assert decisao.nivel is NivelRouting.OUT_OF_DOMAIN
         assert decisao.escolhido in {"deep-search", "tech-solution-architect"}
+
+
+@pytest.mark.parametrize(
+    "pedido",
+    [
+        "Quero corrigir um bug e mapear as regras de negócio.",
+        "Não quero revisar código.",
+        "Não refatore o serviço sem alterar comportamento.",
+        "Não é para revisar código.",
+        "Não diagnosticar a lentidão do serviço.",
+        "Por favor, não montar um plano de testes.",
+        "Jamais tente mapear as regras de negócio.",
+        "Pode me explicar como revisar código?",
+        "O que significa revisar código?",
+        'Mensagem de exemplo: "Precisamos adicionar uma funcionalidade".',
+        "O log contém pseudorevisar código.",
+        "React e Spring Boot",
+        "Qual é a capital da Argentina?",
+        "continue",
+        "Preciso implementar a alteração agora",
+    ],
+)
+def test_sinais_nao_promovem_citacao_negacao_ambiguidade_ou_pedido_generico(grafo_real, pedido):
+    decisao = rotear(pedido, grafo_real)
+    assert decisao.nivel is NivelRouting.OUT_OF_DOMAIN
+    assert decisao.motivo_rota is None

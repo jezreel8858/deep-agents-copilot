@@ -36,7 +36,6 @@ LEGACY_DEPRECATED_AGENTS = {
     "angular-engineer",
     "spring-boot-engineer",
     "spring-reactive-engineer",
-    "test-engineer",
 }
 
 READONLY_ADVISORY_AGENTS = {
@@ -46,19 +45,19 @@ READONLY_ADVISORY_AGENTS = {
     "compliance-guardrails",
     "security-reviewer",
     "performance-agent",
-    "code-style-enforcer",
+    "code-review",
     "runtime-verifier",
     # Ampliação carry-forward (auditoria Workflow 3 — 2026-09): especialistas read-only
     # despachados por WORKFLOW-TECHNICAL-ANALYSIS sem cobertura de teste equivalente.
     "codegraph-engine",
     "devops-engineer",
     "tech-solution-architect",
-    "angular-arch-advisor",
-    "spring-boot-arch-advisor",
-    "spring-reactive-arch-advisor",
-    "ejb-arch-advisor",
-    "database-arch-advisor",
-    "struts-arch-advisor",
+    "arch-advisor",
+    "arch-advisor",
+    "arch-advisor",
+    "arch-advisor",
+    "arch-advisor",
+    "arch-advisor",
 }
 
 
@@ -78,6 +77,16 @@ def routing_graph():
     assert ROUTING_GRAPH_PATH.exists()
     with open(ROUTING_GRAPH_PATH, "r", encoding="utf-8") as f:
         return yaml.safe_load(f)
+
+
+def test_explicit_style_request_routes_to_code_review(routing_graph):
+    routes = [
+        edge
+        for edge in routing_graph["arestas"]
+        if edge["de"] == "agent-router"
+        and "estilo de código" in edge.get("condicoes", {}).get("keywords", [])
+    ]
+    assert [(edge["para"], edge.get("modo_revisao")) for edge in routes] == [("code-review", "somente_estilo")]
 
 
 def test_readme_mermaid_syntax_and_integrity(all_existing_agents):
@@ -229,7 +238,7 @@ CANONICAL_WORKFLOW_IDS = {
 }
 def test_workflows_specification_file_exists_and_covers_all_five():
     """Valida que workflows.md (+ arquivos fatiados em .github/agents/workflows/,
-    R-066/F3) existe, possui sintaxe válida e cobre os 5 workflows canônicos (R-050)."""
+    fatiamento modular) existe, possui sintaxe válida e cobre os 5 workflows canônicos (R-050)."""
     assert WORKFLOWS_MD_PATH.exists(), f"Arquivo de especificação não encontrado: {WORKFLOWS_MD_PATH}"
     content = read_workflows_full_content(REPO_ROOT)
     for wf_id in CANONICAL_WORKFLOW_IDS:
@@ -340,7 +349,7 @@ def test_workflow_bug_fix_edge_scenarios_and_state_bag(routing_graph):
     assert "observacao_pos_fix" in wf1, "Workflow 1 deve declarar observacao_pos_fix"
 
     estados = wf1.get("estados", [])
-    assert any("<stack>-developer" in e.get("agent", "") for e in estados), "Workflow 1 deve incluir <stack>-developer para layout"
+    assert any("developer" in e.get("agent", "") for e in estados), "Workflow 1 deve incluir developer para layout"
     assert any("database-specialist" in str(e.get("sub_rotinas_permitidas", [])) for e in estados), "Workflow 1 deve suportar database-specialist"
     
     etapa1 = next((e for e in estados if e["etapa"] == 1), {})
@@ -348,7 +357,7 @@ def test_workflow_bug_fix_edge_scenarios_and_state_bag(routing_graph):
     assert "classificacao_defeito" in etapa1, "Etapa 1 deve definir classificacao_defeito"
 
     etapa_plan = next((e for e in estados if e.get("nome") == "implementation_plan_authoring"), {})
-    assert "<stack>-arch-advisor" in etapa_plan.get("agent", "")
+    assert "arch-advisor" in etapa_plan.get("agent", "")
     assert etapa_plan.get("regra") == "R-064"
 
     etapa_fix = next((e for e in estados if e.get("nome") == "surgical_bug_fix"), {})
@@ -413,8 +422,8 @@ def test_workflow_technical_analysis_edge_scenarios_and_proposals(routing_graph)
     """Valida que WORKFLOW-TECHNICAL-ANALYSIS cobre arquitetura de stack (Angular, Spring, EJB),
     análise composta, tabela de propostas acionáveis para Fast-Chaining e Typed State Bag."""
     content_wf = read_workflows_full_content(REPO_ROOT)
-    assert "angular-arch-advisor" in content_wf, "workflows.md deve incluir angular-arch-advisor"
-    assert "spring-boot-arch-advisor" in content_wf, "workflows.md deve incluir spring-boot-arch-advisor"
+    assert "arch-advisor" in content_wf, "workflows.md deve incluir arch-advisor"
+    assert "arch-advisor" in content_wf, "workflows.md deve incluir arch-advisor"
     assert "Sub-rotina Analítica Composta" in content_wf, "workflows.md deve especificar análise composta"
     assert "Tabela Mandatória de Propostas Acionáveis" in content_wf, "workflows.md deve exigir tabela de propostas"
     assert "propostas_acionaveis:" in content_wf, "workflows.md deve definir propostas_acionaveis no State Bag"
@@ -425,9 +434,9 @@ def test_workflow_technical_analysis_edge_scenarios_and_proposals(routing_graph)
     estados = wf3.get("estados", [])
     etapa1 = next((e for e in estados if e["etapa"] == 1), {})
     permitidos = etapa1.get("agents_permitidos", [])
-    assert "angular-arch-advisor" in permitidos, "Workflow 3 deve permitir angular-arch-advisor"
-    assert "spring-boot-arch-advisor" in permitidos, "Workflow 3 deve permitir spring-boot-arch-advisor"
-    assert "database-arch-advisor" in permitidos, "Workflow 3 deve permitir query tuners"
+    assert "arch-advisor" in permitidos, "Workflow 3 deve permitir arch-advisor"
+    assert "arch-advisor" in permitidos, "Workflow 3 deve permitir arch-advisor"
+    assert "arch-advisor" in permitidos, "Workflow 3 deve permitir query tuners"
 
 def test_workflow_feature_development_edge_scenarios_and_state_bag(routing_graph):
     """Valida que WORKFLOW-FEATURE-DEVELOPMENT cobre particionamento de escopo (Fullstack/Back/Front),

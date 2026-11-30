@@ -31,12 +31,12 @@ def test_sdk_response_defaults_retrocompativeis() -> None:
     assert r2.tool_events[0]["para"] == "a"
 
 
-def test_agent_audit_default_permite_leitura_com_escopo_vazio() -> None:
+def test_agent_audit_default_nega_leitura_com_escopo_vazio() -> None:
     h = construir_permission_handler_read_only([])
-    assert h(LEITURA, {"path": "qualquer.py"}).permitido is True
+    assert not h(LEITURA, {"path": "qualquer.py"}).permitido is True
 
 
-def test_strict_empty_scope_false_explicito_equivale_ao_default() -> None:
+def test_strict_empty_scope_false_preserva_opt_in_legado() -> None:
     h = construir_permission_handler_read_only([], strict_empty_scope=False)
     assert h(LEITURA, {"path": "a.py"}).permitido is True
 
@@ -68,3 +68,31 @@ def test_compor_prompt_com_e_sem_system_prompt() -> None:
     assert sdk_adapter._DELIM_SYSTEM_INICIO not in sdk_adapter._compor_prompt(sem)
     composto = sdk_adapter._compor_prompt(com)
     assert sdk_adapter._DELIM_SYSTEM_INICIO in composto and "REGRAS" in composto and "PEDIDO" in composto
+
+
+def test_permission_read_requires_target_and_explicit_audit_scope():
+    handler = construir_permission_handler_read_only(["README.md"], strict_empty_scope=True)
+    assert handler("ler_arquivo", {"path": "README.md"}).permitido
+    assert not handler("ler_arquivo", {}).permitido
+    assert not handler("ler_arquivo", {"path": "other.md"}).permitido
+    empty = construir_permission_handler_read_only([], strict_empty_scope=True)
+    assert not empty("ler_arquivo", {"path": "README.md"}).permitido
+
+
+def test_technical_evaluation_reuses_session_with_no_repository_permissions(monkeypatch):
+    from governance_runner.runner.sdk_adapter import SDKResponse, _ClienteSDKReal
+
+    seen = []
+    def invoke(_client, request):
+        seen.append(request)
+        return SDKResponse(achados=(), premium_requests_consumidos=1, texto="Delegado: @developer")
+
+    monkeypatch.setattr(_ClienteSDKReal, "invoke", invoke)
+    adapter = _ClienteSDKReal("offline")
+    result = adapter.avaliar_com_instrucoes("pedido", instrucoes="diretrizes", modelo="modelo")
+    assert result.texto == "Delegado: @developer"
+    request = seen[0]
+    assert request.prompt == "pedido" and request.system_prompt == "diretrizes"
+    assert request.modelo == "modelo" and request.ferramentas_permitidas == ()
+    assert not request.permission_handler("read_file", {"path": "README.md"}).permitido
+    assert not request.permission_handler("delegar", {"para": "developer"}).permitido

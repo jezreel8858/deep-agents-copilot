@@ -1,6 +1,6 @@
 # Code Tracing — Busca, Stack Trace e Rastreio de API (Detalhes)
 
-> Referência detalhada (lazy) extraída de `code-tracing/SKILL.md` (R-066).
+> Referência detalhada (lazy) extraída de `code-tracing/SKILL.md`.
 
 ## 3) Fase 2: Localizar — Grep vs Busca Semântica
 

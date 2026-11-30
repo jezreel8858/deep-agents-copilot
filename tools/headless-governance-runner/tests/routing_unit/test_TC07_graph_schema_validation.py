@@ -134,3 +134,25 @@ nos:
         # Act & Assert
         with pytest.raises(GraphValidationError, match="Não foi possível ler"):
             carregar_grafo(yaml_fantasma, caminho_schema)
+
+
+@pytest.mark.parametrize("valor", [[], [[]], [[" "]], ["ação"], [[3]], None])
+def test_rejeita_sinais_de_intencao_invalidos(tmp_path, caminho_schema, caminho_grafo_real, valor):
+    import yaml
+
+    data = yaml.safe_load(caminho_grafo_real.read_text(encoding="utf-8"))
+    condicao = next(
+        a["condicoes"] for a in data["arestas"]
+        if "sinais_intencao" in a.get("condicoes", {})
+    )
+    condicao["sinais_intencao"] = valor
+    graph = tmp_path / "invalid-intent.yaml"
+    graph.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    with pytest.raises(GraphValidationError, match="sinais_intencao"):
+        carregar_grafo(graph, caminho_schema)
+
+
+def test_carrega_grupos_de_intencao_sem_mudar_as_arestas_legadas(grafo_real, grafo_reduzido):
+    bug = next(a for a in grafo_real.arestas if a.para == "bug-triage" and a.condicoes.sinais_intencao)
+    assert ("corrigir", "bug") in bug.condicoes.sinais_intencao
+    assert all(not a.condicoes.sinais_intencao for a in grafo_reduzido.arestas)

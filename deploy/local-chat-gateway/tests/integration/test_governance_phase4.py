@@ -149,3 +149,25 @@ def test_resposta_valida_resolve_checkpoint_e_prossegue(
 
     # O checkpoint deve ter sido resolvido no store!
     assert session_store.is_checkpoint_open(session_id) is False
+
+
+def test_repeticao_com_id_do_checkpoint_nao_continua_o_turno(
+    session_store: SessionStore, client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    session_id = "sessao-cp-repetido"
+    headers = {**auth_headers, "x-session-id": session_id}
+    session_store.create_session(session_id)
+    session_store.record_checkpoint("cp-1111", session_id, "Escolha uma opção.")
+    body = {
+        "model": "deep-agents/router",
+        "messages": [{"role": "user", "content": "cp-1111 1"}],
+        "stream": False,
+    }
+    primeira = client.post("/v1/chat/completions", json=body, headers=headers)
+    assert primeira.status_code == 200
+    assert not session_store.is_checkpoint_open(session_id)
+
+    repetida = client.post("/v1/chat/completions", json=body, headers=headers)
+    assert repetida.status_code == 200
+    assert repetida.json()["id"] == "chatcmpl-checkpoint"
+    assert "checkpoint ativo" in repetida.json()["choices"][0]["message"]["content"]

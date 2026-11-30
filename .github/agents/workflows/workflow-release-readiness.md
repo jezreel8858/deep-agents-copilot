@@ -9,39 +9,57 @@
 - **Gatilhos de Fast-Path**: `"preparar release"`, `"release readiness"`, `"pre-flight deploy"`, `"auditar release"`, `"prontidão de entrega"`, `"validar versão"`, `"tagging de release"`.
 - **Política R-041**: **Bypass Total** de `@prompt-structuring`.
 
+<!-- workflow-sync:begin workflow-release-readiness-mermaid -->
 ```mermaid
 flowchart TD
     Start(["⚡ Solicitação de Pre-Flight de Release / Deploy (Fast-Path)"]) --> ContractAudit["<b>1. Contract & API Compatibility Audit</b><br/>Agente: @tech-solution-architect<br/>Ação: Diff OpenAPI v3 contra breaking changes não-versionadas"]
-
     ContractAudit --> CheckContract{"Contratos 100%<br/>retrocompatíveis?"}
     CheckContract -- "Não (Breaking Change Ilegal)" --> BlockContract["🛑 Bloqueio: Exige versionamento de rota /v2/ ou deprecation plan"]
     CheckContract -- "Sim" --> DBRollout["<b>2. Database Rollout Pre-Flight</b><br/>Agente: @database-specialist<br/>Ação: Confirmação de DDL idempotente e scripts de rollback testados"]
-
     DBRollout --> CheckDB{"DDL idempotente<br/>e reversível?"}
     CheckDB -- "Não" --> BlockDB["🛑 Bloqueio: Script DDL não possui rollback idempotente"]
-    CheckDB -- "Sim" --> SecScan["<b>3. Security, Secrets, Style & Hygiene Scan</b><br/>Agente: @security-reviewer + @repo-hygiene-auditor + @code-style-enforcer<br/>Ação: Varredura de credenciais expostas, .env commitado, conformidade de estilo e licenças"]
-
+    CheckDB -- "Sim" --> SecScan["<b>3. Security, Secrets & Repository Hygiene Scan</b><br/>Agente: @security-reviewer + @repo-hygiene-auditor<br/>Ação: Varredura de credenciais expostas, .env commitado, CVEs, licenças e higiene do repositório"]
     SecScan --> CheckSec{"Segredos ou CVEs<br/>detectados?"}
     CheckSec -- "Sim" --> BlockSec["🛑 Bloqueio: Segredos expostos ou CVE crítica não tratada"]
     CheckSec -- "Não" --> Packaging["<b>4. Changelog, SemVer, Docs & Release Packaging</b><br/>Agente: @pr-gatekeeper + @docs-engineer<br/>Ação: Validação SemVer, documentação técnica, compilação de changelog e draft de release"]
-
-    Packaging --> VerdictGate{"<b>5. Release Verdict & Executive Summary</b><br/>Agente: @code-review + @code-style-enforcer + ask_questions<br/>Ação: Matriz de risco consolidada e decisão Go / No-Go"}
-
+    Packaging --> VerdictGate{"<b>5. Release Verdict & Executive Summary</b><br/>Agente: @code-review + ask_questions<br/>Ação: Parecer único com convenções, matriz de risco e decisão Go / No-Go"}
     VerdictGate -- "Go (Aprovado)" --> EndGo(["🚀 Release Aprovada para Deploy"])
     VerdictGate -- "No-Go" --> EndNoGo(["🟡 Release Pausada — Pendências Críticas"])
+    %% --- R-064 PARITY START ---
+    RouterHub["<b>Hub Central: @agent-router</b><br/>Flat Delegation (R-037)"] --> DocsDraft["<b>Materialização DRAFT (@docs-engineer)</b><br/>Handoff: plano_materializacao_pendente"]
+    DocsDraft --> CriticGate{"<b>Revisão Cética (@plan-critic)</b><br/>Validação Pré-HITL R-064"}
+    CriticGate -- "NEEDS_REVISION (<= 2x)" --> DocsDraft
+    CriticGate -- "PASS / PASS_WITH_NITS / ESCALATED_HITL" --> GateHITL{"<b>Gate Humano (HITL)</b><br/>ask_questions"}
+    GateHITL -- "REJECTED / Replanejar" --> PlanRej["<b>status: REJECTED</b><br/>Retorno via @agent-router"]
+    PlanRej --> RouterHub
+    GateHITL -- "APPROVED (status: APPROVED)" --> Step5a["<b>Subetapa 5a: Validação Técnica / Quality Gate</b>"]
+    Step5a -- "Falha (5a-CB)" --> Step5aCB["<b>Subetapa 5a-CB: Autofix / Ajuste</b><br/>Via @agent-router"]
+    Step5aCB --> Step5a
+    Step5a -- "Sucesso (REVIEW_PENDING)" --> Step5b["<b>Subetapa 5b: Revisão Pós-Execução</b><br/>revisao_conformidade_pos_execucao via @agent-router<br/>(@code-review / @pr-gatekeeper)"]
 ```
+<!-- workflow-sync:end workflow-release-readiness-mermaid -->
 
 #### Cadeia Sequencial e Papéis:
+<!-- workflow-sync:begin workflow-release-readiness-estado-1 -->
 1. **Estado 1 — Contract & API Compatibility Audit (`@tech-solution-architect`)**:
+   <!-- workflow-sync:end workflow-release-readiness-estado-1 -->
    - *Ação*: Validação de diffs de especificação OpenAPI v3 / contratos de integração entre a versão atual e a release pretendida. Verificação estrita de *breaking changes* não versionadas contra clientes consumidores.
+<!-- workflow-sync:begin workflow-release-readiness-estado-2 -->
 2. **Estado 2 — Database Rollout Pre-Flight & Rollback Check (`@database-specialist`)**:
+   <!-- workflow-sync:end workflow-release-readiness-estado-2 -->
    - *Ação*: Auditoria de scripts Flyway/DDL pendentes: confirmação de idempotência, ausência de `DROP` destrutivo sem fase de deprecação e existência de scripts de reversão (rollback) testados.
-3. **Estado 3 — Security, Secrets & Repository Hygiene Scan (`@security-reviewer` + `@repo-hygiene-auditor` + `@code-style-enforcer`)**:
-   - *Ação*: Varredura de diffs contra credenciais vazadas, variáveis `.env` expostas, pacotes de licença incompatível, conformidade de lint/estilo via `@code-style-enforcer` e conformidade de arquivos essenciais (`README`, `CHANGELOG`, `.gitignore`).
+<!-- workflow-sync:begin workflow-release-readiness-estado-3 -->
+3. **Estado 3 — Security, Secrets & Repository Hygiene Scan (`@security-reviewer` + `@repo-hygiene-auditor`)**:
+   <!-- workflow-sync:end workflow-release-readiness-estado-3 -->
+   - *Ação*: Varredura de diffs contra credenciais vazadas, variáveis `.env` expostas, pacotes de licença incompatível, CVEs nos pacotes e conformidade de arquivos essenciais (`README`, `CHANGELOG`, `.gitignore`).
+<!-- workflow-sync:begin workflow-release-readiness-estado-4 -->
 4. **Estado 4 — Changelog, SemVer, Docs & Release Packaging (`@pr-gatekeeper` + `@docs-engineer`)**:
+   <!-- workflow-sync:end workflow-release-readiness-estado-4 -->
    - *Ação*: Compilação das alterações agrupadas por convenção Conventional Commits (`feat`, `fix`, `refactor`, `perf`), validação do bump SemVer (`major`, `minor`, `patch`), geração de release notes e sincronização de documentação técnica via `@docs-engineer`, e atualização formal do `CHANGELOG.md`.
-5. **Estado 5 — Release Verdict & Executive Summary (`@code-review` + `@code-style-enforcer` + `ask_questions`)**:
-   - *Ação*: Emissão da Matriz de Risco Executiva de Release (com co-verificação analítica do `@code-review` e `@code-style-enforcer`) e checkpoint formal de decisão humana (Go / No-Go / Contingência) via `ask_questions`.
+<!-- workflow-sync:begin workflow-release-readiness-estado-5 -->
+5. **Estado 5 — Release Verdict & Executive Summary (`@code-review` + `ask_questions`)**:
+   <!-- workflow-sync:end workflow-release-readiness-estado-5 -->
+   - *Ação*: Emissão da Matriz de Risco Executiva de Release (parecer único do `@code-review`, incluindo convenções documentadas e sugestões para achados cosméticos) e checkpoint formal de decisão humana (Go / No-Go / Contingência) via `ask_questions`.
 
 #### Typed State Bag (`workflow_state`):
 ```yaml

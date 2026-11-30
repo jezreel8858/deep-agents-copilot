@@ -6,7 +6,8 @@ from pathlib import Path
 from governance_runner.synth.storage import SynthRepository
 from governance_runner.synth.use_cases import executar_synth_eval, executar_synth_generate
 
-from .conftest import FakeSDKClient, resposta_hook
+from .conftest import resposta_hook
+from governance_runner.runner.sdk_adapter import _ClienteSDKReal
 
 
 def test_synth_eval_seed_routing_graph_recebe_apenas_prompt_text_e_system_prompt(
@@ -22,7 +23,6 @@ def test_synth_eval_seed_routing_graph_recebe_apenas_prompt_text_e_system_prompt
         per_stratum=1,
         graph_seeding="all",
         graph_min_coverage=2,
-        env={},
     )
     assert rel_gen.exit_code == 0 and rel_gen.run_id
 
@@ -49,7 +49,15 @@ def test_synth_eval_seed_routing_graph_recebe_apenas_prompt_text_e_system_prompt
     edge_ids = {p["graph_edge_id"] for p in prompts_banco if p["graph_edge_id"]}
     assert secret_edge in edge_ids
 
-    cli = FakeSDKClient(default=resposta_hook("cybersecurity-advisor"))
+    class OfflineClient(_ClienteSDKReal):
+        def __init__(self):
+            self.requests = []
+
+        def invoke(self, request):
+            self.requests.append(request)
+            return resposta_hook("cybersecurity-advisor")
+
+    cli = OfflineClient()
     rel_eval = executar_synth_eval(
         repo=repo,
         cliente_factory=lambda: cli,
@@ -57,7 +65,6 @@ def test_synth_eval_seed_routing_graph_recebe_apenas_prompt_text_e_system_prompt
         router_agent_path=router_md,
         source_run_id=rel_gen.run_id,
         run_id="eval-blind-ca06",
-        env={},
     )
     assert rel_eval.exit_code == 0
     assert len(cli.requests) == len(prompts_banco)
@@ -78,7 +85,7 @@ def test_synth_eval_seed_routing_graph_recebe_apenas_prompt_text_e_system_prompt
     for req in cli.requests:
         assert req.prompt in textos_validos
         assert req.system_prompt and req.system_prompt.strip() == "Voce e o router."
-        assert req.ferramentas_permitidas == ("delegar",)
+        assert req.ferramentas_permitidas == ()
         assert req.permission_handler is not None
         assert req.permission_handler("read_file", {"path": ".github/agents/routing-graph.yaml"}).permitido is False
         for termo in proibidos:

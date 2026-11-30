@@ -3,14 +3,10 @@ name: <slug-kebab-case>
 description: "<Descrição concisa em 3ª pessoa do comando slash, ≤ 200 caracteres, com propósito e gatilho de uso.>"
 agent: "<agent-alvo-ou-agent-router>"
 # Opcional — router_bypass: utility | slash_workflow (todos os Slash Prompts exceto /agent-router declaram router_bypass para execução direta sem passar por @agent-router)
-# router_bypass: utility | slash_workflow
-model: "Gemini 3.8 Flash"
-tools: ['grep_search', 'file_search', 'list_dir', 'get_errors', 'run_subagent', 'context-mode/ctx_execute', 'context-mode/ctx_batch', 'context-mode/ctx_index', 'context-mode/ctx_search']
+# router_bypass: utility | slash_workflow (prompts router_bypass: slash_workflow requerem context-mode/ctx_index, ctx_search, ctx_batch e ctx_resume; prompts router_bypass: utility não requerem context-mode/ctx_resume)
+model: "Gemini 4 Hydrogen"
+tools: ['grep_search', 'file_search', 'list_dir', 'get_errors', 'run_subagent', 'context-mode/ctx_execute', 'context-mode/ctx_batch', 'context-mode/ctx_index', 'context-mode/ctx_resume', 'context-mode/ctx_search']
 argument-hint: "[caminho-ou-escopo] [--opcoes]"
-# R-066 (Progressive Disclosure): docs <= 300 linhas em source_docs:; docs > 300 linhas em source_docs_lazy:
-source_docs:
-  - .github/skills/<skill-relacionada>/SKILL.md
-  - .github/skills/context-mode/SKILL.md
 ---
 
 # `/<verbo>-<objeto>`
@@ -53,6 +49,10 @@ Este prompt utiliza as variáveis de contexto nativas do VS Code Copilot:
 
 ---
 
+> **Nota para Prompts Avaliadores / Read-Only**: (1) Quando existir simulador CLI determinístico para o domínio avaliado, adote arquitetura **Two-Tier** (Tier 1 CLI determinístico via `ctx_execute` + Tier 2 julgamento semântico sobre 1 cenário por turno); (2) exija declaração explícita da **Fonte de Evidência Observada** (sessão, `${file}` ou `ctx_search`), emitindo veredito `INCONCLUSIVO` na ausência de evidência empírica (proibido emitir `APROVADO` em dry-run teórico); (3) em prompts estritamente read-only, o passo de mutação no Protocolo de Execução Obrigatório opera exclusivamente como verificação estrutural da resposta formatada.
+
+---
+
 ## 📋 Fluxo de Execução Passo a Passo
 
 ### Passo 1 — Coleta de Contexto e Linha de Base
@@ -75,6 +75,7 @@ Este prompt utiliza as variáveis de contexto nativas do VS Code Copilot:
 
 ## ✅ Checklist Antes de Apresentar
 
+- [ ] Seção `Formato de Saída` CommonMark-safe: nenhum campo ou cabeçalho em linhas adjacentes de texto puro sem prefixo `- ` ou linha em branco.
 - [ ] Arquivo alvo (`${file}` ou argumento) verificado antes da intervenção.
 - [ ] Transformação aplicada de forma atômica e pontual.
 - [ ] `get_errors` rodado com 0 novos erros introduzidos.
@@ -84,6 +85,8 @@ Este prompt utiliza as variáveis de contexto nativas do VS Code Copilot:
 ---
 
 ## 📊 Formato de Saída
+
+> **Regra Anti-Colapso CommonMark (CommonMark-safe)**: Qualquer novo campo, metadado (`Campo: valor`) ou cabeçalho (`Agente Ativo:`, `[Se aplicável] Handoff:`, `[CURRENT_STATE_LOCK: ...]`, separadores) adicionado a `Formato de Saída` DEVE usar item de lista Markdown (`- `) ou separação por linha em branco (`\n\n`) para evitar colapso de quebra de linha no chat.
 
 ```markdown
 ### Execução de `/<verbo>-<objeto>`
@@ -140,3 +143,5 @@ Este prompt utiliza as variáveis de contexto nativas do VS Code Copilot:
 
 </execution_protocol>
 <!-- END:STANDARD -->
+
+- **Guarda Pre-Commit de Frontmatter e Portabilidade (`[T-B3.4]` / `[R-044]`)**: Em `model:`, use sempre o identificador canônico entre aspas idêntico a `model-profiles.yaml` (ex.: `model: "Gemini 4 Carbon"`), sendo **proibido** incluir o sufixo `(copilot)` injetado pela UI do VS Code (evita bloqueio `[T-B3.4]` em `.githooks/pre-commit`). No corpo do prompt, é **proibido** usar caminhos absolutos locais que casem com a regex `([A-Za-z]:\\(Users|workspace)|/home/[A-Za-z0-9_.-]+/|/Users/[A-Za-z0-9_.-]+/)` de `[R-044]` — use sempre `${workspaceFolder}` ou placeholders neutros (`<WORKSPACE_ROOT>`, `<HOME_DO_USUARIO>`).

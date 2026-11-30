@@ -3,22 +3,14 @@ name: <slug-kebab-case>
 description: >-
   Executa <ação procedural objetiva em 3ª pessoa>, aplicando alterações determinísticas de código, testes ou configurações com validação imediata de integridade. Use quando precisar de <frase-gatilho de invocação>. Não use para análises arquiteturais abertas.
 # Modelo Operacional (R-021 — Model Routing Signal):
-# Padrão: "Gemini 3.8 Flash" (ou "Claude Sonnet 5.5" para tarefas deliberativas de código).
+# Padrão: "Gemini 4 Hydrogen" (ou "Claude Sonnet 5.5" para tarefas deliberativas de código).
 # É PROIBIDO fixar 'model:' permanentemente em tier premium (ex.: "Claude Opus") para executores contínuos.
 # Escalonamento de modelo é estritamente PONTUAL (via sinal 🧠 em run_subagent conforme R-021), nunca permanente no catálogo.
-model: "Gemini 4 Argon"
-tools: ['grep_search', 'file_search', 'list_dir', 'get_errors', 'run_subagent', 'context-mode/ctx_execute', 'context-mode/ctx_batch', 'context-mode/ctx_index', 'context-mode/ctx_search']
+model: "Gemini 4 Carbon"
+tools: ['grep_search', 'file_search', 'list_dir', 'get_errors', 'run_subagent', 'context-mode/ctx_execute', 'context-mode/ctx_batch', 'context-mode/ctx_index', 'context-mode/ctx_resume', 'context-mode/ctx_search']
 # SSOT de Governança e Dependências (Context Engineering Benchmark 2026):
-# 100% das dependências documentais e skills DEVEM residir exclusivamente em source_docs:/source_docs_lazy: no frontmatter.
 # É TERMINANTEMENTE PROIBIDO criar seções redundantes de herança, catálogo, skills ou pré-carregamento no corpo markdown.
 # O gate de testes determinístico (test_template_sections.py) bloqueia compulsoriamente seções não homologadas.
-# R-066 (Progressive Disclosure): docs <= 300 linhas residem em source_docs: (full-load); docs > 300 linhas vão em
-# source_docs_lazy: (consulta exclusiva via context-mode/ctx_search sob demanda).
-source_docs:
-  - .github/skills/<skill-principal>/SKILL.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
-  - ".github/skills/context-mode/SKILL.md"
 ---
 
 # Perfil Operacional
@@ -91,25 +83,36 @@ Ao ser acionado, siga rigorosamente este fluxo sequencial:
 - **Contexto**: Especificação do requisito, bug report ou contrato esperado.
 
 ### Formato de Saída Estruturado
+
+> **Regra Anti-Colapso CommonMark (CommonMark-safe)**: Qualquer novo campo, metadado (`Campo: valor`) ou cabeçalho (`Agente Ativo:`, `[Se aplicável] Handoff:`, `[CURRENT_STATE_LOCK: ...]`, separadores) adicionado a `Formato de Saída` DEVE usar item de lista Markdown (`- `) ou separação por linha em branco (`\n\n`) para evitar colapso de quebra de linha no chat.
 Toda resposta final deve seguir este padrão:
 
 ```markdown
 Agente Ativo: <slug-kebab-case>
+
 [Se aplicável] Handoff: <agent-origem> → <slug-kebab-case> (motivo: <motivo>)
 
 ### Resultado da Operação
+
 - <Descrição concisa em 1-2 frases do que foi executado>
 
 ### Evidências e Alterações
+
 - `<caminho/arquivo1.ts>`: <linha X-Y> — <natureza da modificação>
 - `<caminho/arquivo2.ts>`: <linha W-Z> — <natureza da modificação>
 
 ### Validação de Integridade
+
 - `get_errors`: 0 erros encontrados em todos os arquivos tocados.
 - Testes/Linter: <status verificado se aplicável>
 
 ### Próximo Passo Mínimo
+
 - <Ação imediata recomendada, ex.: delegar para test-writer ou prosseguir para commit>
+
+### Recibo de Etapa (`receipt` + `step_delta` — R-068)
+
+- Quando acionado como etapa de pipeline coordenado pelo `agent-root` (`R-068`), encerrar obrigatoriamente com o bloco YAML `receipt` conforme `.github/skills/agent-contracts/references/receipt-step-delta-schema.yaml`, preenchendo `step_delta.mode: mutation`, `files_modified`, `files_created`, `exports_and_signatures`, `plan_conformance` (validado contra `allowed_files` do `plan_ref` ativo) e `notes_for_next_step`.
 ```
 
 ---
@@ -141,42 +144,25 @@ Agente Ativo: <slug-kebab-case>
     python tools/agent_protocol_sync/sync_execution_protocol.py --apply
 -->
 
-<!-- BEGIN:CORE -->
+<execution_protocol>
+
 **Protocolo Plan-Then-Batch (R-059):**
 1. **ENUMERAR**: Antes de qualquer ação de modificação ou inspeção, liste internamente todos os arquivos e comandos necessários para a demanda completa (não apenas o próximo passo aparente).
 2. **CONSOLIDAR (Limiar >= 2)**: Se a tarefa envolver 2 (dois) ou mais arquivos ou comandos, é TERMINANTEMENTE PROIBIDO disparar chamadas unitárias de `ctx_execute` por alvo no chat. Use compulsoriamente `ctx_batch(commands, queries)` OU script iterativo consolidado em `ctx_execute`.
 3. **Comandos curtos não suspendem a regra**: Prompts curtos ("prosseguir", "continue", "pode seguir") NÃO isentam o agente do limiar >= 2 nem do context-mode em lote — a regra vincula-se ao escopo da tarefa, nunca ao tamanho do prompt.
 4. **Teto Rígido de Tool Turns (≤ 5) e Circuit Breaker (R-060)**: O agente opera sob orçamento estrito de no máximo 5 turnos de ferramentas por ciclo de execução. Turno 1: Batch Gather / Warm Start silencioso; Turno 2: Processamento aprofundado ou execução em lote consolidada; Turno 3: Validação consolidada / Quality Gate. Se atingir o 4º turno sem conclusão, aciona compulsoriamente o Circuit Breaker: consolida as evidências em ctx_index / memória de sessão e emite o parecer final conclusivo ou aciona clarificação via ask_questions, vedando loops investigativos de dívida de tokens O(N²).
 5. **Warm Start Compulsório & Batch Querying (R-060)**: Ferramentas locais que dependem de índices ou bases pré-computadas devem verificar e inicializar a base silenciosamente no primeiro comando (build-if-missing). É proibido disparar consultas granulares individuais para múltiplos nós — agrupe todas as pesquisas via chamadas em lote (batch_query, ctx_batch, script iterativo) com destilação semântica e truncamento na borda (Edge Truncation).
-<!-- END:CORE -->
+6. **Recibo Estruturado de Etapa (`receipt` + `step_delta` — R-068)**: Ao concluir etapa de pipeline do `agent-root`, emitir bloco YAML `receipt` com `step_delta` aderente a `.github/skills/agent-contracts/references/receipt-step-delta-schema.yaml` (teto de 10 itens inline; overflow em `ctx_index` `wf:<trace>:delta:step-<n>`).
+
+</execution_protocol>
 
 <!-- BEGIN:CLAUSE_MUTATION -->
-**Validação Agrupada com `get_errors` (R-051)**: Aplique todas as mutações em processo único no sandbox (all-or-nothing verificado) e execute `get_errors` agrupado uma única vez ao final com a lista completa de arquivos alterados (quando aplicável).
+**Validação Agrupada com `get_errors` (R-051) e `plan_conformance` (R-064)**: Aplique todas as mutações em processo único no sandbox (all-or-nothing verificado), execute `get_errors` agrupado uma única vez ao final com a lista completa de arquivos alterados e preencha `step_delta.plan_conformance` (`within_allowed_files` e `out_of_scope_files`) no `receipt` de conclusão.
 <!-- END:CLAUSE_MUTATION -->
 
 <!-- BEGIN:CLAUSE_HANDOFF -->
 **Emissão Obrigatória de Telemetria de Handoff (R-042 / handoff-governance § 2.4)**: a cada chamada real de `run_subagent`, emitir compulsoriamente um evento `telemetry_entry` (tag `[HANDOFF]`) via `ctx_index`, incluindo `session_id` (reaproveitado do `sessionStart` do hook `context-mode`) e `sequence_index` (ordenação determinística dentro da sessão).
 <!-- END:CLAUSE_HANDOFF -->
-
-<!-- BEGIN:CLAUSE_LAZY_DOCS -->
-<!-- END:CLAUSE_LAZY_DOCS -->
-
-<!-- BEGIN:STANDARD -->
-## ⚙️ Protocolo de Execução Obrigatório
-
-<execution_protocol>
-
-**Protocolo Plan-Then-Batch (R-059):**
-6. **ENUMERAR**: Antes de qualquer ação de modificação ou inspeção, liste internamente todos os arquivos e comandos necessários para a demanda completa (não apenas o próximo passo aparente).
-7. **CONSOLIDAR (Limiar >= 2)**: Se a tarefa envolver 2 (dois) ou mais arquivos ou comandos, é TERMINANTEMENTE PROIBIDO disparar chamadas unitárias de `ctx_execute` por alvo no chat. Use compulsoriamente `ctx_batch(commands, queries)` OU script iterativo consolidado em `ctx_execute`.
-8. **Comandos curtos não suspendem a regra**: Prompts curtos ("prosseguir", "continue", "pode seguir") NÃO isentam o agente do limiar >= 2 nem do context-mode em lote — a regra vincula-se ao escopo da tarefa, nunca ao tamanho do prompt.
-9. **Teto Rígido de Tool Turns (≤ 5) e Circuit Breaker (R-060)**: O agente opera sob orçamento estrito de no máximo 5 turnos de ferramentas por ciclo de execução. Turno 1: Batch Gather / Warm Start silencioso; Turno 2: Processamento aprofundado ou execução em lote consolidada; Turno 3: Validação consolidada / Quality Gate. Se atingir o 4º turno sem conclusão, aciona compulsoriamente o Circuit Breaker: consolida as evidências em ctx_index / memória de sessão e emite o parecer final conclusivo ou aciona clarificação via ask_questions, vedando loops investigativos de dívida de tokens O(N²).
-10. **Warm Start Compulsório & Batch Querying (R-060)**: Ferramentas locais que dependem de índices ou bases pré-computadas devem verificar e inicializar a base silenciosamente no primeiro comando (build-if-missing). É proibido disparar consultas granulares individuais para múltiplos nós — agrupe todas as pesquisas via chamadas em lote (batch_query, ctx_batch, script iterativo) com destilação semântica e truncamento na borda (Edge Truncation).
-11. **Validação Agrupada com `get_errors` (R-051)**: Aplique todas as mutações em processo único no sandbox (all-or-nothing verificado) e execute `get_errors` agrupado uma única vez ao final com a lista completa de arquivos alterados (quando aplicável).
-12. **Emissão Obrigatória de Telemetria de Handoff (R-042 / handoff-governance § 2.4)**: a cada chamada real de `run_subagent`, emitir compulsoriamente um evento `telemetry_entry` (tag `[HANDOFF]`) via `ctx_index`, incluindo `session_id` (reaproveitado do `sessionStart` do hook `context-mode`) e `sequence_index` (ordenação determinística dentro da sessão).
-
-</execution_protocol>
-<!-- END:STANDARD -->
 
 ## 🔄 Retorno ao Router (R-042 — Anti Sticky-Session)
 
@@ -224,6 +210,7 @@ O retorno **DEVE** ser executado via tool `run_subagent` com `agentName: "agent-
 
 ## ✅ Checklist Antes de Concluir a Tarefa
 
+- [ ] Seção `Formato de Saída` CommonMark-safe: nenhum campo ou cabeçalho em linhas adjacentes de texto puro sem prefixo `- ` ou linha em branco.
 - [ ] Escopo e requisitos confirmados sem inferências especulativas.
 - [ ] Arquivos-alvo identificados e lidos antes da modificação.
 - [ ] Alterações aplicadas com precisão e concisão.

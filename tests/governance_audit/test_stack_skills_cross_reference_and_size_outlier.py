@@ -4,9 +4,9 @@ governança para skills especializadas por stack e prevenção de outliers de ta
 
 Garante que:
 1. Skills de implementação de testes por stack (`test-implementation-<stack>`)
-   declaram obrigatoriamente a skill genérica correspondente em `source_docs` e no corpo.
+   declaram obrigatoriamente a skill genérica correspondente por link inline no corpo.
 2. Skills de performance por stack (`*-performance-patterns`) declaram obrigatoriamente
-   a skill genérica `performance-engineering-patterns` em `source_docs` e no corpo.
+   a skill genérica `performance-engineering-patterns` por link inline no corpo.
 3. As skills genéricas mantêm catálogos/tabelas referenciando todas as especializações ativas.
 4. Nenhuma skill especializada por stack atua como outlier de tamanho (teto de 500 linhas),
    garantindo que princípios universais sejam extraídos para as camadas genéricas.
@@ -47,10 +47,11 @@ def test_test_implementation_stack_skills_cross_reference_generic(stack_skill: s
 
     content = skill_file.read_text(encoding="utf-8")
     
-    # 1. Deve declarar no frontmatter source_docs
+    # 1. Deve linkar a skill genérica inline no corpo (caminho do repo ou link relativo entre skills)
     expected_doc_ref = f".github/skills/{generic_skill}/SKILL.md"
-    assert expected_doc_ref in content, (
-        f"A skill {stack_skill} DEVE declarar '{expected_doc_ref}' em source_docs no frontmatter."
+    relative_ref = f"../{generic_skill}/SKILL.md"
+    assert expected_doc_ref in content or relative_ref in content, (
+        f"A skill {stack_skill} DEVE linkar '{expected_doc_ref}' (ou '{relative_ref}') inline no corpo."
     )
 
     # 2. Deve citar a skill genérica no corpo do markdown
@@ -67,10 +68,11 @@ def test_performance_stack_skills_cross_reference_generic(perf_skill: str, gener
 
     content = skill_file.read_text(encoding="utf-8")
 
-    # 1. Deve declarar no frontmatter source_docs
+    # 1. Deve linkar a skill genérica inline no corpo (caminho do repo ou link relativo entre skills)
     expected_doc_ref = f".github/skills/{generic_skill}/SKILL.md"
-    assert expected_doc_ref in content, (
-        f"A skill {perf_skill} DEVE declarar '{expected_doc_ref}' em source_docs no frontmatter."
+    relative_ref = f"../{generic_skill}/SKILL.md"
+    assert expected_doc_ref in content or relative_ref in content, (
+        f"A skill {perf_skill} DEVE linkar '{expected_doc_ref}' (ou '{relative_ref}') inline no corpo."
     )
 
     # 2. Deve citar a skill genérica no corpo do markdown

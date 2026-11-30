@@ -11,13 +11,12 @@ triggers:
   - "não-escopo"
   - "padronizar agent"
   - "interface agent"
-source_docs:
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 
 # Agent Contracts
+
+> **Regra de Formatação do Header de Roteadores (CommonMark Line Breaks)**: Nos roteadores (`@agent-router` e domain routers `*-router`), após a 1ª linha isolada `Agente Ativo: <nome>` e uma linha em branco, os campos de metadados de transição/telemetria do header (`- Transição:`, `- Workflow:`, `- Etapa do Workflow:`, `- Rota:`, `- [Model] Delegando para...`, `- Delegado:`, `- Motivo:`, `- Confiança:`, `- Confidence Score:`, `- Nível de Routing:`) DEVEM ser formatados como itens de lista Markdown (`- `) para garantir quebra de linha automática na renderização CommonMark do chat.
 
 ## Quando Usar
 
@@ -42,7 +41,9 @@ Em fluxos multi-agent com handoff (R-042 — Anti Sticky-Session), o usuário pe
 
 ```markdown
 Agente Ativo: test-engineer
+
 Handoff: test-strategy → test-engineer (motivo: estratégia mapeada — pronto para implementar)
+
 Skills Carregadas: test-implementation-spring-boot, test-coverage-governance, context-mode
 
 [... restante da resposta no formato de saída do perfil do agent ...]
@@ -52,6 +53,7 @@ Quando **não** há handoff neste turno (agent continua em `task_mode`), a linha
 
 ```markdown
 Agente Ativo: spring-boot-engineer
+
 Skills Carregadas: spring-boot-implementation-patterns, test-implementation-spring-boot, terminal-governance, context-mode
 
 [... restante da resposta ...]
@@ -90,8 +92,11 @@ Quando o usuário expressar desorientação explícita ("wait what", "peraí", "
 
 Todo agent cujas `tools:` incluam `run_subagent` **DEVE emitir um evento `telemetry_entry` (tag `[HANDOFF]`)** a cada chamada real de subagent via `context-mode` (`ctx_index`), incluindo compulsoriamente os campos de rastreabilidade `session_id` e `sequence_index` (conforme especificado em `handoff-governance/SKILL.md` § 2.4). O payload indexado preserva a visibilidade e rastreabilidade da árvore de delegações sem poluir a janela de contexto conversacional do chat.
 
-### Checklist de Conformidade
+#- **Regra Anti-Colapso CommonMark em `## Formato de Saída` (CommonMark-safe)**: Cabeçalhos e metadados consecutivos (`Agente Ativo:`, `[Se aplicável] Handoff:`, `Skills Carregadas:`, `[CURRENT_STATE_LOCK: ...]`, separadores `---` e pares `Campo: valor`) NUNCA podem ficar em linhas adjacentes de texto puro sem linha em branco (`\n\n`) ou prefixo de lista Markdown (`- `).
 
+## Checklist de Conformidade
+
+- [ ] Em `## Formato de Saída`, cabeçalhos (`Agente Ativo:`, `Handoff:`, `Skills Carregadas:`, `[CURRENT_STATE_LOCK:]`) e metadados consecutivos (`Campo: valor`) são CommonMark-safe (nunca em linhas adjacentes de texto puro sem linha em branco ou prefixo `- `).
 - [ ] Todo agent com `run_subagent` emite `telemetry_entry` (tag `[HANDOFF]`) com `session_id` e `sequence_index` a cada chamada real.
 - [ ] Toda resposta abre com `Agente Ativo: <name>` — sem exceção, mesmo sem handoff.
 - [ ] Handoff/re-triagem recebido neste turno → segunda linha `Handoff: <origem> → <destino> (motivo: ...)`.
@@ -160,9 +165,9 @@ Bloqueante:
 
 ---
 
-## 4) Contrato de Handoff
+## 4) Contrato de Handoff e Recibo de Conclusão (`step_delta`)
 
-Quando um agent delega para outro, o payload mínimo é:
+Quando um agent delega para outro (ou retorna ao `@agent-router`), o payload mínimo de passagem é:
 
 ```yaml
 handoff:
@@ -175,6 +180,13 @@ handoff:
     - estado parcial de implementação
     - outputs incompletos
 ```
+### 4.1) Contrato de Recibo Estruturado (`receipt` + `step_delta` — R-068)
+
+Ao concluir qualquer etapa despachada pelo `agent-root` em nível plano (`R-068`), o agent delegado DEVE encerrar sua entrega emitindo o bloco `receipt` com `step_delta` conforme o schema canônico em [`.github/skills/agent-contracts/references/receipt-step-delta-schema.yaml`](references/receipt-step-delta-schema.yaml) (e `invariantes-e-protocolos.md` § 4.2):
+
+- **Agentes *Read-Only* / *Advisory* (Score 0):** Usam `mode: readonly_analysis` com `files_modified: []` e `files_created: []`, registrando relatórios em `artefato` e contratos ou IDs de regras em `exports_and_signatures`.
+- **Teto de Payload (`overflow_ref`):** Cada lista comporta até **10 itens** inline; entregas maiores persistem o inventário completo via `ctx_index` (`wf:<trace>:delta:step-<n>`).
+- **Conformidade de Plano (`R-064`):** `within_allowed_files: false` ou `out_of_scope_files` não vazio dispara *Plan Drift Detection* imediato no `agent-root`.
 
 ---
 
@@ -206,7 +218,7 @@ Agentes analíticos, consultivos e supervisores desprovidos de ferramentas de es
 ### Modelo de 2 Camadas
 
 **Camada 1 — Contrato Universal (obrigatório em TODO agent, nunca varia):**
-Já normatizado por R-016/R-020 e pelas seções 1-4 desta skill: banner de identidade (`Agente Ativo:`/`Handoff:`/`Skills Carregadas:` — § 0), confiança declarada, evidências rastreáveis (arquivo/símbolo/comando) e próximo passo mínimo. Esta camada é o que garante interoperabilidade — evita o risco de "handoff incompatível" documentado pelo JetBrains.
+Já normatizado por R-016/R-020 e pelas seções 1-4 desta skill: banner de identidade (`Agente Ativo:`/`Handoff:`/`Skills Carregadas:` — § 0), confiança declarada, evidências rastreáveis (arquivo/símbolo/comando), próximo passo mínimo e — quando acionado em pipeline plano pelo `agent-root` (`R-068`) — o bloco `receipt` com `step_delta` validado (§ 4.1). Esta camada é o que garante interoperabilidade — evita o risco de "handoff incompatível" documentado pelo JetBrains.
 
 **Camada 2 — Template Narrativo por Perfil (varia conforme o papel do agent):**
 
@@ -275,4 +287,4 @@ Já normatizado por R-016/R-020 e pelas seções 1-4 desta skill: banner de iden
 
 ## Referências
 
-- Detalhamento estendido em `references/` e documentação normativa em `CLAUDE.md`.
+- Detalhamento estendido em `references/` e documentação normativa em `CLAUDE.md`. — **Cadeia Pós-Plano R-064/R-065**: retorno `motivo: "plano_materializacao_pendente"` (`plan_gate_status: "pending_materialization"`) → `@docs-engineer` (materializador canônico único das 8 subpastas de `docs/plans/<tipo>/` em `DRAFT`) → `@plan-critic` (teto 2x R-065, `review_verdict: "PASS" | "PASS_WITH_NITS"`) → Gate HITL (`ask_questions`) → executor (`status: "APPROVED"`, `approved: true`; Q&A consultivo puro isento).

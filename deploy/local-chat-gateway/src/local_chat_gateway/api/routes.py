@@ -7,29 +7,33 @@ token nao esta configurado (`SDKUnavailableError`). Lobe Chat
 envia `stream=true` por padrao -- ambos os caminhos (real e stub)
 suportam streaming SSE.
 
-Multi-projeto automatico: a cada request, `_diretorios_de_projetos_registrados`
-traduz `projects.local.yaml` (via `projects_catalog.carregar_projetos`)
-para os paths de container correspondentes e os repassa como
-`additional_directories` ao SDK real -- nenhuma edicao de
-`docker-compose.yml`/codigo e necessaria ao registrar um novo projeto
-(desde que ele viva sob o mesmo `PROJECTS_ROOT_PATH`).
+O diretório de execução configurado vincula o turno a um projeto registrado.
+O SDK recebe somente a raiz desse projeto em `additional_directories`.
 """
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import logging
 import time
 import uuid
 from collections.abc import AsyncIterator, Callable, Mapping
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any, Final, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
+from governance_runner.routing.stack_context import (
+    DELIVERY_ROLES,
+    StackContextError,
+    resolve_stack_context,
+)
+
 from local_chat_gateway import governance, governance_pipeline
+from local_chat_gateway.knowledge import retrieve
 from local_chat_gateway.api.schemas import (
     AgentCatalogItem,
     AgentCatalogResponse,
@@ -53,11 +57,13 @@ from local_chat_gateway.checkpoint_engine import parse_checkpoint_response
 from local_chat_gateway.config import Settings, get_settings
 from local_chat_gateway.permission_policy import (
     READ_ONLY_TOOL_PREFIXES,
+    decidir_chamada_escopada,
+    resolver_caminho_escopado,
     PermissionMode,
     PermissionPolicyStub,
     tool_call_nao_escrita_e_segura,
 )
-from local_chat_gateway.projects_catalog import carregar_projetos
+from local_chat_gateway.projects_catalog import carregar_projetos, resolver_vinculo_modulo
 from local_chat_gateway.sdk_session import (
     PROMPT_TESTE_ELICITATION,
     SDKUnavailableError,
@@ -237,58 +243,36 @@ def _governance_permission_handler(
     tabela: governance.TabelaTransicao,
     catalogo: governance.Catalogo,
     checkpoint_aberto: bool,
-    workspace_root: Path,
+    workspace_root: Path | None,
     permission_mode: str,
+    governance_root: Path,
+    working_directory: Path,
+    enable_workflow_writes: bool,
 ) -> Callable[[str, Mapping[str, Any]], bool]:
-    """Adapta `PermissionPolicyStub.autorizar_escrita` ao contrato do SDK (Q-04).
-
-    So usado quando `settings.gateway_governance_permissions` e `True` -- leitura
-    simples e comandos classificados como seguros (`permission_policy.
-    tool_call_nao_escrita_e_segura` -- mesma fonte usada por
-    `_conservative_permission_handler`, R-055) continuam liberados
-    incondicionalmente; qualquer tentativa de escrita de arquivo e avaliada
-    pelas 4 guardas de `PermissionPolicyStub` antes de autorizar.
-    """
-    policy = PermissionPolicyStub(
-        mode=PermissionMode(permission_mode), workspace_root=workspace_root
+    """Use the same scoped authorization regardless of the governance flag."""
+    policy = (
+        PermissionPolicyStub(mode=PermissionMode(permission_mode), workspace_root=workspace_root)
+        if enable_workflow_writes and workspace_root is not None
+        else None
     )
 
     def _handler(tool_name: str, params: Mapping[str, Any]) -> bool:
-        if tool_call_nao_escrita_e_segura(tool_name, params):
-            return True
-        caminho_bruto = params.get("path") or params.get("file_path")
-        if not caminho_bruto:
+        if tool_name != "write":
+            return decidir_chamada_escopada(
+                tool_name, params, workspace_root=workspace_root, governance_root=governance_root,
+                working_directory=working_directory,
+            ).allowed
+        if policy is None:
             return False
-        decisao = policy.autorizar_escrita(
-            sessao=sessao,
-            evento=evento,
-            tabela=tabela,
-            catalogo=catalogo,
-            checkpoint_aberto=checkpoint_aberto,
-            caminho_destino=Path(str(caminho_bruto)),
-        )
-        return decisao.allowed
+        path = resolver_caminho_escopado(params.get("path"), workspace_root, relative_to=working_directory)
+        if path is None:
+            return False
+        return policy.autorizar_escrita(
+            sessao=sessao, evento=evento, tabela=tabela, catalogo=catalogo,
+            checkpoint_aberto=checkpoint_aberto, caminho_destino=path,
+        ).allowed
 
     return _handler
-
-
-def _diretorios_de_projetos_registrados(settings: Settings) -> list[str]:
-    """Descobre TODOS os projetos de `projects.local.yaml` acessiveis no container.
-
-    Le `settings.projects_local_yaml` (default: repositorio de governanca
-    inteiro ja montado em `/governance:ro`) e traduz cada `path_externo`
-    para o path correspondente dentro do container, assumindo que todos os
-    projetos vivem sob `settings.projects_root_path` (montado uma unica vez
-    em `/workspaces`). Nao levanta excecao -- retorna lista vazia se
-    `PROJECTS_ROOT_PATH` nao estiver configurado ou o YAML nao existir
-    (comportamento equivalente a antes desta feature: apenas o
-    `working_directory` default `/workspaces` fica disponivel).
-    """
-    projetos = carregar_projetos(
-        projects_yaml_path=settings.projects_local_yaml,
-        projects_root_path_host=settings.projects_root_path,
-    )
-    return [p.path_container for p in projetos]
 
 
 def _session_store_configurado(
@@ -376,7 +360,7 @@ async def list_workspace_files(
     IDE) -- lista arquivos do(s) projeto(s) registrados em
     `projects.local.yaml`, com fallback para `gateway_workspace_dir` quando
     nenhum projeto esta registrado (mesmo fallback de
-    `_diretorios_de_projetos_registrados`).
+    o catálogo de projetos registrado).
     """
     projetos = carregar_projetos(
         projects_yaml_path=settings.projects_local_yaml,
@@ -611,6 +595,7 @@ async def _real_or_stub_stream(
     agent_name: str = _AGENTE_ROUTER_PADRAO,
     trace_id: str | None = None,
     custom_agents: list[Mapping[str, Any]] | None = None,
+    additional_directories: tuple[str, ...] = (),
 ) -> AsyncIterator[str]:
     """Tenta o SDK real; recua para o stub em `SDKUnavailableError`."""
     start_time_ns = int(time.time() * 1_000_000_000)
@@ -626,7 +611,7 @@ async def _real_or_stub_stream(
             messages=payload.messages,
             permission_handler=permission_handler,
             working_directory=settings.gateway_workspace_dir,
-            additional_directories=_diretorios_de_projetos_registrados(settings),
+            additional_directories=list(additional_directories),
             session_id=session_id,
             permission_mode=settings.gateway_permission_mode,
             checkpoint_aberto=checkpoint_aberto,
@@ -680,6 +665,7 @@ async def _real_or_stub_completion(
     agent_name: str = _AGENTE_ROUTER_PADRAO,
     trace_id: str | None = None,
     custom_agents: list[Mapping[str, Any]] | None = None,
+    additional_directories: tuple[str, ...] = (),
 ) -> ChatCompletion:
     """Versao nao-streaming: acumula os deltas do SDK real ou usa o stub."""
     start_time_ns = int(time.time() * 1_000_000_000)
@@ -694,7 +680,7 @@ async def _real_or_stub_completion(
             messages=payload.messages,
             permission_handler=permission_handler,
             working_directory=settings.gateway_workspace_dir,
-            additional_directories=_diretorios_de_projetos_registrados(settings),
+            additional_directories=list(additional_directories),
             session_id=session_id,
             permission_mode=settings.gateway_permission_mode,
             checkpoint_aberto=checkpoint_aberto,
@@ -770,6 +756,7 @@ class _ContextoTurno:
     agent_name_exibido: str
     checkpoint_aberto: bool
     custom_agents: list[Mapping[str, Any]] | None
+    additional_directories: tuple[str, ...] = ()
     handoff_origem: str | None = None
     handoff_motivo: str | None = None
     # Campos aditivos (pedido do usuario, 2026-10-02): dados de governanca
@@ -802,21 +789,63 @@ async def _preparar_turno_de_governanca(
     Raises:
         HTTPException: 429 se `GATEWAY_MAX_PREMIUM_PER_DAY` foi atingido.
     """
+    catalogo = request.app.state.catalogo
+    record = session_store.get_session(session_id)
+    agente_anterior = record.agente_ativo if record is not None else None
+    if (
+        agente_anterior
+        and agente_anterior not in catalogo.agentes
+        and session_store.reiniciar_workflow_obsoleto(session_id, agente_anterior)
+    ):
+        return (
+            "[GOVERNANCA] O agente anterior desta sessao saiu do catalogo. "
+            "Reenvie o objetivo do turno para um novo roteamento. "
+            "O fluxo anterior e suas aprovacoes foram encerrados."
+        )
+
     hoje = time.strftime("%Y-%m-%d", time.gmtime())
-    if session_store.is_daily_budget_exhausted(hoje):
+    if not session_store.reservar_premium_request(hoje):
         raise HTTPException(
             status_code=429,
             detail="Teto diario de requisicoes atingido (GATEWAY_MAX_PREMIUM_PER_DAY)",
         )
-    session_store.register_premium_request(hoje, amount=1)
 
     if session_store.is_session_expired(session_id):
-        session_store.create_session(session_id)
+        checkpoint_expirado = session_store.get_open_checkpoint(session_id)
+        session_store.create_session(session_id, somente_se_expirada=True)
+        if checkpoint_expirado is not None and parse_checkpoint_response(mensagem_atual).resolved:
+            return "[CHECKPOINT] A sessão anterior expirou. Reenvie o objetivo do turno."
     else:
         session_store.touch_session(session_id)
 
     checkpoint = session_store.get_open_checkpoint(session_id)
+    if checkpoint is None and parse_checkpoint_response(mensagem_atual).checkpoint_id is not None:
+        return "[CHECKPOINT] Esta resposta não corresponde a um checkpoint ativo."
+    estado_esperado = session_store.get_session(session_id)
+    if estado_esperado is None:
+        return "[GOVERNANCA] A sessão mudou. Reenvie o objetivo do turno."
+    try:
+        projects = carregar_projetos(
+            projects_yaml_path=settings.projects_local_yaml,
+            projects_root_path_host=settings.projects_root_path,
+        )
+        binding = resolver_vinculo_modulo(projects, settings.gateway_workspace_dir)
+        projeto = binding[0] if binding is not None else None
+        projeto_escopo = (
+            f"{projeto.id}:{Path(projeto.path_container).resolve()}" if projeto is not None else None
+        )
+    except (OSError, RuntimeError, ValueError):
+        logger.warning("preparacao_contexto_rejeitada: invalid_project_binding")
+        return "[GOVERNANCA] Não foi possível validar o vínculo do projeto."
+
+    if estado_esperado.projeto_escopo != projeto_escopo and (
+        estado_esperado.projeto_escopo is not None or estado_esperado.aprovacoes or checkpoint
+    ):
+        session_store.reiniciar_workflow_por_projeto(estado_esperado, projeto_escopo)
+        return "[GOVERNANCA] O projeto mudou. Reenvie o objetivo para iniciar um novo fluxo."
+
     checkpoint_aberto = checkpoint is not None
+    checkpoint_id_para_resolver = None
     if checkpoint is not None:
         res = parse_checkpoint_response(
             mensagem_atual, checkpoint_id_aberto=checkpoint.checkpoint_id
@@ -829,13 +858,12 @@ async def _preparar_turno_de_governanca(
                 f"Por favor responda com o numero da opcao (ex: '1', '2') "
                 f"ou '0: sua resposta'."
             )
-        session_store.resolve_checkpoint(checkpoint.checkpoint_id)
+        checkpoint_id_para_resolver = checkpoint.checkpoint_id
         checkpoint_aberto = False
 
     grafo = request.app.state.grafo
     tabela_transicao = request.app.state.tabela_transicao
-    catalogo = request.app.state.catalogo
-    sessao_atual = _sessao_atual(session_store.get_session(session_id))
+    sessao_atual = _sessao_atual(estado_esperado)
     decisao = governance_pipeline.preparar_turno(
         sessao_atual, mensagem_atual, grafo, tabela_transicao
     )
@@ -849,9 +877,22 @@ async def _preparar_turno_de_governanca(
         drift_detectado=decisao.drift_detectado,
         trace_id=turno_trace_id,
     )
-    if decisao.workflow is None and sessao_atual.fase is governance.Fase.ROUTER:
+    sessao_transicao = sessao_atual
+    if decisao.drift_detectado:
+        sessao_transicao = governance.transicionar(
+            sessao_atual,
+            governance.Evento(
+                origem="chat_completions",
+                tipo=governance.TipoEvento.DERIVA_DETECTADA,
+            ),
+            tabela_transicao,
+        )
+        if decisao.workflow != sessao_atual.workflow:
+            sessao_transicao = replace(sessao_transicao, aprovacoes=frozenset())
+
+    if decisao.workflow is None and sessao_transicao.fase is governance.Fase.ROUTER:
         # Permanece no agent-router em Fase.ROUTER (intake / saudacao) sem transicionar workflow
-        sessao_nova = sessao_atual
+        sessao_nova = sessao_transicao
         evento_turno = governance.Evento(
             origem="chat_completions",
             turno=governance.Turno(texto=mensagem_atual),
@@ -872,7 +913,7 @@ async def _preparar_turno_de_governanca(
             workflow_solicitado=decisao.workflow if decisao.roteou_novamente else None,
         )
         resultado_transicao = governance_pipeline.avaliar_transicao(
-            sessao_atual, evento_turno, tabela_transicao
+            sessao_transicao, evento_turno, tabela_transicao
         )
         await emit_governance_workflow_transition_span(
             settings.otel_exporter_otlp_endpoint,
@@ -904,8 +945,52 @@ async def _preparar_turno_de_governanca(
         assert (
             sessao_nova is not None
         )  # garantido por `sucesso=True` em ResultadoTransicao
-    session_store.atualizar_estado_governanca(
-        session_id,
+    role = decisao.agente_exibido or sessao_nova.agente_ativo
+    try:
+        stack_context = None
+        knowledge = None
+        if binding is not None:
+            projeto, modulo, stack = binding
+            available_tools = {
+                name for name, enabled in (
+                    ("context-mode", settings.mcp_context_mode_enabled),
+                    ("codegraph", settings.mcp_codegraph_enabled),
+                ) if enabled
+            }
+            stack_context = resolve_stack_context(
+                settings.governance_github_dir, Path(projeto.path_container), modulo, role,
+                project=projeto.id, declared_stack=stack, available_tools=available_tools,
+            )
+            if role in DELIVERY_ROLES and stack_context is None:
+                raise StackContextError("stack_evidence_required")
+            knowledge = await asyncio.to_thread(
+                retrieve, Path(settings.gateway_db_path).resolve().parent / "knowledge",
+                projeto, mensagem_atual, use_codegraph=settings.mcp_codegraph_enabled,
+                use_context_mode=settings.mcp_context_mode_enabled,
+            )
+        compiled = governance_pipeline.compilar_contexto(
+            role, sessao_nova.workflow, sessao_nova.etapa,
+            github_dir=settings.governance_github_dir,
+            stack_context=stack_context,
+            knowledge=knowledge,
+            budget_bytes=settings.governance_context_budget_bytes,
+            require_core=True,
+        )
+    except (StackContextError, governance_pipeline.ContextCompilationError) as exc:
+        logger.warning("preparacao_contexto_rejeitada: %s", exc)
+        return f"[GOVERNANCA] Contexto técnico indisponível ou acima do orçamento configurado ({exc})."
+    except (OSError, RuntimeError, ValueError):
+        logger.warning("preparacao_contexto_rejeitada: invalid_project_binding")
+        return "[GOVERNANCA] Não foi possível validar o vínculo do projeto."
+
+    logger.info(
+        "contexto_governanca: bytes=%s fontes=%s omissoes=%s",
+        compiled.bytes_used, compiled.sources, compiled.omissions,
+    )
+    system_message = compiled.text
+    persistiu = session_store.persistir_estado_turno(
+        estado_esperado,
+        checkpoint_id=checkpoint_id_para_resolver,
         fase=sessao_nova.fase.value,
         workflow=(
             sessao_nova.workflow.value if sessao_nova.workflow is not None else None
@@ -913,29 +998,21 @@ async def _preparar_turno_de_governanca(
         etapa=sessao_nova.etapa,
         agente_ativo=sessao_nova.agente_ativo,
         aprovacoes={nome: True for nome in sessao_nova.aprovacoes},
+        projeto_escopo=projeto_escopo,
     )
+    if not persistiu:
+        return "[GOVERNANCA] A sessão ou o checkpoint mudou. Reenvie o objetivo do turno."
 
-    system_message = governance_pipeline.montar_contexto(
-        decisao.agente_exibido or sessao_nova.agente_ativo,
-        sessao_nova.workflow,
-        sessao_nova.etapa,
-        github_dir=settings.governance_github_dir,
+    project_root = Path(projeto.path_container).resolve() if projeto is not None else None
+    permission_handler = _governance_permission_handler(
+        sessao=sessao_nova, evento=evento_turno, tabela=tabela_transicao, catalogo=catalogo,
+        checkpoint_aberto=checkpoint_aberto,
+        workspace_root=project_root,
+        permission_mode=settings.gateway_permission_mode,
+        governance_root=settings.governance_github_dir,
+        working_directory=Path(settings.gateway_workspace_dir),
+        enable_workflow_writes=settings.gateway_governance_permissions,
     )
-
-    permission_handler: Callable[[str, Mapping[str, Any]], bool]
-    if settings.gateway_governance_permissions:
-        permission_handler = _governance_permission_handler(
-            sessao=sessao_nova,
-            evento=evento_turno,
-            tabela=tabela_transicao,
-            catalogo=catalogo,
-            checkpoint_aberto=checkpoint_aberto,
-            workspace_root=Path(settings.projects_root_path or "/workspaces"),
-            permission_mode=settings.gateway_permission_mode,
-        )
-    else:
-        permission_handler = _conservative_permission_handler
-
     custom_agents = getattr(request.app.state, "custom_agents", None)
 
     return _ContextoTurno(
@@ -945,6 +1022,7 @@ async def _preparar_turno_de_governanca(
         agent_name_exibido=decisao.agente_exibido or sessao_nova.agente_ativo,
         checkpoint_aberto=checkpoint_aberto,
         custom_agents=custom_agents,
+        additional_directories=(str(project_root),) if project_root is not None else (),
         handoff_origem=decisao.handoff_origem,
         handoff_motivo=decisao.handoff_motivo,
         workflow=(
@@ -1015,6 +1093,7 @@ async def chat_completions(
                 agent_name=contexto.agent_name,
                 trace_id=turno_trace_id,
                 custom_agents=contexto.custom_agents,
+                additional_directories=contexto.additional_directories,
             ),
             media_type="text/event-stream",
         )
@@ -1028,6 +1107,7 @@ async def chat_completions(
         agent_name=contexto.agent_name,
         trace_id=turno_trace_id,
         custom_agents=contexto.custom_agents,
+        additional_directories=contexto.additional_directories,
     )
 
 
@@ -1261,7 +1341,7 @@ async def agui_run(
             thread_id=session_id,
             run_id=run_input.run_id,
             working_directory=settings.gateway_workspace_dir,
-            additional_directories=_diretorios_de_projetos_registrados(settings),
+            additional_directories=list(contexto.additional_directories),
             session_id=session_id,
             permission_mode=settings.gateway_permission_mode,
             checkpoint_aberto=contexto.checkpoint_aberto,

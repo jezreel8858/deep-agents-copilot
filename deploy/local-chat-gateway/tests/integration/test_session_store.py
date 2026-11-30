@@ -550,3 +550,71 @@ class TestTurnsTable:
         assert store.get_turn("t-novo") is not None
 
 
+
+
+def _persistir_checkpoint_de_teste(store, esperado, checkpoint_id: str) -> bool:
+    return store.persistir_estado_turno(
+        esperado,
+        checkpoint_id=checkpoint_id,
+        fase="em_workflow",
+        workflow="WORKFLOW-BUG-FIX",
+        etapa=2,
+        agente_ativo="bug-triage",
+        aprovacoes={"2": True},
+    )
+
+
+def test_checkpoint_concorrente_e_consumido_uma_unica_vez(tmp_db_path: Path) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    store = SessionStore(str(tmp_db_path))
+    esperado = store.create_session("sess-concorrencia")
+    store.record_checkpoint("cp-3333", esperado.session_id, "Aprovar?")
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        resultados = [
+            pool.submit(_persistir_checkpoint_de_teste, store, esperado, "cp-3333")
+            for _ in range(2)
+        ]
+        assert sorted(resultado.result(timeout=10) for resultado in resultados) == [False, True]
+    assert not store.is_checkpoint_open(esperado.session_id)
+    assert store.get_session(esperado.session_id).aprovacoes == {"2": True}
+
+
+def test_falha_durante_transacao_preserva_checkpoint_e_sessao(tmp_db_path: Path) -> None:
+    import pytest
+
+    store = SessionStore(str(tmp_db_path))
+    esperado = store.create_session("sess-rollback")
+    store.record_checkpoint("cp-4444", esperado.session_id, "Aprovar?")
+
+    def falhar_ao_gravar_sessao(_conn, _cursor, statement, *_args):
+        if statement.startswith("UPDATE sessions"):
+            raise RuntimeError("falha simulada depois de resolver o checkpoint")
+
+    sa.event.listen(store._engine, "before_cursor_execute", falhar_ao_gravar_sessao)
+    with pytest.raises(RuntimeError, match="falha simulada"):
+        _persistir_checkpoint_de_teste(store, esperado, "cp-4444")
+    assert store.is_checkpoint_open(esperado.session_id)
+    assert store.get_session(esperado.session_id) == esperado
+
+
+def test_reinicio_expirado_invalida_checkpoint_anterior(tmp_db_path: Path) -> None:
+    store = SessionStore(str(tmp_db_path), session_ttl_s=10)
+    anterior = store.create_session("sess-ttl", now=100)
+    store.record_checkpoint("cp-5555", anterior.session_id, "Aprovar?")
+    reiniciada = store.create_session(anterior.session_id, now=111, somente_se_expirada=True)
+    assert not store.is_checkpoint_open(anterior.session_id)
+    assert reiniciada.created_at == 111
+    assert store.create_session(
+        anterior.session_id, now=112, somente_se_expirada=True
+    ).created_at == 111
+
+
+def test_reserva_concorrente_nao_ultrapassa_teto_diario(tmp_db_path: Path) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    store = SessionStore(str(tmp_db_path), max_premium_per_day=1)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        resultados = list(pool.map(store.reservar_premium_request, ["2026-11-30"] * 2))
+    assert sorted(resultados) == [False, True]
+    assert store.is_daily_budget_exhausted("2026-11-30")

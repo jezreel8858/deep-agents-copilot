@@ -9,12 +9,6 @@ triggers:
   - "feature angular nova"
   - "codar angular"
   - "signals implementation"
-source_docs:
-  - .github/agents/frontend/angular/angular-router.agent.md
-  - .github/skills/angular-frontend-patterns/SKILL.md
-  - .github/skills/frontend-visual-feedback-loop/SKILL.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 

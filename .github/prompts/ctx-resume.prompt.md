@@ -3,15 +3,9 @@ name: ctx-resume
 description: Retoma contexto específico via `ctx_search(source:"checkpoint::<slug>")`. Cobre cenário de múltiplos chats abertos com checkpoints distintos — lista e seleciona o correto.
 agent: 'agent'
 router_bypass: utility
-model: "Gemini 3.8 Flash"
+model: "Gemini 4 Hydrogen"
 tools: ['context-mode/ctx_search', 'ask_questions']
-argument-hint: '[<task-slug>]'
-source_docs:
-  - '.github/skills/agent-memory-policy/SKILL.md'
-  - 'CLAUDE.md'
-  - '.github/copilot-instructions.md'
-  - '.github/skills/context-mode/SKILL.md'
-  - '.github/skills/terminal-governance/SKILL.md'
+argument-hint: '<task-slug | short-id> (opcional)'
 ---
 
 # `/ctx-resume`
@@ -25,7 +19,7 @@ Reidrata contexto antes de planejar, implementar ou validar. Cobre: mesmo chat, 
 
 ## 🎯 Invocação e Variáveis Nativas
 
-Invocação via comando slash `/ctx-resume` (argumento: `[<task-slug>]`), com suporte às variáveis nativas do VS Code Copilot:
+Invocação via comando slash `/ctx-resume` (argumento opcional: `<task-slug | short-id>`), aceitando registros **v2** (`checkpoint::<task-slug>::<YYYY-MM-DD-HHmm>::<short-id>`, 4 segmentos) e **v1** legados (`checkpoint::<task-slug>::<YYYY-MM-DD-HHmm>`, 3 segmentos), com suporte às variáveis nativas do VS Code Copilot:
 - `${file}`: Arquivo ativo atualmente aberto e em foco no editor.
 - `${selection}`: Trecho de código ou texto selecionado no editor no momento da chamada.
 - `${workspaceFolder}`: Diretório raiz do workspace ativo na sessão.
@@ -56,8 +50,9 @@ Invocação via comando slash `/ctx-resume` (argumento: `[<task-slug>]`), com su
 ## Sintaxe
 
 ```
-/ctx-resume                     → lista todos os checkpoints disponíveis
-/ctx-resume "<task-slug>"       → resume direto do checkpoint do task especificado
+/ctx-resume                     → lista todos os checkpoints disponíveis (v1 e v2)
+/ctx-resume "<task-slug>"       → resolve por task-slug exato (direto se único; ask_questions R-027 se múltiplos)
+/ctx-resume "<short-id>"        → resolve direto pelo sufixo curto hexadecimal v2 ([a-f0-9]{6,8})
 ```
 
 ## Execução obrigatória
@@ -78,22 +73,29 @@ ctx_search({
 })
 ```
 
-**Passo 1b — `ask_questions` compacto com opção de detalhe:**
+**Passo 1b — Seleção e desambiguação via `ask_questions` (`R-027`):**
 
-> ⚠️ JetBrains: só `question` e `label` renderizam — `description` e `\n` no `question` não funcionam.
-> **Solução:** options compactas para retomar + options `🔍 Detalhar` para ver detalhes em markdown puro no turno seguinte.
+Ordene os candidatos (v2 de 4 segmentos e v1-legacy de 3 segmentos) do mais recente para o mais antigo (2–4 opções reais, `header` ≤ 25 chars, `allowFreeformInput: true`, 1ª opção `(Recomendado)` e `description` no formato `[Consequência prática + Trade-off]`):
 
 ```javascript
 ask_questions({
   questions: [{
-    header: "checkpoint-selector",
-    question: "Checkpoints disponíveis — selecione para retomar ou 🔍 para ver detalhes:",
-    allowFreeformInput: false,
+    header: "Retomar Checkpoint",
+    question: "Qual checkpoint deseja restaurar nesta sessão?",
+    allowFreeformInput: true,
     options: [
-      // --- opções de retomada direta (uma por checkpoint) ---
-      { label: "<task-slug>::<YYYY-MM-DD-HHmm>  ✅ done" },
-      // --- opções de detalhe (uma por checkpoint) ---
-      { label: "🔍 Detalhar: <task-slug>" }
+      {
+        label: "<task-slug>::<YYYY-MM-DD-HHmm>::<short-id> (Recomendado)",
+        description: "Restaura imediatamente o snapshot mais recente deste fluxo; ignora checkpoints anteriores."
+      },
+      {
+        label: "<task-slug>::<YYYY-MM-DD-HHmm> (v1-legacy ou anterior)",
+        description: "Restaura estado anterior compatível com v1/v2; exige revisar deltas mais novos."
+      },
+      {
+        label: "🔍 Detalhar: <task-slug>",
+        description: "Exibe os campos completos do checkpoint em markdown puro antes de confirmar a retomada."
+      }
     ]
   }]
 })
@@ -143,19 +145,21 @@ ctx_search({
 
 ---
 
-### Cenário 2 — Task específico já conhecido (com argumento)
+### Cenário 2 — `task-slug` ou `short-id` informado (com argumento)
 
-**Passo 2a — Buscar diretamente pelo task-slug:**
+**Passo 2a — Resolver por `task-slug` exato ou `short-id` (v1 e v2):**
 
 ```javascript
+// Se argumento for <task-slug>, filtra source "checkpoint::<task-slug>";
+// se for <short-id> ([a-f0-9]{6,8}), busca em source "checkpoint::" e filtra pelo 4º segmento ::<short-id>.
 ctx_search({
   queries: ["task lastStep nextStep files summary"],
-  source: "checkpoint::<task-slug>",
-  limit: 3
+  source: "checkpoint::",
+  limit: 10
 })
 ```
 
-> Se múltiplos checkpoints do mesmo task existirem (datas diferentes), o mais recente aparece primeiro. Use `ask_questions` com cada data como option para que o usuário confirme qual é o correto.
+> **Regra de resolução (`R-069` / `R-027`)**: Se houver **match único** (por `task-slug` em chave v1/v2 ou por `short-id` exato em chave v2), restaure diretamente sem perguntar. Se houver **múltiplos checkpoints candidatos** para o mesmo `slug`/filtro, invoque `ask_questions` em estrita conformidade com `R-027` (`header` ≤ 25 chars, `allowFreeformInput: true`, 2–4 opções ordenadas do mais recente com 1ª opção `(Recomendado)` e `description` no formato `[Consequência prática + Trade-off]`).
 
 ---
 
@@ -178,8 +182,8 @@ Posso seguir com [ação proposta]?
 ## Regras
 
 - **Sem argumento:** `ask_questions` compacto com opções de retomada direta + `🔍 Detalhar` por checkpoint. Se usuário escolher detalhe → próxima resposta é **somente markdown** (sem tool call). Se retomar direto → Passo 1c.
-- **Com argumento:** buscar por `source: "checkpoint::<task-slug>"` direto; se único resultado, prosseguir sem perguntar.
-- **Múltiplos checkpoints** do mesmo task: usar `ask_questions` com as datas como options, aguardar confirmação.
+- **Com argumento (`<task-slug>` ou `<short-id>`):** aceitar transparentemente chaves v1 (3 segmentos `::`) e v2 (4 segmentos `::`); em match único, prosseguir sem perguntar.
+- **Múltiplos checkpoints candidatos:** desambiguar obrigatoriamente via `ask_questions` (`R-027`: `header` ≤ 25 chars, `allowFreeformInput: true`, 1ª opção `(Recomendado)` no mais recente e `description` com consequência + trade-off).
 - **`ask_questions` é obrigatório** para qualquer seleção interativa neste comando.
 - Timeline geral (`sort: "timeline"`) é fallback apenas se `source: "checkpoint::"` retornar vazio.
 - Não executar build/teste automaticamente.
@@ -250,10 +254,11 @@ Apresente o resultado consolidado da execução de `/ctx-resume` conforme a estr
 <execution_protocol>
 
 **Protocolo Plan-Then-Batch (R-059):**
-1. **ENUMERAR**: Antes de qualquer ação de modificação ou inspeção, liste internamente todos os arquivos e comandos necessários para a demanda completa (não apenas o próximo passo aparente).
-2. **CONSOLIDAR (Limiar >= 2)**: Se a tarefa envolver 2 (dois) ou mais arquivos ou comandos, é TERMINANTEMENTE PROIBIDO disparar chamadas unitárias de `ctx_execute` por alvo no chat. Use compulsoriamente `ctx_batch(commands, queries)` OU script iterativo consolidado em `ctx_execute`. No `ctx_execute`, use obrigatoriamente `language: "javascript"` (`fs`/`path` nativos do Node.js) para I/O, inspeção e mutação de arquivos (proibido `language: "python"` ou `python -c` para I/O, evitando bloqueio do `python.exe` pelo Windows Defender/AMSI); em `ctx_batch`, use apenas comandos shell leves com escopo restrito (proibido `python -c` inline ou varreduras recursivas irrestritas). Em caso de timeout (`ETIMEDOUT`/`timed out`/`taskkill`), aplica-se **Circuit Breaker Fail-Fast**: tolerância zero para repetir a mesma chamada/runtime — máximo de **1 retry** exigindo troca obrigatória de estratégia (migrar para `language: "javascript"` puro com `fs` ou reduzir o lote); no 2º timeout, aborte novos spawns e reporte em formato Compact Error Reporting (R-020).
-3. **Comandos curtos não suspendem a regra**: Prompts curtos ("prosseguir", "continue", "pode seguir") NÃO isentam o agente do limiar >= 2 nem do context-mode em lote — a regra vincula-se ao escopo da tarefa, nunca ao tamanho do prompt.
-4. **Teto Rígido de Tool Turns (≤ 5) e Circuit Breaker (R-060)**: O agente opera sob orçamento estrito de no máximo 5 turnos de ferramentas por ciclo de execução. Turno 1: Batch Gather / Warm Start silencioso; Turno 2: Processamento aprofundado ou execução em lote consolidada; Turno 3: Validação consolidada / Quality Gate. Se atingir o 4º turno sem conclusão, aciona compulsoriamente o Circuit Breaker: consolida as evidências em ctx_index / memória de sessão e emite o parecer final conclusivo ou aciona clarificação via ask_questions (R-027: 1–4 perguntas, `header` ≤ 25 chars, `allowFreeformInput: true`, 2–4 opções reais sem espantalhos, `description` obrigatório com `[Consequência prática + Trade-off/quando escolher]` e 1ª opção `(Recomendado)` para melhor prática técnica), vedando loops investigativos de dívida de tokens O(N²).
-5. **Warm Start Compulsório & Batch Querying (R-060)**: Ferramentas locais que dependem de índices ou bases pré-computadas devem verificar e inicializar a base silenciosamente no primeiro comando (build-if-missing). É proibido disparar consultas granulares individuais para múltiplos nós — agrupe todas as pesquisas via chamadas em lote (batch_query, ctx_batch, script iterativo) com destilação semântica e truncamento na borda (Edge Truncation).
+
+**Limiar >= 2 — ENUMERAR & Consolidar (`>= 2` alvos):** ENUMERE todos os arquivos/comandos antes de agir (mesmo em prompts curtos). Se a tarefa envolver 2 (dois) ou mais arquivos ou comandos, é TERMINANTEMENTE PROIBIDO disparar chamadas unitárias de `ctx_execute` por alvo no chat. Use compulsoriamente `ctx_batch(commands, queries)` OU script iterativo consolidado em `ctx_execute`. No `ctx_execute`, use obrigatoriamente `language: "javascript"` (`fs`/`path` nativos do Node.js) para I/O, inspeção e mutação de arquivos (proibido `language: "python"` ou `python -c` para I/O, evitando bloqueio do `python.exe` pelo Windows Defender/AMSI); em `ctx_batch`, use apenas comandos shell leves com escopo restrito (proibido `python -c` inline ou varreduras recursivas irrestritas). Em caso de timeout (`ETIMEDOUT`/`timed out`/`taskkill`), aplica-se **Circuit Breaker Fail-Fast**: tolerância zero para repetir a mesma chamada/runtime — máximo de **1 retry** exigindo troca obrigatória de estratégia (migrar para `language: "javascript"` puro com `fs` ou reduzir o lote); no 2º timeout, aborte novos spawns e reporte em formato Compact Error Reporting (R-020).
+
+**Orçamento de Turnos & Warm Start (R-060):** Teto de **5 tool turns** por ciclo (1: Batch Gather / Warm Start silencioso; 2: Execução em lote; 3: Validação). Ao atingir o Turno 4 sem conclusão, acione o Circuit Breaker, salve evidências no `ctx_index` e finalize ou use `ask_questions` (`R-027`: 1–4 perguntas, `header` ≤ 25 chars, `allowFreeformInput: true`, 2–4 opções reais, `description` com `[Consequência prática + Trade-off]` e 1ª opção `(Recomendado)`).
+
+**Recibo Estruturado de Etapa (R-068):** Encerre entregas de pipeline com bloco YAML `receipt` + `step_delta` conforme `.github/skills/agent-contracts/references/receipt-step-delta-schema.yaml` (`mode: readonly_analysis` para Score 0; máx. 10 itens inline; excedente em `ctx_index` `wf:<trace>:delta:step-<n>`).
 
 </execution_protocol>

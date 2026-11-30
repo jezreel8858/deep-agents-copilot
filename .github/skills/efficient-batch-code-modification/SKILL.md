@@ -15,10 +15,7 @@ triggers:
   - "alterar múltiplos arquivos"
   - "reduzir tool calls"
   - "token budget"
-tools: ['replace_string_in_file', 'insert_edit_into_file', 'create_file', 'read_file', 'grep_search', 'get_errors', 'context-mode/ctx_execute', 'context-mode/ctx_execute', 'context-mode/ctx_batch']
-source_docs:
-  - CLAUDE.md
-  - .github/copilot-instructions.md
+tools: ['replace_string_in_file', 'insert_edit_into_file', 'create_file', 'read_file', 'grep_search', 'get_errors', 'context-mode/ctx_execute', 'context-mode/ctx_execute', 'context-mode/ctx_batch', 'edit', 'read', 'search', 'context-mode/*']
 ---
 
 # Efficient Batch Code Modification (Edição em Lote com Economia de Tokens)
@@ -31,6 +28,8 @@ Esta skill estabelece o protocolo operacional obrigatório para execução de al
 
 1. **ENUMERAR**: Antes de qualquer leitura ou mutação, liste internamente todos os arquivos e comandos necessários.
 2. **Regra do Limiar >= 2**: Se a tarefa envolver 2 ou mais arquivos/comandos, consolide em chamada única no sandbox (Single-Turn MCP Batching). Comandos curtos do usuário (como `"prosseguir"` ou `"continue"`) mantêm o rigor integral do protocolo.
+
+Para criação ou manutenção em lote de artefatos declarativos, consulte o [procedimento de execução de governança](references/governance-execution.md) depois de confirmar o escopo do agente.
 
 ## Quando Usar
 

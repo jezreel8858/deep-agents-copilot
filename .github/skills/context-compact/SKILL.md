@@ -12,12 +12,7 @@ triggers:
   - "contexto enxuto"
   - "pós-leitura"
   - "sintetizar contexto"
-tools: ["context-mode"]
-source_docs:
-  - .github/instructions/README.md
-  - .github/skills/context-mode/SKILL.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
+tools: ['context-mode', 'context-mode/*']
 ---
 
 # context-compact — Compactação de contexto pós-leitura

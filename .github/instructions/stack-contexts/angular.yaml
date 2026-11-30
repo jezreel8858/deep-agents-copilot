@@ -1,0 +1,40 @@
+stack: angular
+ordem_testes: test-last
+skills:
+  arch-advisor:
+  - agent-contracts
+  - angular-frontend-patterns
+  - context-mode
+  - figma-design-to-code-patterns
+  - figma-mcp
+  - frontend-visual-feedback-loop
+  - handoff-governance
+  - playwright-mcp
+  developer:
+  - agent-contracts
+  - angular-frontend-patterns
+  - angular-implementation-patterns
+  - code-tracing
+  - context-mode
+  - design-system-component-contracts
+  - efficient-batch-code-modification
+  - figma-design-to-code-patterns
+  - figma-mcp
+  - frontend-componentization-patterns
+  - frontend-visual-feedback-loop
+  - handoff-governance
+  - playwright-mcp
+  - terminal-governance
+  test-engineer:
+  - agent-contracts
+  - code-tracing
+  - context-mode
+  - efficient-batch-code-modification
+  - frontend-visual-feedback-loop
+  - handoff-governance
+  - playwright-mcp
+  - terminal-governance
+  - test-coverage-governance
+  - test-implementation-frontend
+adapters:
+- angular-v21-frontend.instructions.md

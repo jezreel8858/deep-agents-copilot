@@ -8,11 +8,6 @@ triggers:
   - "react testing library"
   - "teste unitario react"
   - "teste componente react"
-source_docs:
-  - '.github/skills/test-implementation-frontend/SKILL.md'
-  - '.github/agents/frontend/react/react-test-engineer.agent.md'
-  - 'CLAUDE.md'
-  - '.github/copilot-instructions.md'
 tools: []
 ---
 

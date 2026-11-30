@@ -1,33 +1,39 @@
 # `tools/governance_sync`
 
-Utilitário determinístico de sincronização e auditoria de governança documental (R-015 / R-033 / R-055 / R-064).
+Sincronizador determinístico de contagens e projeções dos workflows (R-015, R-033, R-055 e R-064).
 
-## Responsabilidades
+O comando atualiza as contagens nos documentos vivos e audita a cobertura de agentes do catálogo. Os caminhos históricos em `docs/plans/`, `CHANGELOG.md` e `docs/adr/` ficam fora da sincronização.
 
-1. **Derivação Dinâmica de Contagens SSOT**:
-   - `total_agent_files` (`.github/agents/**/*.agent.md` = 63: 31 na raiz + 32 em `stacks/`)
-   - `catalog_root_entries` (`.github/agents/catalog.yaml` = 39 entradas)
-   - `routing_graph_nodes` (`.github/agents/routing-graph.yaml` chave `nos:` = 39 nós)
-   - `total_skills` (`.github/skills/.index.json` e `.github/skills/*/SKILL.md` = 81 skills: 15 Tier 1, 65 Tier 2, 1 Tier 3)
-   - `total_canonical_workflows` (`.github/agents/workflows/workflow-*.md` = 10 workflows)
-   - `generic_instructions` (`.github/instructions/*.instructions.md` = 6 adapters genéricos)
-2. **Auditoria e Sincronização de Documentos Vivos**:
-   - Monitora `README.md`, `docs/repo-map.md`, `docs/README.md`, `.github/agents/README.md`, `.github/skills/README.md`, `.github/instructions/README.md`, `docs/architecture/ARCHITECTURE_AND_GOVERNANCE_GUIDE.md` e `tests/README.md`.
-   - Exclui caminhos históricos imutáveis (`docs/plans/`, `CHANGELOG.md`, `docs/adr/`).
-3. **Cobertura Canônica de Agents**:
-   - Garante que 100% dos agents de `.github/agents/catalog.yaml` constem em `README.md` e `.github/agents/README.md` e bloqueia agents fantasmas removidos (`refactor-executor`).
-4. **Docs & Mermaid Sync Gate (R-064)**:
-   - Verifica que os 10 arquivos em `R064_PRE_HITL_WORKFLOW_MERMAID_FILES` incluem `plan-critic` dentro de pelo menos um bloco ` ```mermaid ` com sintaxe balanceada, respeitando `WORKFLOW_MERMAID_EXEMPTIONS`.
+## Workflows
+
+Edite a estrutura em `.github/agents/routing-graph.yaml`. O schema do headless runner valida o grafo e sua extensão `documentacao_workflows`. A lista `workflows` mantém a projeção executável e `workflows_auxiliares` descreve workflows documentais como UI Layout. A contagem documental inclui ambas.
+
+Em `documentacao_workflows.blocos`, cada bloco tem um `id` global, um `arquivo` Markdown e um `tipo`. Os tipos disponíveis são `mermaid`, `matriz`, `pipelines`, `tabela` e `linhas`. Um par de marcadores delimita cada região no destino.
+
+```markdown
+<!-- workflow-sync:begin exemplo -->
+Conteúdo gerado
+<!-- workflow-sync:end exemplo -->
+```
+
+Use referências `estado: {workflow: WORKFLOW-…, etapa: 1}` para reaproveitar fatos da projeção executável. `campo` seleciona o nome, agente ou gate. Rotas ou rótulos específicos da apresentação podem ser declarados na projeção documental. Mantenha a orientação narrativa ao redor dos marcadores.
+
+Defina valores reaproveitados em `documentacao_workflows.valores`. Os blocos podem consultá-los por `valor` e combinar referências e texto por `partes`. Use `total_estados` para contar as etapas declaradas de um workflow e `total_passos` para contar os passos de sua projeção visual.
+
+Os diagramas usam nós com forma e rótulo e transições com origem e destino. Cada ciclo precisa de uma aresta com `limite` ou com `excecao_ciclo`, acompanhada da justificativa já aplicável ao fluxo. Um rótulo de nó pode usar `{limite}` quando suas arestas de saída declaram um único valor. Uma condição pode usar o limite da própria aresta. Reutilize segmentos comuns por `incluir`, com a definição em `subgrafos`.
+
+A política de Mermaid por arquivo deriva de `gate_r064` e `isencao_r064`. Marque os nós de revisão e aprovação do R-064 com `papel_r064`. O gerador valida a presença do revisor e do checkpoint nos rótulos e a passagem pelo crítico antes do gate humano.
 
 ## Uso via CLI
 
 ```bash
-# Modo verificação (CI / Quality Gate — falha com exit code 1 se houver drift)
 python -m tools.governance_sync --check
-
-# Modo simulação (exibe desvios sem modificar arquivos)
 python -m tools.governance_sync --dry-run
-
-# Modo aplicação (sincroniza padrões de contagem defasados nos documentos vivos)
 python -m tools.governance_sync --apply
 ```
+
+- `--check` verifica schema, referências, marcadores e drift e retorna código 1 se houver divergências ou erros.
+- `--dry-run` lista as diferenças planejadas sem gravar os destinos.
+- `--apply` valida o lote completo antes de atualizar os arquivos. Aplica somente os arquivos alterados e preserva os bytes fora de cada região de workflow.
+
+O comando funciona localmente com Python, PyYAML e jsonschema. O Copilot lê o Markdown já preparado no repositório.

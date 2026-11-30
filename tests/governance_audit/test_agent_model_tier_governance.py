@@ -12,6 +12,7 @@ Quality Gate determinístico que garante:
 from __future__ import annotations
 
 from pathlib import Path
+from tests.governance_audit._helpers import catalog_agent_ids
 import pytest
 import yaml
 
@@ -82,7 +83,7 @@ def test_deve_bloquear_modelo_premium_sem_excecao_documentada_em_agents() -> Non
     no catálogo para papéis de execução genérica ou contínua.
     """
     agent_files = get_all_agent_files()
-    assert len(agent_files) >= 50, f"Catálogo incompleto: apenas {len(agent_files)} agents encontrados."
+    assert {path.name.removesuffix(".agent.md") for path in agent_files} == catalog_agent_ids()
 
     violations: list[str] = []
 
@@ -103,7 +104,7 @@ def test_deve_bloquear_modelo_premium_sem_excecao_documentada_em_agents() -> Non
         f"Violação de R-021: {len(violations)} agent(s) com modelo premium fixo não autorizado:\n"
         + "\n".join(violations),
         fix_hint=(
-            "Altere 'model:' para 'Gemini 3.8 Flash' (operacional/test-writer) ou 'Claude Sonnet 5.5' "
+            "Altere 'model:' para 'Gemini Hydrogen 4' (operacional/test-writer) ou 'Claude Sonnet 5.5' "
             "(deliberativo/planejamento). Escalonamentos de modelo devem ser PONTUAIS via sinal 🧠 "
             "em run_subagent (R-021), nunca fixados permanentemente no catálogo. Para exceções "
             "arquiteturais estritas, adicione 'model_exception_reason: \"<justificativa>\"' no frontmatter."

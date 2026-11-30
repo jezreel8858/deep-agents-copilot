@@ -55,7 +55,7 @@ Exemplos:
 Centraliza todo o conhecimento técnico em quatro quadrantes Diátaxis:
 - 🎓 **Tutoriais**: Primeiros passos, setup de ambiente e motor de grafo.
 - 🛠️ **Guias Práticos (How-To)**: Execução dos 10 workflows determinísticos, scanner de projetos e context-mode.
-- 📖 **Referência Técnica**: Catálogos de agentes/skills, regras normativas R-001..R-057 e Schemas JSON (AgentCard, Semantic IR).
+- 📖 **Referência Técnica**: Catálogos de agentes/skills, regras normativas R-001..R-068 e Schemas JSON/YAML (`AgentCard`, `Semantic IR`, `receipt-step-delta-schema.yaml`).
 - 💡 **Conceitos & Arquitetura**: [Guia de Arquitetura arc42](docs/architecture/ARCHITECTURE_AND_GOVERNANCE_GUIDE.md) e [Guia de Documentação em Governança de IA](docs/architecture/AI_GOVERNANCE_DOCUMENTATION_GUIDE.md) (alinhado a NIST AI RMF, ISO 42001 e OWASP Agentic AI).
 
 ---
@@ -69,14 +69,15 @@ deep-agents-copilot/
 ├── .ignore / .rgignore                          # Whitelist para ripgrep indexar .github/
 │
 ├── .github/
-│   ├── copilot-instructions.md                  # Instruções operacionais Copilot
+│   ├── copilot-instructions.md                  # Instruções operacionais Copilot (enxuto)
 │   ├── projects.local.yaml                      # Overlay local de projetos (gitignored, R-043)
 │   ├── projects.local.yaml.example              # Template rastreado do overlay local (R-043)
 │   │
-│   ├── agents/                                  # 63 Agents de IA (31 raiz + 32 em 8 stacks; 39 no catalog.yaml raiz)
+│   ├── agents/                                  # 34 agentes no catálogo raiz
 │   │   ├── catalog.yaml                         # ⭐ Catálogo com modelos e metadados dos agents (ÚNICO)
-│   │   ├── routing-graph.yaml                   # ⭐ Grafo estrutural de transições (39 nós)
+│   │   ├── routing-graph.yaml                   # ⭐ Grafo estrutural de transições (34 nós)
 │   │   ├── workflows.md                         # ⭐ Especificação dos 10 Workflows Canônicos e de Ciclo de Vida
+│   │   ├── agent-root.agent.md                  # Orquestrador plano de workflow (R-068)
 │   │   ├── agent-router.agent.md                # Entry point obrigatório (R-037/R-042)
 │   │   ├── prompt-structuring.agent.md          # Refinamento de prompt (R-041)
 │   │   ├── bug-triage.agent.md                  # Triagem de bugs
@@ -86,12 +87,11 @@ deep-agents-copilot/
 │   │   ├── evals/                               # Suíte de regressão de roteamento
 │   │   │   └── casos-roteamento.yaml            # Casos canônicos, ambíguos e regressões
 │   │   │
-│   │   ├── frontend/angular/                    # Domínio Frontend Angular (sub-catálogo + 8 especialistas)
-│   │   └── backend/                             # Domínios Backend (Spring Boot, Reactive, EJB, Python, DB)
 │   │
-│   ├── skills/                                  # 81 Skills Especializadas
+│   ├── skills/                                  # 82 Skills Especializadas
 │   │   ├── .index.json                          # Índice estruturado JSON de skills
 │   │   ├── README.md                            # Catálogo descritivo de skills
+│   │   ├── agent-contracts/                     # Contratos de saída (references/receipt-step-delta-schema.yaml)
 │   │   └── ... (skills especializadas)
 │   │
 │   ├── prompts/                                 # Prompts Canônicos de Workflow (/init-context, /add-project-context...)
@@ -109,21 +109,21 @@ deep-agents-copilot/
 ├── docs/                                        # Documentação de Produto, Arquitetura e Planos
 │   ├── README.md                                # Central unificada de documentação (Diátaxis)
 │   ├── repo-map.md                              # ⭐ Mapa do repositório para navegação determinística
-│   ├── plans/                                   # ⭐ Planos de Planejamento por workflow (R-064)
-│   ├── implementation-plans/                    # ⭐ Planos de Implementação técnica por workflow (R-064)
+│   ├── plans/                                   # ⭐ Planos de Planejamento e Implementação por workflow (R-064)
 │   ├── agent-context/                           # Guias de uso de ferramentas
 │   ├── plan/                                    # Planos arquiteturais
 │   │   └── 20260830-090000-agent-profiles-taxonomy.md           # Taxonomia consolidada de agents de mercado
 │   ├── requirements/                            # Requisitos formais de sistema
 │   └── schemas/                                 # Schemas JSON canônicos (IR de migração)
 │
-├── tools/                                       # Ferramentas Utilitárias e Telemetria
+├── tools/                                       # Ferramentas Utilitárias, Sync e Telemetria
+│   ├── agent_protocol_sync/                     # Sincronizador SSOT do <execution_protocol> (R-059/R-060/R-068)
 │   ├── codegraph-visualizer/                    # Visualizador de grafos de código
 │   ├── context-insight-visualizer/              # Visualizador de insights de contexto
 │   └── otel-langfuse/                           # Coletor OpenTelemetry proxy para Langfuse Cloud (ver docs/context/setup-telemetry-copilot.md)
 │
 └── tests/                                       # Suíte de Testes Automatizados (pytest)
-    ├── governance_audit/                        # Auditoria de regras e smells de governança
+    ├── governance_audit/                        # Auditoria de regras, instruction budget e smells de governança
     ├── routing_gate/                            # Quality gate de roteamento
     └── operational_flow/                        # Testes de workflows operacionais
 ```
@@ -189,29 +189,45 @@ Permite alternar localmente os modelos de LLM dos agents e prompts (`default`, `
 
 ```mermaid
 flowchart TD
-    A["/init-context\n1x por sessão"] --> B{Binding context\nexiste?}
-    B -- Não --> C["binding-initializer\n1 pergunta: ecossistema"]
-    C --> D["/add-project-context\n1x por projeto"]
-    B -- Sim --> D
-    D --> E["@agent-router\nR-037 — entry point"]
-    E --> FP{"Fast-Path (R-050)\nBug/Refactor/Análise?"}
-    FP -- "Não (Ambíguo/Aberto)" --> P["prompt-structuring\nR-041 — loop máx. 5x"]
-    P --> E
-    FP -- "Sim (Fast-Path R-050)" --> WF["Workflows Canônicos\n(Pipelines Determinísticos)"]
+    U(["Solicitação do Usuário\n(Turno N)"]) --> BYPASS{"Slash Prompt explícito?\n(router_bypass — R-037/R-063)"}
 
-    E & WF --> G1["🎯 Planning/Analysis\nrequirements-analyst · deep-search\nfeature-planner · plan-critic"]
-    E & WF --> G2["📐 Architecture/Design\ntech-solution-architect · codegraph-engine\nbusiness-rules-extractor · refactor-planner\nddd-bounded-context-mapper · adr-sentinel"]
-    E & WF --> G3["💻 Implementation (Domain Routers & Specialists)\nangular-router · react-router · spring-boot-router · spring-reactive-router\nejb-router · struts-router · python-router · database-router · database-specialist"]
-    E & WF --> G4["✅ Quality/Validation\nbug-triage · debugger · test-strategy\ncode-review · code-style-enforcer · security-reviewer\nperformance-agent · devops-engineer · runtime-verifier\nrepo-hygiene-auditor"]
-    E & WF --> G5["📚 Documentation/Learning\ndocs-engineer"]
-    E & WF --> G6["🔄 Governance/Orchestration\ngovernance-factory · governance-maintainer\nagent-auditor · binding-initializer\nadapter-generator · compliance-guardrails · pr-gatekeeper"]
+    BYPASS -- "Sim (/init-context, /add-project-context,\n/commit, etc.)" --> SLASH["Execução Direta do .prompt.md\nbinding-initializer · adapter-generator · pr-gatekeeper"]
+    BYPASS -- "Não (Chat livre / /agent-router)" --> ROOT["agent-root (Orquestrador Raiz — R-068)\nGerencia workflow_tracking + correlation_context"]
 
-    G1 & G2 & G3 & G4 & G5 & G6 --> K["Resultado\n(turno N)"]
-    K --> L["/commit\nmensagem gerada"]
-    K -.->|"turno N+1: deriva de intenção (R-042)"| E
+    ROOT -- "1ª ação obrigatória (R-037)\nrun_subagent" --> ROUTER["@agent-router (Triagem & Roteamento — R-054)\nHealth Check R-034 · Deriva R-042 · Fast-Path R-050"]
+
+    ROUTER -- "Ambíguo / Aberto (R-041)" --> PS["@prompt-structuring\nRefinamento (loop máx. 5x)"]
+    PS -- "Retorno para nova triagem" --> ROUTER
+
+    ROUTER -- "Emite ordem_execucao\n(Fast-Path R-050 / Fast-Chaining R-050.1)" --> ROOT
+
+    subgraph FLAT["Execução Plana por Etapa (Flat Delegation — R-068)"]
+        direction TB
+        S1["1️⃣ Planejamento & Arquitetura (Read-Only)\nrequirements-analyst · deep-search · feature-planner\ntech-solution-architect · business-rules-extractor\nrefactor-planner · ddd-bounded-context-mapper · adr-sentinel"]
+        CG["🕸️ @codegraph-engine (R-045)\nSub-rotina determinística de AST, ciclos e blast radius"]
+        S2["2️⃣ Gate Documental & Crítica Pré-HITL (R-064/R-065)\n@docs-engineer (DRAFT) → @plan-critic (≤2x) → ask_questions (APPROVED)"]
+        S3["3️⃣ Entrega por papel\narch-advisor · developer · test-engineer · database-specialist\nAdapters e skills selecionados pelo módulo"]
+        S4["4️⃣ Qualidade, Segurança, Ops & Governança (R-065)\nbug-triage · debugger · test-strategy · code-review\nsecurity-reviewer · performance-agent · devops-engineer · runtime-verifier\nrepo-hygiene-auditor · compliance-guardrails · governance-factory · governance-maintainer · agent-auditor"]
+
+        S1 <-. "consulta estrutural" .-> CG
+        S1 --> S2
+        S2 -- "plan_ref aprovado" --> S3
+        S3 --> S4
+    end
+
+    ROOT -- "Despacha etapa_atual + step_delta\n(1 subagent por vez)" --> S1
+    S4 -- "Retorna receipt + step_delta\n(plan_conformance · overflow_ref ≤ 10 itens)" --> ROOT
+
+    ROOT -- "plan_drift_detected (R-064)" --> ROUTER
+
+    MCP[("context-mode MCP\nctx_index · ctx_search · ctx_execute\n(wf:<trace>:state & delta:step-<n>)")] <--> ROOT
+    MCP <--> FLAT
+
+    ROOT --> DONE(["Resposta Consolidada\n(Turno N)"])
+    DONE -. "Turno N+1: avança pipeline ativo (R-068)\nou Fast-Chaining R-050.1 / Deriva R-042" .-> ROOT
 ```
 
-> 39 agents no catálogo raiz (63 totais com especialistas de stack), agrupados em 6 perfis de mercado — ver [§ Cobertura de Mercado](#cobertura-de-mercado--perfis-de-agents) para o diagrama detalhado por agent e a análise de aderência às práticas consolidadas.
+> 34 agentes no catálogo raiz, agrupados em 6 perfis de mercado — ver [§ Cobertura de Mercado](#cobertura-de-mercado--perfis-de-agents) para o diagrama detalhado por agent e a análise de aderência às práticas consolidadas.
 
 ### Para Adicionar Novo Adapter
 
@@ -249,12 +265,12 @@ Frameworks de referência (Claude Code/Agent SDK da Anthropic, Microsoft Agent F
 |---|---|---|---|
 | 🎯 Planning & Analysis | Planner, PM/Analyst, Researcher, Plan Critic | `requirements-analyst`, `deep-search`, `feature-planner`, `plan-critic` | ✅ 100% |
 | 📐 Architecture & Design | Architect, Impact Analyzer, Rules Extractor, Refactor Planner, DDD, ADR | `tech-solution-architect`, `codegraph-engine`, `business-rules-extractor`, `refactor-planner`, `ddd-bounded-context-mapper`, `adr-sentinel` | ✅ 100% |
-| 💻 Implementation | Coder por stack, Debugger, DB Specialist | `angular-router`, `react-router`, `spring-boot-router`, `spring-reactive-router`, `ejb-router`, `struts-router`, `python-router`, `database-router`, `database-specialist` | ✅ 100% |
-| ✅ Quality & Validation | Test Strategy/Impl, Reviewer, Security, Performance, QA, Runtime | `bug-triage`, `debugger`, `test-strategy`, `code-review`, `code-style-enforcer`, `security-reviewer`, `performance-agent`, `devops-engineer`, `runtime-verifier`, `repo-hygiene-auditor` | ✅ 100% |
+| 💻 Implementation | Planejamento técnico, implementação, testes e operações de banco | `arch-advisor`, `developer`, `test-engineer`, `database-specialist` |
+| ✅ Quality & Validation | Test Strategy/Impl, Reviewer, Security, Performance, QA, Runtime | `bug-triage`, `debugger`, `test-strategy`, `code-review`, `security-reviewer`, `performance-agent`, `devops-engineer`, `runtime-verifier`, `repo-hygiene-auditor` | ✅ 100% |
 | 📚 Documentation & Learning | Docs Engineer, Context Builder | `docs-engineer` | ✅ 100% |
 | 🔄 Governance & Orchestration | Router, Memory Manager, Guardrails, Factories, Gatekeeper, Maintainer | `agent-router`, `prompt-structuring`, `governance-factory`, `governance-maintainer`, `agent-auditor`, `binding-initializer`, `adapter-generator`, `compliance-guardrails`, `pr-gatekeeper` | ✅ 100% |
 
-**Resultado**: **39 agents no catálogo raiz (63 totais)**, cobrindo **~95% dos 22 perfis consolidados de mercado** — nível de maturidade comparável ao modelo de referência SpecWeave (11 agents core, expandido aqui com granularidade enterprise adicional em segurança/performance/compliance/banco de dados).
+**Resultado**: **34 agentes no catálogo raiz**, cobrindo **~95% dos 22 perfis consolidados de mercado** — nível de maturidade comparável ao modelo de referência SpecWeave (11 agents core, expandido aqui com granularidade enterprise adicional em segurança/performance/compliance/banco de dados).
 
 ### Mapa de Agents por Perfil (Mermaid)
 
@@ -262,21 +278,20 @@ Frameworks de referência (Claude Code/Agent SDK da Anthropic, Microsoft Agent F
 flowchart TB
     subgraph COL_A
         direction TB
-        subgraph CAT1["🎯 PLANNING &amp; ANALYSIS"]
+        subgraph CAT1["🎯 PLANNING & ANALYSIS"]
             direction TB
             A1[requirements-analyst] ~~~ A2[deep-search] ~~~ A3[feature-planner] ~~~ A4[plan-critic]
         end
 
-        subgraph CAT2["📐 ARCHITECTURE &amp; DESIGN"]
+        subgraph CAT2["📐 ARCHITECTURE & DESIGN"]
             direction TB
             B1[tech-solution-architect] ~~~ B2[codegraph-engine] ~~~ B3[business-rules-extractor]
             B4[refactor-planner] ~~~ B5["ddd-bounded-context-mapper 🗺️"] ~~~ B6["adr-sentinel 📜"]
         end
 
-        subgraph CAT3["💻 IMPLEMENTATION — Domain Routers &amp; Specialists"]
+        subgraph CAT3["💻 IMPLEMENTATION — Domain Routers & Specialists"]
             direction TB
-            C1[angular-router] ~~~ C2[spring-boot-router] ~~~ C3[spring-reactive-router] ~~~ C4[ejb-router]
-            C5[python-router] ~~~ C6[database-router] ~~~ C7[database-specialist]
+            C1[arch-advisor] ~~~ C2[developer] ~~~ C3[test-engineer] ~~~ C4[database-specialist]
         end
 
         CAT1 ~~~ CAT2 ~~~ CAT3
@@ -284,20 +299,20 @@ flowchart TB
 
     subgraph COL_B
         direction TB
-        subgraph CAT4["✅ QUALITY &amp; VALIDATION"]
+        subgraph CAT4["✅ QUALITY & VALIDATION"]
             direction TB
-            D1[bug-triage] ~~~ D2[debugger] ~~~ D3[test-strategy] ~~~ D4[code-review] ~~~ D5[code-style-enforcer]
+            D1[bug-triage] ~~~ D2[debugger] ~~~ D3[test-strategy] ~~~ D4[code-review]
             D6["security-reviewer 🔒"] ~~~ D7["performance-agent ⚡"] ~~~ D8["devops-engineer 🐳"] ~~~ D9["runtime-verifier 🩺"] ~~~ D10["repo-hygiene-auditor 🧹"]
         end
 
-        subgraph CAT5["📚 DOCUMENTATION &amp; LEARNING"]
+        subgraph CAT5["📚 DOCUMENTATION & LEARNING"]
             direction TB
             E1[docs-engineer]
         end
 
-        subgraph CAT6["🔄 GOVERNANCE &amp; ORCHESTRATION"]
+        subgraph CAT6["🔄 GOVERNANCE & ORCHESTRATION"]
             direction TB
-            F1["agent-router ⭐"] ~~~ F2[prompt-structuring] ~~~ F3[governance-factory] ~~~ F4[agent-auditor] ~~~ F5[binding-initializer]
+            F1["agent-router ⭐"] ~~~ F1a["agent-root"] ~~~ F2[prompt-structuring] ~~~ F3[governance-factory] ~~~ F4[agent-auditor] ~~~ F5[binding-initializer]
             F6[adapter-generator] ~~~ F8["compliance-guardrails 🛡️"] ~~~ F9["pr-gatekeeper 📦"] ~~~ F10["governance-maintainer 🛠️"]
         end
 
@@ -359,7 +374,8 @@ flowchart TB
 ## Status Atual (2026-09-21 — Versão 2.29.0)
 
 ### Governança Global & Blindagem Sistêmica
-- ✅ **Regras normativas consolidadas** (`CLAUDE.md` — Regras R-001 a R-057).
+- ✅ **Regras normativas consolidadas** (`CLAUDE.md` — Regras R-001 a R-068).
+- ✅ **Alívio de Instruction Budget & Contratos Estruturados (R-068)**: Compactação do `<execution_protocol>`, `.github/copilot-instructions.md` e `agent-root.agent.md` com *Progressive Disclosure*, schema canônico `receipt-step-delta-schema.yaml` (`SSOT R-003`), propagação de `step_delta` + `overflow_ref` (claim-check > 10 itens), bloqueio automático de `plan_drift_detected` (`R-064`) e guarda de orçamento em `tests/governance_audit/test_instruction_budget.py`.
 - ✅ **Governança Estrita de Routers (R-054 / Smell 2.23)**: Least privilege com baseline de 7 tools, Zero Pre-Routing Discovery e Flat Delegation universal para eliminar consumo inútil de créditos.
 - ✅ **Portão de Reúso e Generalização Sistêmica (R-055 — Anti-Silo Fix)**: Avaliação compulsória de impacto em peers (Q1), templates canônicos (Q2) e testes determinísticos (Q3) em qualquer manutenção.
 - ✅ **Precedência Mandatória e Blindagem Universal de Context Mode (R-008 e R-056 / Smell 2.24)**: Primazia absoluta de sandboxing para leitura, modificação e criação de arquivos (Think-in-Code) blindada em 100% dos 49 agentes mutadores de todas as stacks, templates canônicos e fábrica (`governance-factory`), com proibição estrita de ferramentas nativas de editor e terminal quando context-mode disponível (rebaixadas a fallback exclusivo de indisponibilidade).
@@ -380,31 +396,31 @@ flowchart TB
 - ✅ `database.instructions.md` — Banco de dados / Migrações
 - ✅ `devops.instructions.md` — Docker, Kubernetes, CI/CD
 
-### Agents (39 catalogados na raiz / 63 totais — ver [§ Cobertura de Mercado](#cobertura-de-mercado--perfis-de-agents) para o mapa completo)
+### Agents (35 catalogados na raiz — ver [§ Cobertura de Mercado](#cobertura-de-mercado--perfis-de-agents) para o mapa completo)
 - ✅ `agent-router` v1.5.0 — PASSO 0.3 de re-triagem por deriva de intenção (R-042), output com campo `Agente Ativo`, roteamento direto para todos os 37 agents downstream
 - ✅ `prompt-structuring` — passo mandatório pós-Health Check (R-041), loop de auto-refinamento (máx. 5 iterações)
 - ✅ 37 agents downstream especializados no catálogo raiz (mais 24 especialistas em 8 stacks), agrupados por função:
   - **Planejamento/Análise:** `requirements-analyst`, `deep-search`, `feature-planner`, `plan-critic`
   - **Arquitetura/Design:** `tech-solution-architect`, `codegraph-engine`, `business-rules-extractor`, `refactor-planner`, `ddd-bounded-context-mapper`, `adr-sentinel`
-  - **Implementação (Domain Routers & Specialists):** `angular-router`, `react-router`, `spring-boot-router`, `spring-reactive-router`, `ejb-router`, `struts-router`, `python-router`, `database-router`, `database-specialist`
-  - **Qualidade/Validação:** `bug-triage`, `debugger`, `test-strategy`, `code-review`, `code-style-enforcer`, `security-reviewer`, `performance-agent`, `devops-engineer`, `runtime-verifier`
+  - **Entrega por papel** • `arch-advisor`, `developer`, `test-engineer` e `database-specialist`
+  - **Qualidade/Validação:** `bug-triage`, `debugger`, `test-strategy`, `code-review`, `security-reviewer`, `performance-agent`, `devops-engineer`, `runtime-verifier`
   - **Documentação:** `docs-engineer` (modos `author`/`curate`)
   - **Governança de Agents/Skills/Prompts/Memória/Entrega:** `governance-factory`, `governance-maintainer`, `agent-auditor`, `binding-initializer`, `adapter-generator`, `compliance-guardrails`, `pr-gatekeeper`
 
-### Skills (81 indexadas)
+### Skills (82 indexadas)
 - ✅ Tier 1 (Core — 15 Tier 1): `context-mode`, `efficient-batch-code-modification`, `agent-contracts`, `handoff-governance`, `confidence-fallback-policy`, `agent-safety-guardrails`, `terminal-governance`, `code-tracing`, `business-rules-governance`, `java-jdk-backend-governance`, entre outras
-- ✅ Tier 2 (Support — 65 Tier 2): 65 skills cobrindo testing (backend/frontend/Spring Boot/Angular/React/Python), observability, quality, tooling, research, frontend patterns, backend patterns, **documentation** (`documentation-writing-patterns`), **requisitos** (`requirements-engineering-patterns`), **segurança** (`security-review-patterns`), **performance** (`performance-engineering-patterns`), **compliance** (`compliance-governance-patterns`), **decomposição de tarefas** (`task-decomposition-patterns`), **conformidade de planos R-064** (`plan-conformance-patterns`) e **DevOps** (`devops-agent-patterns`)
+- ✅ Tier 2 (Support — 66 Tier 2): 66 skills cobrindo testing (backend/frontend/Spring Boot/Angular/React/Python), observability, quality, tooling, research, frontend patterns, backend patterns, **documentation** (`documentation-writing-patterns`), **requisitos** (`requirements-engineering-patterns`), **segurança** (`security-review-patterns`), **performance** (`performance-engineering-patterns`), **compliance** (`compliance-governance-patterns`), **decomposição de tarefas** (`task-decomposition-patterns`), **conformidade de planos R-064** (`plan-conformance-patterns`) e **DevOps** (`devops-agent-patterns`)
 - ✅ Tier 3 (Experimental — 1 Tier 3): `agent-memory-policy` — memória episódica/semântica/procedimental
 
 ### Consolidações e Gaps de Mercado Fechados (2026-09-02)
 - ✅ Fusões canônicas para redução de redundância semântica: `test-strategy` (estratégia e matriz de risco), `docs-engineer` (unifica author/curate) e `governance-factory` (unifica agent/skill/prompt factory).
 - ✅ Novos perfis especializados enterprise integrados: `runtime-verifier` (read-only pre-flight), `pr-gatekeeper` (preparação de PR pós quality gate blindado contra quebra de fences de markdown) e `database-specialist` (migrações de schema e integridade).
-- ✅ Agents de maturidade enterprise e governança adicionados: `security-reviewer`, `performance-agent`, `compliance-guardrails`, `feature-planner`, `plan-critic`, `devops-engineer`, `debugger`, `code-style-enforcer`, `refactor-planner`.
-- ✅ Governança sincronizada atomicamente (R-015/R-040): `catalog.yaml` (39 agents na raiz / 63 totais), `README.md` (raiz e agents), `routing-graph.yaml` (39 nós) e `casos-roteamento.yaml`.
+- ✅ Agents de maturidade enterprise e governança adicionados: `security-reviewer`, `performance-agent`, `compliance-guardrails`, `feature-planner`, `plan-critic`, `devops-engineer`, `debugger`, `refactor-planner`.
+- ✅ Governança sincronizada atomicamente (R-015/R-040): `catalog.yaml` (34 agentes na raiz), `README.md` (raiz e agents), `routing-graph.yaml` (34 nós) e `casos-roteamento.yaml`.
 - ✅ Cobertura de perfis de mercado: **~95% dos 22 perfis consolidados**.
 
 ### Artefatos Estruturais de Orquestração
-- ✅ `.github/agents/routing-graph.yaml` — grafo de roteamento declarado (R-040): 39 nós, arestas condicionais e política de cascata rule-based→semantic→LLM; aresta reversa universal `*downstream → agent-router` (R-042)
+- ✅ `.github/agents/routing-graph.yaml` — grafo de roteamento declarado (R-040): 34 nós, arestas condicionais e política de cascata rule-based→semantic→LLM; aresta reversa universal `*downstream → agent-router` (R-042)
 - ✅ `.github/agents/evals/casos-roteamento.yaml` — suíte de testes de regressão de roteamento (canônicos, ambíguos, regressão, segurança + variantes)
 - ✅ `.github/instructions/README.md` v1.2 — seção `governance_artefacts` com os artefatos estruturais
 - ✅ `docs/plans/architecture/20260830-090000-agent-profiles-taxonomy.md` — análise consolidada de mercado + gaps + recomendações
@@ -413,10 +429,13 @@ flowchart TB
 - ✅ Todo agent downstream/specialist declara seção "Retorno ao Router" com gatilho objetivo de deriva de intenção (mudança de verbo de ação, stack fora de competência, pedido de execução em agent read-only).
 - ✅ Visibilidade obrigatória: toda resposta abre com `Agente Ativo: <name>` e sinalização de handoff quando aplicável.
 
-### Supervisores de Domínio e Especialistas por Stack
-- ✅ Supervisores hierárquicos (`angular-router`, `spring-boot-router`, `react-router`, `spring-reactive-router`, `ejb-router`, `struts-router`, `python-router` e `database-router`) orquestram seus especialistas dedicados em análise (Advisory) e implementação tática, testing-first e diffs cirúrgicos.
+### Agentes de entrega
 
----
+- `arch-advisor` faz consultoria técnica e prepara planos de implementação.
+- `developer` executa mudanças de produção no escopo aprovado.
+- `test-engineer` implementa e valida os testes conforme o workflow.
+
+O agent-router seleciona o papel pela intenção e pela etapa. Os [adapters e manifestos de contexto](.github/instructions/README.md) fornecem as práticas de cada stack.
 
 ## Contribuindo
 
@@ -428,3 +447,5 @@ flowchart TB
 ---
 
 **Governança reutilizável. Multi-projeto. Zero-dependência.**
+
+<!-- R-064/R-065: Cadeia pós-plano unificada: *-arch-advisor / planejador retorna motivo: "plano_materializacao_pendente" -> @docs-engineer (materializador único docs/plans/<tipo>/ DRAFT) -> @plan-critic (R-065) -> Gate HITL -> executor (Q&A consultivo isento). -->

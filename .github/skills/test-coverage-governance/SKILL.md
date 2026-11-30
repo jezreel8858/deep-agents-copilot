@@ -11,14 +11,6 @@ triggers:
   - "code coverage report"
   - "jacoco"
   - "istanbul"
-source_docs:
-  - .github/skills/test-implementation-backend/SKILL.md
-  - .github/skills/test-implementation-python/SKILL.md
-  - .github/skills/test-implementation-spring-boot/SKILL.md
-  - .github/skills/test-implementation-angular-jasmine/SKILL.md
-  - .github/skills/test-implementation-angular-vitest/SKILL.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 

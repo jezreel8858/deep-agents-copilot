@@ -18,10 +18,7 @@ triggers:
   - "grep no código"
   - "busca semântica"
   - "dependência de método"
-tools: ['grep_search', 'file_search', 'read_file', 'run_in_terminal']
-source_docs:
-  - CLAUDE.md
-  - .github/copilot-instructions.md
+tools: ['grep_search', 'file_search', 'read_file', 'run_in_terminal', 'search', 'read', 'execute']
 ---
 
 # Code Tracing
@@ -64,6 +61,8 @@ Ao capturar logs de reprodução, traces de rede, variáveis de ambiente ou payl
 - **Verificação Pré-Indexação**: Nunca anexe traces brutos contendo segredos em issues, PRs ou no banco de conhecimento do projeto.
 
 ---
+
+Quando o objetivo for reproduzir uma falha e sustentar uma hipótese, consulte o [procedimento compartilhado de diagnóstico](references/diagnostic-workflow.md).
 
 ## 1) Pipeline de Investigação: Do Sintoma à Causa Raiz
 

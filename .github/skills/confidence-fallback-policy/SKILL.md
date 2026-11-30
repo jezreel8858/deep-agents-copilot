@@ -13,10 +13,6 @@ triggers:
   - "escalonamento"
   - "ambiguidade"
   - "re-roteamento"
-source_docs:
-  - .github/agents/README.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 

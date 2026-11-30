@@ -11,9 +11,6 @@ triggers:
   - "criar issue jira"
   - "transicionar issue"
   - "ler ticket jira"
-source_docs:
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 ---
 
 # Jira MCP — Integração Segura via `mcp-atlassian`

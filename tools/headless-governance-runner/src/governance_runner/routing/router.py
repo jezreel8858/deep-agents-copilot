@@ -32,6 +32,7 @@ PLANO_DECOMPOSICAO_COPILOT_SDK_HEADLESS_RUNNER.md:
 
 from __future__ import annotations
 
+import re
 import unicodedata
 
 from governance_runner.routing.model import (
@@ -149,13 +150,82 @@ def _escolher_fallback(grafo: Grafo) -> str:
     return melhor_id
 
 
-def _workflow_para_agente(grafo: Grafo, escolhido: str) -> Workflow | None:
-    for workflow_spec in grafo.workflows:
-        if not workflow_spec.etapas:
-            continue
-        if escolhido in workflow_spec.etapas[0].agent_permitidos:
-            return workflow_spec.id
-    return None
+def _corresponde_gatilho(gatilho: str, solicitacao: str) -> bool:
+    normalizado = " ".join(_normalizar(gatilho).split())
+    if not normalizado:
+        return False
+    literal = re.escape(normalizado)
+    if normalizado.startswith("/"):
+        return re.search(rf"(?<!\S){literal}(?!\S)", solicitacao) is not None
+    return re.search(rf"(?<!\w){literal}(?!\w)", solicitacao) is not None
+
+
+_CITACOES = re.compile(r'[\x60]{3}[\s\S]*?[\x60]{3}|[\x60][^\x60\n]*[\x60]|"[^"\n]*"|“[^”\n]*”')
+_NEGACAO_INTENCAO = re.compile(
+    r"^(?:(?:por favor|por gentileza|eu|nos)[ ,]+)?(?:nao|nunca|jamais)\b|"
+    r"\b(?:nao|nunca|jamais)\s+(?:quero|preciso|vou|vamos|devo|deve|desejo|gostaria|pretendo|"
+    r"corrigir|corrija|consertar|conserte|criar|crie|implementar|implemente|"
+    r"refatorar|refatore|revisar|revise|planejar|planeje|extrair|extraia|otimizar|otimize|"
+    r"e\s+para|tente|faca|adicionar|adicione|medir|meca|mapear|mapeie|investigar|investigue)\b"
+    r"|\bsem\s+(?:intencao|querer|precisar)\b"
+)
+_MENCAO_INFORMATIVA = re.compile(
+    r"^(?:o que (?:e|significa|quer dizer)|qual (?:e|a diferenca)|"
+    r"explique|me explica|defina|descreva|pode (?:me )?explicar|estou lendo|exemplo de|"
+    r"documentacao sobre)\b"
+)
+
+
+def _destino_por_intencao(
+    grafo: Grafo, origens_validas: frozenset[str], solicitacao_normalizada: str,
+) -> str | None:
+    """Procura um único destino com intenção declarada após o fallback lexical."""
+    sem_citacoes = _CITACOES.sub(" ", solicitacao_normalizada)
+    trechos = [" ".join(trecho.split()) for trecho in re.split(r"[.!?;\n]+", sem_citacoes)]
+    elegiveis = tuple(
+        trecho for trecho in trechos
+        if trecho and not _NEGACAO_INTENCAO.search(trecho)
+        and not _MENCAO_INFORMATIVA.match(trecho)
+    )
+    destinos = {
+        aresta.para
+        for aresta in grafo.arestas
+        if origens_validas.intersection(aresta.origens)
+        and any(
+            all(_corresponde_gatilho(termo, trecho) for termo in grupo)
+            for grupo in aresta.condicoes.sinais_intencao
+            for trecho in elegiveis
+        )
+    }
+    return next(iter(destinos)) if len(destinos) == 1 else None
+
+
+def _workflow_para_agente(
+    grafo: Grafo, escolhido: str, solicitacao_normalizada: str | None = None
+) -> tuple[Workflow | None, str]:
+    elegiveis = [
+        spec
+        for spec in grafo.workflows
+        if spec.etapas and escolhido in spec.etapas[0].agent_permitidos
+    ]
+    if not elegiveis:
+        return None, "sem_workflow_elegivel"
+    if solicitacao_normalizada is None:
+        return elegiveis[0].id, "fallback_fora_de_dominio"
+    if len(elegiveis) == 1:
+        return elegiveis[0].id, "unico_workflow_elegivel"
+
+    solicitacao = " ".join(solicitacao_normalizada.split())
+    correspondencias = [
+        spec
+        for spec in elegiveis
+        if any(_corresponde_gatilho(gatilho, solicitacao) for gatilho in spec.gatilhos)
+    ]
+    if len(correspondencias) == 1:
+        return correspondencias[0].id, "gatilho_declarado"
+    if correspondencias:
+        return elegiveis[0].id, "gatilhos_conflitantes_ordem_declarada"
+    return elegiveis[0].id, "sem_gatilho_ordem_declarada"
 
 
 def rotear(solicitacao: str, grafo: Grafo) -> DecisaoRota:
@@ -189,14 +259,33 @@ def rotear(solicitacao: str, grafo: Grafo) -> DecisaoRota:
     melhor_score, melhor_aresta = _escolher_melhor_aresta(candidatos)
     nivel = _nivel_para_score(melhor_score)
 
+    motivo_rota = None
     if nivel is NivelRouting.OUT_OF_DOMAIN:
-        escolhido = _escolher_fallback(grafo)
-        workflow = _workflow_para_agente(grafo, escolhido)
-        return DecisaoRota(
-            escolhido=escolhido, workflow=workflow, nivel=nivel, score=melhor_score
-        )
+        destino = _destino_por_intencao(grafo, origens_validas, solicitacao_normalizada)
+        if destino is None:
+            escolhido = _escolher_fallback(grafo)
+            workflow, motivo_workflow = _workflow_para_agente(grafo, escolhido)
+            return DecisaoRota(
+                escolhido=escolhido,
+                workflow=workflow,
+                nivel=nivel,
+                score=melhor_score,
+                motivo_workflow=motivo_workflow,
+            )
+        escolhido = destino
+        melhor_score = _THRESHOLD_LLM_ASSISTED
+        nivel = _nivel_para_score(melhor_score)
+        motivo_rota = "sinal_explicito_de_intencao"
+    else:
+        assert melhor_aresta is not None
+        escolhido = melhor_aresta.para
 
-    assert melhor_aresta is not None  # nivel != OUT_OF_DOMAIN implica candidato existente
-    escolhido = melhor_aresta.para
-    workflow = _workflow_para_agente(grafo, escolhido)
-    return DecisaoRota(escolhido=escolhido, workflow=workflow, nivel=nivel, score=melhor_score)
+    workflow, motivo_workflow = _workflow_para_agente(grafo, escolhido, solicitacao_normalizada)
+    return DecisaoRota(
+        escolhido=escolhido,
+        workflow=workflow,
+        nivel=nivel,
+        score=melhor_score,
+        motivo_workflow=motivo_workflow,
+        motivo_rota=motivo_rota,
+    )

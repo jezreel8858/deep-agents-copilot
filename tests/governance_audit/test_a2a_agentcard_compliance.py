@@ -5,6 +5,7 @@ Garante que todos os agentes registrados no ecossistema possuem AgentCards váli
 
 import json
 from pathlib import Path
+from tests.governance_audit._helpers import catalog_agent_ids
 import pytest
 import jsonschema
 
@@ -36,12 +37,12 @@ def test_agentcard_schema_is_valid(agentcard_schema):
 def test_export_all_agentcards_generates_valid_cards(agentcard_schema):
     """Verifica se todos os 65 agentes dos catálogos exportam AgentCards válidos sem erro de schema."""
     result = export_all_agentcards()
-    assert result["total_exported"] >= 62
+    assert result["total_exported"] == len(catalog_agent_ids())
     assert len(result["validation_errors"]) == 0
 
     output_dir = Path(result["output_dir"])
     card_files = list(output_dir.glob("*.agentcard.json"))
-    assert len(card_files) == result["total_exported"]
+    assert {path.name.removesuffix(".agentcard.json") for path in card_files} == catalog_agent_ids()
 
     # Validar uma amostra profunda de cards gerados
     for cfile in card_files:
@@ -59,9 +60,8 @@ def test_least_privilege_mcp_scoping_for_advisory_agents(agentcard_schema):
         "agent-auditor",
         "adr-sentinel",
         "repo-hygiene-auditor",
-        "angular-arch-advisor",
-        "spring-boot-arch-advisor",
-        "ejb-arch-advisor"
+        "arch-advisor",
+
     ]
     result = export_all_agentcards()
     output_dir = Path(result["output_dir"])

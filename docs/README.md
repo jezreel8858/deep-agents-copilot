@@ -62,9 +62,9 @@ APRENDIZADO ────────────────────┼─�
   - [Instruções Copilot](../.github/copilot-instructions.md): Diretrizes operacionais e fast-paths do GitHub Copilot.
   - [Mapa do Repositório (Repo Map)](repo-map.md): Fonte de verdade para navegação determinística de arquivos (Zero Blind Searches).
 - **Catálogos Estruturados de Agentes e Skills**:
-  - [Catálogo Central de Agents](../.github/agents/catalog.yaml): Metadados, modelos, ferramentas e restrições dos 39 agents no catálogo raiz (63 totais).
+  - [Catálogo Central de Agents](../.github/agents/catalog.yaml): Metadados, modelos, ferramentas e restrições dos 40 agents no catálogo raiz (64 totais).
   - [Grafo de Roteamento Estrutural](../.github/agents/routing-graph.yaml): Grafo declarativo de nós, arestas e regras de transição (R-040).
-  - [Índice Geral de Skills](../.github/skills/.index.json): Mapeamento de 81 skills (15 Tier 1, 65 Tier 2, 1 Tier 3) por tier e categoria.
+  - [Índice Geral de Skills](../.github/skills/.index.json): Mapeamento de 82 skills (15 Tier 1, 66 Tier 2, 1 Tier 3) por tier e categoria.
   - [Catálogo de Prompts Workflow](../.github/prompts/README.md): Prompts padronizados de orquestração.
 - **Schemas Canônicos de Validação (JSON Schema)**:
   - [`agentcard.schema.json`](schemas/agentcard.schema.json): Schema de especificação de identidade e capacidades de agentes (A2A Protocol / IETF Draft).
@@ -99,3 +99,5 @@ Ao adicionar ou editar documentação neste repositório:
 4. **Living Documentation (R-033)**: Toda alteração arquitetural, de regra ou de workflow exige atualização sincronizada dos documentos correlatos na mesma entrega.
 - **Como Operar o Pipeline Sintético de Roteamento (`synth-*`) com Copilot SDK**:
   - [Guia do Pipeline Sintético de Roteamento (`synth-*`) e GitHub Copilot SDK](guides/synth-routing-eval-copilot-sdk-guide.md): Passo a passo completo de autenticação (`COPILOT_SDK_AUTH_TOKEN`), uso de `synth-generate`, `synth-eval`, `synth-export`, `synth-promote`, inspeção SQLite e troubleshooting.
+
+<!-- R-064/R-065: Cadeia pós-plano unificada: *-arch-advisor / planejador retorna motivo: "plano_materializacao_pendente" -> @docs-engineer (materializador único docs/plans/<tipo>/ DRAFT) -> @plan-critic (R-065) -> Gate HITL -> executor (Q&A consultivo isento). -->

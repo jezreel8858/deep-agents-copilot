@@ -13,10 +13,6 @@ triggers:
   - "testes de integração"
   - "mocks backend"
   - "cobertura backend"
-source_docs:
-  - .github/skills/test-coverage-governance/SKILL.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 

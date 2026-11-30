@@ -11,11 +11,6 @@ triggers:
   - "cherry-pick conflitante"
   - "hunk conflitante"
   - "divergência de branch"
-source_docs:
-  - .github/skills/git-governance/SKILL.md
-  - .github/skills/terminal-governance/SKILL.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 

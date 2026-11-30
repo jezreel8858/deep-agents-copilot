@@ -16,6 +16,7 @@ Quality Gate determinístico que garante:
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 import pytest
 import yaml
@@ -110,13 +111,13 @@ def test_default_profile_parity_with_frontmatters():
 
 
 def test_economico_profile_downgrades_orchestration_and_standard_to_haiku():
-    """Valida que o perfil 'economico' rebaixa orchestration para Gemini 3.8 Flash e tiers operacionais para Claude Haiku 5.5."""
+    """Valida que o perfil 'economico' rebaixa orchestration para Gemini 4 Hydrogen e tiers operacionais para Claude Haiku 5.5."""
     data = load_profiles(REPO_ROOT)
     profiles = data["profiles"]
     resolved_economico = resolve_profile("economico", profiles)
 
-    assert resolved_economico["tiers"]["orchestration"] == "Gemini 3.8 Flash", (
-        f"orchestration em economico deve ser 'Gemini 3.8 Flash', obteve: {resolved_economico['tiers']['orchestration']}"
+    assert resolved_economico["tiers"]["orchestration"] == "Gemini 4 Hydrogen", (
+        f"orchestration em economico deve ser 'Gemini 4 Hydrogen', obteve: {resolved_economico['tiers']['orchestration']}"
     )
     assert resolved_economico["tiers"]["standard"] == "Claude Haiku 5.5", (
         f"standard em economico deve ser 'Claude Haiku 5.5', obteve: {resolved_economico['tiers']['standard']}"
@@ -127,8 +128,11 @@ def test_economico_profile_downgrades_orchestration_and_standard_to_haiku():
     assert resolved_economico["tiers"]["utility"] == "Claude Haiku 5.5", (
         f"utility em economico deve ser 'Claude Haiku 5.5', obteve: {resolved_economico['tiers']['utility']}"
     )
-    assert resolved_economico["tiers"]["stack-arch"] == "Gemini 3.8 Flash"
-    assert resolved_economico["tiers"]["stack-squad"] == "Claude Haiku 5.5"
+    roles = {"arch-advisor", "developer", "test-engineer"}
+    key_to_tier = build_key_to_tier_map(roles, data["tier_map"])
+    for role in sorted(roles):
+        tier = get_tier_for_key(role, key_to_tier)
+        assert resolve_target_model(role, tier, resolved_economico) == "Claude Haiku 5.5", role
     assert resolved_economico["tiers"]["premium"] == "Claude Sonnet 5.5" 
 
 
@@ -194,7 +198,7 @@ def test_canonical_prompt_key_and_error_on_non_canonical():
     # 2. validate_profile_keys rejeita chaves em prompts: sem o prefixo prompt:
     invalid_profile = {
         "prompts": {
-            "commit": "Gemini 3.8 Flash"  # forma não-canônica (sem 'prompt:')
+            "commit": "Gemini Hydrogen 4"  # forma não-canônica (sem 'prompt:')
         }
     }
     with pytest.raises(ValueError, match="deve usar a forma canônica 'prompt:<nome>'"):
@@ -237,7 +241,7 @@ def test_precedence_d2_table_cases():
                 "premium": "Claude Opus 5.5",
                 "orchestration": "Claude Sonnet 5.5",
                 "standard": "Claude Sonnet 5.5",
-                "light": "Gemini 3.8 Flash",
+                "light": "Gemini Hydrogen 4",
             }
         },
         "base_custom": {
@@ -256,7 +260,7 @@ def test_precedence_d2_table_cases():
     # 1. Herança do default (não modificado em base nem child)
     assert resolve_target_model("tech-solution-architect", "premium", resolved) == "Claude Opus 5.5"
     assert resolve_target_model("agent-router", "orchestration", resolved) == "Claude Sonnet 5.5"
-    assert resolve_target_model("prompt:review", "light", resolved) == "Gemini 3.8 Flash"
+    assert resolve_target_model("prompt:review", "light", resolved) == "Gemini Hydrogen 4"
 
     # 2. Sobrescrita de tier via base_custom (extends)
     assert resolve_target_model("python-developer", "standard", resolved) == "Grok 4.7"
@@ -303,7 +307,7 @@ def test_resolve_profile_edge_cases():
         "base": {
             "description": "Base desc",
             "quality_warning": "Warning base",
-            "tiers": {"light": "Gemini 3.8 Flash"},
+            "tiers": {"light": "Gemini Hydrogen 4"},
         },
         "child": {
             "extends": "base",
@@ -320,7 +324,7 @@ def test_resolve_profile_edge_cases():
     }
 
     res_child = resolve_profile("child", profiles)
-    assert res_child["tiers"]["light"] == "Gemini 3.8 Flash"
+    assert res_child["tiers"]["light"] == "Gemini Hydrogen 4"
     assert res_child["description"] == "Base desc"
     assert res_child["quality_warning"] == "Warning base"
 
@@ -348,3 +352,114 @@ def test_yaml_loader_fails_on_duplicate_keys():
     with pytest.raises(yaml.constructor.ConstructorError) as exc_info:
         safe_load_yaml_unique(dup_yaml)
     assert "Chave duplicada encontrada no YAML: 'key1'" in str(exc_info.value)
+
+
+def test_no_provider_suffix_and_canonical_double_quotes_in_model_frontmatter():
+    """Garante ausencia de sufixo '(copilot)' e paridade com o perfil default em todos os agents e prompts (TB-34)."""
+    data = load_profiles(REPO_ROOT)
+    tier_map = data["tier_map"]
+    profiles = data["profiles"]
+    default_resolved = resolve_profile("default", profiles)
+
+    agent_files = sorted(AGENTS_DIR.glob("*.agent.md"))
+    prompt_files = sorted(PROMPTS_DIR.glob("*.prompt.md"))
+    all_files = agent_files + prompt_files
+    assert agent_files, "Nenhum arquivo .agent.md encontrado em .github/agents/"
+    assert prompt_files, "Nenhum arquivo .prompt.md encontrado em .github/prompts/"
+
+    entity_files: dict[str, Path] = {}
+    for fpath in all_files:
+        if fpath.name.endswith(".agent.md"):
+            entity_files[fpath.name[: -len(".agent.md")]] = fpath
+        elif fpath.name.endswith(".prompt.md"):
+            entity_files[f"prompt:{fpath.name[: -len('.prompt.md')]}"] = fpath
+
+    key_to_tier = build_key_to_tier_map(set(entity_files.keys()), tier_map)
+    model_line_re = re.compile(r"^model:\s*(.+?)\s*$", re.MULTILINE)
+    provider_suffix_re = re.compile(r"\([^)]+\)\s*$")
+    canonical_double_quoted_re = re.compile(r'^model:\s*"([^"]+)"\s*$', re.MULTILINE)
+    violations: list[str] = []
+
+    for fpath in all_files:
+        rel = fpath.relative_to(REPO_ROOT).as_posix()
+        is_prompt = fpath.name.endswith(".prompt.md")
+        entity_key = (
+            f"prompt:{fpath.name[: -len('.prompt.md')]}"
+            if is_prompt
+            else fpath.name[: -len(".agent.md")]
+        )
+        text = fpath.read_text(encoding="utf-8")
+        if not text.startswith("---"):
+            violations.append(f"{rel}: frontmatter ausente")
+            continue
+        parts = text.split("---", 2)
+        if len(parts) < 3:
+            violations.append(f"{rel}: frontmatter malformado")
+            continue
+        frontmatter_raw = parts[1]
+        m = model_line_re.search(frontmatter_raw)
+        if not m:
+            violations.append(f"{rel}: campo 'model:' ausente no frontmatter")
+            continue
+        raw_val = m.group(1).strip()
+        unquoted_val = raw_val.strip('"').strip("'")
+
+        if "(copilot)" in raw_val.lower() or provider_suffix_re.search(unquoted_val):
+            violations.append(
+                f"{rel}: sufixo de provedor proibido em model: {raw_val}"
+            )
+
+        if is_prompt and not canonical_double_quoted_re.search(frontmatter_raw):
+            violations.append(
+                f'{rel}: prompt deve usar aspas duplas canonicas em model: "{unquoted_val}" (atual: model: {raw_val})'
+            )
+
+        if entity_key not in key_to_tier:
+            violations.append(
+                f"{rel}: chave '{entity_key}' nao registrada em tier_map de model-profiles.yaml"
+            )
+            continue
+
+        tier = get_tier_for_key(entity_key, key_to_tier)
+        expected_model = resolve_target_model(entity_key, tier, default_resolved)
+        if unquoted_val != expected_model:
+            violations.append(
+                f'{rel}: valor de model: "{unquoted_val}" diverge do perfil default "{expected_model}"'
+            )
+
+    assert not violations, "Violacoes TB-34 de formatacao/paridade em model::\n" + "\n".join(violations)
+
+
+def test_all_agent_and_prompt_models_are_in_allowlist():
+    """Sensor de paridade (R-055): todo 'model:' em agents/prompts/catalogos deve existir e ser pinável na model-allowlist.yaml."""
+    allowlist = load_allowlist(REPO_ROOT)
+    pinnable_models = {
+        m["name"]
+        for m in allowlist.get("models", [])
+        if m.get("pinnable") is True
+    }
+    violations = []
+
+    for entity_key, entry in collect_repo_frontmatter_files(REPO_ROOT).items():
+        f = entry[0]
+        text = f.read_text(encoding="utf-8")
+        m_fm = re.match(r"^---\s*\n(.*?)\n---", text, flags=re.DOTALL)
+        if not m_fm:
+            continue
+        fm = safe_load_yaml_unique(m_fm.group(1)) or {}
+        model = fm.get("model")
+        if model and model not in pinnable_models:
+            violations.append(f"{entity_key} ({f.relative_to(REPO_ROOT).as_posix()}): model '{model}' ausente ou nao pinavel em model-allowlist.yaml")
+
+    for cat_path_str in (".github/agents/catalog.yaml", ".github/prompts/catalog.yaml"):
+        cat_path = Path(cat_path_str)
+        if not cat_path.exists():
+            continue
+        cat_data = safe_load_yaml_unique(cat_path.read_text(encoding="utf-8")) or {}
+        for key in ("agents", "prompts"):
+            for item in cat_data.get(key, []) or []:
+                if isinstance(item, dict) and item.get("model"):
+                    if item["model"] not in pinnable_models:
+                        violations.append(f"{cat_path_str} ({item.get('name', '?')}): model '{item['model']}' ausente em model-allowlist.yaml")
+
+    assert not violations, "Modelos fora da allowlist detectados:\n" + "\n".join(violations)

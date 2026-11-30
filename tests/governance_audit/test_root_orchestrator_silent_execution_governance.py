@@ -65,7 +65,7 @@ def test_copilot_instructions_sempre_bullet_propagates_r063():
     ), "copilot-instructions.md DEVE conter o bullet formal de R-063 em §2"
 
 
-def test_r063_propagation_in_template_and_domain_routers():
+def test_r063_propagation_in_template_and_router():
     """Valida se R-063 e a subseção de proibição estão propagadas no template canônico e nos 7 domain routers.
     
     Quality Gate incondicional garantindo que:
@@ -86,13 +86,13 @@ def test_r063_propagation_in_template_and_domain_routers():
     assert "R-063" in skill_content, "governance-audit-patterns/SKILL.md DEVE referenciar R-063"
     assert "2.30" in skill_content, "governance-audit-patterns/SKILL.md DEVE catalogar o Smell 2.30"
 
-    domain_routers = [
+    routers = [
         p for p in AGENTS_DIR.glob("**/*router*.agent.md")
-        if "templates" not in p.parts and p.name != "agent-router.agent.md"
+        if "templates" not in p.parts
     ]
-    assert len(domain_routers) >= 7, f"Esperado ao menos 7 domain routers, encontrados: {len(domain_routers)}"
+    assert AGENTS_DIR / "agent-router.agent.md" in routers
 
-    for router_path in domain_routers:
+    for router_path in routers:
         content = router_path.read_text(encoding="utf-8")
         assert "R-063" in content, f"{router_path.name} DEVE conter referência explícita a R-063"
         assert "Zero Execução Direta pelo Orquestrador Raiz" in content or "Anti Silent Bypass" in content, (

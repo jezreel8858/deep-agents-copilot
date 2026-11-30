@@ -134,6 +134,8 @@ class DecisaoRota:
     workflow: Workflow | None
     nivel: NivelRouting
     score: float
+    motivo_workflow: str | None = None
+    motivo_rota: str | None = None
 
 
 @dataclass(frozen=True)
@@ -169,6 +171,7 @@ class CondicaoAresta:
     aplica_a: str | None = None
     acao: str | None = None
     politica_desvio: str = "strict"
+    sinais_intencao: tuple[tuple[str, ...], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -222,6 +225,8 @@ class WorkflowSpec:
     id: Workflow
     nome: str
     etapas: tuple[EtapaSpec, ...]
+    gatilhos: tuple[str, ...] = ()
+    fast_path: bool = False
 
 
 @dataclass(frozen=True)

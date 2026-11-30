@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import yaml
+
 from local_chat_gateway.agent_catalog import (
     _ORCAMENTO_BYTES_PROMPT,
     _agent_autorizado_para_shell_nativo,
@@ -239,37 +241,32 @@ class TestTraduzirToolsParaSdkHeadless:
     def test_traduzir_tools_mapeia_grep_search_para_grep(self) -> None:
         assert _traduzir_tools_para_sdk_headless(["grep_search"]) == ["grep"]
 
-    def test_traduzir_tools_omite_run_in_terminal_sem_allowlist(self) -> None:
-        frontmatter = {"tools": ["run_in_terminal"]}  # sem source_docs
+    def test_traduzir_tools_omite_run_in_terminal_sem_tools_no_frontmatter(
+        self,
+    ) -> None:
         resultado = _traduzir_tools_para_sdk_headless(
-            ["run_in_terminal"], frontmatter=frontmatter
+            ["run_in_terminal"], frontmatter={}
         )
         assert resultado == []
         assert "bash" not in resultado
         assert "run_in_terminal" not in resultado
 
-    def test_traduzir_tools_libera_bash_com_allowlist_completa(self) -> None:
-        frontmatter = {
-            "tools": ["run_in_terminal"],
-            "source_docs": [".github/skills/terminal-governance/SKILL.md"],
-        }
+    def test_traduzir_tools_omite_run_in_terminal_sem_frontmatter(self) -> None:
+        assert _traduzir_tools_para_sdk_headless(["run_in_terminal"]) == []
+
+    def test_traduzir_tools_libera_bash_quando_tools_declara_run_in_terminal(
+        self,
+    ) -> None:
+        frontmatter = {"tools": ["read_file", "run_in_terminal"]}
         resultado = _traduzir_tools_para_sdk_headless(
             ["run_in_terminal"], frontmatter=frontmatter
         )
         assert resultado == ["bash"]
 
-    def test_traduzir_tools_nega_bash_so_com_tool_sem_skill(self) -> None:
-        frontmatter = {"tools": ["run_in_terminal"], "source_docs": ["outra-skill"]}
-        resultado = _traduzir_tools_para_sdk_headless(
-            ["run_in_terminal"], frontmatter=frontmatter
-        )
-        assert resultado == []
-
-    def test_traduzir_tools_nega_bash_so_com_skill_sem_tool_declarada(self) -> None:
-        frontmatter = {
-            "tools": ["read_file"],
-            "source_docs": [".github/skills/terminal-governance/SKILL.md"],
-        }
+    def test_traduzir_tools_nega_bash_quando_tools_nao_declara_run_in_terminal(
+        self,
+    ) -> None:
+        frontmatter = {"tools": ["read_file"]}
         resultado = _traduzir_tools_para_sdk_headless(
             ["run_in_terminal"], frontmatter=frontmatter
         )
@@ -280,16 +277,117 @@ class TestTraduzirToolsParaSdkHeadless:
         assert resultado == ["mcp_context-mode_ctx_execute"]
 
 
+_AUTORIZADOS_BASH = frozenset(
+    {
+        "developer",
+        "test-engineer",
+        "bug-triage",
+        "code-review",
+        "codegraph-engine",
+        "database-specialist",
+        "debugger",
+        "deep-search",
+        "performance-agent",
+        "pr-gatekeeper",
+        "runtime-verifier",
+        "security-reviewer",
+    }
+)
+
+_REPO_ROOT = Path(__file__).resolve().parents[4]
+
+
 class TestAgentAutorizadoParaShellNativo:
     """Testes diretos de `_agent_autorizado_para_shell_nativo` (allowlist
-    deny-by-default, Security Checkpoint Risco #1)."""
+    deny-by-default baseada somente em `tools:`)."""
 
-    def test_nega_sem_frontmatter_tools_nem_source_docs(self) -> None:
+    def test_nega_sem_frontmatter_tools(self) -> None:
         assert _agent_autorizado_para_shell_nativo({}) is False
 
-    def test_autoriza_com_ambos_sinais(self) -> None:
-        frontmatter = {
-            "tools": ["run_in_terminal"],
-            "source_docs": [".github/skills/terminal-governance/SKILL.md"],
-        }
+    def test_autoriza_quando_tools_declara_run_in_terminal(self) -> None:
+        frontmatter = {"tools": ["run_in_terminal"]}
         assert _agent_autorizado_para_shell_nativo(frontmatter) is True
+
+    def test_nega_quando_tools_nao_declara_run_in_terminal(self) -> None:
+        assert _agent_autorizado_para_shell_nativo({"tools": ["read_file"]}) is False
+
+    def test_nega_quando_tools_nao_e_lista(self) -> None:
+        assert _agent_autorizado_para_shell_nativo({"tools": "run_in_terminal"}) is False
+
+    def test_corpo_citando_run_in_terminal_nao_concede(self, tmp_path: Path) -> None:
+        conteudo = """---
+name: consultivo
+description: Consultivo
+tools: ['read_file']
+---
+
+# Perfil
+Nunca use run_in_terminal neste agent.
+"""
+        _escrever_agent_md(tmp_path, "consultivo.agent.md", conteudo)
+        (agente,) = descobrir_custom_agents(tmp_path)
+        assert "bash" not in agente.get("tools", [])
+        assert "run_in_terminal" not in agente.get("tools", [])
+
+
+class TestCatalogoRealBashPorTools:
+    """Trava o conjunto exato de agents com bash no catalogo real (somente `tools:`)."""
+
+    @staticmethod
+    def _frontmatters_reais() -> dict[str, dict]:
+        resultado: dict[str, dict] = {}
+        for caminho in sorted((_REPO_ROOT / ".github" / "agents").rglob("*.agent.md")):
+            texto = caminho.read_text(encoding="utf-8")
+            bruto = texto.split("---", 2)[1]
+            frontmatter = yaml.safe_load(bruto) or {}
+            resultado[str(frontmatter["name"])] = frontmatter
+        return resultado
+
+    def test_conjunto_exato_dos_agents_com_bash(self) -> None:
+        frontmatters = self._frontmatters_reais()
+        com_bash = {
+            nome
+            for nome, fm in frontmatters.items()
+            if _agent_autorizado_para_shell_nativo(fm)
+        }
+        assert com_bash == set(_AUTORIZADOS_BASH)
+
+    def test_catalogo_real_expoe_revisao_sem_agent_de_estilo_aposentado(self) -> None:
+        agents = descobrir_custom_agents(_REPO_ROOT / ".github" / "agents")
+        nomes = {agent["name"] for agent in agents}
+        assert "code-review" in nomes
+        assert "code-style-enforcer" not in nomes
+
+    def test_roles_fora_da_allowlist_sao_negados(self) -> None:
+        frontmatters = self._frontmatters_reais()
+        negados = {
+            nome
+            for nome, fm in frontmatters.items()
+            if not _agent_autorizado_para_shell_nativo(fm)
+        }
+        assert negados == frontmatters.keys() - _AUTORIZADOS_BASH
+        assert "arch-advisor" in negados
+
+    def test_routers_e_consultivos_permanecem_negados(self) -> None:
+        frontmatters = self._frontmatters_reais()
+        esperados_negados = {
+            nome
+            for nome in frontmatters
+            if nome == "agent-router"
+            or nome.endswith("-router")
+            or nome.endswith("-arch-advisor")
+            or nome
+            in {
+                "arch-advisor",
+                "plan-critic",
+                "agent-auditor",
+                "governance-maintainer",
+                "docs-engineer",
+                "devops-engineer",
+            }
+        }
+        assert "agent-router" in esperados_negados
+        assert "devops-engineer" in esperados_negados
+        for nome in esperados_negados:
+            assert _agent_autorizado_para_shell_nativo(frontmatters[nome]) is False, nome
+            assert nome not in _AUTORIZADOS_BASH

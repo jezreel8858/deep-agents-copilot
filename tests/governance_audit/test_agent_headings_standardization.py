@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from tests.governance_audit._helpers import catalog_agent_ids
 import pytest
 import yaml
 
@@ -144,5 +145,5 @@ def test_coverage_exhaustion_count():
     agents = get_all_agent_files()
     templates = get_all_template_files()
     
-    assert len(agents) == 63, f"Esperados 63 agents (após consolidação Fase 4/5), encontrados {len(agents)}"
+    assert {path.name.removesuffix(".agent.md") for path in agents} == catalog_agent_ids()
     assert len(templates) == 4, f"Esperados 4 templates, encontrados {len(templates)}"

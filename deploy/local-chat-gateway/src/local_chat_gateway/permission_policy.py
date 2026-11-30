@@ -550,6 +550,104 @@ class WriteDecision:
     reason: str
 
 
+_SCOPED_FILE_TOOLS = frozenset({"read", "read_file", "ler_arquivo"})
+_SCOPED_QUERY_TOOLS = frozenset({
+    "file_search", "grep_search", "list_dir",
+    "mcp_context-mode_ctx_search", "mcp_context-mode_ctx_stats",
+    "mcp_context-mode_ctx_resume",
+    "mcp_codegraph_query", "mcp_codegraph_path", "mcp_codegraph_file_deps",
+    "mcp_codegraph_search", "mcp_codegraph_context", "mcp_codegraph_explore",
+})
+_LOCAL_GIT_READS = re.compile(
+    r"git(?: --no-pager)? (?:status(?: --short| --porcelain)?|diff(?: --stat| --name-only)?|log(?: -[1-9][0-9]?)?|rev-parse --show-toplevel)"
+)
+
+
+def resolver_caminho_escopado(
+    raw: object, root: Path | None, *, relative_to: Path | None = None,
+) -> Path | None:
+    if root is None or not isinstance(raw, str) or not raw.strip():
+        return None
+    try:
+        candidate = Path(raw)
+        absolute = (candidate if candidate.is_absolute() else (relative_to or root) / candidate)
+        resolved = absolute.resolve()
+        if not resolved.is_relative_to(root.resolve()):
+            return None
+    except (OSError, ValueError, RuntimeError):
+        return None
+    if any(part.casefold() in _BLOCKED_PATH_SEGMENTS for part in (*absolute.parts, *resolved.parts)):
+        return None
+    if any(p.name.casefold().startswith(".env") or p.suffix.casefold() in _BLOCKED_SUFFIXES
+           for p in (absolute, resolved)):
+        return None
+    return resolved
+
+
+def _leitura_governanca_permitida(path: str, governance_root: Path) -> bool:
+    if not Path(path).is_absolute():
+        return False
+    resolved = resolver_caminho_escopado(path, governance_root)
+    if resolved is None or not resolved.is_file():
+        return False
+    relative = resolved.relative_to(governance_root.resolve())
+    return (
+        relative.as_posix() == "copilot-instructions.md"
+        or (
+            relative.parts[0] in {"agents", "instructions", "skills"}
+            and "local" not in relative.parts
+            and ".local." not in relative.name
+        )
+    )
+
+
+def decidir_chamada_escopada(
+    tool_name: str,
+    params: Mapping[str, object],
+    *,
+    workspace_root: Path | None,
+    governance_root: Path,
+    working_directory: Path,
+) -> WriteDecision:
+    """Authorize recognized read capabilities within the active project's boundary."""
+    name = tool_name.casefold()
+    if name in {"ask_user", "request_user_input"}:
+        return WriteDecision(True, "interaction_allowed")
+    path_keys = (
+        "path", "file_path", "file", "directory", "cwd", "working_directory",
+        "workingDirectory", "project", "project_path", "projectPath", "root",
+    )
+    paths = [params[key] for key in path_keys if key in params]
+    if name in _SCOPED_FILE_TOOLS:
+        if not any(key in params for key in ("path", "file_path", "file")):
+            return WriteDecision(False, "missing_read_path")
+        allowed = all(
+            isinstance(path, str) and (
+                resolver_caminho_escopado(path, workspace_root, relative_to=working_directory) is not None
+                or _leitura_governanca_permitida(path, governance_root)
+            )
+            for path in paths
+        )
+        return WriteDecision(allowed, "scoped_read" if allowed else "path_blocked")
+    if name not in _SCOPED_QUERY_TOOLS and name not in {"shell", "run_in_terminal", "execute"}:
+        return WriteDecision(False, "unknown_or_unsupported_operation")
+    if resolver_caminho_escopado(str(working_directory), workspace_root) is None:
+        return WriteDecision(False, "project_scope_required")
+    if any(resolver_caminho_escopado(path, workspace_root, relative_to=working_directory) is None for path in paths):
+        return WriteDecision(False, "path_blocked")
+    if name in {"shell", "run_in_terminal", "execute"}:
+        command = _extrair_comando(params)
+        allowed = command is not None and bool(_LOCAL_GIT_READS.fullmatch(command.strip()))
+        return WriteDecision(allowed, "scoped_command" if allowed else "unsupported_command")
+    if name.startswith("mcp_codegraph_") and not any(
+        key in params for key in ("project", "project_path", "projectPath")
+    ):
+        return WriteDecision(False, "codegraph_project_required")
+    if name.startswith("mcp_context-mode_") and params.get("scope", "worktree") != "worktree":
+        return WriteDecision(False, "context_scope_not_allowed")
+    return WriteDecision(True, "scoped_query")
+
+
 class PermissionPolicyStub:
     """Politica de permissao de escrita do gateway — 3 modos + 4 guardas em `apply`."""
 

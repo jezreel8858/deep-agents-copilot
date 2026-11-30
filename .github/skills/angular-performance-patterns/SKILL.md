@@ -14,11 +14,6 @@ triggers:
   - "defer views"
   - "signals performance"
   - "memory leak angular"
-source_docs:
-  - .github/skills/performance-engineering-patterns/SKILL.md
-  - .github/agents/frontend/angular/angular-router.agent.md
-  - CLAUDE.md
-  - .github/copilot-instructions.md
 tools: []
 ---
 

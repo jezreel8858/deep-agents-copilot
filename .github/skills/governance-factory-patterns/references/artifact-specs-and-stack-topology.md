@@ -1,6 +1,6 @@
 # Governance Factory Patterns — Especificações Detalhadas, Exemplos e Topologia de Stacks
 
-> Documento de referência complementar (Progressive Disclosure — R-066) extraído de `.github/skills/governance-factory-patterns/SKILL.md`.
+> Documento de referência complementar extraído de `.github/skills/governance-factory-patterns/SKILL.md`.
 
 # Governance Factory Patterns
 
@@ -60,7 +60,7 @@ Atualizar catálogo(s) + README na MESMA entrega (R-015 — atomicidade obrigat�
     ↓
 [Se tipo = skill — OBRIGATÓRIO] Pós-criação: Varrer catalog.yaml e .github/prompts/ para identificar
   artefatos aptos (agents/prompts com domínio/keywords aderentes) -> Aplicar retrofit em lote de
-  source_docs/source_docs_lazy nos artefatos identificados (R-015/R-055, ver §3.3)
+  `skills:` nos artefatos identificados (R-015/R-055, ver §3.3)
     ↓
 Reportar no Formato de Saída (§4 desta skill)
 ```
@@ -73,12 +73,12 @@ Reportar no Formato de Saída (§4 desta skill)
 | Descrição objetiva (frontmatter) — ≤ 500 caracteres, ver §10 | ✅ | ✅ | ✅ | ✅ (no sub-catálogo e no router) |
 | Tier/Categoria | — | ✅ | — | — |
 | Model | ✅ | — | ✅ (se aplicável) | ✅ (no router e nos especialistas) |
-| Tools (com `run_subagent` obrigatório — R-042; se `run_in_terminal` presente, `terminal-governance` em `source_docs` é obrigatório — R-049) | ✅ | opcional | opcional | ✅ (em todos os agents) |
+| Tools (com `run_subagent` obrigatório — R-042; se `run_in_terminal` presente, `terminal-governance` em `skills` é obrigatório — R-049) | ✅ | opcional | opcional | ✅ (em todos os agents) |
 | Triggers (PT-BR) | — | ✅ | — | — |
-| Source_docs | ✅ obrigatório | ✅ | ✅ obrigatório | ✅ |
 | Registro em índice/catálogo | `catalog.yaml` + `README.md` | `.index.json` + `README.md` | `README.md` de prompts | `catalog.yaml` + `routing-graph.yaml` + `agent-router.agent.md` + `README.md` |
 
-### 2.1) Agents de Planejamento — Enforcement R-064 (CA-04)
+### 2.1) Agents de Planejamento — Enforcement R-064 (CA-04) e Detecção de Perfil Arch-Advisor / Planejador R-064
+- **Cadeia Pós-Plano Obrigatória (`plano_materializacao_pendente`)**: Todo `<stack>-arch-advisor.agent.md`, planejador Score 0 e `<stack>-router.agent.md` instanciado pela factory DEVE declarar retorno pós-plano com `motivo: "plano_materializacao_pendente"` (`plan_gate_status: "pending_materialization"`) encadeando `@docs-engineer` (materializador único em `docs/plans/<tipo>/`) → `@plan-critic` (`review_verdict: "PASS" | "PASS_WITH_NITS"`) → Gate HITL (`ask_questions`) antes do executor (isentando Modo Consultivo Q&A Puro).
 
 | Perfil | `plan_type` / destino | Skill com template |
 |---|---|---|
@@ -89,7 +89,7 @@ Reportar no Formato de Saída (§4 desta skill)
 | `bug-triage` | `bug-triage` → `docs/plans/bug-triage/` | `code-tracing` |
 | `requirements-analyst` | `requirements` → `docs/plans/requirements/` | `requirements-engineering-patterns` |
 
-Regras mandatórias: (a) perfil 100% Read-Only (sem tools mutativas/`ctx_execute*`); (b) `source_docs` inclui a skill/template com frontmatter R-064 comum; (c) contrato aponta para `docs/plans/<tipo>/`; (d) declara handoff de materialização física `.md` para `@docs-engineer` (ou `@governance-maintainer`); (e) sem terceirizar edição manual ao usuário (R-057).
+Regras mandatórias: (a) perfil 100% Read-Only (sem tools mutativas/`ctx_execute*`); (b) `skills` inclui a skill/template com frontmatter R-064 comum; (c) contrato aponta para `docs/plans/<tipo>/`; (d) declara handoff de materialização física `.md` para `@docs-engineer` (ou `@governance-maintainer`); (e) sem terceirizar edição manual ao usuário (R-057).
 
 
 ## 3) Checklist Genérico de Qualidade Estrutural
@@ -103,9 +103,8 @@ Regras mandatórias: (a) perfil 100% Read-Only (sem tools mutativas/`ctx_execute
 - [ ] Se `agent`: H1 padronizado exclusivamente para `# Perfil Operacional`, sem identificador nominal no título (o nome reside exclusivamente no frontmatter `name:`).
 - [ ] Se `agent`: `run_subagent` presente no frontmatter `tools:` (bloqueante — R-042); seção "Retorno ao Router" declarada; banner "Agente Ativo" presente no Formato de Saída.
 - [ ] Se `agent`: Classificação obrigatória de perfil de ferramentas em `tools:` (Gather-only vs Gather+Process). O agente necessita de (a) agregação computacional entre múltiplos arquivos (percentil, delta, ratio), (b) estrutura derivada de N variável descoberto em runtime (grafo, catálogo inteiro, bounded context map), ou (c) geração/transformação condicional de código-fonte (codegen/mutação)? Se NÃO (Gather-only), declare exclusivamente `context-mode/ctx_batch` (com `ctx_search` e `ctx_index`), OMITINDO `context-mode/ctx_execute` e `context-mode/ctx_execute`. Se SIM (Gather+Process), declare as ferramentas de execução completas.
-- [ ] Se `agent`/`prompt`: `source_docs` presente no frontmatter apontando para as skills/regras que são DEPENDÊNCIA FUNCIONAL REAL do agent (não apenas afinidade temática) — reutilizar o Gate de Autocrítica §3.1 para validar isso.
-- [ ] Se `run_in_terminal` for declarado em `tools:` (agent, prompt ou especialista de stack): inclusão COMPULSÓRIA de `.github/skills/terminal-governance/SKILL.md` em `source_docs:` (ou na seção `skills:` do sub-catálogo local da stack) para assegurar governança de terminal (R-049).
-- [ ] Se `skill`: `tier`, `category`, `triggers` em PT-BR presentes; `source_docs` aponta para arquivos reais (não inventados).
+- [ ] Se `run_in_terminal` for declarado em `tools:` (agent, prompt ou especialista de stack): inclusão COMPULSÓRIA de `.github/skills/terminal-governance/SKILL.md` na seção `skills:` do agent/sub-catálogo local da stack para assegurar governança de terminal (R-049).
+- [ ] Se `skill`: `tier`, `category`, `triggers` em PT-BR presentes.
 - [ ] Se `prompt`: nomenclatura `.prompt.md`, frontmatter mínimo (`description`, `model` quando aplicável), separação de responsabilidade clara com `.instructions.md` (não duplicar regra já coberta por adapter).
 - [ ] Se `stack`: diretório isolado criado em `.github/agents/<camada>/<stack>/` contendo `<stack>-catalog.yaml`, `<stack>-router.agent.md` e pacote canônico de especialistas (.agent.md) — ver §11.
 - [ ] Se `stack`: `<stack>-router.agent.md` implementa R-042, banner de visibilidade de fluxo, e consulta ao `@test-strategy` (Fluxo 2 TDD).
@@ -140,7 +139,7 @@ Toda finalização de CRIAÇÃO de uma nova skill DEVE compulsoriamente mapear e
 
 1. **Varredura**: Varrer `catalog.yaml` (agents) e `.github/prompts/` por aderência temática — domínio, `keywords` e descrição semanticamente correlatos ao propósito da nova skill.
 2. **Identificação**: Selecionar os agents e prompts aptos ao consumo (sobreposição de domínio/escopo funcional).
-3. **Retrofit em lote**: Aplicar imediatamente a inclusão da nova skill em `source_docs` (prompts e agents sem Progressive Disclosure) ou `source_docs_lazy` (agents com R-066 aplicado) dos artefatos identificados, na MESMA entrega (R-015/R-055).
+3. **Retrofit em lote**: Aplicar imediatamente a inclusão da nova skill nas `skills:` dos artefatos identificados, na MESMA entrega (R-015/R-055).
 
 ### 3.4) Protocolo de Avaliação de Pertinência de Importação de Skills (Skill Import Viability & Solution Alternative Gate — R-067, obrigatório em toda importação externa)
 
@@ -203,9 +202,9 @@ Validações:
 - Catálogo/índice atualizado atomicamente (R-015): ✅/❌
 - README atualizado atomicamente: ✅/❌
 - [se agent] run_subagent presente (R-042): ✅/❌
+- [se agent/prompt] Formato de Saída CommonMark-safe (cabeçalhos isolados por linha em branco e metadados consecutivos em lista '- '): ✅/❌
 - [se agent] Seção "Retorno ao Router" presente: ✅/❌
-- [se agent/prompt] source_docs presente e funcionalmente justificado: ✅/❌
-- [se tools contém run_in_terminal] terminal-governance em source_docs/skills (R-049): ✅/❌
+- [se tools contém run_in_terminal] terminal-governance em skills (R-049): ✅/❌
 - [se skill] tier/category/triggers presentes: ✅/❌
 - [se agent/prompt/stack] model: string única, Title Case oficial, validado via get_errors (§9): ✅/❌
 - [se stack] Sub-catálogo local e supervisor configurados (§11): ✅/❌
@@ -231,8 +230,8 @@ Nenhuma criação/revisão de artefato de governança é considerada completa se
 - ❌ Criar especialistas de uma nova stack espalhados na raiz `.github/agents/` em vez de isolados em pasta dedicada com sub-catálogo (causa explosão de nós no catálogo central).
 - ❌ Duplicar artefato existente por não ter buscado por escopo semântico (só buscar por nome exato é insuficiente).
 - ❌ Agent criado sem `run_subagent` no frontmatter (estruturalmente incapaz de cumprir R-042).
-- ❌ Declarar a ferramenta `run_in_terminal` em `tools:` de agent, prompt ou especialista de stack sem vincular compulsoriamente `.github/skills/terminal-governance/SKILL.md` em `source_docs` ou `skills:` (viola R-049).
-- ❌ Skill criada sem `triggers` em PT-BR ou com `source_docs` apontando para arquivo inexistente.
+- ❌ Declarar a ferramenta `run_in_terminal` em `tools:` de agent, prompt ou especialista de stack sem vincular compulsoriamente `.github/skills/terminal-governance/SKILL.md` em `skills:` (viola R-049).
+- ❌ Skill criada sem `triggers` em PT-BR.
 - ❌ Reinventar o fluxo de Decision Tree em vez de referenciar esta skill — risco de drift entre os 4 `type` (agent/skill/prompt/stack) do `governance-factory`.
 - ❌ Registrar referência cruzada a outra skill/agent (ex.: "consumidor de X") sem confirmar dependência funcional real — pular o gate §3.1 e validar só a estrutura (achado real: `deep-search` registrado como consumidor de `reflection-self-critique-patterns` sem uso funcional).
 - ❌ Definir `model:` como array ou como slug kebab-case sem rodar `get_errors` (§9) — achado real: 15+ agents/prompts com `Unknown model` por usar `["a","b"]` ou `claude-haiku-4.5` em vez do display name oficial.
@@ -265,7 +264,7 @@ A governança do repositório adota dois paradigmas fundamentais para a atribui�
 
 | Paradigma | Perfil / Casos de Uso | Modelo |
 |---|---|---|
-| **Prompt Procedural** (SLM / Alta Velocidade) | Execuções determinísticas, diretas e algorítmicas, sem planejamento abstrato ou análise deliberativa aberta (scanners, templates, geradores, roteadores de stack, implementadores TDD, fixers, test-writers, enforcers). **Escolha padrão em toda a base.** | **`"Gemini 3.8 Flash"`** |
+| **Prompt Procedural** (SLM / Alta Velocidade) | Execuções determinísticas, diretas e algorítmicas, sem planejamento abstrato ou análise deliberativa aberta (scanners, templates, geradores, roteadores de stack, implementadores TDD, fixers, test-writers, enforcers). **Escolha padrão em toda a base.** | **`"Gemini 4 Hydrogen"`** |
 | **Prompt Decompositivo / Raciocínio Guiado** (Pensamento Profundo) | Análises deliberativas, orquestração central, exploração de múltiplos caminhos de decisão, trade-offs e avaliação crítica de riscos antes da resposta final (`agent-router`, `refactor-planner`, `requirements-analyst`, `deep-search`, especialistas advisor de arquitetura). | **`"Claude Sonnet 5.5"`** |
 | **Raciocínio Crítico Avançado / Diagnóstico Profundo** (High-Complexity Thinking) | Arquitetura técnica complexa, Technical Blueprint formal, análise de causa raiz profunda e investigação minuciosa de bugs críticos (`tech-solution-architect`, `debugger`). | **`"Claude Opus 5.5"`** |
 
@@ -276,9 +275,9 @@ A governança do repositório adota dois paradigmas fundamentais para a atribui�
 O valor de `model:` deve ser a **string exata do display name oficial** (Title Case) da [tabela oficial](https://docs.github.com/copilot/reference/ai-models/supported-models) — nunca kebab-case, nunca slug de API.
 
 **Protocolo (nesta ordem, sem pular etapa):**
-1. Escrever o candidato (Title Case oficial, ex.: `"Gemini 3.8 Flash"`) no frontmatter do arquivo já criado/editado.
+1. Escrever o candidato (Title Case oficial, ex.: `"Gemini 4 Hydrogen"`) no frontmatter do arquivo já criado/editado.
 2. Chamar `get_errors` no arquivo.
-3. Se aparecer `Unknown model: '<valor>'` → modelo não reconhecido **neste ambiente real** (VS Code ou JetBrains) — não prosseguir com esse valor; tentar o próximo candidato do mesmo tier (ex.: se `"Gemini 3.8 Flash"` falhar, considerar `"Claude Sonnet 4.6"` como fallback temporário) e repetir o passo 2.
+3. Se aparecer `Unknown model: '<valor>'` → modelo não reconhecido **neste ambiente real** (VS Code ou JetBrains) — não prosseguir com esse valor; tentar o próximo candidato do mesmo tier (ex.: se `"Gemini 4 Hydrogen"` falhar, considerar `"Claude Sonnet 4.6"` como fallback temporário) e repetir o passo 2.
 4. Se `get_errors` não reportar erro de modelo → validado, prosseguir para o restante do checklist (§3).
 5. Se 2 candidatos do mesmo tier falharem e não houver certeza de qual string funciona, perguntar ao usuário via `ask_questions`: *"Qual modelo aparece disponível no seletor do Copilot Chat (VS Code) ou do plugin Copilot/AI Assistant (JetBrains) para o tier <Haiku|Sonnet|Opus>?"* com opções pré-preenchidas da tabela oficial + campo aberto — nunca adivinhar variações às cegas indefinidamente.
 
@@ -350,40 +349,9 @@ description: >-
 - ❌ Copiar a `description` de uma versão anterior e ir "só adicionando mais uma frase" a cada rodada de correção sem nunca revisar o tamanho total.
 - ❌ Repetir no frontmatter o mesmo texto já detalhado em `## Objetivo` — se ambos existem, a `description` deve ser o resumo curto, `## Objetivo` o detalhado.
 
-## 11) Topologia e Padrão Canônico para Novas Stacks (type: stack)
+## 11) Contexto técnico de uma stack
 
-A criação de um novo ecossistema de stack (ex.: EJB, React, Python FastAPI) segue a topologia hierárquica consolidada em Angular, Spring Boot e Spring Reactive, estruturada em 5 passos atômicos:
-
-### 11.1) Estrutura de Diretórios e Isolamento
-- Caminho: `.github/agents/<camada>/<stack>/`
-- `<camada>`: `frontend` ou `backend`
-- Mantém o catálogo raiz despoluído e confina os especialistas ao seu respectivo domínio.
-
-### 11.2) Sub-catálogo Local (`<stack>-catalog.yaml`)
-- Define metadados do domínio (`domain: "<camada>-<stack>"`), papel do supervisor (`router: id: "<stack>-router"`) e dicionário dos especialistas (`agents:`).
-- Cada especialista declara: `id`, `model`, `role` (advisory, implementer, fixer, performance, tester), `domain`, `description` (≤ 400 caracteres), `keywords`, `tools` (com `run_subagent`; se `run_in_terminal` presente, `terminal-governance` em `skills`/`source_docs` por R-049) e `skills`.
-
-### 11.3) Supervisor de Domínio (`<stack>-router.agent.md`)
-- Nome: `<stack>-router`
-- Função: Supervisor hierárquico — recebe tarefas do `agent-router` central e despacha para os especialistas locais.
-- Dependências documentais: consolidadas no frontmatter 'source_docs:' (CLAUDE.md, copilot-instructions.md, sub-catálogo e skills).
-- Banner obrigatório: `Agente Ativo: <stack>-router`.
-- Anti-sticky session: regra R-042 com retorno ao `@agent-router` em deriva de intenção.
-- Fluxo 2 TDD: consulta prévia ao `@test-strategy` para requisitos de teste complexos antes de acionar test-writers locais.
-
-### 11.4) Pacote Canônico de Especialistas (Tríade 3+1)
-- **Backend (ex.: Python, Spring Boot, Spring Reactive, EJB, Struts)**:
-  - `<stack>-arch-advisor` (Read-Only: arquitetura, migrações, dependências, R-064)
-  - `<stack>-developer` (Mutativo Core: novos endpoints, componentes, bugfixes cirúrgicos, performance)
-  - `<stack>-test-engineer` (Mutativo Qualidade: testes unitários, integração, autocorreção sob R-053)
-- **Frontend (ex.: Angular, React)**:
-  - `<stack>-arch-advisor` (Read-Only: arquitetura, migrações, performance CWV, R-064)
-  - `<stack>-developer` (Mutativo Core: componentes, stores, estilização com Design System, correções visuais e de runtime sob Test-Last)
-  - `<stack>-test-engineer` (Mutativo Qualidade: testes unitários, componentes, testes E2E Playwright, autocorreção)
-
-### 11.5) Quádrupla Sincronização Global Obrigatória (R-015)
-Ao criar a stack, o `governance-factory` DEVE atualizar atomicamente:
-1. **`.github/agents/catalog.yaml`**: adiciona o nó do `<stack>-router` (apenas o router, não os especialistas locais).
-2. **`.github/agents/routing-graph.yaml`**: adiciona o nó `domain_router` e as arestas bidirecionais de/para `agent-router`.
-3. **`.github/agents/agent-router.agent.md`**: adiciona o router na tabela de conhecimento, no branch da Decision Tree e na lista de delegação.
-4. **`.github/agents/README.md`**: adiciona o router na tabela de catálogo e no mapeamento de rotas rápidas.
+1. Registre um adapter em `.github/instructions/` com a cobertura de arquivos e regras operacionais que o projeto precisa.
+2. Catalogue as dependências de contexto em `.github/instructions/stack-contexts/<stack>.yaml`. Use `stack`, `adapters` e `skills`, com a lista de skills de cada papel `arch-advisor`, `developer` e `test-engineer`.
+3. Valide a configuração em um módulo que use a stack. Preserve a ordem exigida pelo workflow e as fronteiras de escrita de cada papel.
+4. Confirme que adapters e skills existem e que o bundle da stack inclui o contexto configurado. Atualize o índice de instructions quando necessário.

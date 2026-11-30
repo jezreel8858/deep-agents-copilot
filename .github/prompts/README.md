@@ -67,9 +67,11 @@ Prompts operacionais para workflow de execução no chat.
 | `/plan` | `.github/prompts/plan.prompt.md` | Cria plano de implementação detalhado com processo interativo |
 | `/implement` | `.github/prompts/implement.prompt.md` | Executa plano aprovado com checkpoints e pausas para verificação |
 | `/validate` | `.github/prompts/validate.prompt.md` | Valida implementação contra plano e identifica desvios |
+| `/plan-lessons-harvester` | `.github/prompts/plan-lessons-harvester.prompt.md` | ⭐ **(NEW)** Varre `docs/plans/**` (`lessons_extracted != true`), extrai lições do `@plan-critic` por `author`/classe (`C1`–`C9`), propõe blindagem via HITL e delega mutação + selo idempotente ao `@governance-maintainer` pós-`pytest` verde. |
 | `/commit` | `.github/prompts/commit.prompt.md` | ⭐ **(v2.0)** Fluxo enxuto de 5 passos (segredos → inspeção → atomicidade → classificação → apresentação) que gera commit, título/descrição de PR (matriz de risco + plano de rollback) e entrada de CHANGELOG consumindo a SSOT `git-governance`. Nunca executa git. |
 | `/review` | `.github/prompts/review.prompt.md` | ⭐ **(v2.0)** Alias fino do agent `@code-review` — revisão de código por qualidade, convenções e impacto. Relatório compacto por severidade. |
 | `/craft-prompt` | `.github/prompts/craft-prompt.prompt.md` | ⭐ **(NEW)** Aciona o `WORKFLOW-PROMPT-SYNTHESIS` para refinar a solicitação, minerar caminhos reais e sintetizar o prompt canônico final em bloco `.md` para novo chat. |
+| `/synth-waves` | `.github/prompts/synth-waves.prompt.md` | ⭐ **(NEW)** Ciclo Prata de dados sintéticos de roteamento em 3 Ondas (estrutural → semântico/adversarial → cross-dimensão) com intake único (4 perguntas), execução autônoma e auto-promoção zero-touch (`router_bypass: slash_workflow`). |
 
 ---
 
@@ -124,9 +126,8 @@ Use `@governance-factory` para auditar e corrigir automaticamente:
 | Campo | Status | Significado |
 |---|---|---|
 | `description` | **OBRIGATÓRIO** | Habilita discoverability no Quick Pick do Copilot |
-| `model` | Recomendado | "Gemini 3.8 Flash" / "Claude Sonnet 5.5" / "Claude Opus 5.5" (string única — arrays não são suportados) |
+| `model` | Recomendado | "Gemini 4 Hydrogen" / "Claude Sonnet 5.5" / "Claude Opus 5.5" (string única — arrays não são suportados) |
 | `tools` | Quando usa ferramentas | Princípio de menor privilégio — listar apenas o necessário |
-| `source_docs` | Quando precisa de contexto | Pre-fetch de governança ou projeto |
 | `name` | Opcional | Override do filename como slash command |
 
 **Template de referência**: `.github/prompts/templates/prompt-template.md`

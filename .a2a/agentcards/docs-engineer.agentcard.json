@@ -28,6 +28,7 @@
     "ask_questions",
     "get_errors",
     "run_subagent",
+    "context-mode/ctx_execute",
     "context-mode/ctx_search",
     "context-mode/ctx_batch",
     "context-mode/ctx_index"
@@ -40,7 +41,7 @@
     "data_sensitivity": "internal"
   },
   "model_preferences": {
-    "recommended_model": "Gemini 4 Argon",
+    "recommended_model": "Gemini 4 Carbon",
     "cost_tier": "1x"
   },
   "input_contract": {
