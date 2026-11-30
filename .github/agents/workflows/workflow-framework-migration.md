@@ -14,33 +14,25 @@
 - **⚠️ Invariante de Protocolo Brownfield In-Flight (não-negociável)**: Caso o repositório de destino já possua código de migração pré-existente ou incompleto (cenário *brownfield in-flight*), o workflow PROÍBE planejar novas fases ou codificar antes de executar o **Estado 1b (Reconciliação Delta & Auditoria de Gaps Pré-Existentes)**. A comparação cruzada entre a árvore 5D do legado e o código moderno já escrito deve levantar e numerar todos os GAPs de imediato (`GAP-01..GAP-NN`), eliminando o anti-padrão de descoberta tardia e desordenada de gaps em fases avançadas.
 - **⚠️ Invariante de Validação e Redundância Pós-Migração (não-negociável)**: É expressamente vedado considerar uma migração concluída apenas pelo sucesso de build e testes da Etapa 5. O workflow exige compulsoriamente a execução do **Estado 6 (Post-Migration Verification & Redundancy Gate)**, constituído pela tríplice camada independente: *(a)* **Reverse Orphan Audit** (varredura reversa do legado contra o moderno buscando métodos, queries e arquivos esquecidos); *(b)* **Mutation Parity Resilience** (injeção de mutantes sintéticos para comprovar que a suíte Golden Master detecta desvios e não possui falsos-verdes); e *(c)* **Differential Shadow Replay** (comparação determinística de payloads, estados de banco e eventos de saída entre legado e moderno).
 
+<!-- workflow-sync:begin workflow-framework-migration-mermaid -->
 ```mermaid
-
 flowchart TD
     Start(["🚀 Solicitação de Migração de Framework / Major Version"]) --> IdentifyStacks["<b>0. Identificação de Stacks & Detecção de Cenário</b><br/>Agente: @tech-solution-architect<br/>Classificação: Cross-Stack vs In-Stack | Greenfield vs Brownfield In-Flight"]
-
     IdentifyStacks --> PreFlight["<b>1. Pre-Flight Assessment, 5D & Symbol Exhaustion</b><br/>Agentes: @tech-solution-architect + @codegraph-engine (obrigatório, R-045)<br/>Co-agentes: @arch-advisor com contexto de origem + @business-rules-extractor<br/>Ação: Decomposição 5D + inventário mecânico de 100% de símbolos e nós condicionais"]
-
     PreFlight --> CheckBrownfield{"Cenário é<br/>Brownfield In-Flight<br/>(migração parcial)?"}
     CheckBrownfield -- "Sim (In-Flight)" --> DeltaReconcile["<b>1b. Reconciliação Delta & Auditoria de Gaps</b><br/>Agentes: @tech-solution-architect + @arch-advisor com contexto de destino<br/>Ação: Cruza código moderno já escrito x árvore 5D do legado; gera matriz De-Para preliminar e cataloga GAP-01..GAP-NN"]
-    CheckBrownfield -- "Não (Greenfield)" --> PlanPhasing
-
-    DeltaReconcile --> PlanPhasing["<b>2. Migration Phasing & Blueprint com Matriz De-Para</b><br/>Agente: @tech-solution-architect<br/>Co-agentes: @arch-advisor com contexto de origem + @arch-advisor com contexto de destino<br/>Ação: Matriz De-Para canônica completa + fases autônomas B1..BN ancoradas nos IDs De-Para"]
-
+    CheckBrownfield -- "Não (Greenfield)" --> PlanPhasing["<b>2. Migration Phasing & Blueprint com Matriz De-Para</b><br/>Agente: @tech-solution-architect<br/>Co-agentes: @arch-advisor com contexto de origem + @arch-advisor com contexto de destino<br/>Ação: Matriz De-Para canônica completa + fases autônomas B1..BN ancoradas nos IDs De-Para"]
+    DeltaReconcile --> PlanPhasing
     PlanPhasing --> PhaseGate{"<b>2b. Checkpoint Humano de Fases</b><br/>Aprovação obrigatória via ask_questions<br/>Exibe Dashboard Executivo da Matriz De-Para"}
     PhaseGate -- "Revisar" --> PlanPhasing
     PhaseGate -- "Aprovado" --> BatchCodemod["<b>3. Codemod & Transformação em Lote com Anti-Omission</b><br/>Agente: @developer (módulo de destino)<br/>Co-agentes: @arch-advisor com contexto de origem (oráculo consultivo) + @codegraph-engine<br/>Ação: Codemods e diffs cirúrgicos com validação de nós AST anti-omissão"]
-
     BatchCodemod --> ParityRefine["<b>4. Refinamento, Paridade Funcional & Resolução De-Para</b><br/>Agentes: @test-engineer<br/>Co-agentes: @arch-advisor com contexto de origem + @business-rules-extractor + @codegraph-engine<br/>Ação: Dual-Verification Expandido (Golden Master 100% + De-Para 100% resolvido na fase + 0 ciclos)"]
-
     ParityRefine --> CheckPhaseItems{"Todos os IDs De-Para<br/>da fase estão [MIGRADO]<br/>ou [DESACOPLADO]?"}
     CheckPhaseItems -- "Não (Gaps Detectados)" --> BatchCodemod
     CheckPhaseItems -- "Sim" --> QualityGateMig["<b>5. Baseline & Quality Gate de Migração</b><br/>Agente: runtime-verifier + @code-review<br/>Sign-offs: @arch-advisor com contexto de origem (100% De-Para coberto) + @codegraph-engine (0 ciclos/dead-code)<br/>Ação: Fechamento formal da Matriz De-Para, build/testes verdes e PR semântico preliminar"]
-
     QualityGateMig --> CheckMig{"Todas as fases<br/>concluídas?"}
     CheckMig -- "Não (Próxima Fase)" --> BatchCodemod
     CheckMig -- "Sim" --> PostMigRedundancy["<b>6. Post-Migration Verification & Redundancy Gate</b><br/>Agentes: @code-review + @test-strategy + @business-rules-extractor + @runtime-verifier<br/>Ação: Tríplice Redundância: Reverse Orphan Audit + Mutation Parity + Differential Shadow Replay"]
-
     PostMigRedundancy --> CheckRedundancy{"Discrepâncias,<br/>órfãos ou falhas<br/>de mutação?"}
     CheckRedundancy -- "Sim (Gaps Residuais)" --> RollbackGap["<b>Gera GAP Imediato & Retorna ao Codemod</b><br/>Catalogação do símbolo órfão/divergente na Matriz De-Para"]
     RollbackGap --> BatchCodemod
@@ -50,13 +42,16 @@ flowchart TD
     Gate1Mat --> GateCritic{"<b>Revisão Cética Pré-HITL (@plan-critic)</b><br/>Valida rubrica R-064 nos Gates 1 e 2"}
     GateCritic -- "NEEDS_REVISION (<= 2x/3x)" --> Gate1Mat
     GateCritic -- "PASS / PASS_WITH_NITS / ESCALATED_HITL" --> GateHITL{"<b>Gate Humano Obrigatório (HITL)</b><br/>ask_questions (Duplo Gate R-064)"}
-    GateHITL -- "REJECTED / Replanejar" --> GateRejected["<b>Plano REJECTED</b><br/>status: REJECTED / Retorno ao planejador via @agent-router"] --> RouterHub
+    GateHITL -- "REJECTED / Replanejar" --> GateRejected["<b>Plano REJECTED</b><br/>status: REJECTED / Retorno ao planejador via @agent-router"]
+    GateRejected --> RouterHub
     GateHITL -- "APPROVED (status: APPROVED)" --> ExecStack["<b>Execução pelos Especialistas da Stack</b><br/>Despacho mediado por @agent-router"]
     ExecStack --> Sub5a["<b>Subetapa 5a: Testes & Quality Gate</b><br/>Validação determinística da suíte e contratos"]
-    Sub5a -- "Falha (Autofix 5a-CB cap rígido R-053)" --> Sub5aCB["<b>Subetapa 5a-CB: Loop de Autofix</b><br/>Retorno via @agent-router ao especialista"] --> ExecStack
+    Sub5a -- "Falha (Autofix 5a-CB cap rígido R-053)" --> Sub5aCB["<b>Subetapa 5a-CB: Loop de Autofix</b><br/>Retorno via @agent-router ao especialista"]
+    Sub5aCB --> ExecStack
     Sub5a -- "Sucesso (status: REVIEW_PENDING)" --> Sub5b["<b>Subetapa 5b: Revisão de Conformidade Pós-Execução</b><br/>Handoff: revisao_conformidade_pos_execucao via @agent-router<br/>Agentes: @code-review + @security-reviewer (R-065)"]
     Sub5b -- "PASS / PASS_WITH_WARNINGS" --> PlanCompleted(["<b>Plano COMPLETED</b><br/>Encerramento via @agent-router"])
 ```
+<!-- workflow-sync:end workflow-framework-migration-mermaid -->
 
 #### A Estratégia de Prevenção de Gaps em 5 Dimensões Críticas:
 A causa raiz de migrações incompletas com dezenas de gaps descobertos tardiamente é a inspeção superficial restrita ao "happy path" do ponto de entrada principal. O workflow exige a decomposição exaustiva do artefato legado em 5 dimensões ortogonais e agnósticas a tecnologia:
@@ -117,16 +112,22 @@ Documentada em `docs/migrations/matriz-de-para-<alvo>.md` (ou incorporada ao blu
 - `[ℹ️ DESACOPLADO]`: Intencionalmente extraído para outro serviço/módulo moderno na arquitetura, com justificativa técnica documentada.
 - `[🚫 OBSOLETO]`: Código morto ou descontinuado no legado, com aprovação explícita de descarte.
 
-#### Cadeia Sequencial e Papéis (6 Estados Canônicos / 7 Etapas no Grafo com Gate 2 R-064):
+<a id="cadeia-sequencial-e-papéis-6-estados-canônicos--7-etapas-no-grafo-com-gate-2-r-064"></a>
+
+#### Cadeia Sequencial e Papéis (6 estados no headless, 7 passos no Copilot com Gate 2 R-064):
 - **Pré-Estado 0 (Estado 0 — Identificação de Stacks & Detecção de Cenário — `@tech-solution-architect`)**:
   - *Ação*: O arquiteto classifica a migração em duas dimensões determinísticas:
     1. **Classificação Tecnológica**: **cross-stack** (stack de origem e de destino distintas — legado→moderno) ou **in-stack** (mesma stack, apenas major version). Determina a obrigatoriedade da colaboração dual-stack.
     2. **Classificação de Cenário**: **greenfield** (projeto do zero, sem código moderno prévio) ou **brownfield_in_flight** (migração já iniciada ou incompleta no repositório moderno).
+<!-- workflow-sync:begin workflow-framework-migration-estado-1 -->
 1. **Estado 1 (Etapa 1) — Pre-Flight Compatibility Assessment, 5D & Symbol Exhaustion (`@tech-solution-architect` + `@codegraph-engine` + `@arch-advisor com contexto de origem` + `@business-rules-extractor`)**:
+   <!-- workflow-sync:end workflow-framework-migration-estado-1 -->
    - *Ação*: `@codegraph-engine` (co-agente **obrigatório**, R-045) extrai a árvore completa de chamadas (`callees`/`callers`), referências, ciclos e o inventário completo de símbolos do legado (Symbol Exhaustion Gate). `@tech-solution-architect` lidera a decomposição exaustiva nas **5 Dimensões Críticas** (Borda, Regras, Persistência Relacional, Downstream, Saída), garantindo que tabelas secundárias e efeitos colaterais não passem despercebidos.
    - *Sub-rotina 1a (obrigatória se cross-stack)*: `@arch-advisor com contexto de origem` atua como oráculo legado, validando a semântica da stack legada (gestão transacional, contratos remotos, componentes de sessão/estado, convenções de framework) e extraindo regras de negócio via `@business-rules-extractor`.
    - *Estado 1b — Reconciliação Delta & Auditoria de Gaps Pré-Existentes (Obrigatório em Cenários `brownfield in-flight`)*: Quando a migração já estiver em andamento (cenário *brownfield in-flight* com código parcial ou inacabado no destino), o arquiteto cruza o inventário 5D do legado contra o código moderno já implementado no repositório de destino, produzindo a **Matriz De-Para Preliminar** (`GAP-01..GAP-NN` com status `[⚠️ DIVERGENTE]` ou `[⏳ PENDENTE]`).
+<!-- workflow-sync:begin workflow-framework-migration-estado-2 -->
 2. **Estado 2 (Etapa 2) — Migration Phasing & Blueprint com Matriz De-Para (`@tech-solution-architect` + `@arch-advisor com contexto de origem` + `@arch-advisor com contexto de destino`)**:
+   <!-- workflow-sync:end workflow-framework-migration-estado-2 -->
    - *Ação*: Elaboração do Technical Blueprint canônico (persistido como `DRAFT` em `docs/plans/architecture/<AAAAMMDD-HHMMSS>-migracao-<alvo>.md` via `@docs-engineer`, sem prefixos legados `PLAN-`/`REQ-` conforme R-064 § 10.6) e consolidação da **Matriz De-Para de Migração**, garantindo correspondência para 100% dos símbolos extraídos no Symbol Exhaustion Gate.
    - *Phased Architecture Ancorada*: A decomposição em fases autônomas entregáveis (Fases B1..BN — ex.: Fase B1: Validações Pré-Voo, Fase B2: Persistência Relacional Core, Fase B3: Integrações Downstream, Fase B4: Efeitos Colaterais & Relatórios, Fase B5: Paridade & Cutover) vincula expressamente a lista de IDs da Matriz De-Para atribuídos a cada fase.
    - *Revisão Cética Pré-HITL Obrigatória (`@plan-critic` — Two-Tier Hybrid Gate, ref. `invariantes-e-protocolos.md § 10.7`)*: Antes do checkpoint humano, o blueprint/plano `DRAFT` passa compulsoriamente pela revisão cética do `@plan-critic` (Tier 1 determinístico + Tier 2 cético Read-Only, máx. 2 rodadas).
@@ -139,20 +140,28 @@ Documentada em `docs/migrations/matriz-de-para-<alvo>.md` (ou incorporada ao blu
 2b. **Gate 2 Mandatório (Etapa 3 no Grafo) — Autoria do Plano de Implementação Técnica (R-064) & Revisão Cética Pré-HITL (`@plan-critic` — § 10.7)**:
    - *Autoria e Materialização Física*: O `arch-advisor` com contexto de origem e destino estrutura o Plano de Implementação Técnica e aciona `@docs-engineer` para materializá-lo como `DRAFT` em `docs/plans/implementation/<AAAAMMDD-HHMMSS>-migracao-<alvo>.md` (vedados prefixos `PLAN-` ou `REQ-`).
    - *Revisão Pré-HITL (`@plan-critic` § 10.7) e Aprovação Humana (`ask_questions`)*: O plano `DRAFT` é validado pelo `@plan-critic` (`Two-Tier Hybrid Gate`, máx. 2 rodadas) e submetido a `ask_questions` para promoção a `status: APPROVED` (`approved: true`) antes de qualquer codemod no Estado 3.
+<!-- workflow-sync:begin workflow-framework-migration-estado-3 -->
 3. **Estado 3 (Etapa 4) — Codemod & Transformação em Lote com Anti-Omission AST Validator (`developer` — requires_plan: true)**:
+   <!-- workflow-sync:end workflow-framework-migration-estado-3 -->
    - *Ação*: Execução dos codemods oficiais (`ng update`, OpenRewrite recipes) ou transformações cirúrgicas via sandbox `context-mode` (R-046) estritamente restritas aos IDs De-Para da fase ativa.
    - *Validação Anti-Omission*: Um validador no sandbox (`ctx_execute`) inspeciona o código transformado garantindo que nenhuma branch, exception handler ou persistência secundária mapeada na IR foi omitida. Em caso de omissão (*silent dropping*), o especialista é forçado a corrigir o micro-lote antes dos testes.
    - *Colaboração Contínua*: `@arch-advisor com contexto de origem` permanece ativo como oráculo consultivo validando paridade regra a regra; `@codegraph-engine` recalcula blast radius antes de cada micro-lote.
+<!-- workflow-sync:begin workflow-framework-migration-estado-4 -->
 4. **Estado 4 (Etapa 5) — Refinamento, Paridade Funcional & Resolução De-Para (`test-engineer`)**:
+   <!-- workflow-sync:end workflow-framework-migration-estado-4 -->
    - *Ação*: Ajuste idiomático da nova versão e execução de testes comprovando comportamento idêntico ao baseline.
    - *Gate de Dual-Verification Expandido*: exige **(1)** testes de caracterização (Golden Master) 100% verdes, **(2)** resolução de 100% dos IDs De-Para da fase corrente (zero `PENDENTE` ou `DIVERGENTE`), **(3)** confirmação do `@arch-advisor com contexto de origem` + `@business-rules-extractor` (modo validate) de que nenhuma regra ou efeito colateral da fase foi perdido, e **(4)** `@codegraph-engine` confirmando zero ciclos ou dead-code novos.
    - Se aprovado, transiciona os itens da fase para `[✅ MIGRADO]` e avança para a próxima fase (loop até a última fase).
+<!-- workflow-sync:begin workflow-framework-migration-estado-5 -->
 5. **Estado 5 (Etapa 6) — Baseline & Quality Gate de Migração (`runtime-verifier` + `@code-review` — suporta Loop de Revisão de Qualidade (§ 1.5), máx. 3 iterações)**:
+   <!-- workflow-sync:end workflow-framework-migration-estado-5 -->
    - *Ação*: Build limpo, execução de 100% da suíte de testes de ponta a ponta e preparação de PR semântico preliminar pelo `@pr-gatekeeper`.
    - *Auditoria de Fechamento da Matriz De-Para*: Confirmação de que 100% dos itens inventariados no módulo estão em `[✅ MIGRADO]` ou `[ℹ️ DESACOPLADO]` (com link de rastreabilidade). Zero gaps órfãos ou pendentes.
    - *Sign-off Final Conjunto*: `@arch-advisor com contexto de origem` (paridade funcional e ausência de perdas confirmadas) + `@codegraph-engine` (zero ciclos novos e zero dead-code) + `@arch-advisor com contexto de destino` (conformidade com padrões da stack moderna).
    - *Nota de Avaliador Cético (Governança)*: O avaliador cético confirmado nesta etapa é exclusivamente `@code-review`; `@adr-sentinel` NÃO participa deste pipeline por padrão (achado de auditoria de governança, 2026-10-02) — evitando inferência futura equivocada de que `adr-sentinel` estaria cabeado neste fluxo. Se desejado no futuro, a inclusão de `@adr-sentinel` como co-avaliador em quebras de Matriz De-Para com implicação arquitetural exigiria um novo invariante formal.
+<!-- workflow-sync:begin workflow-framework-migration-estado-6 -->
 6. **Estado 6 — Post-Migration Verification & Redundancy Gate (Etapa 7) (`@code-review` + `@test-strategy` + `@business-rules-extractor` + `@runtime-verifier`)**:
+   <!-- workflow-sync:end workflow-framework-migration-estado-6 -->
    - *Ação*: Camada autônoma de redundância e certificação pós-migração para garantir totalidade absoluta e zero código esquecido antes do cutover final para produção:
      - **Sub-rotina 6a: Reverse Orphan Audit (Auditoria Reversa de Órfãos)**: O `@code-review` em conjunto com o `@codegraph-engine` varre todo o código-fonte legado contra o código moderno e a Matriz De-Para. Se existir qualquer método legado, endpoint, query nativa, arquivo de configuração XML/properties ou entidade que não possua mapeamento ativo (`[✅ MIGRADO]` ou `[ℹ️ DESACOPLADO]` / `[🚫 OBSOLETO]`), o gate gera um `GAP-REVERSO` imediato e força o retorno ao Estado 3 (Etapa 4).
      - **Sub-rotina 6b: Mutation Parity Resilience (Testes de Mutação de Paridade)**: O `@test-strategy` orienta a injeção de mutantes sintéticos controlados no código moderno (inversão de operadores booleanos, omissão proposital de escrita em tabelas secundárias de auditoria/histórico, alteração de status codes). A suíte de testes Golden Master DEVE obrigatoriamente quebrar com 100% dos mutantes eliminados. Se qualquer teste continuar verde na presença de uma mutação de regra de negócio, o teste é classificado como falso-positivo / frágil e a aprovação é bloqueada até o reforço das asserções.

@@ -13,10 +13,8 @@ from tools.governance_sync.sync_docs_counts_and_mermaid import (
     CANONICAL_AGENT_COVERAGE_DOCS,
     EXCLUDED_HISTORICAL_PATHS,
     MONITORED_MARKDOWN_FILES,
-    R064_PRE_HITL_WORKFLOW_MERMAID_FILES,
     REMOVED_GHOST_AGENTS,
     REPO_ROOT,
-    WORKFLOW_MERMAID_EXEMPTIONS,
     check_catalog_agent_coverage,
     check_or_sync_markdown_counts,
     check_workflow_mermaid_blocks,
@@ -27,6 +25,21 @@ from tools.governance_sync.sync_docs_counts_and_mermaid import (
     main,
     run_sync,
     validate_mermaid_block_syntax,
+)
+from tools.governance_sync.workflow_rendering import load_workflow_documentation
+
+
+ALVOS_COM_CRITICO_PRE_HITL = (
+    ".github/agents/workflows.md",
+    ".github/agents/workflows/workflow-feature-development.md",
+    ".github/agents/workflows/workflow-bug-fix.md",
+    ".github/agents/workflows/workflow-refactoring.md",
+    ".github/agents/workflows/workflow-ui-layout.md",
+    ".github/agents/workflows/workflow-framework-migration.md",
+    ".github/agents/workflows/workflow-dependency-vulnerability-remediation.md",
+    ".github/agents/workflows/workflow-release-readiness.md",
+    ".github/agents/workflows/workflow-technical-analysis.md",
+    ".github/agents/workflows/workflow-governance-maintenance.md",
 )
 
 
@@ -85,9 +98,9 @@ def test_catalog_agents_100_percent_present_in_canonical_docs_and_no_ghosts() ->
     assert issues == [], f"Falha de cobertura documental de agents: {issues}"
 
 
-@pytest.mark.parametrize("workflow_rel_path", R064_PRE_HITL_WORKFLOW_MERMAID_FILES)
+@pytest.mark.parametrize("workflow_rel_path", ALVOS_COM_CRITICO_PRE_HITL)
 def test_r064_workflows_have_plan_critic_in_valid_mermaid_blocks(workflow_rel_path: str) -> None:
-    """3) Presença obrigatória de plan-critic nos blocos mermaid dos 10 arquivos de R064_PRE_HITL_WORKFLOW_MERMAID_FILES e integridade sintática."""
+    """3) Presença de plan-critic e integridade sintática nos dez alvos R-064."""
     workflow_path = REPO_ROOT / workflow_rel_path
     assert workflow_path.is_file(), f"Arquivo de workflow ausente: {workflow_rel_path}"
 
@@ -104,7 +117,16 @@ def test_r064_workflows_have_plan_critic_in_valid_mermaid_blocks(workflow_rel_pa
 
 def test_workflow_mermaid_exemptions_and_batch_checker() -> None:
     """3b) Verifica isenção explícita de workflow-prompt-synthesis.md e validação em lote sem erros."""
-    assert ".github/agents/workflows/workflow-prompt-synthesis.md" in WORKFLOW_MERMAID_EXEMPTIONS
+    documentacao = load_workflow_documentation(REPO_ROOT)
+    assert documentacao is not None
+    assert set(ALVOS_COM_CRITICO_PRE_HITL) <= {
+        caminho
+        for caminho, obrigatorio in documentacao.mermaid_policy.items()
+        if obrigatorio
+    }
+    p_synthesis = ".github/agents/workflows/workflow-prompt-synthesis.md"
+    assert documentacao.mermaid_policy[p_synthesis] is False
+    assert documentacao.mermaid_exemptions[p_synthesis].strip()
     assert check_workflow_mermaid_blocks(REPO_ROOT) == []
 
 

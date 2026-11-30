@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import json
+import os
 import re
+import stat
 import sys
+import tempfile
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Sequence
@@ -17,6 +20,12 @@ from tools.governance_sync.core import (
     compute_unified_diff,
     create_sync_parser,
     parse_sync_options,
+)
+
+from tools.governance_sync.workflow_rendering import (
+    WorkflowProjectionError,
+    load_workflow_documentation,
+    plan_workflow_changes,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -99,7 +108,9 @@ def is_excluded_historical_path(rel_path: str) -> bool:
     return False
 
 
-def collect_ssot_counts(repo_root: Path = REPO_ROOT) -> SSOTCounts:
+def collect_ssot_counts(
+    repo_root: Path = REPO_ROOT, *, workflow_count: int | None = None
+) -> SSOTCounts:
     """Deriva dinamicamente todas as contagens SSOT a partir do filesystem e catálogos."""
     agents_dir = repo_root / ".github" / "agents"
     all_agent_files = sorted(agents_dir.rglob("*.agent.md"))
@@ -129,8 +140,11 @@ def collect_ssot_counts(repo_root: Path = REPO_ROOT) -> SSOTCounts:
         if t in tier_counts:
             tier_counts[t] += 1
 
-    workflows_dir = agents_dir / "workflows"
-    canonical_workflows = sorted(workflows_dir.glob("workflow-*.md"))
+    if workflow_count is None:
+        if "documentacao_workflows" in routing_data:
+            workflow_count = len(routing_data["workflows"]) + len(routing_data.get("workflows_auxiliares", []))
+        else:
+            workflow_count = len(list((agents_dir / "workflows").glob("workflow-*.md")))
 
     instructions_dir = repo_root / ".github" / "instructions"
     generic_instructions = sorted(instructions_dir.glob("*.instructions.md"))
@@ -145,7 +159,7 @@ def collect_ssot_counts(repo_root: Path = REPO_ROOT) -> SSOTCounts:
         tier1_skills=tier_counts[1],
         tier2_skills=tier_counts[2],
         tier3_skills=tier_counts[3],
-        total_canonical_workflows=len(canonical_workflows),
+        total_canonical_workflows=workflow_count,
         generic_instructions=len(generic_instructions),
     )
 
@@ -215,19 +229,15 @@ def _build_count_rules(counts: SSOTCounts) -> list[tuple[str, re.Pattern[str], s
     ]
 
 
-def check_or_sync_markdown_counts(
-    repo_root: Path = REPO_ROOT,
-    counts: SSOTCounts | None = None,
-    apply: bool = False,
-    monitored_files: Sequence[str] = MONITORED_MARKDOWN_FILES,
-) -> tuple[list[str], list[str], list[str]]:
-    """Verifica (e opcionalmente aplica correções em) arquivos Markdown monitorados."""
-    if counts is None:
-        counts = collect_ssot_counts(repo_root)
-
+def _plan_markdown_counts(
+    repo_root: Path,
+    counts: SSOTCounts,
+    monitored_files: Sequence[str],
+) -> tuple[list[str], dict[str, tuple[bytes, bytes]], list[str], list[str]]:
     rules = _build_count_rules(counts)
     checked: list[str] = []
-    updated: list[str] = []
+    updates: dict[str, tuple[bytes, bytes]] = {}
+    drift: list[str] = []
     issues: list[str] = []
 
     for rel_path in monitored_files:
@@ -239,31 +249,81 @@ def check_or_sync_markdown_counts(
             continue
 
         checked.append(rel_path)
-        original = file_path.read_text(encoding="utf-8")
-        current = original
-
+        original = file_path.read_bytes()
+        current = original.decode("utf-8")
         for label, pattern, replacement in rules:
             for match in pattern.finditer(current):
                 matched_text = match.group(0)
                 replaced_text = pattern.sub(replacement, matched_text, count=1)
                 if matched_text != replaced_text:
-                    issues.append(
-                        f"{rel_path}: contagem defasada em '{label}' -> encontrado '{matched_text}', esperado '{replaced_text}'."
+                    drift.append(
+                        f"{rel_path}: contagem defasada em '{label}' -> "
+                        f"encontrado '{matched_text}', esperado '{replaced_text}'."
                     )
-            if apply:
-                current = pattern.sub(replacement, current)
+            current = pattern.sub(replacement, current)
 
         for ghost in REMOVED_GHOST_AGENTS:
             if re.search(rf"\b{re.escape(ghost)}\b", current):
-                issues.append(
-                    f"{rel_path}: referência proibida a agent fantasma removido '{ghost}'."
-                )
+                issues.append(f"{rel_path}: referência proibida a agent fantasma removido '{ghost}'.")
 
-        if apply and current != original:
-            file_path.write_text(current, encoding="utf-8")
+        updated = current.encode("utf-8")
+        if updated != original:
+            updates[rel_path] = (original, updated)
+
+    return checked, updates, drift, issues
+
+
+def _apply_updates(
+    repo_root: Path, changes: dict[str, tuple[bytes, bytes]]
+) -> tuple[list[str], list[str]]:
+    """Prepara todo o lote antes de substituir destinos, um arquivo por vez."""
+    staged: dict[str, Path] = {}
+    updated: list[str] = []
+    errors: list[str] = []
+    rel_path = ""
+    try:
+        for rel_path, (original, content) in changes.items():
+            target = repo_root / rel_path
+            if target.is_symlink() or not target.resolve().is_relative_to(repo_root.resolve()):
+                raise OSError("destino fora do repositório ou link simbólico")
+            if target.read_bytes() != original:
+                raise OSError("conteúdo alterado desde o planejamento")
+            fd, name = tempfile.mkstemp(prefix=".governance-sync-", dir=target.parent)
+            path = staged[rel_path] = Path(name)
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(content)
+            path.chmod(stat.S_IMODE(target.stat().st_mode))
+        for rel_path, path in staged.items():
+            target = repo_root / rel_path
+            if target.read_bytes() != changes[rel_path][0]:
+                raise OSError("conteúdo alterado desde o planejamento")
+            path.replace(target)
             updated.append(rel_path)
+    except OSError as exc:
+        errors.append(f"{rel_path}: não foi possível aplicar a sincronização: {exc}")
+    finally:
+        for path in staged.values():
+            try:
+                path.unlink(missing_ok=True)
+            except OSError as exc:
+                errors.append(f"{path}: não foi possível limpar arquivo temporário: {exc}")
+    return updated, errors
 
-    return checked, updated, issues
+
+def check_or_sync_markdown_counts(
+    repo_root: Path = REPO_ROOT,
+    counts: SSOTCounts | None = None,
+    apply: bool = False,
+    monitored_files: Sequence[str] = MONITORED_MARKDOWN_FILES,
+) -> tuple[list[str], list[str], list[str]]:
+    """Verifica (e opcionalmente aplica correções em) arquivos Markdown monitorados."""
+    checked, updates, drift, issues = _plan_markdown_counts(
+        repo_root, counts if counts is not None else collect_ssot_counts(repo_root), monitored_files
+    )
+    if not apply:
+        return checked, [], drift + issues
+    updated, errors = _apply_updates(repo_root, updates)
+    return checked, updated, drift + issues + errors
 
 
 def check_catalog_agent_coverage(
@@ -340,87 +400,119 @@ def validate_mermaid_block_syntax(block: str) -> list[str]:
     return errors
 
 
-def check_workflow_mermaid_blocks(
-    repo_root: Path = REPO_ROOT,
-    workflow_files: Sequence[str] = R064_PRE_HITL_WORKFLOW_MERMAID_FILES,
+def _audit_mermaid(
+    repo_root: Path, policy: dict[str, bool], planned: dict[str, bytes] | None = None
 ) -> list[str]:
-    """Verifica a presença de plan-critic e a integridade sintática nos blocos Mermaid dos workflows R-064."""
     issues: list[str] = []
+    planned = planned or {}
 
-    for rel_path in workflow_files:
-        norm = rel_path.replace("\\", "/")
-        if norm in WORKFLOW_MERMAID_EXEMPTIONS:
-            continue
-
-        file_path = repo_root / norm
-        if not file_path.is_file():
-            issues.append(f"{norm}: arquivo de workflow monitorado ausente.")
-            continue
-
-        text = file_path.read_text(encoding="utf-8")
-        open_mermaid = len(re.findall(r"^```mermaid\b", text, flags=re.MULTILINE))
+    for rel_path, requires_critic in policy.items():
+        if rel_path in planned:
+            text = planned[rel_path].decode("utf-8")
+        else:
+            file_path = repo_root / rel_path
+            if not file_path.is_file():
+                issues.append(f"{rel_path}: arquivo de workflow monitorado ausente.")
+                continue
+            text = file_path.read_text(encoding="utf-8")
+        open_mermaid = len(re.findall(r"^\x60\x60\x60mermaid\b", text, flags=re.MULTILINE))
         blocks = extract_mermaid_blocks(text)
         if open_mermaid != len(blocks):
             issues.append(
-                f"{norm}: fences ```mermaid desbalanceados ({open_mermaid} aberturas vs {len(blocks)} blocos fechados)."
+                f"{rel_path}: fences \x60\x60\x60mermaid desbalanceados "
+                f"({open_mermaid} aberturas vs {len(blocks)} blocos fechados)."
             )
         if not blocks:
-            issues.append(f"{norm}: nenhum bloco ```mermaid encontrado.")
+            issues.append(f"{rel_path}: nenhum bloco \x60\x60\x60mermaid encontrado.")
             continue
-
-        has_plan_critic = any("plan-critic" in b for b in blocks)
-        if not has_plan_critic:
+        if requires_critic and not any("plan-critic" in block for block in blocks):
             issues.append(
-                f"{norm}: '@plan-critic' / 'plan-critic' ausente nos blocos ```mermaid (Gate R-064 Pré-HITL)."
+                f"{rel_path}: '@plan-critic' / 'plan-critic' ausente nos blocos Mermaid "
+                "(Gate R-064 Pré-HITL)."
             )
-
-        for idx, block in enumerate(blocks, start=1):
-            syntax_errors = validate_mermaid_block_syntax(block)
-            for err in syntax_errors:
-                issues.append(f"{norm} (bloco mermaid #{idx}): {err}")
+        for index, block in enumerate(blocks, start=1):
+            for error in validate_mermaid_block_syntax(block):
+                issues.append(f"{rel_path} (bloco mermaid #{index}): {error}")
 
     return issues
+
+
+def check_workflow_mermaid_blocks(
+    repo_root: Path = REPO_ROOT,
+    workflow_files: Sequence[str] | None = None,
+) -> list[str]:
+    """Verifica integridade dos Mermaid e o revisor pré-HITL onde aplicável."""
+    if workflow_files is None:
+        documentation = load_workflow_documentation(repo_root)
+        if documentation is not None:
+            return _audit_mermaid(repo_root, documentation.mermaid_policy)
+        workflow_files = R064_PRE_HITL_WORKFLOW_MERMAID_FILES
+    paths = (path.replace("\\", "/") for path in workflow_files)
+    return _audit_mermaid(
+        repo_root, {path: True for path in paths if path not in WORKFLOW_MERMAID_EXEMPTIONS}
+    )
 
 
 def run_sync(
     options: SyncOptions | None = None,
     repo_root: Path = REPO_ROOT,
 ) -> SyncReport:
-    """Executa a auditoria/sincronização completa e retorna um SyncReport compatível com tools.governance_sync.core."""
-    if options is None:
-        options = SyncOptions(mode="check")
+    """Planeja a sincronização completa antes de alterar arquivos."""
+    options = options or SyncOptions(mode="check")
+    counts = None
+    checked: list[str] = []
+    changes: dict[str, tuple[bytes, bytes]] = {}
+    drift: list[str] = []
+    corrigible: list[str] = []
+    updated: list[str] = []
+    errors: list[str] = []
 
-    apply_mode = options.is_apply
-    counts = collect_ssot_counts(repo_root)
-
-    checked_md, updated_md, count_issues = check_or_sync_markdown_counts(
-        repo_root=repo_root,
-        counts=counts,
-        apply=apply_mode,
-    )
-    coverage_issues = check_catalog_agent_coverage(repo_root=repo_root)
-    mermaid_issues = check_workflow_mermaid_blocks(repo_root=repo_root)
-
-    if apply_mode and updated_md:
-        _, _, count_issues = check_or_sync_markdown_counts(
-            repo_root=repo_root,
-            counts=counts,
-            apply=False,
+    try:
+        documentation = load_workflow_documentation(repo_root)
+        projections = plan_workflow_changes(repo_root, documentation) if documentation else {}
+        counts = collect_ssot_counts(
+            repo_root, workflow_count=documentation.workflow_count if documentation else None
         )
+        checked, changes, corrigible, count_issues = _plan_markdown_counts(
+            repo_root, counts, MONITORED_MARKDOWN_FILES
+        )
+        drift.extend(count_issues)
+        drift.extend(check_catalog_agent_coverage(repo_root))
+        if documentation is not None:
+            checked.extend(projections)
+            for path, (original, content) in projections.items():
+                if original != content:
+                    changes[path] = (original, content)
+                    corrigible.append(f"{path}: regiões de workflows defasadas.")
+            planned = {path: content for path, (_, content) in projections.items()}
+            errors.extend(_audit_mermaid(repo_root, documentation.mermaid_policy, planned))
+        else:
+            checked.extend(R064_PRE_HITL_WORKFLOW_MERMAID_FILES)
+            drift.extend(check_workflow_mermaid_blocks(repo_root, R064_PRE_HITL_WORKFLOW_MERMAID_FILES))
+    except (OSError, UnicodeError, WorkflowProjectionError, yaml.YAMLError, json.JSONDecodeError) as exc:
+        errors.append(str(exc))
 
-    all_issues = [*count_issues, *coverage_issues, *mermaid_issues]
-    all_checked = list(dict.fromkeys([*checked_md, *R064_PRE_HITL_WORKFLOW_MERMAID_FILES]))
+    if options.is_apply and not errors:
+        updated, errors = _apply_updates(repo_root, changes)
+        if updated:
+            applied = set(updated)
+            corrigible = [issue for issue in corrigible if issue.split(":", 1)[0] not in applied]
+    drift = corrigible + drift
 
+    all_checked = list(dict.fromkeys(checked))
     report = SyncReport(
         total_scanned=len(all_checked),
-        drifted=list(all_issues),
-        updated=list(updated_md),
-        errors=[],
-        diffs=[],
+        drifted=drift,
+        updated=updated,
+        errors=errors,
+        diffs=[
+            compute_unified_diff(original.decode("utf-8"), expected.decode("utf-8"), path)
+            for path, (original, expected) in changes.items()
+        ] if options.is_dry_run and not errors else [],
     )
-    setattr(report, "issues", list(all_issues))
+    setattr(report, "issues", drift + errors)
     setattr(report, "checked_files", all_checked)
-    setattr(report, "updated_files", updated_md)
+    setattr(report, "updated_files", updated)
     setattr(report, "ssot_counts", counts)
     setattr(report, "exit_code", report.compute_exit_code(options.mode))
     return report

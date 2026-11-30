@@ -92,7 +92,7 @@ Todo agent delegado DEVE encerrar sua entrega emitindo o bloco YAML `receipt` (i
     **(b) Aceitar código com omissão silenciosa de AST**: A Etapa 3 exige o Anti-Omission AST Validator no sandbox para comprovar que branches de exceção e tabelas de persistência secundária foram portadas.
     **(c) Considerar migração concluída sem a Etapa 6**: Nenhuma migração pode ser dada como concluída ou aprovada para cutover sem passar pela Tríplice Camada de Redundância no Estado 6 (Reverse Orphan Audit, Mutation Parity Resilience e Differential Shadow Replay), com emissão formal do Certificado de Paridade Total em `docs/migrations/certificado-paridade-<alvo>.md`.
 14. **Invariante de RCA Estruturado, Dupla Evidência e Mini Mutation em Bugfix (WORKFLOW-BUG-FIX)**: É terminantemente proibido:
-    **(a) Formular hipótese causal sem dupla evidência**: Toda RCA exige formalização (5 Whys / Fishbone) e correlação obrigatória de no mínimo **2 fontes independentes de evidência técnica observável** (*evidence before hypothesis* — ex.: stack trace + log em runtime; ou payload de rede HTTP + teste isolado reprodutível; ou métrica de observabilidade APM + call graph determinístico).
+    **(a) Formular hipótese causal sem evidência suficiente**: Toda RCA exige formalização (5 Whys / Fishbone) e correlação obrigatória do **mínimo de fontes independentes de evidência técnica observável definido no Gate de RCA do Estado 1** (*evidence before hypothesis* — ex.: stack trace + log em runtime; ou payload de rede HTTP + teste isolado reprodutível; ou métrica de observabilidade APM + call graph determinístico).
     **(b) Omitir a classificação de falha**: Toda ocorrência deve ser classificada explicitamente como `flaky` (instabilidade intermitente/race condition) vs `regressao_real`.
     **(c) Aplicar fix sem declarar blast radius e rollback**: O Estado 3 exige compulsoriamente a declaração prévia de `blast_radius_estimado` e `rollback_plan` no `workflow_state` antes de emitir qualquer diff cirúrgico.
     **(d) Aceitar falso-verde no teste de regressão**: O Estado 4 exige mini mutation-check proporcional ao risco (1 a 3 mutantes sintéticos injetados) para comprovar que o Red Test elimina os mutantes. Para defeitos críticos, o Estado 5 exige observação pós-fix/canary com critérios de telemetria definidos.
@@ -147,16 +147,19 @@ Para que o usuário nunca fique no escuro quanto ao fluxo em andamento, o `@agen
 
 ### 6.2 Templates Visuais por Workflow
 
+<!-- workflow-sync:begin pipeline-bug-fix -->
 #### WORKFLOW 1: `WORKFLOW-BUG-FIX` (5 etapas)
 ```markdown
 ### 🗺️ Pipeline de Execução: WORKFLOW-BUG-FIX (5 etapas)
-- [▶] **Etapa 1: Triagem & RCA Estruturado (2 Fontes)** → `@bug-triage` *(Em Andamento: 5 Whys/Fishbone, evidência dupla e classificação flaky vs regressão real)*
+- [▶] **Etapa 1: Triagem & RCA Estruturado (2 Fontes)** → `@bug-triage` *(Em Andamento: 5 Whys/Fishbone, evidência de 2 fontes independentes e classificação flaky vs regressão real)*
 - [⏳] **Etapa 2: Red Test de Caracterização & Baseline** → `test-engineer` *(Pendente: teste automatizado que falha comprovando o bug)*
 - [⏳] **Etapa 3: Correção Cirúrgica Mínima** → `developer` *(Pendente: blast radius estimado & rollback plan declarados, diff cirúrgico R-002/R-046)*
 - [⏳] **Etapa 4: Validação Green Test & Mini Mutation-Check** → `runtime-verifier` *(Pendente: 100% testes passando, linter limpo e mini mutation anti falso-verde)*
 - [⏳] **Etapa 5: Quality Gate, Observação Pós-Fix / Canary & Quality Review Loop (§ 1.5)** → `@code-review` / `@pr-gatekeeper` *(Pendente: revisão final, autorreflexão R-033, loop de qualidade até 3x se achados não-bloqueantes e canary para bugs críticos)*
 ```
+<!-- workflow-sync:end pipeline-bug-fix -->
 
+<!-- workflow-sync:begin pipeline-refactoring -->
 #### WORKFLOW 2: `WORKFLOW-REFACTORING` (5 etapas)
 ```markdown
 ### 🗺️ Pipeline de Execução: WORKFLOW-REFACTORING (5 etapas)
@@ -166,7 +169,12 @@ Para que o usuário nunca fique no escuro quanto ao fluxo em andamento, o `@agen
 - [⏳] **Etapa 4: Execução Incremental em Lote** → `Domain Router / Specialists` *(Pendente: micro-lotes com Gate Out por nó R-046)*
 - [⏳] **Etapa 5: Validação de Regras, Redundância Proporcional & Quality Review Loop (§ 1.5)** → `@business-rules-extractor` + `@code-review` *(Pendente: ground truth 100% + auditoria reversa de símbolos + mini mutation gate + loop de qualidade até 3x + blast radius revertido se falha)*
 ```
+<!-- workflow-sync:end pipeline-refactoring -->
 
+```markdown
+```
+
+<!-- workflow-sync:begin pipeline-technical-analysis -->
 #### WORKFLOW 3: `WORKFLOW-TECHNICAL-ANALYSIS` (3 etapas)
 ```markdown
 ### 🗺️ Pipeline de Execução: WORKFLOW-TECHNICAL-ANALYSIS (3 etapas)
@@ -174,7 +182,12 @@ Para que o usuário nunca fique no escuro quanto ao fluxo em andamento, o `@agen
 - [⏳] **Etapa 2: Coleta Determinística Read-Only** → `@<especialista>` *(Pendente: modo Advisory sem mutação de código)*
 - [⏳] **Etapa 3: Síntese Técnica & Próximo Passo** → `@<especialista>` *(Pendente: relatório estruturado e handoff R-047)*
 ```
+<!-- workflow-sync:end pipeline-technical-analysis -->
 
+```markdown
+```
+
+<!-- workflow-sync:begin pipeline-feature-development -->
 #### WORKFLOW 4: `WORKFLOW-FEATURE-DEVELOPMENT` (6 etapas)
 ```markdown
 ### 🗺️ Pipeline de Execução: WORKFLOW-FEATURE-DEVELOPMENT (6 etapas)
@@ -185,7 +198,12 @@ Para que o usuário nunca fique no escuro quanto ao fluxo em andamento, o `@agen
 - [⏳] **Etapa 5: Implementação Domain TDD & Paridade UI** → `Domain Routers & Specialists` *(Pendente: Red-Green-Refactor + Handoff UI 5a->5b)*
 - [⏳] **Etapa 6: Duplo Quality Gate, Quality Review Loop (§ 1.5) & PR Preparation** → `Gate 1 (Lógica/Sec) + Gate 2 (UI Parity) → @pr-gatekeeper` *(Pendente: validação dupla, loop de qualidade até 3x se achados não-bloqueantes e PR)*
 ```
+<!-- workflow-sync:end pipeline-feature-development -->
 
+```markdown
+```
+
+<!-- workflow-sync:begin pipeline-governance-maintenance -->
 #### WORKFLOW 5: `WORKFLOW-GOVERNANCE-MAINTENANCE` (5 etapas)
 ```markdown
 ### 🗺️ Pipeline de Execução: WORKFLOW-GOVERNANCE-MAINTENANCE (5 etapas)
@@ -195,7 +213,12 @@ Para que o usuário nunca fique no escuro quanto ao fluxo em andamento, o `@agen
 - [⏳] **Etapa 4: Execução Governada em Lote** → `@governance-maintainer` / `@governance-factory` / `@docs-engineer` *(Pendente: sincronização atômica SSOT R-015/R-046 e documentação técnica com `status: APPROVED`)*
 - [⏳] **Etapa 5: Quality Gate de Governança & Quality Review Loop (§ 1.5)** → `pytest (Tier 1)` / `@agent-auditor` *(Pendente: validação determinística de smells, routing, isolamento e loop de qualidade até 3x)*
 ```
+<!-- workflow-sync:end pipeline-governance-maintenance -->
 
+```markdown
+```
+
+<!-- workflow-sync:begin pipeline-dependency-vulnerability-remediation -->
 #### WORKFLOW 6: `WORKFLOW-DEPENDENCY-VULNERABILITY-REMEDIATION` (5 etapas)
 ```markdown
 ### 🗺️ Pipeline de Execução: WORKFLOW-DEPENDENCY-VULNERABILITY-REMEDIATION (5 etapas)
@@ -205,8 +228,15 @@ Para que o usuário nunca fique no escuro quanto ao fluxo em andamento, o `@agen
 - [⏳] **Etapa 4: Adaptação de Breaking Changes & Compilação** → `developer` / `test-engineer` *(Pendente: compatibilização de APIs e compilação limpa)*
 - [⏳] **Etapa 5: Verificação de Regressão, SCA & Quality Review Loop (§ 1.5)** → `runtime-verifier` + `@code-review` + `@security-reviewer` *(Pendente: 100% testes verdes, scan SCA limpo e loop de qualidade até 3x)*
 ```
+<!-- workflow-sync:end pipeline-dependency-vulnerability-remediation -->
 
-#### WORKFLOW 7: `WORKFLOW-FRAMEWORK-MIGRATION` (6 estados / 7 etapas no grafo com Gate R-064 — Cross-Stack exige Router Origem + Destino + Grafo)
+```markdown
+```
+
+<a id="workflow-7-workflow-framework-migration-6-estados--7-etapas-no-grafo-com-gate-r-064--cross-stack-exige-router-origem--destino--grafo"></a>
+
+<!-- workflow-sync:begin pipeline-framework-migration -->
+#### WORKFLOW 7: `WORKFLOW-FRAMEWORK-MIGRATION` (6 estados no headless / 7 passos no Copilot com Gate R-064 — Cross-Stack exige Router Origem + Destino + Grafo)
 ```markdown
 ### 🗺️ Pipeline de Execução: WORKFLOW-FRAMEWORK-MIGRATION (6 etapas)
 - [▶] **Etapa 1 (Estado 0/1/1b): Pre-Flight Assessment, 5D & Symbol Exhaustion** → `@tech-solution-architect` + `@codegraph-engine` (obrigatório) + `@arch-advisor com contexto de origem` + `@business-rules-extractor` *(Em Andamento: inventário 100% de símbolos/AST + blast radius/ciclos do legado + extração 5D)*
@@ -217,7 +247,12 @@ Para que o usuário nunca fique no escuro quanto ao fluxo em andamento, o `@agen
 - [⏳] **Etapa 5: Baseline & Quality Gate de Migração** → `runtime-verifier` + `@code-review` + sign-off de `@arch-advisor com contexto de origem` + sign-off de `@codegraph-engine` *(Pendente: build limpo, testes verdes e PR preliminar)*
 - [⏳] **Etapa 6: Post-Migration Verification, Redundancy Gate & Quality Review Loop (§ 1.5)** → `@code-review` + `@test-strategy` + `@business-rules-extractor` + `@runtime-verifier` *(Pendente: tríplice auditoria: reverse orphan audit + mutation parity resilience + differential shadow replay e loop de qualidade até 3x)*
 ```
+<!-- workflow-sync:end pipeline-framework-migration -->
 
+```markdown
+```
+
+<!-- workflow-sync:begin pipeline-release-readiness -->
 #### WORKFLOW 8: `WORKFLOW-RELEASE-READINESS` (5 etapas)
 ```markdown
 ### 🗺️ Pipeline de Execução: WORKFLOW-RELEASE-READINESS (5 etapas)
@@ -227,8 +262,13 @@ Para que o usuário nunca fique no escuro quanto ao fluxo em andamento, o `@agen
 - [⏳] **Etapa 4: Changelog, SemVer, Docs & Release Packaging** → `@pr-gatekeeper` + `@docs-engineer` *(Pendente: validação SemVer, documentação, compilação de changelog e draft de release)*
 - [⏳] **Etapa 5: Release Verdict & Executive Summary** → `@code-review` + `ask_questions` *(Pendente: parecer único com convenções, matriz de risco e decisão Go/No-Go)*
 ```
+<!-- workflow-sync:end pipeline-release-readiness -->
+
+```markdown
+```
 **Nota obrigatória (Invariantes 8 e 9, § 5)**: se a migração for cross-stack, `@arch-advisor com contexto de origem` NUNCA é omitido do bloco acima após a Etapa 1 — ele permanece listado até a Etapa 5. `@codegraph-engine` é co-agente obrigatório (R-045) nas Etapas 1, 3, 4 e 5 — nunca apenas sub-rotina opcional.
 
+<!-- workflow-sync:begin pipeline-prompt-synthesis -->
 #### WORKFLOW 9: `WORKFLOW-PROMPT-SYNTHESIS` (5 etapas)
 ```markdown
 ### 🗺️ Pipeline de Execução: WORKFLOW-PROMPT-SYNTHESIS (5 etapas)
@@ -237,6 +277,10 @@ Para que o usuário nunca fique no escuro quanto ao fluxo em andamento, o `@agen
 - [✅] **Etapa 3: Mapeamento de Restrições & Não-Escopo** → `@prompt-structuring`
 - [✅] **Etapa 4: Síntese Estruturada & Otimização de Caching** → `@prompt-structuring`
 - [✅] **Etapa 5: Quality Gate & Emissão do Bloco .md** → `@prompt-structuring`
+```
+<!-- workflow-sync:end pipeline-prompt-synthesis -->
+
+```markdown
 
 ---
 
@@ -294,24 +338,27 @@ Sem um protocolo explícito de encadeamento:
    - Identifica o workflow executivo correspondente (`WORKFLOW-REFACTORING` para melhorias de código existente, `WORKFLOW-FEATURE-DEVELOPMENT` para novas features, `WORKFLOW-BUG-FIX` se foi diagnóstico de erro).
    - Injeta o `carry_over_state` no `workflow_tracking.chaining` do handoff, transferindo os artefatos, classes e regras já mapeadas diretamente para a Etapa 1 do novo workflow.
 
+<!-- workflow-sync:begin encadeamento-mermaid -->
 ```mermaid
-
 flowchart LR
     W3["WORKFLOW-TECHNICAL-ANALYSIS<br/>(Estado 3: Recomendações [PROPOSTA-1..N])"] --> UserApprove{"Usuário:<br/>'Aprovado, implemente a 1'"}
     UserApprove --> RouterChain["@agent-router<br/>(Fast-Chaining Check)"]
     RouterChain -- "Bypass @prompt-structuring<br/>com carry_over_state" --> W2["⚡ WORKFLOW-REFACTORING<br/>(Etapa 1 direta com arquivos mapeados)"]
     RouterChain -- "Se for nova feature" --> W4["⚡ WORKFLOW-FEATURE-DEVELOPMENT<br/>(Etapa 2 direta com requisitos da análise)"]
-    %% --- R-064 PARITY START ---
     RouterHub["<b>Hub Central: @agent-router (R-037)</b>"] --> DocsDraft["<b>Materialização DRAFT (@docs-engineer)</b><br/>plano_materializacao_pendente (Preflight P1-P12)"]
     DocsDraft --> CriticGate{"<b>Revisão Cética (@plan-critic)</b><br/>NEEDS_REVISION (<= 2x/3x ciclo) / ESCALATED_HITL"}
     CriticGate -- "NEEDS_REVISION forma (plano_materializacao_pendente)" --> DocsDraft
-    CriticGate -- "NEEDS_REVISION conteudo (plano_revisao_conteudo)" --> AuthorRev["<b>Reingresso Author (owner_sugerido)</b><br/>Via @agent-router: plano_revisao_conteudo"] --> RouterHub
+    CriticGate -- "NEEDS_REVISION conteudo (plano_revisao_conteudo)" --> AuthorRev["<b>Reingresso Author (owner_sugerido)</b><br/>Via @agent-router: plano_revisao_conteudo"]
+    AuthorRev --> RouterHub
     CriticGate -- "PASS / ESCALATED_HITL" --> GateHITL{"<b>Gate HITL (ask_questions)</b><br/>Fail-Closed R-064"}
-    GateHITL -- "REJECTED" --> PlanRej["<b>status: REJECTED</b><br/>Retorno via @agent-router"] --> RouterHub
+    GateHITL -- "REJECTED" --> PlanRej["<b>status: REJECTED</b><br/>Retorno via @agent-router"]
+    PlanRej --> RouterHub
     GateHITL -- "APPROVED" --> Step5a["<b>Subetapa 5a: Quality Gate & Testes</b>"]
-    Step5a -- "Falha (5a-CB)" --> Step5aCB["<b>Subetapa 5a-CB: Circuit Breaker de Autofix</b><br/>Via @agent-router"] --> Step5a
+    Step5a -- "Falha (5a-CB)" --> Step5aCB["<b>Subetapa 5a-CB: Circuit Breaker de Autofix</b><br/>Via @agent-router"]
+    Step5aCB --> Step5a
     Step5a -- "Sucesso (REVIEW_PENDING)" --> Step5b["<b>Subetapa 5b: Revisão Pós-Execução</b><br/>revisao_conformidade_pos_execucao via @agent-router"]
 ```
+<!-- workflow-sync:end encadeamento-mermaid -->
 
 ---
 
@@ -340,7 +387,7 @@ Nenhum workflow mutativo pode deixar o repositório em estado quebrado, sujo ou 
 
 ### 8.5 Invariante de Paridade Atômica Prosa ↔ Mermaid (Anti-Recorrência W-01..W-08)
 
-É **terminantemente proibido** adicionar, remover ou renomear etapas, gates (`@docs-engineer`, `@plan-critic`, `HITL`, `REJECTED`, `5a`, `5a-CB`, `5b`) ou rotas de agentes na prosa de `.github/agents/workflows/workflow-*.md` ou `invariantes-e-protocolos.md` sem atualizar atomicamente o respectivo bloco ```` ```mermaid ```` no **mesmo diff**.
+Declare alterações de etapas, gates (`@docs-engineer`, `@plan-critic`, `HITL`, `REJECTED`, `5a`, `5a-CB`, `5b`) e rotas de agentes em `routing-graph.yaml`. Gere os blocos Markdown e Mermaid com `python -m tools.governance_sync --apply` e verifique `--check` no mesmo diff. Preserve prosa normativa e contratos manuais.
 
 ---
 
@@ -413,14 +460,16 @@ Etapa de Execução / Mutação de Código (Batch Execution R-046 / R-059)
 
 ### 10.2 Matriz de Responsabilidade de Autoria por Workflow
 
+<!-- workflow-sync:begin autoria-r064 -->
 | Workflow Canônico | Gate 1: Plano de Planejamento (`docs/plans/`) | Gate 2: Plano de Implementação (`docs/plans/implementation/`) |
-|---|---|---|
+| :--- | :--- | :--- |
 | **WORKFLOW-BUG-FIX** | `@bug-triage` (RCA, evidências e escopo como insumo em `docs/plans/`) | `arch-advisor` (SEMPRE emite o plano em `docs/plans/implementation/`, podendo ser delta enxuto referenciando o plano do bug-triage) |
 | **WORKFLOW-REFACTORING** | `@refactor-planner` (diagnóstico e Mikado DAG) | `arch-advisor` (detalhamento técnico de blast radius e allowlist de arquivos) |
 | **WORKFLOW-FEATURE-DEVELOPMENT** | `@requirements-analyst` / `@tech-solution-architect` | `arch-advisor` (arquitetura e etapas técnicas) |
 | **WORKFLOW-GOVERNANCE-MAINTENANCE** | `@agent-auditor` / `@repo-hygiene-auditor` | Especialista analítico do lote (`@governance-maintainer` ou `@agent-auditor` — plano tipo `governance`) |
 | **WORKFLOW-DEPENDENCY-VULNERABILITY** | Especialista de segurança / scan (`@security-reviewer`) | `arch-advisor` (estratégia técnica de adaptação de breaking changes) |
 | **WORKFLOW-FRAMEWORK-MIGRATION** | `@tech-solution-architect` (5D Assessment e De-Para) | `arch-advisor` (estratégia técnica de paridade e codemod) |
+<!-- workflow-sync:end autoria-r064 -->
 
 ### 10.3 Isenções e Regras de Exceção
 
@@ -533,6 +582,7 @@ Todo workflow regido por um plano físico R-064 (`active_plan_ref` em `docs/plan
 
 #### 1. Matriz Canônica de Revisores Pós-Execução por `plan_type`
 
+<!-- workflow-sync:begin revisores-r064 -->
 | `plan_type` | Diretório Canônico | Agente Executor Primário | Revisor Pós-Execução Canônico (Read-Only, Agency Score 0) | Co-Revisores Especializados (Quando Aplicável) |
 | :--- | :--- | :--- | :--- | :--- |
 | `governance` | `docs/plans/governance/` | `@governance-maintainer` / `@governance-factory` | `@agent-auditor` | `@test-engineer` (Tier 1 determinístico `pytest` em 5a) |
@@ -540,6 +590,7 @@ Todo workflow regido por um plano físico R-064 (`active_plan_ref` em `docs/plan
 | `architecture` | `docs/plans/architecture/` | Developers de stack / `@docs-engineer` | `@code-review` | `@adr-sentinel` (obrigatório), `@security-reviewer` |
 | `requirements` | `docs/plans/requirements/` | Developers de stack | `@code-review` | `@requirements-analyst` (rastreabilidade EARS `REQ-NN`) |
 | `test-strategy` | `docs/plans/test-strategy/` | Test Engineers (`@test-engineer`, `@java-test-engineer`, `@qa-automation`) | `@code-review` | `@agent-auditor` (quando envolver `tests/governance_audit/`) |
+<!-- workflow-sync:end revisores-r064 -->
 
 #### 2. Protocolo de Verificação em 3 Níveis (`plan-conformance-patterns` N1 / N2 / N3)
 

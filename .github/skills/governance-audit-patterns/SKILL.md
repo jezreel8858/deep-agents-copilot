@@ -150,7 +150,7 @@ Plano fora de `docs/plans/<tipo>/` (incl. caminhos legados `docs/plans/implement
 
 ### 2.35 — Drift de Paridade e Invariantes de Workflow (R-050 / R-064 / R-065)
 - **Sintoma**: Divergência de contagem/numeração de etapas entre `.github/agents/workflows.md`, sub-arquivos `.github/agents/workflows/workflow-*.md`, `invariantes-e-protocolos.md` e `routing-graph.yaml`; repetição de números de estado (ex.: dois `Estado 3`); omissão do passo pré-HITL do `@plan-critic` (§ 10.7) antes de `ask_questions` em workflows com plano R-064; ou omissão/colisão semântica de `R-065` (Guard de Severidade Arquitetural) nos estados de `quality_review_loop`.
-- **Remediação**: Aplicar sincronia quádrupla conforme [`.github/skills/governance-factory-patterns/references/workflow-invariants.md`](../governance-factory-patterns/references/workflow-invariants.md) (`W-01`..`W-08`) e validar via `pytest tests/governance_audit/test_workflows_parity_and_gates.py`.
+- **Remediação**: Regenerar os blocos a partir de `routing-graph.yaml` via `python -m tools.governance_sync --apply` conforme [`.github/skills/governance-factory-patterns/references/workflow-invariants.md`](../governance-factory-patterns/references/workflow-invariants.md) (`W-01`..`W-08`) e validar via `python -m tools.governance_sync --check` e `pytest tests/governance_audit/test_workflows_parity_and_gates.py`.
 
 ## 3) Severidade e Formato de Saída Recomendado
 
