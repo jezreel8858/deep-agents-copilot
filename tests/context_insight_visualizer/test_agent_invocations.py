@@ -7,7 +7,9 @@ espelhado no estilo When You Code para o context-insight-visualizer.
 
 import json
 import re
+import sqlite3
 import sys
+from contextlib import closing
 from pathlib import Path
 import pytest
 
@@ -40,6 +42,33 @@ def test_load_known_agents_contains_canonical():
     assert "prompt-structuring" in agents
     assert "deep-search" in agents
     assert "test-strategy" in agents
+    assert "code-review" in agents
+    assert "code-style-enforcer" not in agents
+
+
+def test_legacy_style_agent_keeps_its_identity_in_sqlite_history(v2_data_root):
+    (db_path,) = v2_data_root.glob("projects/*/context.db")
+    with closing(sqlite3.connect(db_path)) as conn, conn:
+        conn.execute(
+            """
+            INSERT INTO events (session_id, worktree, agent, kind, tool, body, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                "historical-review",
+                "/repo/demo",
+                "copilot-cli",
+                "subagent",
+                "run_subagent",
+                'run_subagent(agentName="code-style-enforcer", task="revisar estilo")',
+                1794600000000,
+            ),
+        )
+
+    result = ContextDataExtractor(data_dir=str(v2_data_root)).extract_all()
+    invocations = {item["agent"]: item for item in result["eventsSummary"]["agentInvocations"]}
+    assert invocations["code-style-enforcer"]["subagent"] == 1
+    assert "code-review" not in invocations
 
 
 def test_subagent_pattern_detection():
@@ -48,6 +77,7 @@ def test_subagent_pattern_detection():
         ('run_subagent(agentName="feature-planner", task="planejar")', "feature-planner"),
         ('run_subagent(agentName: "Search", task="buscar")', "Search"),
         ('agentName: "codegraph-engine"', "codegraph-engine"),
+        ('agentName: "code-style-enforcer"', "code-style-enforcer"),
         ('This is what has been accomplished by Custom Agent "agent-router":', "agent-router"),
         ('Delegando para @prompt-structuring — modelo solicitado', "prompt-structuring"),
         ('Delegado: @angular-router', "angular-router"),

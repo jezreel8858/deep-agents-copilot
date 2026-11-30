@@ -225,7 +225,7 @@ Próximo passo mínimo:
 | [`@bug-triage`](bug-triage.agent.md) | consumidor precisa rastrear cadeia de chamadas a partir do grafo já construído | project-id(s), nó de origem, comando usado |
 | [`@debugger`](debugger.agent.md) | consumidor precisa navegar call graph/blast radius (`query`/`path`/`execution_flow`/`sequence`) para formular hipótese de causa raiz | símbolo/arquivo de origem, comando(s) desejado(s) |
 | [`@code-review`](code-review.agent.md) | consumidor precisa de blast radius/diff-impact estrutural do PR antes de aprovar (`diff-impact`, `check`) | diff/PR em revisão, arquivos tocados |
-| [`@code-style-enforcer`](code-style-enforcer.agent.md) | consumidor precisa de complexidade (`complexity`) ou papel do símbolo (`node_roles`) antes de classificar achado de estilo | símbolo/arquivo alvo |
+| [`@code-review`](code-review.agent.md) | consumidor precisa de complexidade (`complexity`) ou papel do símbolo (`node_roles`) antes de classificar achado de estilo | símbolo/arquivo alvo |
 | [`@performance-agent`](performance-agent.agent.md) | consumidor precisa rastrear dataflow/complexity/execution_flow para localizar hotspots reais | símbolo/arquivo alvo, sintoma de performance |
 | [`@security-reviewer`](security-reviewer.agent.md) | consumidor precisa rastrear dataflow interprocedural ou chamadas dinâmicas suspeitas (`ast_query`) para taint analysis | símbolo/arquivo alvo, padrão suspeito |
 | [`@test-strategy`](test-strategy.agent.md) | consumidor precisa identificar símbolos sem cobertura (`node_roles --role dead`) e priorizar por complexidade/risco | escopo de arquivos/classes candidatos |

@@ -73,9 +73,9 @@ deep-agents-copilot/
 │   ├── projects.local.yaml                      # Overlay local de projetos (gitignored, R-043)
 │   ├── projects.local.yaml.example              # Template rastreado do overlay local (R-043)
 │   │
-│   ├── agents/                                  # 35 agentes no catálogo raiz
+│   ├── agents/                                  # 34 agentes no catálogo raiz
 │   │   ├── catalog.yaml                         # ⭐ Catálogo com modelos e metadados dos agents (ÚNICO)
-│   │   ├── routing-graph.yaml                   # ⭐ Grafo estrutural de transições (35 nós)
+│   │   ├── routing-graph.yaml                   # ⭐ Grafo estrutural de transições (34 nós)
 │   │   ├── workflows.md                         # ⭐ Especificação dos 10 Workflows Canônicos e de Ciclo de Vida
 │   │   ├── agent-root.agent.md                  # Orquestrador plano de workflow (R-068)
 │   │   ├── agent-router.agent.md                # Entry point obrigatório (R-037/R-042)
@@ -207,7 +207,7 @@ flowchart TD
         CG["🕸️ @codegraph-engine (R-045)\nSub-rotina determinística de AST, ciclos e blast radius"]
         S2["2️⃣ Gate Documental & Crítica Pré-HITL (R-064/R-065)\n@docs-engineer (DRAFT) → @plan-critic (≤2x) → ask_questions (APPROVED)"]
         S3["3️⃣ Entrega por papel\narch-advisor · developer · test-engineer · database-specialist\nAdapters e skills selecionados pelo módulo"]
-        S4["4️⃣ Qualidade, Segurança, Ops & Governança (R-065)\nbug-triage · debugger · test-strategy · code-review · code-style-enforcer\nsecurity-reviewer · performance-agent · devops-engineer · runtime-verifier\nrepo-hygiene-auditor · compliance-guardrails · governance-factory · governance-maintainer · agent-auditor"]
+        S4["4️⃣ Qualidade, Segurança, Ops & Governança (R-065)\nbug-triage · debugger · test-strategy · code-review\nsecurity-reviewer · performance-agent · devops-engineer · runtime-verifier\nrepo-hygiene-auditor · compliance-guardrails · governance-factory · governance-maintainer · agent-auditor"]
 
         S1 <-. "consulta estrutural" .-> CG
         S1 --> S2
@@ -227,7 +227,7 @@ flowchart TD
     DONE -. "Turno N+1: avança pipeline ativo (R-068)\nou Fast-Chaining R-050.1 / Deriva R-042" .-> ROOT
 ```
 
-> 35 agentes no catálogo raiz, agrupados em 6 perfis de mercado — ver [§ Cobertura de Mercado](#cobertura-de-mercado--perfis-de-agents) para o diagrama detalhado por agent e a análise de aderência às práticas consolidadas.
+> 34 agentes no catálogo raiz, agrupados em 6 perfis de mercado — ver [§ Cobertura de Mercado](#cobertura-de-mercado--perfis-de-agents) para o diagrama detalhado por agent e a análise de aderência às práticas consolidadas.
 
 ### Para Adicionar Novo Adapter
 
@@ -266,11 +266,11 @@ Frameworks de referência (Claude Code/Agent SDK da Anthropic, Microsoft Agent F
 | 🎯 Planning & Analysis | Planner, PM/Analyst, Researcher, Plan Critic | `requirements-analyst`, `deep-search`, `feature-planner`, `plan-critic` | ✅ 100% |
 | 📐 Architecture & Design | Architect, Impact Analyzer, Rules Extractor, Refactor Planner, DDD, ADR | `tech-solution-architect`, `codegraph-engine`, `business-rules-extractor`, `refactor-planner`, `ddd-bounded-context-mapper`, `adr-sentinel` | ✅ 100% |
 | 💻 Implementation | Planejamento técnico, implementação, testes e operações de banco | `arch-advisor`, `developer`, `test-engineer`, `database-specialist` |
-| ✅ Quality & Validation | Test Strategy/Impl, Reviewer, Security, Performance, QA, Runtime | `bug-triage`, `debugger`, `test-strategy`, `code-review`, `code-style-enforcer`, `security-reviewer`, `performance-agent`, `devops-engineer`, `runtime-verifier`, `repo-hygiene-auditor` | ✅ 100% |
+| ✅ Quality & Validation | Test Strategy/Impl, Reviewer, Security, Performance, QA, Runtime | `bug-triage`, `debugger`, `test-strategy`, `code-review`, `security-reviewer`, `performance-agent`, `devops-engineer`, `runtime-verifier`, `repo-hygiene-auditor` | ✅ 100% |
 | 📚 Documentation & Learning | Docs Engineer, Context Builder | `docs-engineer` | ✅ 100% |
 | 🔄 Governance & Orchestration | Router, Memory Manager, Guardrails, Factories, Gatekeeper, Maintainer | `agent-router`, `prompt-structuring`, `governance-factory`, `governance-maintainer`, `agent-auditor`, `binding-initializer`, `adapter-generator`, `compliance-guardrails`, `pr-gatekeeper` | ✅ 100% |
 
-**Resultado**: **35 agentes no catálogo raiz**, cobrindo **~95% dos 22 perfis consolidados de mercado** — nível de maturidade comparável ao modelo de referência SpecWeave (11 agents core, expandido aqui com granularidade enterprise adicional em segurança/performance/compliance/banco de dados).
+**Resultado**: **34 agentes no catálogo raiz**, cobrindo **~95% dos 22 perfis consolidados de mercado** — nível de maturidade comparável ao modelo de referência SpecWeave (11 agents core, expandido aqui com granularidade enterprise adicional em segurança/performance/compliance/banco de dados).
 
 ### Mapa de Agents por Perfil (Mermaid)
 
@@ -301,7 +301,7 @@ flowchart TB
         direction TB
         subgraph CAT4["✅ QUALITY & VALIDATION"]
             direction TB
-            D1[bug-triage] ~~~ D2[debugger] ~~~ D3[test-strategy] ~~~ D4[code-review] ~~~ D5[code-style-enforcer]
+            D1[bug-triage] ~~~ D2[debugger] ~~~ D3[test-strategy] ~~~ D4[code-review]
             D6["security-reviewer 🔒"] ~~~ D7["performance-agent ⚡"] ~~~ D8["devops-engineer 🐳"] ~~~ D9["runtime-verifier 🩺"] ~~~ D10["repo-hygiene-auditor 🧹"]
         end
 
@@ -403,7 +403,7 @@ flowchart TB
   - **Planejamento/Análise:** `requirements-analyst`, `deep-search`, `feature-planner`, `plan-critic`
   - **Arquitetura/Design:** `tech-solution-architect`, `codegraph-engine`, `business-rules-extractor`, `refactor-planner`, `ddd-bounded-context-mapper`, `adr-sentinel`
   - **Entrega por papel** • `arch-advisor`, `developer`, `test-engineer` e `database-specialist`
-  - **Qualidade/Validação:** `bug-triage`, `debugger`, `test-strategy`, `code-review`, `code-style-enforcer`, `security-reviewer`, `performance-agent`, `devops-engineer`, `runtime-verifier`
+  - **Qualidade/Validação:** `bug-triage`, `debugger`, `test-strategy`, `code-review`, `security-reviewer`, `performance-agent`, `devops-engineer`, `runtime-verifier`
   - **Documentação:** `docs-engineer` (modos `author`/`curate`)
   - **Governança de Agents/Skills/Prompts/Memória/Entrega:** `governance-factory`, `governance-maintainer`, `agent-auditor`, `binding-initializer`, `adapter-generator`, `compliance-guardrails`, `pr-gatekeeper`
 
@@ -415,12 +415,12 @@ flowchart TB
 ### Consolidações e Gaps de Mercado Fechados (2026-09-02)
 - ✅ Fusões canônicas para redução de redundância semântica: `test-strategy` (estratégia e matriz de risco), `docs-engineer` (unifica author/curate) e `governance-factory` (unifica agent/skill/prompt factory).
 - ✅ Novos perfis especializados enterprise integrados: `runtime-verifier` (read-only pre-flight), `pr-gatekeeper` (preparação de PR pós quality gate blindado contra quebra de fences de markdown) e `database-specialist` (migrações de schema e integridade).
-- ✅ Agents de maturidade enterprise e governança adicionados: `security-reviewer`, `performance-agent`, `compliance-guardrails`, `feature-planner`, `plan-critic`, `devops-engineer`, `debugger`, `code-style-enforcer`, `refactor-planner`.
-- ✅ Governança sincronizada atomicamente (R-015/R-040): `catalog.yaml` (35 agentes na raiz), `README.md` (raiz e agents), `routing-graph.yaml` (35 nós) e `casos-roteamento.yaml`.
+- ✅ Agents de maturidade enterprise e governança adicionados: `security-reviewer`, `performance-agent`, `compliance-guardrails`, `feature-planner`, `plan-critic`, `devops-engineer`, `debugger`, `refactor-planner`.
+- ✅ Governança sincronizada atomicamente (R-015/R-040): `catalog.yaml` (34 agentes na raiz), `README.md` (raiz e agents), `routing-graph.yaml` (34 nós) e `casos-roteamento.yaml`.
 - ✅ Cobertura de perfis de mercado: **~95% dos 22 perfis consolidados**.
 
 ### Artefatos Estruturais de Orquestração
-- ✅ `.github/agents/routing-graph.yaml` — grafo de roteamento declarado (R-040): 35 nós, arestas condicionais e política de cascata rule-based→semantic→LLM; aresta reversa universal `*downstream → agent-router` (R-042)
+- ✅ `.github/agents/routing-graph.yaml` — grafo de roteamento declarado (R-040): 34 nós, arestas condicionais e política de cascata rule-based→semantic→LLM; aresta reversa universal `*downstream → agent-router` (R-042)
 - ✅ `.github/agents/evals/casos-roteamento.yaml` — suíte de testes de regressão de roteamento (canônicos, ambíguos, regressão, segurança + variantes)
 - ✅ `.github/instructions/README.md` v1.2 — seção `governance_artefacts` com os artefatos estruturais
 - ✅ `docs/plans/architecture/20260830-090000-agent-profiles-taxonomy.md` — análise consolidada de mercado + gaps + recomendações

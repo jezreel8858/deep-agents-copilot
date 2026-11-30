@@ -130,10 +130,6 @@ nos:
     tipo: downstream
     descricao: "Investigação de causa raiz a partir de stack trace/log — call graph, hipótese testável; complementa bug-triage com investigação mais profunda"
 
-  - id: code-style-enforcer
-    tipo: downstream
-    descricao: "Verificação de aderência a convenções de estilo documentadas no adapter de stack; nunca bloqueador"
-
   - id: runtime-verifier
     tipo: downstream
     descricao: "Verificação de saúde do ambiente (build limpo, dependências, serviços dependentes) antes de disparar testes/codificadores; read-only, nunca corrige"
@@ -361,7 +357,7 @@ workflows:
           - "arch-advisor"
           - "arch-advisor"
           - "devops-engineer"
-          - "code-style-enforcer"
+          - "code-review"
         suporte_fan_out: "handoff-governance/SKILL.md § 5.1 se [P] R-018 e 2+ categorias independentes"
       - etapa: 2
         nome: "deterministic_read_only_collection"
@@ -681,6 +677,7 @@ workflows:
         gate: none
         agent: "security-reviewer"
         co_agentes: ["repo-hygiene-auditor"]
+        verificacoes: ["segredos", "cves", "licencas", "higiene_do_repositorio"]
       - etapa: 4
         nome: "changelog_semver_and_packaging"
         gate: none
@@ -689,6 +686,7 @@ workflows:
         nome: "release_verdict_and_executive_summary"
         gate: human_explicit
         agent: "code-review"
+        criterios_revisao: "Parecer único: dimensões gerais e convenções documentadas, com estilo cosmético como sugestão"
         checkpoint_final: "ask_questions (aprovacao_go_no_go_deploy)"
 
   - id: WORKFLOW-PROMPT-SYNTHESIS
@@ -949,7 +947,8 @@ arestas:
 
   # Verificação de estilo/convenção
   - de: agent-router
-    para: code-style-enforcer
+    para: code-review
+    modo_revisao: somente_estilo
     prioridade: 1.58
     threshold_score: 0.85
     nivel_routing: rule-based
@@ -960,6 +959,9 @@ arestas:
         - "lint"
         - "eslint"
         - "checkstyle"
+      sinal_r006: "O pedido verifica apenas convenções de estilo documentadas?"
+      nao_confundir_com:
+        - "revisão geral de código, mesmo se incluir estilo"
 
 
   # Elicitação e estruturação de requisitos (pré-técnico, prospectivo)

@@ -28,6 +28,8 @@ Você é especialista em **investigar causa raiz de comportamento inesperado** �
 - ✅ SEMPRE citar `arquivo:linha` e call chain como evidência.
 - ✅ Qualquer uso de `run_in_terminal` segue a skill [`terminal-governance`](../skills/terminal-governance/SKILL.md) (R-049): terminal restrito a ciclo de vida (`git`), sem varredura/leitura.
 
+Use o [procedimento compartilhado de diagnóstico](../skills/code-tracing/references/diagnostic-workflow.md) para reproduzir a falha e validar a hipótese. Na investigação aprofundada, extraia o frame relevante do stack trace e consulte o CodeGraph para navegar pela call chain. Use grep ou busca semântica se o grafo não contiver o símbolo ou para valores literais.
+
 ## Decision Tree
 
 ```text
@@ -39,11 +41,7 @@ Pedido recebido?
 ├─ Causa raiz já é óbvia por triagem simples?
 │  └─ Sim → redirecionar para @bug-triage (não precisa de investigação profunda)
 │
-├─ Aplicar estratégia de rastreio (skill code-tracing):
-│  1. Parsing de stack trace → localizar frame relevante
-│  2. Consultar @codegraph-engine (via run_subagent) → navegar call graph/callers/callees do frame relevante
-│  3. Grep/busca semântica → apenas se o grafo não contiver o símbolo ou para valores literais
-│  4. Coletar evidência mínima (arquivo:linha, valores, estado)
+├─ Aplicar procedimento compartilhado e coletar evidência do rastreio (arquivo:linha, valores, estado)
 │
 ├─ Hipótese de causa raiz formulada e testável?
 │  ├─ Não → declarar confiança baixa e pedir mais evidência

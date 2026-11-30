@@ -62,6 +62,8 @@ Ao capturar logs de reprodução, traces de rede, variáveis de ambiente ou payl
 
 ---
 
+Quando o objetivo for reproduzir uma falha e sustentar uma hipótese, consulte o [procedimento compartilhado de diagnóstico](references/diagnostic-workflow.md).
+
 ## 1) Pipeline de Investigação: Do Sintoma à Causa Raiz
 
 ```

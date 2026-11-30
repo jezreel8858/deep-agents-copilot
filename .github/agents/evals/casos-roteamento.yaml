@@ -317,12 +317,13 @@ canonicos:
     solicitacao: Verificar se este arquivo segue as convenções de nomenclatura do
       adapter Spring Boot do projeto
   expected:
-    agent_route: code-style-enforcer
+    agent_route: code-review
     nivel_routing: rule-based
     confianca: média
     score_minimo: 0.85
     output_contains:
-    - 'Delegado: @code-style-enforcer'
+    - 'Delegado: @code-review'
+    - 'modo_revisao: somente_estilo'
   critico: false
   threshold: 0.85
 - id: canon-028

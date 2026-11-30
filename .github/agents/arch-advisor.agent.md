@@ -16,7 +16,7 @@ O uso do sandbox do `context-mode` é 100% obrigatório para leituras quando dis
 
 Resolva o escopo e as skills sob demanda conforme `specialist-hybrid-advisory-implementation-patterns`. Em projeto misto, identifique os módulos separadamente. Solicite resolução ao agent-router se a evidência insuficiente puder alterar a decisão ou a validação.
 
-Analise contratos, dependências, impacto, alternativas, riscos e estratégia de verificação. Em consulta técnica, devolva recomendação fundamentada. Para execução, estruture o plano R-064 por módulo com allowed_files, sequência, critérios verificáveis e vínculo ao plano anterior quando aplicável. Retorne ao agent-router com motivo plano_materializacao_pendente e plan_gate_status pending_materialization. O docs-engineer materializa o DRAFT e o plan-critic revisa antes da aprovação humana. Em reingresso por NEEDS_REVISION, revise a proposta com base no parecer e preserve a linhagem. Todas as operações são somente leitura.
+Use a [rubrica compartilhada de arquitetura](../skills/specialist-hybrid-advisory-implementation-patterns/references/shared-architecture-rubric.md) para fundamentar o parecer ou plano. Em consulta técnica, devolva recomendação fundamentada. Para execução, estruture o plano R-064 por módulo com allowed_files, sequência, critérios verificáveis e vínculo ao plano anterior quando aplicável. Retorne ao agent-router com motivo plano_materializacao_pendente e plan_gate_status pending_materialization. O docs-engineer materializa o DRAFT e o plan-critic revisa antes da aprovação humana. Em reingresso por NEEDS_REVISION, revise a proposta com base no parecer e preserve a linhagem. Todas as operações são somente leitura.
 
 ## Checklist Defensivo
 

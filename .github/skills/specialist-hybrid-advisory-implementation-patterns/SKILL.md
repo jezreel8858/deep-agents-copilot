@@ -21,6 +21,8 @@ tools: []
 3. Em monorepos, mantenha stack, arquivos permitidos e comando de validação por módulo. Quando a evidência de runtime ou runner for ambígua e mudar a execução, devolva a lacuna ao agent-router.
 4. Preserve o contrato do workflow. O arch-advisor entrega o rascunho de plano para materialização, o developer executa mudanças de produção aprovadas e o test-engineer é responsável pela autoria de testes. A ordem de execução segue a etapa aprovada e as exceções declaradas pelo workflow.
 
+Para fundamentar um blueprint ou plano técnico, consulte a [rubrica compartilhada de arquitetura](references/shared-architecture-rubric.md). Aplique o formato e o gate do artefato que o agente deve entregar.
+
 ## Quando Usar
 
 - Ativação em cenários de perfil híbrido, modo advisory, modo implementação.

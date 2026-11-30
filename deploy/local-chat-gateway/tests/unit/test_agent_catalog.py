@@ -283,7 +283,6 @@ _AUTORIZADOS_BASH = frozenset(
         "test-engineer",
         "bug-triage",
         "code-review",
-        "code-style-enforcer",
         "codegraph-engine",
         "database-specialist",
         "debugger",
@@ -352,6 +351,12 @@ class TestCatalogoRealBashPorTools:
             if _agent_autorizado_para_shell_nativo(fm)
         }
         assert com_bash == set(_AUTORIZADOS_BASH)
+
+    def test_catalogo_real_expoe_revisao_sem_agent_de_estilo_aposentado(self) -> None:
+        agents = descobrir_custom_agents(_REPO_ROOT / ".github" / "agents")
+        nomes = {agent["name"] for agent in agents}
+        assert "code-review" in nomes
+        assert "code-style-enforcer" not in nomes
 
     def test_roles_fora_da_allowlist_sao_negados(self) -> None:
         frontmatters = self._frontmatters_reais()
