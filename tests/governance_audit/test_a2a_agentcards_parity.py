@@ -63,6 +63,25 @@ def test_every_agent_md_has_matching_agentcard(all_agent_md_files):
     )
 
 
+def test_agentcard_inventory_exactly_matches_active_catalog(all_agent_md_files):
+    catalog_path = AGENTS_DIR / "catalog.yaml"
+    catalog = yaml.safe_load(catalog_path.read_text(encoding="utf-8"))
+    catalog_ids = set(catalog["agents"])
+    agent_ids = {path.name.removesuffix(".agent.md") for path in all_agent_md_files}
+    card_ids = {
+        path.name.removesuffix(".agentcard.json")
+        for path in AGENTCARDS_DIR.glob("*.agentcard.json")
+    }
+    index = json.loads((AGENTCARDS_DIR / "agentcards.index.json").read_text(encoding="utf-8"))
+
+    assert agent_ids == catalog_ids
+    assert card_ids == catalog_ids
+    assert set(index["agents"]) == catalog_ids
+    assert index["total_agentcards"] == len(catalog_ids)
+    assert "code-review" in catalog_ids
+    assert "code-style-enforcer" not in catalog_ids
+
+
 def test_each_agentcard_has_valid_json_and_required_fields(all_agent_md_files, agentcard_schema):
     """Garante que cada agentcard possui JSON válido, semântica correta e campos obrigatórios preenchidos."""
     for agent_file in all_agent_md_files:

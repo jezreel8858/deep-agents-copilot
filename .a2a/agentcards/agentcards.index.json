@@ -1,6 +1,6 @@
 {
   "protocol": "A2A/1.0.0",
-  "total_agentcards": 35,
+  "total_agentcards": 34,
   "agents": {
     "adapter-generator": {
       "name": "Adapter Generator",
@@ -60,12 +60,6 @@
       "name": "Code Review",
       "role": "specialist",
       "domain": "Revisao de codigo antes do merge (read-only, severidade)",
-      "version": "1.0.0"
-    },
-    "code-style-enforcer": {
-      "name": "Code Style Enforcer",
-      "role": "specialist",
-      "domain": "Verificacao de aderencia a convencoes de estilo (read-only)",
       "version": "1.0.0"
     },
     "codegraph-engine": {

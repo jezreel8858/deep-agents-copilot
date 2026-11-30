@@ -45,7 +45,7 @@ READONLY_ADVISORY_AGENTS = {
     "compliance-guardrails",
     "security-reviewer",
     "performance-agent",
-    "code-style-enforcer",
+    "code-review",
     "runtime-verifier",
     # Ampliação carry-forward (auditoria Workflow 3 — 2026-09): especialistas read-only
     # despachados por WORKFLOW-TECHNICAL-ANALYSIS sem cobertura de teste equivalente.
@@ -77,6 +77,16 @@ def routing_graph():
     assert ROUTING_GRAPH_PATH.exists()
     with open(ROUTING_GRAPH_PATH, "r", encoding="utf-8") as f:
         return yaml.safe_load(f)
+
+
+def test_explicit_style_request_routes_to_code_review(routing_graph):
+    routes = [
+        edge
+        for edge in routing_graph["arestas"]
+        if edge["de"] == "agent-router"
+        and "estilo de código" in edge.get("condicoes", {}).get("keywords", [])
+    ]
+    assert [(edge["para"], edge.get("modo_revisao")) for edge in routes] == [("code-review", "somente_estilo")]
 
 
 def test_readme_mermaid_syntax_and_integrity(all_existing_agents):

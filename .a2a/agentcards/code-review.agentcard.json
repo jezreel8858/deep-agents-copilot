@@ -4,7 +4,7 @@
   "id": "code-review",
   "name": "Code Review",
   "version": "1.0.0",
-  "description": "Revisa código (diff/PR) antes do merge por qualidade, segurança, convenções, impacto, testes e performance. Classifica achados por severidade, nunca corrige o código e delega para agents especializados quando necessário.",
+  "description": "Revisa código (diff/PR) antes do merge por qualidade, segurança, convenções, impacto, testes e performance. Oferece modo somente_estilo para convenções documentadas no adapter. Classifica achados por severidade, nunca corrige o código e delega para agents especializados quando necessário.",
   "domain": "Revisao de codigo antes do merge (read-only, severidade)",
   "role": "specialist",
   "capabilities": [
@@ -13,7 +13,14 @@
     "revisao antes do merge",
     "analisar pull request",
     "revisar diff",
-    "revisar pr"
+    "revisar pr",
+    "estilo de codigo",
+    "convencao de nomenclatura",
+    "lint",
+    "eslint",
+    "checkstyle",
+    "pylint",
+    "prettier"
   ],
   "skills": [
     "code-review-patterns",

@@ -20,13 +20,13 @@ flowchart TD
 
     DBRollout --> CheckDB{"DDL idempotente<br/>e reversível?"}
     CheckDB -- "Não" --> BlockDB["🛑 Bloqueio: Script DDL não possui rollback idempotente"]
-    CheckDB -- "Sim" --> SecScan["<b>3. Security, Secrets, Style & Hygiene Scan</b><br/>Agente: @security-reviewer + @repo-hygiene-auditor + @code-style-enforcer<br/>Ação: Varredura de credenciais expostas, .env commitado, conformidade de estilo e licenças"]
+    CheckDB -- "Sim" --> SecScan["<b>3. Security, Secrets & Repository Hygiene Scan</b><br/>Agente: @security-reviewer + @repo-hygiene-auditor<br/>Ação: Varredura de credenciais expostas, .env commitado, CVEs, licenças e higiene do repositório"]
 
     SecScan --> CheckSec{"Segredos ou CVEs<br/>detectados?"}
     CheckSec -- "Sim" --> BlockSec["🛑 Bloqueio: Segredos expostos ou CVE crítica não tratada"]
     CheckSec -- "Não" --> Packaging["<b>4. Changelog, SemVer, Docs & Release Packaging</b><br/>Agente: @pr-gatekeeper + @docs-engineer<br/>Ação: Validação SemVer, documentação técnica, compilação de changelog e draft de release"]
 
-    Packaging --> VerdictGate{"<b>5. Release Verdict & Executive Summary</b><br/>Agente: @code-review + @code-style-enforcer + ask_questions<br/>Ação: Matriz de risco consolidada e decisão Go / No-Go"}
+    Packaging --> VerdictGate{"<b>5. Release Verdict & Executive Summary</b><br/>Agente: @code-review + ask_questions<br/>Ação: Parecer único com convenções, matriz de risco e decisão Go / No-Go"}
 
     VerdictGate -- "Go (Aprovado)" --> EndGo(["🚀 Release Aprovada para Deploy"])
     VerdictGate -- "No-Go" --> EndNoGo(["🟡 Release Pausada — Pendências Críticas"])
@@ -46,12 +46,12 @@ flowchart TD
    - *Ação*: Validação de diffs de especificação OpenAPI v3 / contratos de integração entre a versão atual e a release pretendida. Verificação estrita de *breaking changes* não versionadas contra clientes consumidores.
 2. **Estado 2 — Database Rollout Pre-Flight & Rollback Check (`@database-specialist`)**:
    - *Ação*: Auditoria de scripts Flyway/DDL pendentes: confirmação de idempotência, ausência de `DROP` destrutivo sem fase de deprecação e existência de scripts de reversão (rollback) testados.
-3. **Estado 3 — Security, Secrets & Repository Hygiene Scan (`@security-reviewer` + `@repo-hygiene-auditor` + `@code-style-enforcer`)**:
-   - *Ação*: Varredura de diffs contra credenciais vazadas, variáveis `.env` expostas, pacotes de licença incompatível, conformidade de lint/estilo via `@code-style-enforcer` e conformidade de arquivos essenciais (`README`, `CHANGELOG`, `.gitignore`).
+3. **Estado 3 — Security, Secrets & Repository Hygiene Scan (`@security-reviewer` + `@repo-hygiene-auditor`)**:
+   - *Ação*: Varredura de diffs contra credenciais vazadas, variáveis `.env` expostas, pacotes de licença incompatível, CVEs nos pacotes e conformidade de arquivos essenciais (`README`, `CHANGELOG`, `.gitignore`).
 4. **Estado 4 — Changelog, SemVer, Docs & Release Packaging (`@pr-gatekeeper` + `@docs-engineer`)**:
    - *Ação*: Compilação das alterações agrupadas por convenção Conventional Commits (`feat`, `fix`, `refactor`, `perf`), validação do bump SemVer (`major`, `minor`, `patch`), geração de release notes e sincronização de documentação técnica via `@docs-engineer`, e atualização formal do `CHANGELOG.md`.
-5. **Estado 5 — Release Verdict & Executive Summary (`@code-review` + `@code-style-enforcer` + `ask_questions`)**:
-   - *Ação*: Emissão da Matriz de Risco Executiva de Release (com co-verificação analítica do `@code-review` e `@code-style-enforcer`) e checkpoint formal de decisão humana (Go / No-Go / Contingência) via `ask_questions`.
+5. **Estado 5 — Release Verdict & Executive Summary (`@code-review` + `ask_questions`)**:
+   - *Ação*: Emissão da Matriz de Risco Executiva de Release (parecer único do `@code-review`, incluindo convenções documentadas e sugestões para achados cosméticos) e checkpoint formal de decisão humana (Go / No-Go / Contingência) via `ask_questions`.
 
 #### Typed State Bag (`workflow_state`):
 ```yaml

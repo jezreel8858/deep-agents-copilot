@@ -62,7 +62,6 @@ SCORE_3_AGENTS = [
     "bug-triage",
     "business-rules-extractor",
     "code-review",
-    "code-style-enforcer",
     "codegraph-engine",
     "database-specialist",
     "ddd-bounded-context-mapper",

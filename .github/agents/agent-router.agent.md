@@ -163,7 +163,7 @@ Pedido recebido (já refinado por @prompt-structuring ou via Fast-Path)?
 |  |- Sim -> @devops-engineer
 |  \- Não
 |- É verificação de estilo/convenção de código documentada (não lógica/segurança)?
-|  |- Sim -> @code-style-enforcer
+|  |- Sim, se o pedido for exclusivamente de convenções -> @code-review (modo_revisao: somente_estilo)
 |  \- Não
 |- É elicitação de requisito NOVO a partir de pedido ambíguo (ainda sem análise técnica)?
 |  |- Sim -> @requirements-analyst
@@ -302,6 +302,7 @@ Pedido recebido (já refinado por @prompt-structuring ou via Fast-Path)?
 - **Rota:** `<bug_fix | environment_check | root_cause_analysis | code_review | security_review | performance_review | compliance | devops | code_style | requirements | feature_planning | code_summarization | codegraph_engine | specialist_advisory | specialist_implementation | database_migration | test_strategy | test_implementation | business_rules | refactor_plan | refactor_execution | pr_preparation | documentation | governance | memory_management | impact_analysis | deep_search | integration_fallback>`
 - **Model:** Delegando para `@<agent>` — modelo solicitado: `<model-alvo>`
 - **Delegado:** `<@agent>`
+- modo_revisao: <somente_estilo | geral> (apenas quando o delegado for `@code-review`)
 - **Motivo:** `<1 frase objetiva — incluir "deriva_de_intencao" se este turno veio de re-triagem>`
 - **Confiança:** `<alta | média | baixa>`
 - **Confidence Score:** `<0.00–1.00>`
@@ -426,7 +427,7 @@ workflow_tracking:
 - [@performance-agent](performance-agent.agent.md) para revisão especializada de performance (Core Web Vitals/N+1/query).
 - [@compliance-guardrails](compliance-guardrails.agent.md) para avaliação de conformidade regulatória de aplicação (SOC 2/GDPR/LGPD/HIPAA) — não confundir com segurança do próprio agent de IA.
 - [@devops-engineer](devops-engineer.agent.md) para revisão de Dockerfile/Kubernetes/CI-CD/IaC.
-- [@code-style-enforcer](code-style-enforcer.agent.md) para verificação de aderência a convenções de estilo já documentadas.
+- [@code-review](code-review.agent.md) com `modo_revisao: somente_estilo` para pedidos explícitos restritos a convenções documentadas. Para revisão geral ou gates, use `modo_revisao: geral`. Se um checkpoint retomado indicar o ID aposentado `code-style-enforcer`, reavalie a intenção pela rota atual antes de despachar.
 - [@requirements-analyst](requirements-analyst.agent.md) para elicitação e estruturação de requisitos a partir de pedido de negócio ambíguo (não confundir com `@business-rules-extractor`, que é reverso — código existente → regra).
 - [@feature-planner](feature-planner.agent.md) para decomposição de feature nova em subtasks — não confundir com `@refactor-planner` (refatoração de código existente).
 - [@codegraph-engine](codegraph-engine.agent.md) para construção e consulta do grafo de conhecimento de código-fonte (imports, chamadas, blast radius, ciclos, dead-code) de forma determinística via `@optave/codegraph` (RF-001/RF-002/RF-011 e R-045).

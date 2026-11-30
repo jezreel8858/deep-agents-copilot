@@ -35,6 +35,13 @@ tools: []
 - Ao estruturar o relatório de saída de uma revisão de código.
 - Ao avaliar se o agent está caindo em anti-padrões de review (ruído, falso-positivo).
 
+## Modos de revisão
+
+- `geral`, padrão: aplique todas as dimensões e inclua os achados de convenções no mesmo parecer.
+- `somente_estilo`: receba diff/arquivo e stack, confirme o adapter em vigor e aplique exclusivamente regras documentadas de nomenclatura, formatação e estilo. Se faltar alvo, peça o alvo. Se faltar regra no adapter, registre que a convenção não está documentada e omita o achado.
+
+Use o linter configurado quando o contrato de ferramentas permitir. Para cada achado, cite adapter, regra verificável, evidência e `arquivo:linha`. Achados puramente cosméticos são sugestões nos dois modos e, sozinhos, nunca bloqueiam merge. Efeitos funcionais, de segurança ou de contrato observados em revisão geral conservam a severidade da dimensão correspondente.
+
 ## 1) Taxonomia de Severidade (padrão de mercado)
 
 | Nível | Equivalente de mercado | Critério | Bloqueia merge? |

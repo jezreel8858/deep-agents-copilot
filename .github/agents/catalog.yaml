@@ -1016,7 +1016,7 @@ agents:
     - refactor-planner
     - bug-triage
     - debugger
-    - code-style-enforcer
+    - code-review
     - performance-agent
     - security-reviewer
     - test-engineer
@@ -1050,7 +1050,8 @@ agents:
     priority: 4.5
     domain: Revisao de codigo antes do merge (read-only, severidade)
     description: Revisa código (diff/PR) antes do merge por qualidade, segurança,
-      convenções, impacto, testes e performance. Classifica achados por severidade,
+      convenções, impacto, testes e performance. Oferece modo somente_estilo para convenções
+      documentadas no adapter. Classifica achados por severidade,
       nunca corrige o código e delega para agents especializados quando necessário.
     keywords:
     - revisar codigo
@@ -1059,6 +1060,13 @@ agents:
     - analisar pull request
     - revisar diff
     - revisar pr
+    - estilo de codigo
+    - convencao de nomenclatura
+    - lint
+    - eslint
+    - checkstyle
+    - pylint
+    - prettier
     prerequisite_docs:
     - CLAUDE.md
     - .github/copilot-instructions.md
@@ -1088,49 +1096,6 @@ agents:
     - context-mode
     estimated_time_minutes: 20
     version: 1.0.0
-  code-style-enforcer:
-    id: code-style-enforcer
-    model: Gemini 4 Carbon
-    priority: 4.52
-    version: 1.0.0
-    domain: Verificacao de aderencia a convencoes de estilo (read-only)
-    description: Revisa aderência de código a convenções de estilo/nomenclatura do
-      adapter de stack do projeto (ESLint/Checkstyle/Pylint/Prettier). Nunca corrige,
-      apenas identifica violações de convenção documentada. Complementa code-review
-      (dimensão "convenções" genérica) com verificação sistemática.
-    keywords:
-    - estilo de codigo
-    - convencao
-    - nomenclatura
-    - lint
-    - eslint
-    - checkstyle
-    - pylint
-    prerequisite_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/README.md
-    - .github/agents/catalog.yaml
-    - .github/agents/catalog.yaml
-    related_agents:
-    - agent-router
-    - code-review
-    tools:
-    - list_dir
-    - grep_search
-    - file_search
-    - run_in_terminal
-    - context-mode/ctx_batch
-    - context-mode/ctx_execute
-    - run_subagent
-    - context-mode/ctx_search
-    - context-mode/ctx_execute
-    - context-mode/ctx_index
-    related_skills:
-    - code-review-patterns
-    - agent-contracts
-    - terminal-governance
-    estimated_time_minutes: 15
   compliance-guardrails:
     id: compliance-guardrails
     model: Claude Sonnet 5.5
@@ -1636,6 +1601,6 @@ agents:
     estimated_time_minutes: 20
 
 metadata:
-  total_agents: 35
+  total_agents: 34
   last_updated: '2026-11-20T00:00:00Z'
   changelog: '2026-11-20 (50) — Implementação e validação determinística completa do roadmap P1–P8 de governança e observabilidade: (P1) Stop-Hook mecânico R-068 em tools/hooks/validate_step_receipt.js registrado em .github/hooks/context-mode.json; (P2) Plan-Drift Guard R-064 validando mutações Git contra allowed_files e bloqueando execução em planos DRAFT; (P3) Decomposição em micro-tarefas (task_id, target_files, verification_command_output) em receipt-step-delta-schema.yaml; (P4) Trilha append-only .context/audit/<trace>.jsonl e CLI forense tools/audit_log_query.py; (P5) Eval A/B de utilidade de skills (treatment vs. baseline) em tests/evals/skill_ab_eval.py; (P6) Pipeline unificado Factory -> Eval -> Audit em tools/toolsmith_verify.py; (P7) Self-Improvement Loop pós-falha integrado ao /plan-lessons-harvester via audit_log_query --harvest-lessons; (P8) Empacotamento por stack e exportador multi-runtime (copilot, claude-code, cursor) em tools/export_bundle.py. Validado via python -m tools.toolsmith_verify --core — 100% PASS.'

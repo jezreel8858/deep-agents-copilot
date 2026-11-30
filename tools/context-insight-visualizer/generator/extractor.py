@@ -21,6 +21,9 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 
+HISTORICAL_AGENT_IDS = frozenset({"code-style-enforcer"})
+
+
 def load_known_agents() -> set:
     """Carrega dinamicamente a lista de agentes do catálogo e inclui agentes canônicos."""
     known = {
@@ -28,7 +31,7 @@ def load_known_agents() -> set:
         "analysis-architect", "angular-arch-advisor", "angular-developer",
         "angular-router", "angular-test-engineer",
         "binding-initializer", "bug-triage", "business-rules-extractor", "codegraph-engine",
-        "code-review", "code-style-enforcer", "code-summarizer", "compliance-guardrails",
+        "code-review", "code-summarizer", "compliance-guardrails",
         "context-builder", "database-specialist", "debugger", "deep-search", "devops-engineer",
         "docs-engineer", "ejb-arch-advisor", "ejb-developer",
         "ejb-perf-tuner", "ejb-router",
@@ -398,7 +401,8 @@ class ContextDataExtractor:
         all_events_for_correlation: List[Tuple[datetime, str, str]] = []
         session_proj_map: Dict[str, str] = {}
         agent_stats: Dict[str, Dict[str, int]] = {}
-        known_agents = load_known_agents()
+        # Stored events retain the agent identity that originally emitted them.
+        known_agents = load_known_agents() | HISTORICAL_AGENT_IDS
 
         total_sandbox_bytes = 0
         total_returned_bytes = 0
@@ -854,7 +858,7 @@ class ContextDataExtractor:
         all_events_for_correlation: List[Tuple[datetime, str, str]] = []
         session_proj_map: Dict[str, str] = {}
         agent_stats: Dict[str, Dict[str, int]] = {}
-        known_agents = load_known_agents()
+        known_agents = load_known_agents() | HISTORICAL_AGENT_IDS
 
         for db_file in db_files:
             try:

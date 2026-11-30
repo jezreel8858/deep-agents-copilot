@@ -38,7 +38,7 @@
 | Agent | `pr-gatekeeper` | 📦 Prepara PR pós-aprovação do quality gate (v2.0.0) — diff, commit semântico, matriz de risco, plano de rollback e `CHANGELOG.md` consumindo a SSOT `git-governance`; nunca executa `git commit`/`push` |
 | Agent | `database-specialist` | 🗄️ ***(NEW)*** Migrações de schema (Flyway/Liquibase/Alembic), otimização de query e integridade referencial; rollback sempre documentado |
 | Agent | `docs-engineer` | 📝 ***(FUSÃO)*** Autoria e curadoria de documentação técnica em `.md` — modos `author`/`curate`; substitui docs-writer + docs-curator, que já delegavam entre si a mesma decisão |
-| Agent | `code-review` | 🔎 Revisa código (diff/PR) antes do merge por correção, segurança, convenções, impacto, testes e performance; classifica achados por severidade; read-only; delega para `bug-triage`/`tech-solution-architect`/`test-strategy`/`refactor-planner` |
+| Agent | `code-review` | 🔎 Revisa código (diff/PR) antes do merge por correção, segurança, convenções, impacto, testes e performance; também oferece modo `somente_estilo`; classifica achados por severidade; read-only; delega para `bug-triage`/`tech-solution-architect`/`test-strategy`/`refactor-planner` |
 | Agent | `requirements-analyst` | 🧾 ***(NEW)*** Elicita e estrutura requisitos funcionais/não-funcionais a partir de pedido de negócio ambíguo (EARS, INVEST, Gherkin, FURPS+); detecta *solution-jumping* via Five Whys; prospectivo (não confundir com `business-rules-extractor`, que é reverso) |
 | Agent | `codegraph-engine` | 🕸️ Ponto de entrada único para construção/consulta do grafo de conhecimento de código-fonte cross-projeto. Motor único baseado na lib externa **`@optave/codegraph`** (CLI local e MCP Server enxuto, Node.js/TypeScript nativo, Tree-sitter/Rust, zero API keys/LLM). Suporta dataflow/CFG interprocedural, dead-code, complexity metrics, co-change analysis, detecção de ciclos e visualização interativa via `codegraph plot`. Skill de uso: `codegraph-optave-usage` |
 | Agent | `security-reviewer` | 🔒 ***(NEW)*** Revisa código de aplicação por segurança especializada (OWASP Top 10:2025, ASVS 5.0, SCA/CVE, secrets) — complementa `code-review` (dimensão genérica) com profundidade de security specialist; read-only |
@@ -47,7 +47,6 @@
 | Agent | `feature-planner` | 📋 ***(NEW)*** Decompõe requisito de feature nova em subtasks executáveis com dependências e paralelização; distinto de `refactor-planner` (refatoração de código existente) |
 | Agent | `devops-engineer` | 🐳 ***(NEW)*** Revisa Dockerfile, Kubernetes, CI/CD e IaC por segurança/resiliência/boas práticas; read-only |
 | Agent | `debugger` | 🐛 ***(NEW)*** Investiga causa raiz a partir de stack trace/log — call graph, hipótese testável, reprodução mínima; não corrige, complementa `bug-triage` com investigação mais profunda |
-| Agent | `code-style-enforcer` | 🎨 ***(NEW)*** Verifica aderência a convenções de estilo documentadas no adapter de stack; nunca bloqueador, apenas sugestão |
 | Agent | `ddd-bounded-context-mapper` | 🗺️ ***(NEW)*** Mapeia Bounded Contexts (DDD) por domínio de negócio a partir de nomenclatura, detectando fronteiras invadidas e God Classes; read-only |
 | Agent | `adr-sentinel` | 📜 ***(NEW)*** Audita propostas técnicas, blueprints e diffs contra Architectural Decision Records (ADRs) documentados no projeto; read-only |
 | Agent | `plan-critic` | 🧐 ***(NEW)*** Revisor Cético Universal Pré-HITL dos planos R-064 nas 8 categorias de `docs/plans/<tipo>/` (Two-Tier Hybrid, Dupla Lente, Context Firewall); read-only |
@@ -90,7 +89,7 @@ O agent-router seleciona o papel pela intenção e pela etapa. Os [adapters e ma
 | 📋 Decomposição de feature nova em subtasks executáveis | `feature-planner` |
 | 🐳 Revisão de artefatos DevOps (Dockerfile/K8s/CI-CD/IaC), read-only | `devops-engineer` |
 | 🐛 Investigação de causa raiz a partir de stack trace/log | `debugger` |
-| 🎨 Verificação de aderência a convenções de estilo documentadas | `code-style-enforcer` |
+| 🎨 Verificação de aderência a convenções de estilo documentadas | `code-review` (modo `somente_estilo`) |
 | 🩺 Verificação de saúde do ambiente (build/deps/serviços) antes de testes/codificadores | `runtime-verifier` |
 | 📦 Preparação de PR pós-aprovação (diff, commit semântico SSOT, matriz de risco, changelog) | `pr-gatekeeper` |
 | 🗄️ Migrações de schema, otimização de query e integridade referencial | `database-specialist` |

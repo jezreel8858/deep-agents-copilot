@@ -34,6 +34,8 @@ Você é especialista em criar e revisar os 4 tipos de artefatos e subsistemas d
 - ✅ **Pesquisa Prévia Obrigatória na Criação** → antes de criar qualquer um dos artefatos, delegar compulsoriamente ao `@deep-search` a pesquisa na web (quando disponível) e local sobre melhores diretrizes e skills para o artefato ou stack.
 - ✅ Executar inspeções, leituras e modificações compulsoriamente via script no sandbox do `context-mode` (`ctx_batch`, `ctx_execute` (com `file`)), aplicando a Regra de Ouro do Single-Turn MCP (100% OBRIGATÓRIO para zero desperdício de créditos, Smell 2.26). Ferramentas manuais de editor são fallback exclusivo de contingência para indisponibilidade comprovada do servidor MCP.
 
+Antes de editar, consulte o [procedimento compartilhado de governança](../skills/efficient-batch-code-modification/references/governance-execution.md). A seleção de artefato, a pesquisa obrigatória e os limites da Factory são pré-condições da sua execução.
+
 ## Seleção de Tipo e Modo (primeira decisão — obrigatória via `ask_questions` se ambígua)
 
 ```text

@@ -9,7 +9,6 @@
   "bug-triage": "STANDARD",
   "business-rules-extractor": "STANDARD",
   "code-review": "STANDARD",
-  "code-style-enforcer": "STANDARD",
   "codegraph-engine": "CUSTOM",
   "compliance-guardrails": "STANDARD",
   "database-specialist": "STANDARD",

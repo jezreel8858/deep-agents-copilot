@@ -37,7 +37,7 @@ flowchart TD
     CheckRiskGate -- "Não (escopo local claro)" --> Execution["<b>4. Execução Incremental em Lote</b><br/>Agente: Domain Router / Specialist Developer<br/>Ação: Execução em micro-lotes com diffs cirúrgicos (R-046)"]
     PlanGate --> Execution
 
-    Execution --> Validation["<b>5. Validação de Ground Truth & Redundância Proporcional</b><br/>Agente: @business-rules-extractor (Validate) + @code-review + @code-style-enforcer<br/>Ação: Ground Truth 100% + Reverse Symbol Audit + Mini Mutation Gate + Differential Replay"]
+    Execution --> Validation["<b>5. Validação de Ground Truth & Redundância Proporcional</b><br/>Agente: @business-rules-extractor (Validate) + @code-review<br/>Ação: Ground Truth 100% + Reverse Symbol Audit + Mini Mutation Gate + Differential Replay + revisão com convenções"]
 
     Validation --> CheckRefactor{"Regras, testes e<br/>redundância 100% aprovados?"}
     CheckRefactor -- "Sim" --> EndRefactor(["✅ Concluído com Sucesso"])
@@ -71,9 +71,9 @@ flowchart TD
    - *Revisão Cética Pré-HITL Obrigatória (`@plan-critic` — Two-Tier Hybrid Gate, ref. `invariantes-e-protocolos.md § 10.7`)*: Antes de qualquer `CHECKPOINT DE APROVAÇÃO HUMANA` via `ask_questions` (no Gate 1 do plano Mikado em `docs/plans/refactor/` e no Gate 2 em `docs/plans/implementation/`), o plano `DRAFT` é submetido obrigatoriamente ao `@plan-critic` (máx. 2 rodadas).
    - *CHECKPOINT DE APROVAÇÃO HUMANA (R-034 / R-064)*: Após veredito `PASS` ou `PASS_WITH_WARNINGS` do `@plan-critic` (ou `ESCALATED_HITL`), `ask_questions` colhe a aprovação humana (`status: APPROVED`, `approved: true`) prévia à execução.
 4. **Estado 4 — Execução Incremental em Lote (`domain router / specialists` — requires_plan: true)**: Aplica as alterações respeitando o protocolo R-046 (Single-Turn Batching / context-mode para 5+ arquivos) em micro-lotes. Cada nó do DAG tem seu próprio Gate Out (compilação limpa, testes 100% verdes, diff mínimo — conforme o template de saída do `@refactor-planner`), validando incrementalmente contra a suíte de caracterização a cada micro-lote, não apenas ao final.
-5. **Estado 5 (suporta Loop de Revisão de Qualidade (§ 1.5), máx. 3 iterações) — Estado 5 — Validação de Não-Regressão, Redundância Proporcional e Compliance (`@business-rules-extractor` + `@code-review` + `@code-style-enforcer`)**:
+5. **Estado 5 (suporta Loop de Revisão de Qualidade (§ 1.5), máx. 3 iterações) — Estado 5 — Validação de Não-Regressão, Redundância Proporcional e Compliance (`@business-rules-extractor` + `@code-review`)**:
    - O `@business-rules-extractor` executa o modo Validate comparando o código final com as regras documentadas no Estado 1.
-   - *Co-Verificação Analítica de Estilo*: O `@code-style-enforcer` atua em conjunto com o `@code-review` validando a conformidade estrutural com convenções de lint, formatação e pureza idiomática da base refatorada.
+   - *Convenções*: O `@code-review` verifica lint, formatação e convenções idiomáticas documentadas no mesmo parecer, com sugestões para achados cosméticos.
    - *Redundância Proporcional ao Blast Radius*: Quando o blast radius for médio ou alto (múltiplos callers, componentes estruturais ou extração de interfaces), a validação incorpora compulsoriamente a tríade de redundância:
      1. **Auditoria Reversa de Símbolos (`reverse_symbol_audit`)**: O `@codegraph-engine` compara o inventário de símbolos, métodos públicos e interfaces pré-refatoração contra o código final para assegurar que nenhum símbolo público ou contrato foi acidentalmente omitido, descontinuado ou tornado privado sem aprovação.
      2. **Mini Mutation Gate (`mini_mutation_gate`)**: Injeção controlada de mutantes sintéticos nas áreas refatoradas para comprovar que a suíte de caracterização / Golden Master é resiliente e acurada (eliminando falsos-verdes).

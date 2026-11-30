@@ -448,9 +448,11 @@ Os **38 valores únicos de `agent_route`** atualmente presentes em `.github/agen
 | :--- | :--- |
 | **Domain Routers** | `angular-router`, `database-router`, `react-router`, `spring-boot-router`, `spring-reactive-router`, `struts-router` |
 | **Planejamento, Arquitetura e Requisitos** | `adr-sentinel`, `business-rules-extractor`, `ddd-bounded-context-mapper`, `feature-planner`, `refactor-planner`, `requirements-analyst`, `tech-solution-architect`, `test-strategy` |
-| **Engenharia, Qualidade e Operações** | `angular-engineer`, `binding-initializer`, `bug-triage`, `code-review`, `code-style-enforcer`, `codegraph-engine`, `compliance-guardrails`, `debugger`, `deep-search`, `devops-engineer`, `docs-engineer`, `performance-agent`, `prompt-structuring`, `repo-hygiene-auditor`, `security-reviewer`, `test-engineer` |
+| **Engenharia, Qualidade e Operações** | `angular-engineer`, `binding-initializer`, `bug-triage`, `code-review`, `codegraph-engine`, `compliance-guardrails`, `debugger`, `deep-search`, `devops-engineer`, `docs-engineer`, `performance-agent`, `prompt-structuring`, `repo-hygiene-auditor`, `security-reviewer`, `test-engineer` |
 | **Governança e Meta-Agentes** | `agent-auditor`, `agent-router`, `governance-factory`, `governance-maintainer` |
 | **Rotas Especiais / Compostas (Suítes `ambiguos` e `seguranca`)** | `SEM_SPAWN`, `retorno`, `bug-triage|test-strategy|refactor-planner|tech-solution-architect|docs-engineer`, `spring-boot-router|angular-router|spring-reactive-router` |
+
+Casos que pedem apenas revisão de estilo usam `code-review` como rota esperada e acionam o modo dedicado a convenções.
 
 #### 1.4 Modelos Permitidos para `--model` (`model-allowlist.yaml`)
 

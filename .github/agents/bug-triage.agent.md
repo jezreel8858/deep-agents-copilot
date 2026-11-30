@@ -114,6 +114,8 @@ Pré-checklist (P1-P8) respondido?
    └─ Sim → Delegar para @tech-solution-architect com contexto completo
 ```
 
+Use o [procedimento compartilhado de diagnóstico](../skills/code-tracing/references/diagnostic-workflow.md) para gerar as evidências de triagem. Preserve classificação, severidade, impacto e o contrato do plano de triagem.
+
 ## Protocolo de Investigação de Código (obrigatório)
 
 > Carregar skill `code-tracing` antes de iniciar. As fases abaixo são o resumo operacional para uso neste agent.

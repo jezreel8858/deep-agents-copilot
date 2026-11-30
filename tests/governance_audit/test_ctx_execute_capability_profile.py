@@ -2,7 +2,7 @@
 test_ctx_execute_capability_profile.py — Validação determinística do perfil de ferramentas context-mode (R-055 / Smell 2.32).
 
 Verifica:
-1. Os 24 agentes classificados como "Gather-only" NÃO possuem 'context-mode/ctx_execute'
+1. Os 16 agentes classificados como "Gather-only" NÃO possuem 'context-mode/ctx_execute'
    em seu frontmatter 'tools:', mantêm compulsoriamente 'context-mode/ctx_batch',
    usam CLAUSE_BATCH_ONLY e NÃO contêm instrução contraditória de 'ctx_execute (com file)'
    na seção '## CRÍTICO: ESCOPO E NÃO-ESCOPO' nem na cláusula CONSOLIDAR.
@@ -33,14 +33,13 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 AGENTS_DIR = BASE_DIR / ".github" / "agents"
 PROMPTS_DIR = BASE_DIR / ".github" / "prompts"
 
-# Lista canônica dos 24 agentes classificados formalmente como "Gather-only"
+# Lista canônica dos 16 agentes classificados formalmente como "Gather-only"
 # aprovada no WORKFLOW-GOVERNANCE-MAINTENANCE (R-064)
 GATHER_ONLY_AGENTS = [
     "arch-advisor",
     "adr-sentinel",
     "bug-triage",
     "code-review",
-    "code-style-enforcer",
     "compliance-guardrails",
     "debugger",
     "deep-search",
@@ -109,15 +108,15 @@ def all_agent_files():
 
 def test_gather_only_agents_do_not_have_ctx_execute(all_agent_files):
     """
-    Garante que os 24 agentes Gather-only:
+    Garante que os 16 agentes Gather-only:
     - NÃO possuem 'context-mode/ctx_execute' no frontmatter;
     - possuem 'context-mode/ctx_batch' no frontmatter;
     - NÃO contêm instrução contraditória de 'ctx_execute (com file)' na seção
       '## CRÍTICO: ESCOPO E NÃO-ESCOPO' nem na cláusula CONSOLIDAR;
     - usam CLAUSE_BATCH_ONLY no bloco <execution_protocol>.
     """
-    assert len(GATHER_ONLY_AGENTS) == 17, (
-        f"Esperados 17 agentes em GATHER_ONLY_AGENTS, encontrados {len(GATHER_ONLY_AGENTS)}"
+    assert len(GATHER_ONLY_AGENTS) == 16, (
+        f"Esperados 16 agentes em GATHER_ONLY_AGENTS, encontrados {len(GATHER_ONLY_AGENTS)}"
     )
     assert "database-specialist" not in GATHER_ONLY_AGENTS, (
         "'database-specialist' é executor DDL/DML e NÃO deve pertencer a GATHER_ONLY_AGENTS"

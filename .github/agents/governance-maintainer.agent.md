@@ -43,6 +43,8 @@ Você foi concebido para **eliminar a queima de tokens e créditos** que ocorre 
   7. `.index.json` (se envolver skills)
   8. `copilot-instructions.md`, `CLAUDE.md`, `README.md` e `CHANGELOG.md` (aplicando compulsoriamente `.github/skills/git-governance/references/changelog.md` §4 e §5: `<= 200 chars/bullet`, `<= 12 bullets/release`, teto de `1.000 linhas`, preservando 100% dos cabeçalhos `## [X.Y.Z]`)
 
+Antes de editar, consulte o [procedimento compartilhado de governança](../skills/efficient-batch-code-modification/references/governance-execution.md). A aprovação R-064, o Schema v2 e os limites do plano e do mantenedor são pré-condições da sua execução.
+
 ## Protocolo de Execução em 3 Fases (Batch Protocol)
 
 ```text
@@ -51,12 +53,7 @@ Solicitação de Manutenção / Refatoração de Governança
                      ▼
   [ FASE 1: DRY-RUN & MAPEAMENTO EM MEMÓRIA ]
   ├─ 1. Avaliar Portão de Reúso Sistêmico (R-055 / Q1-Q2-Q3): mapear artefatos irmãos, templates e especificar requisitos de teste Q3 (agendando handoff para @agent-router -> @arch-advisor -> @test-engineer)
-  ├─ 2. Mapear todas as referências cruzadas via grep_search ou ctx_search
-  ├─ 3. Listar em memória todos os arquivos afetados
-  ├─ 4. Avaliar limiar de ferramenta (Hierarquia de Decisão):
-  │     ├─ Se context-mode disponível: 100% OBRIGATÓRIO ctx_batch com script para leitura e modificação
-  │     └─ Se context-mode indisponível/desconectado (fallback): Single-Turn Batching via editor tools
-  └─ 5. Planejar as substituições exatas (oldString -> newString ou script regex)
+  └─ 2. Mapear referências e planejar substituições exatas conforme o procedimento compartilhado
                      │
                      ▼
   [ FASE 2: EXECUÇÃO EM LOTE ]
