@@ -112,6 +112,49 @@ def test_sessao_nova_prompt_canonico_roteia_e_persiste(
     assert record.fase == "em_workflow"
 
 
+def test_sessao_com_agente_removido_recomeca_sem_aprovacao_anterior(
+    client: TestClient,
+    session_store: SessionStore,
+    auth_headers: dict[str, str],
+) -> None:
+    session_id = "sess-agente-obsoleto"
+    headers = {**auth_headers, "x-session-id": session_id}
+    session_store.create_session(session_id)
+    session_store.atualizar_estado_governanca(
+        session_id, "em_workflow", "WORKFLOW-BUG-FIX", 3, "python-developer", {"1": True}
+    )
+    session_store.record_checkpoint("cp-abcd", session_id, "Aprovar etapa antiga?")
+    body = {"model": "deep-agents/router", "stream": False}
+
+    with patch.object(routes_module, "_real_or_stub_completion", new_callable=AsyncMock) as sdk:
+        response = client.post(
+            "/v1/chat/completions",
+            json={**body, "messages": [{"role": "user", "content": "1"}]},
+            headers=headers,
+        )
+        sdk.assert_not_awaited()
+
+    assert response.status_code == 200
+    assert "Reenvie o objetivo" in response.json()["choices"][0]["message"]["content"]
+    record = session_store.get_session(session_id)
+    assert record is not None
+    assert (record.fase, record.workflow, record.agente_ativo, record.aprovacoes) == (
+        "router", None, None, None
+    )
+    assert not session_store.is_checkpoint_open(session_id)
+
+    response = client.post(
+        "/v1/chat/completions",
+        json={**body, "messages": [{"role": "user", "content": _PROMPT_BUG}]},
+        headers=headers,
+    )
+    assert response.status_code == 200
+    record = session_store.get_session(session_id)
+    assert record is not None
+    assert record.agente_ativo == "bug-triage"
+    assert not record.aprovacoes
+
+
 def test_segundo_turno_sem_deriva_nao_roteia_novamente(
     client: TestClient,
     session_store: SessionStore,

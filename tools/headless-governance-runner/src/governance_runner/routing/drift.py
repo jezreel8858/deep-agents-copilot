@@ -92,7 +92,7 @@ _STACK_KEYWORDS: dict[str, tuple[str, ...]] = {
 }
 
 _READ_ONLY_MARKERS: frozenset[str] = frozenset(
-    {"auditor", "review", "reviewer", "gatekeeper", "audit"}
+    {"arch-advisor", "auditor", "review", "reviewer", "gatekeeper", "audit"}
 )
 
 _BYPASS_PHRASES: frozenset[str] = frozenset(

@@ -91,7 +91,7 @@ Caminho de Correção Sugerido (não implementado):
 
 Handoff sugerido:
 
-- <@spring-boot-engineer|@angular-router|@spring-reactive-engineer — para implementar fix>
+- <@developer — para implementar a correção aprovada>
 
 Próximo passo mínimo:
 
@@ -120,7 +120,7 @@ Próximo passo mínimo:
 
 - [`@bug-triage`](bug-triage.agent.md) quando o sintoma for simples e não exigir investigação profunda.
 - [`@codegraph-engine`](codegraph-engine.agent.md) para navegar call graph/blast radius (`query`/`path`/`execution_flow`) antes de formular hipótese de causa raiz.
-- [`@spring-boot-router`](backend/spring-boot/spring-boot-router.agent.md) / [`@angular-router`](frontend/angular/angular-router.agent.md) / [`@spring-reactive-router`](backend/spring-reactive/spring-reactive-router.agent.md) para implementar o fix após diagnóstico.
+- [`@developer`](developer.agent.md) para implementar o fix após diagnóstico.
 - [`@agent-router`](agent-router.agent.md) entry point obrigatório (R-037).
 
 ## ⚙️ Protocolo de Execução Obrigatório

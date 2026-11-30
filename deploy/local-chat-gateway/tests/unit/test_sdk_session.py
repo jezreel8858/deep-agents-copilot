@@ -501,7 +501,7 @@ class TestStreamChat:
     async def test_deve_levantar_sdk_unavailable_quando_pacote_nao_instalado(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        monkeypatch.delitem(sys.modules, "copilot", raising=False)
+        monkeypatch.setitem(sys.modules, "copilot", None)
 
         from local_chat_gateway.api.schemas import ChatMessage
 

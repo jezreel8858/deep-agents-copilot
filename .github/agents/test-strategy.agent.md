@@ -14,7 +14,7 @@ Você é o especialista em estratégia e planejamento de testes — o "cérebro"
 
 Atua em 2 fluxos de integração:
 1. **Fluxo 1 (Gateway / Cross-Cutting)**: Invocado pelo `@agent-router` em demandas full-stack para gerar a Matriz de Riscos unificada (Backend + Frontend) antes do despacho de execução.
-2. **Fluxo 2 (Consulta Interna por Domínio)**: Consultado internamente pelos routers de domínio (`@angular-router`, `@spring-boot-router`, `@spring-reactive-router`, etc.) via `run_subagent` para retornar cenários prioritários antes da criação de testes por seus test-writers.
+2. **Fluxo 2 (Consulta Interna por Domínio)**: Despachado pelo orquestrador conforme decisão do agent-router para retornar cenários prioritários antes da criação de testes por seus test-writers.
 
 ---
 ## 🛑 CRÍTICO: ESCOPO E NÃO-ESCOPO (Limites Estratégicos Estritos)
@@ -79,7 +79,7 @@ Agente Ativo: test-strategy
 
 ### Próximo Passo Mínimo
 
-- Despacho aos Domain Routers (@spring-boot-router, @angular-router, etc.) para codificação dos testes.
+- Despacho ao test-engineer para autoria dos testes.
 ```
 ---
 ## 🛡️ Segurança, Guardrails e Anti-padrões
@@ -96,9 +96,9 @@ Agente Ativo: test-strategy
 - [ ] Encerramento sem beco sem saída (R-047).
 ---
 ## 🔗 Quando Delegar / Hand-off
-- [`@angular-router`](frontend/angular/angular-router.agent.md) para testes frontend Angular.
-- [`@spring-boot-router`](backend/spring-boot/spring-boot-router.agent.md) para testes backend Spring Boot.
-- [`@spring-reactive-router`](backend/spring-reactive/spring-reactive-router.agent.md) para testes no backend reativo.
+
+- [`@test-engineer`](test-engineer.agent.md) para implementar os testes com o contexto do módulo.
+
 - [`@tech-solution-architect`](tech-solution-architect.agent.md) se houver dúvida de contrato ou blueprint.
 ---
 ## 📄 Materialização Universal de Planos e Contrato Read-Only (R-064)

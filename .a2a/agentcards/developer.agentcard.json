@@ -1,0 +1,67 @@
+{
+  "schemaVersion": "1.0.0",
+  "protocol": "A2A/1.0.0",
+  "id": "developer",
+  "name": "Developer",
+  "version": "1.0.0",
+  "description": "Implementa mudanças de produção aprovadas, incluindo features, correções e otimizações, conforme o contexto técnico do projeto.",
+  "domain": "Entrega de software com contexto do projeto",
+  "role": "implementer",
+  "capabilities": [
+    "implementar feature",
+    "alterar código de produção",
+    "aplicar correção"
+  ],
+  "skills": [
+    "verification-before-completion",
+    "agent-contracts",
+    "context-mode",
+    "specialist-hybrid-advisory-implementation-patterns",
+    "efficient-batch-code-modification",
+    "code-tracing",
+    "plan-conformance-patterns"
+  ],
+  "tools": [
+    "file_search",
+    "grep_search",
+    "list_dir",
+    "context-mode/ctx_search",
+    "context-mode/ctx_batch",
+    "context-mode/ctx_index",
+    "context-mode/ctx_resume",
+    "get_errors",
+    "run_in_terminal",
+    "context-mode/ctx_execute"
+  ],
+  "security_profile": {
+    "tool_zones": [
+      "read-only",
+      "mutating",
+      "execution"
+    ],
+    "least_privilege_level": "elevated",
+    "data_sensitivity": "internal"
+  },
+  "model_preferences": {
+    "recommended_model": "Gemini 4 Carbon",
+    "cost_tier": "1x"
+  },
+  "input_contract": {
+    "accepts_payload": "yaml / markdown",
+    "required_fields": [
+      "emissor",
+      "contexto",
+      "motivo"
+    ]
+  },
+  "output_contract": {
+    "expected_format": "markdown estruturado com Agente Ativo e Handoff",
+    "emits_handoff": true,
+    "context_offloading_supported": true
+  },
+  "metadata": {
+    "catalog_source": ".github/agents/catalog.yaml",
+    "priority": 8.0,
+    "estimated_time_minutes": 20
+  }
+}

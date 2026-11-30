@@ -1,0 +1,60 @@
+{
+  "schemaVersion": "1.0.0",
+  "protocol": "A2A/1.0.0",
+  "id": "arch-advisor",
+  "name": "Arch Advisor",
+  "version": "1.0.0",
+  "description": "Avalia arquitetura e elabora planos de implementação e testes, com contexto técnico do projeto e acesso somente para leitura.",
+  "domain": "Entrega de software com contexto do projeto",
+  "role": "advisor",
+  "capabilities": [
+    "arquitetura técnica",
+    "plano de implementação",
+    "impacto técnico"
+  ],
+  "skills": [
+    "agent-contracts",
+    "context-mode",
+    "specialist-hybrid-advisory-implementation-patterns",
+    "design-pattern-selection-patterns",
+    "integration-contract-analysis"
+  ],
+  "tools": [
+    "file_search",
+    "grep_search",
+    "list_dir",
+    "context-mode/ctx_search",
+    "context-mode/ctx_batch",
+    "context-mode/ctx_index",
+    "context-mode/ctx_resume"
+  ],
+  "security_profile": {
+    "tool_zones": [
+      "read-only"
+    ],
+    "least_privilege_level": "strict",
+    "data_sensitivity": "internal"
+  },
+  "model_preferences": {
+    "recommended_model": "Claude Sonnet 5.5",
+    "cost_tier": "1x"
+  },
+  "input_contract": {
+    "accepts_payload": "yaml / markdown",
+    "required_fields": [
+      "emissor",
+      "contexto",
+      "motivo"
+    ]
+  },
+  "output_contract": {
+    "expected_format": "markdown estruturado com Agente Ativo e Handoff",
+    "emits_handoff": true,
+    "context_offloading_supported": true
+  },
+  "metadata": {
+    "catalog_source": ".github/agents/catalog.yaml",
+    "priority": 8.0,
+    "estimated_time_minutes": 20
+  }
+}

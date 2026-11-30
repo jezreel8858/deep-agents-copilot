@@ -1,0 +1,66 @@
+{
+  "schemaVersion": "1.0.0",
+  "protocol": "A2A/1.0.0",
+  "id": "test-engineer",
+  "name": "Test Engineer",
+  "version": "1.0.0",
+  "description": "Projeta, implementa e corrige testes automatizados com o runner e a ordem de execução definidos pelo projeto e pelo workflow.",
+  "domain": "Entrega de software com contexto do projeto",
+  "role": "tester",
+  "capabilities": [
+    "escrever testes",
+    "implementar testes automatizados",
+    "corrigir suíte de testes"
+  ],
+  "skills": [
+    "verification-before-completion",
+    "agent-contracts",
+    "context-mode",
+    "specialist-hybrid-advisory-implementation-patterns",
+    "test-coverage-governance",
+    "test-implementation-backend",
+    "test-implementation-frontend"
+  ],
+  "tools": [
+    "file_search",
+    "grep_search",
+    "list_dir",
+    "context-mode/ctx_search",
+    "context-mode/ctx_batch",
+    "context-mode/ctx_index",
+    "context-mode/ctx_resume",
+    "get_errors",
+    "run_in_terminal",
+    "context-mode/ctx_execute"
+  ],
+  "security_profile": {
+    "tool_zones": [
+      "read-only",
+      "execution"
+    ],
+    "least_privilege_level": "elevated",
+    "data_sensitivity": "internal"
+  },
+  "model_preferences": {
+    "recommended_model": "Gemini 4 Carbon",
+    "cost_tier": "1x"
+  },
+  "input_contract": {
+    "accepts_payload": "yaml / markdown",
+    "required_fields": [
+      "emissor",
+      "contexto",
+      "motivo"
+    ]
+  },
+  "output_contract": {
+    "expected_format": "markdown estruturado com Agente Ativo e Handoff",
+    "emits_handoff": true,
+    "context_offloading_supported": true
+  },
+  "metadata": {
+    "catalog_source": ".github/agents/catalog.yaml",
+    "priority": 8.0,
+    "estimated_time_minutes": 20
+  }
+}

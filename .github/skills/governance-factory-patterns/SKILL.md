@@ -73,7 +73,7 @@ Solicitação (create / update / review de agent | skill | prompt | stack)
 - **Detalhes extensos**: extrair tabelas/catálogos/exemplos extensos do `SKILL.md` principal para `references/`.
 
 ### 3.6) Enforcement de Agents de Planejamento e Detecção de Perfil Arch-Advisor / Planejador R-064 (CA-04 — mandatório)
-Injetar em todo `<stack>-arch-advisor`, planejador Score 0 e `<stack>-router` a cadeia pós-plano: `motivo: "plano_materializacao_pendente"` → `@docs-engineer` (`status: "DRAFT"`, materializador único das 8 subpastas de `docs/plans/<tipo>/`) → `@plan-critic` (`review_verdict: "PASS" | "PASS_WITH_NITS"`, teto 2x R-065) → Gate Humano (`ask_questions`) → executor (isentando Q&A consultivo puro).
+Injetar em o `arch-advisor` e demais planejadores Score 0 a cadeia pós-plano: `motivo: "plano_materializacao_pendente"` → `@docs-engineer` (`status: "DRAFT"`, materializador único das 8 subpastas de `docs/plans/<tipo>/`) → `@plan-critic` (`review_verdict: "PASS" | "PASS_WITH_NITS"`, teto 2x R-065) → Gate Humano (`ask_questions`) → executor (isentando Q&A consultivo puro).
 
 Todo agent criado ou revisado que atue em planejamento, arquitetura (`*-arch-advisor`, `tech-solution-architect`), estratégia de testes (`test-strategy`), triagem (`bug-triage`) ou requisitos (`requirements-analyst`) DEVE: (a) manter perfil **100% Read-Only**; (b) vincular-se ao template de plano da sua skill com frontmatter R-064; (c) apontar para `docs/plans/<tipo>/`; (d) declarar handoff de materialização física `.md` para `@docs-engineer` (ou `@governance-maintainer`). Detalhes em `references/artifact-specs-and-stack-topology.md` §2.1.
 
@@ -122,7 +122,7 @@ Antes de importar ou adaptar qualquer skill externa (URL, repositório GitHub, m
   - `agent` e `skill`: `≤ 400` caracteres em 3ª pessoa (`Fornece/Define... Use quando... Não use para...`).
   - `prompt`: `≤ 200` caracteres em 3ª pessoa.
 - **Topologia para Novas Stacks (`type: stack`)**:
-  - Isolamento em `.github/agents/<categoria>/<stack>/`, sub-catálogo local `<stack>-catalog.yaml`, supervisor `<stack>-router.agent.md`, pacote canônico `3+1` (`router`, `arch-advisor`, `developer`, `test-engineer`) e Quádrupla Sincronização Global (`R-015`). Ver detalhes completos em `references/artifact-specs-and-stack-topology.md`.
+  - Registrar adapter e manifesto de skills em `.github/instructions/stack-contexts/<stack>.yaml`, com as chaves `arch-advisor`, `developer` e `test-engineer`.
 
 ## 7) Referências e Documentação Conexa
 

@@ -57,10 +57,10 @@ flowchart TB
     subgraph DeepAgents["deep-agents-copilot (Governança Central)"]
         Root["agent-root\n(Orquestrador Plano — R-068)"]
         Router["@agent-router\n(Triagem & Health Check R-034)"]
-        Graph["Grafo de Roteamento\n(routing-graph.yaml — 40 nós)"]
+        Graph["Grafo de Roteamento\n(routing-graph.yaml — 35 nós)"]
         Workflows["10 Workflows Canônicos\n(Máquinas de Estados)"]
         Agents["64 Agents Totais\n(40 no catalog.yaml raiz + 8 Stacks)"]
-        Skills["81 Skills Especializadas\n(15 Tier 1, 65 Tier 2, 1 Tier 3)"]
+        Skills["82 Skills Especializadas\n(15 Tier 1, 66 Tier 2, 1 Tier 3)"]
     end
 
     subgraph External["Projetos & Ferramentas Externas"]

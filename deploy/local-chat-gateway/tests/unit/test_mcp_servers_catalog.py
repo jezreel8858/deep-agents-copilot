@@ -117,7 +117,7 @@ def test_construir_mcp_servers_windows_envolve_com_cmd_exe(
     `cmd.exe /c <command> <args...>` -- paridade exata com
     `.vscode/mcp.json` (scripts .cmd/.ps1 do npm nao sao executaveis
     nativos)."""
-    monkeypatch.setattr("local_chat_gateway.mcp_servers_catalog.os.name", "nt")
+    monkeypatch.setattr("local_chat_gateway.mcp_servers_catalog._IS_WINDOWS", True)
     settings = _settings_tudo_habilitado(monkeypatch)
     resultado = construir_mcp_servers(settings)
 
@@ -132,7 +132,7 @@ def test_construir_mcp_servers_posix_nao_envolve_com_cmd_exe(
 ) -> None:
     """Em Linux/Docker (`os.name == "posix"`), nenhum wrapper e aplicado --
     comando roda direto."""
-    monkeypatch.setattr("local_chat_gateway.mcp_servers_catalog.os.name", "posix")
+    monkeypatch.setattr("local_chat_gateway.mcp_servers_catalog._IS_WINDOWS", False)
     settings = _settings_tudo_habilitado(monkeypatch)
     resultado = construir_mcp_servers(settings)
 

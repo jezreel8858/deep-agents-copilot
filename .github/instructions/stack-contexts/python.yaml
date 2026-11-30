@@ -1,0 +1,30 @@
+stack: python
+skills:
+  arch-advisor:
+  - agent-contracts
+  - context-mode
+  - documentation-writing-patterns
+  - embedded-runtime-governance
+  - performance-engineering-patterns
+  - security-review-patterns
+  - specialist-hybrid-advisory-implementation-patterns
+  developer:
+  - agent-contracts
+  - code-tracing
+  - context-mode
+  - efficient-batch-code-modification
+  - embedded-runtime-governance
+  - performance-engineering-patterns
+  - terminal-governance
+  test-engineer:
+  - agent-contracts
+  - code-tracing
+  - context-mode
+  - efficient-batch-code-modification
+  - embedded-runtime-governance
+  - terminal-governance
+  - test-coverage-governance
+  - test-implementation-backend
+  - test-implementation-python
+adapters:
+- python-backend.instructions.md

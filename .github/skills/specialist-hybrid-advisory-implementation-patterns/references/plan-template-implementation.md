@@ -8,7 +8,7 @@
 ---
 status: DRAFT | APPROVED
 approved: false | true
-author: "@<stack>-arch-advisor | @<stack>-developer (modo advisory)"
+author: "@arch-advisor"
 plan_type: "implementation"
 created_at: "AAAA-MM-DD"
 related-planning-doc: "docs/plans/architecture/<arquivo>.md | N/A"
@@ -50,7 +50,7 @@ allowed_files:
 1. Resumo e escopo/não-escopo
 2. Checklist GFM de passos executáveis (obrigatório em implementação)
 3. `allowed_files` e blast radius
-4. Estratégia de testes (Testing-First)
+4. Estratégia e ordem de testes por módulo, conforme o workflow aprovado
 5. Rollback (`tier`: full | light | governance; `rollback_plan`)
 
 

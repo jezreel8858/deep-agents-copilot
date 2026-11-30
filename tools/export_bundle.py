@@ -28,7 +28,7 @@ AGENTS_ROOT = REPO_ROOT / ".github" / "agents"
 SKILLS_ROOT = REPO_ROOT / ".github" / "skills"
 
 SKILL_REF_RE = re.compile(r"\.github/skills/([a-z0-9_-]+)/([A-Za-z0-9_./-]+)")
-CORE_AGENTS = ("agent-root", "agent-router")
+CORE_AGENTS = ("agent-root", "agent-router", "arch-advisor", "developer", "test-engineer")
 
 
 @dataclass
@@ -45,16 +45,9 @@ def _sha256_bytes(data: bytes) -> str:
 
 
 def discover_available_stacks(agents_root: Path = AGENTS_ROOT) -> dict[str, Path]:
-    """Descobre todos os sub-catálogos de stack disponíveis em .github/agents/{backend,frontend}."""
-    stacks: dict[str, Path] = {}
-    for layer in ("backend", "frontend"):
-        layer_dir = agents_root / layer
-        if not layer_dir.exists():
-            continue
-        for catalog_file in sorted(layer_dir.glob("*/*-catalog.yaml")):
-            stack_name = catalog_file.parent.name
-            stacks[stack_name] = catalog_file
-    return stacks
+    """Descobre os manifestos de contexto de entrega por stack."""
+    directory = agents_root.parent / "instructions" / "stack-contexts"
+    return {path.stem: path for path in sorted(directory.glob("*.yaml"))}
 
 
 def _find_agent_md(agent_id: str, agents_root: Path = AGENTS_ROOT) -> Path | None:
@@ -91,22 +84,13 @@ def resolve_stack_dependencies(
     central_agents = central_catalog.get("agents") or {}
 
     if stack != "core":
-        sub_catalog_path = available_stacks[stack]
-        extra_files.append(sub_catalog_path)
-        sub_catalog = yaml.safe_load(sub_catalog_path.read_text(encoding="utf-8")) or {}
-
-        router_cfg = sub_catalog.get("router") or {}
-        if router_cfg.get("id"):
-            agent_ids.append(str(router_cfg["id"]))
-        for sk in router_cfg.get("skills") or []:
-            skill_names.add(str(sk))
-
-        for ag_key, ag_cfg in (sub_catalog.get("agents") or {}).items():
-            ag_id = str((ag_cfg or {}).get("id") or ag_key)
-            if ag_id not in agent_ids:
-                agent_ids.append(ag_id)
-            for sk in (ag_cfg or {}).get("skills") or []:
-                skill_names.add(str(sk))
+        context_path = available_stacks[stack]
+        extra_files.append(context_path)
+        context = yaml.safe_load(context_path.read_text(encoding="utf-8"))
+        instructions = context_path.parent.parent
+        extra_files.extend(instructions / name for name in context["adapters"])
+        for names in context["skills"].values():
+            skill_names.update(names)
     else:
         for ag_id in sorted(central_agents.keys()):
             if not ag_id.endswith("-router") or ag_id == "agent-router":
@@ -237,15 +221,21 @@ def export_bundle(
             desc = str(meta.get("description") or f"Skill {skill_slug}").replace('"', "'")
             mdc = f'---\ndescription: "{desc}"\nalwaysApply: false\n---\n\n{body}'
             _write_artifact(src_rel, f".cursor/rules/skill-{skill_slug}.mdc", "skill_rule", mdc.encode("utf-8"))
+        elif target == "cursor" and sk_path.name.startswith("LICENSE"):
+            _write_artifact(src_rel, f".cursor/skills/{rel_inside_skills}", "skill_license", raw_bytes)
 
-    # 4. Sub-catálogos da stack
+    # 4. Manifestos de contexto da stack
     for extra_path in resolved["extra_files"]:
         src_rel = extra_path.relative_to(repo_root).as_posix()
         raw_bytes = extra_path.read_bytes()
+        relative_to_instructions = extra_path.relative_to(repo_root / ".github" / "instructions").as_posix()
+        kind = "adapter" if extra_path.name.endswith(".instructions.md") else "stack_context"
         if target == "copilot":
-            _write_artifact(src_rel, src_rel, "catalog", raw_bytes)
+            _write_artifact(src_rel, src_rel, kind, raw_bytes)
         elif target == "claude-code":
-            _write_artifact(src_rel, f".claude/catalogs/{extra_path.name}", "catalog", raw_bytes)
+            _write_artifact(src_rel, f".claude/instructions/{relative_to_instructions}", kind, raw_bytes)
+        elif target == "cursor":
+            _write_artifact(src_rel, f".cursor/instructions/{relative_to_instructions}", kind, raw_bytes)
 
     manifest = {
         "bundle_version": "1.0.0",

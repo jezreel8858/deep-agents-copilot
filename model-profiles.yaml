@@ -7,22 +7,15 @@ tier_map:
   orchestration:
     - agent-root
     - agent-router
-    - database-router
-    - ejb-router
-    - python-router
-    - spring-boot-router
-    - spring-reactive-router
-    - struts-router
-    - angular-router
-    - react-router
     - templates/router-agent
     - prompt:agent-router
     - prompt:implement
   standard:
+    - arch-advisor
+    - developer
+    - test-engineer
     - adr-sentinel
     - agent-auditor
-    - informix-database-specialist
-    - oracle-database-specialist
     - bug-triage
     - business-rules-extractor
     - code-review

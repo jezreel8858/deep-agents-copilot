@@ -14,6 +14,13 @@ tools: []
 
 # Specialist Hybrid Advisory + Implementation Patterns
 
+## Seleção de contexto pelos agentes de entrega
+
+1. Resolva o workspace e os arquivos do turno pelo binding do projeto e pela evidência do repositório. Aplique os adapters correspondentes aos arquivos-alvo e, quando disponível, o overlay do projeto.
+2. Carregue as skills por papel e módulo. Use padrões de arquitetura e análise de contratos para consultoria, padrões de implementação para código de produção e padrões de testes compatíveis com a configuração do runner para autoria de testes. Consulte a chave do papel em `.github/instructions/stack-contexts/<stack>.yaml` e localize as skills no índice `.github/skills/.index.json`. Carregue apenas o que a etapa exige.
+3. Em monorepos, mantenha stack, arquivos permitidos e comando de validação por módulo. Quando a evidência de runtime ou runner for ambígua e mudar a execução, devolva a lacuna ao agent-router.
+4. Preserve o contrato do workflow. O arch-advisor entrega o rascunho de plano para materialização, o developer executa mudanças de produção aprovadas e o test-engineer é responsável pela autoria de testes. A ordem de execução segue a etapa aprovada e as exceções declaradas pelo workflow.
+
 ## Quando Usar
 
 - Ativação em cenários de perfil híbrido, modo advisory, modo implementação.
@@ -100,25 +107,16 @@ Agente Ativo: <stack>-<role>
 <ação objetiva para avançar, se houver pendência>
 ```
 
-## 4) Regra "Testing-First Inegociável" (Modo Implementação)
+## 4) Estratégia e ordem dos testes
 
-Toda implementação de feature/bugfix no modo Implementação **deve** ser acompanhada de teste correspondente, usando a ferramenta de teste do domínio:
-
-| Domínio | Ferramenta de teste |
-|---|---|
-| Angular | Vitest (novo padrão) ou Jasmine/Karma (legado) |
-| Spring Boot | JUnit 5 + Mockito |
-| Spring WebFlux/Reactor | StepVerifier + WebTestClient |
-| **Futuro domínio** | Declarar aqui a ferramenta padrão antes de operar em modo Implementação |
-
-**Regra de ouro:** nenhuma implementação é reportada como concluída sem evidência de teste executado (comando + resultado) no bloco "Testes Executados" do Formato de Saída (§3).
+O workflow e o plano determinam a sequência. Use RED/GREEN quando a etapa especificar TDD e preserve test-last quando o contexto do módulo exigir essa ordem. O test-engineer é responsável pela autoria e identifica o runner pela configuração do projeto. O developer executa os testes existentes necessários à etapa de produção. Registre comando, resultado e casos pendentes de validação.
 
 ## 4.1) Separação de Papéis: Mapeamento Estrutural vs. Especialização de Domínio (R-045 / RNF-004)
 
 - **Modo Advisory é estritamente analítico (read-only)**: specialists NUNCA executam `run_in_terminal` em modo Advisory. O uso de terminal é restrito exclusivamente ao modo Implementação para execução de testes (testing-first) e linter.
 - **Exclusividade do `@codegraph-engine`**: o CLI `@optave/codegraph` e a extração determinística de chamadas, blast radius, ciclos e dependências pertencem com exclusividade ao `@codegraph-engine`.
 - **Proibição de usurpação de papel**: specialists NUNCA executam comandos do CLI `codegraph` diretamente nem realizam varreduras exploratórias de diretórios (`list_dir`, `read_dir`) para mapear arquitetura ou dependências.
-- **Fluxo de delegação obrigatório**: quando a análise exigir relações entre camadas, fluxo de chamadas ou dependências de módulos/serviços, o specialist DEVE invocar `@codegraph-engine` via `run_subagent(agentName: 'codegraph-engine', ...)`. O papel do specialist é interpretar tecnicamente o resultado do grafo sob a ótica das melhores práticas do seu framework (Angular, Spring, etc.).
+- **Fluxo de delegação obrigatório**: quando a análise exigir relações entre camadas, fluxo de chamadas ou dependências de módulos/serviços, o agente deve devolver a necessidade de mapeamento ao agent-router para despacho ao `@codegraph-engine`. O papel do specialist é interpretar tecnicamente o resultado do grafo sob a ótica das melhores práticas do seu framework (Angular, Spring, etc.).
 
 ## 4.2) Planos R-064 — Gate 2 (`implementation`) e Modo Arquitetural (`architecture`)
 

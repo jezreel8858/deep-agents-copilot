@@ -17,13 +17,14 @@ Toda skill deve declarar no topo:
 ## 2) Tiers (uso recomendado)
 
 - **Tier 1 (Core — 15 skills):** uso frequente e transversal.
-- **Tier 2 (Support — 65 skills):** uso condicionado por cenário.
-- **Tier 3 (Experimental — 1 skill):** uso restrito e validado caso a caso (total: 81 skills indexadas em `.index.json`).
+- **Tier 2 (Support — 66 skills):** uso condicionado por cenário.
+- **Tier 3 (Experimental — 1 skill):** uso restrito e validado caso a caso (total: 82 skills indexadas em `.index.json`).
 
 ## 3) Skills Atuais (estado verificado)
 
 | Skill | Tier sugerido | Quando usar |
 |---|---|---|
+| [verification-before-completion](verification-before-completion/SKILL.md) | Tier 2 | Sustentar conclusões com verificações atuais e evidência por módulo. [Compatibilidade com Superpowers](verification-before-completion/references/superpowers-compatibility.md) |
 | `prototype-patterns` | Tier 2 | Prototipagem rápida e descartável para responder perguntas de design, viabilidade de UI e validação de modelos de estado |
 | `interactive-wizard-patterns` | Tier 2 | Criação de scripts interativos e assistentes passo a passo (wizards) para procedimentos HITL, credenciais e migrações |
 | **`prompt-engineering-patterns`** | 🧠 **Tier 2** | Técnicas consolidadas (APE/OPRO/DSPy/Anthropic/OpenAI) para estruturar prompts em seções canônicas Markdown (## Tarefa, ## Contexto, ## Restrições e Não-Escopo, ## Formato de Saída Esperado), detectar ambiguidade objetivamente e aplicar self-critique — base do agent `prompt-structuring` |

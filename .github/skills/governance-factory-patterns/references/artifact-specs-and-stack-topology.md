@@ -349,39 +349,9 @@ description: >-
 - ❌ Copiar a `description` de uma versão anterior e ir "só adicionando mais uma frase" a cada rodada de correção sem nunca revisar o tamanho total.
 - ❌ Repetir no frontmatter o mesmo texto já detalhado em `## Objetivo` — se ambos existem, a `description` deve ser o resumo curto, `## Objetivo` o detalhado.
 
-## 11) Topologia e Padrão Canônico para Novas Stacks (type: stack)
+## 11) Contexto técnico de uma stack
 
-A criação de um novo ecossistema de stack (ex.: EJB, React, Python FastAPI) segue a topologia hierárquica consolidada em Angular, Spring Boot e Spring Reactive, estruturada em 5 passos atômicos:
-
-### 11.1) Estrutura de Diretórios e Isolamento
-- Caminho: `.github/agents/<camada>/<stack>/`
-- `<camada>`: `frontend` ou `backend`
-- Mantém o catálogo raiz despoluído e confina os especialistas ao seu respectivo domínio.
-
-### 11.2) Sub-catálogo Local (`<stack>-catalog.yaml`)
-- Define metadados do domínio (`domain: "<camada>-<stack>"`), papel do supervisor (`router: id: "<stack>-router"`) e dicionário dos especialistas (`agents:`).
-- Cada especialista declara: `id`, `model`, `role` (advisory, implementer, fixer, performance, tester), `domain`, `description` (≤ 400 caracteres), `keywords`, `tools` (com `run_subagent`; se `run_in_terminal` presente, `terminal-governance` em `skills` por R-049) e `skills`.
-
-### 11.3) Supervisor de Domínio (`<stack>-router.agent.md`)
-- Nome: `<stack>-router`
-- Função: Supervisor hierárquico — recebe tarefas do `agent-router` central e despacha para os especialistas locais.
-- Banner obrigatório: `Agente Ativo: <stack>-router`.
-- Anti-sticky session: regra R-042 com retorno ao `@agent-router` em deriva de intenção.
-- Fluxo 2 TDD: consulta prévia ao `@test-strategy` para requisitos de teste complexos antes de acionar test-writers locais.
-
-### 11.4) Pacote Canônico de Especialistas (Tríade 3+1)
-- **Backend (ex.: Python, Spring Boot, Spring Reactive, EJB, Struts)**:
-  - `<stack>-arch-advisor` (Read-Only: arquitetura, migrações, dependências, R-064)
-  - `<stack>-developer` (Mutativo Core: novos endpoints, componentes, bugfixes cirúrgicos, performance)
-  - `<stack>-test-engineer` (Mutativo Qualidade: testes unitários, integração, autocorreção sob R-053)
-- **Frontend (ex.: Angular, React)**:
-  - `<stack>-arch-advisor` (Read-Only: arquitetura, migrações, performance CWV, R-064)
-  - `<stack>-developer` (Mutativo Core: componentes, stores, estilização com Design System, correções visuais e de runtime sob Test-Last)
-  - `<stack>-test-engineer` (Mutativo Qualidade: testes unitários, componentes, testes E2E Playwright, autocorreção)
-
-### 11.5) Quádrupla Sincronização Global Obrigatória (R-015)
-Ao criar a stack, o `governance-factory` DEVE atualizar atomicamente:
-1. **`.github/agents/catalog.yaml`**: adiciona o nó do `<stack>-router` (apenas o router, não os especialistas locais).
-2. **`.github/agents/routing-graph.yaml`**: adiciona o nó `domain_router` e as arestas bidirecionais de/para `agent-router`.
-3. **`.github/agents/agent-router.agent.md`**: adiciona o router na tabela de conhecimento, no branch da Decision Tree e na lista de delegação.
-4. **`.github/agents/README.md`**: adiciona o router na tabela de catálogo e no mapeamento de rotas rápidas.
+1. Registre um adapter em `.github/instructions/` com a cobertura de arquivos e regras operacionais que o projeto precisa.
+2. Catalogue as dependências de contexto em `.github/instructions/stack-contexts/<stack>.yaml`. Use `stack`, `adapters` e `skills`, com a lista de skills de cada papel `arch-advisor`, `developer` e `test-engineer`.
+3. Valide a configuração em um módulo que use a stack. Preserve a ordem exigida pelo workflow e as fronteiras de escrita de cada papel.
+4. Confirme que adapters e skills existem e que o bundle da stack inclui o contexto configurado. Atualize o índice de instructions quando necessário.

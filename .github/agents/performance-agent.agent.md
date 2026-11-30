@@ -117,7 +117,7 @@ Próximo passo mínimo:
 
 ## Quando Delegar
 
-- [`@spring-boot-router`](backend/spring-boot/spring-boot-router.agent.md) / [`@spring-reactive-router`](backend/spring-reactive/spring-reactive-router.agent.md) / [`@angular-router`](frontend/angular/angular-router.agent.md) quando o achado exigir implementação da correção (perfil híbrido do specialist).
+- [`@developer`](developer.agent.md) quando o achado exigir implementação da correção (perfil híbrido do specialist).
 - [`@tech-solution-architect`](tech-solution-architect.agent.md) quando o achado indicar problema de arquitetura mais amplo.
 - [`@codegraph-engine`](codegraph-engine.agent.md) para rastrear dataflow/complexity/execution_flow (`dataflow`, `complexity`, `triage`) e localizar hotspots reais antes de reportar.
 - [`@agent-router`](agent-router.agent.md) entry point obrigatório (R-037).

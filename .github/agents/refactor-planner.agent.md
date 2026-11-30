@@ -60,7 +60,7 @@ Ao ser acionado, declare compulsoriamente na primeira linha do raciocínio e no 
 - Estruture o plano em nós sequenciais e paralelizáveis contendo Gate In, Ação, Gate Out, Especialista Executor e Rollback.
 ### 5. Halting Condition e Emissão de Saída
 - **STOP TOTAL.** Proibido mutar arquivos em disco.
-- Submeta o plano para aprovação humana (`ask_questions`) ou realize o handoff para o Domain Router correspondente (`@angular-router`, `@spring-boot-router`, `@spring-reactive-router`, `@database-router`).
+- Submeta o plano para aprovação humana (`ask_questions`) ou realize o handoff para o agent-router para despacho conforme o plano.
 
 ---
 
@@ -153,11 +153,11 @@ Progresso: 0/N tarefas concluídas
 ---
 
 ## 🔗 Quando Delegar / Hand-off
+
+- [`@developer`](developer.agent.md) para executar a refatoração aprovada por módulo.
+- [`@database-specialist`](database-specialist.agent.md) para operações de banco aprovadas.
+
 - [`@tech-solution-architect`](tech-solution-architect.agent.md) para impacto local relevante (tier B1) e impacto cross-sistema.
-- [`@angular-router`](frontend/angular/angular-router.agent.md) para executar etapas de refatoração no frontend Angular.
-- [`@spring-boot-router`](backend/spring-boot/spring-boot-router.agent.md) para executar etapas de refatoração no backend Spring Boot.
-- [`@spring-reactive-router`](backend/spring-reactive/spring-reactive-router.agent.md) para executar etapas de refatoração no backend reativo.
-- [`@database-router`](backend/database/database-router.agent.md) para etapas de migrações de schema, DDL ou procedures em Oracle/Informix.
 - [`@codegraph-engine`](codegraph-engine.agent.md) para mapeamento determinístico de blast radius, dependências e ciclos.
 
 ---
