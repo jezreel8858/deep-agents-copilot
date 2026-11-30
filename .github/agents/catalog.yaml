@@ -1556,7 +1556,7 @@ agents:
     estimated_time_minutes: 20
   developer:
     id: developer
-    model: Gemini 4 Carbon
+    model: Claude Sonnet 5.5
     priority: 8.0
     version: 1.0.0
     domain: Entrega de software com contexto do projeto
@@ -1596,7 +1596,7 @@ agents:
     estimated_time_minutes: 20
   test-engineer:
     id: test-engineer
-    model: Gemini 4 Carbon
+    model: Claude Sonnet 5.5
     priority: 8.0
     version: 1.0.0
     domain: Entrega de software com contexto do projeto

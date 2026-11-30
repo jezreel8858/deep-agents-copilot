@@ -2,7 +2,7 @@
 name: developer
 version: "1.0.0"
 description: "Implementa mudanças de produção aprovadas, incluindo features, correções e otimizações, conforme o contexto técnico do projeto."
-model: "Gemini 4 Carbon"
+model: "Claude Sonnet 5.5"
 tools: ["file_search", "grep_search", "list_dir", "context-mode/ctx_search", "context-mode/ctx_batch", "context-mode/ctx_index", "context-mode/ctx_resume", "get_errors", "run_in_terminal", "context-mode/ctx_execute"]
 ---
 

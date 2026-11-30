@@ -128,8 +128,11 @@ def test_economico_profile_downgrades_orchestration_and_standard_to_haiku():
     assert resolved_economico["tiers"]["utility"] == "Claude Haiku 5.5", (
         f"utility em economico deve ser 'Claude Haiku 5.5', obteve: {resolved_economico['tiers']['utility']}"
     )
-    assert resolved_economico["tiers"]["stack-arch"] == "Gemini 4 Hydrogen"
-    assert resolved_economico["tiers"]["stack-squad"] == "Claude Haiku 5.5"
+    roles = {"arch-advisor", "developer", "test-engineer"}
+    key_to_tier = build_key_to_tier_map(roles, data["tier_map"])
+    for role in sorted(roles):
+        tier = get_tier_for_key(role, key_to_tier)
+        assert resolve_target_model(role, tier, resolved_economico) == "Claude Haiku 5.5", role
     assert resolved_economico["tiers"]["premium"] == "Claude Sonnet 5.5" 
 
 
