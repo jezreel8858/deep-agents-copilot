@@ -10,8 +10,8 @@
 > **Gatilho de Entrada**: pedido de validação visual/layout que exija login (VFL, `storageState`, SSO/MFA) em `[PROJETO-ALVO]`.
 > **Skills de referência**: `.github/skills/frontend-visual-feedback-loop/SKILL.md` (ordem de ferramentas, viewports, cleanup) e `.github/skills/playwright-mcp/SKILL.md` (§ 7.1–7.3: versão fixa, auth, MCP vs CLI).
 
+<!-- workflow-sync:begin workflow-ui-layout-mermaid -->
 ```mermaid
-
 flowchart TD
     Start(["Pedido de validação de layout autenticado"]) --> S1["<b>1. Plano UI/Layout (R-064)</b><br/>Agente: @arch-advisor | @arch-advisor<br/>Seção UI/Layout: auth strategy, ambiente, origens, viewports, projeto-alvo"]
     S1 --> Gate{{"Aprovação humana via ask_questions<br/>(status: approved)"}}
@@ -24,18 +24,23 @@ flowchart TD
     DocsDraft --> CriticGate{"<b>Revisão Cética (@plan-critic)</b><br/>Validação Pré-HITL R-064"}
     CriticGate -- "NEEDS_REVISION (<= 2x)" --> DocsDraft
     CriticGate -- "PASS / PASS_WITH_NITS / ESCALATED_HITL" --> GateHITL{"<b>Gate Humano (HITL)</b><br/>ask_questions"}
-    GateHITL -- "REJECTED / Replanejar" --> PlanRej["<b>status: REJECTED</b><br/>Retorno via @agent-router"] --> RouterHub
+    GateHITL -- "REJECTED / Replanejar" --> PlanRej["<b>status: REJECTED</b><br/>Retorno via @agent-router"]
+    PlanRej --> RouterHub
     GateHITL -- "APPROVED (status: APPROVED)" --> Step5a["<b>Subetapa 5a: Validação Técnica / Quality Gate</b>"]
-    Step5a -- "Falha (5a-CB)" --> Step5aCB["<b>Subetapa 5a-CB: Autofix / Ajuste</b><br/>Via @agent-router"] --> Step5a
+    Step5a -- "Falha (5a-CB)" --> Step5aCB["<b>Subetapa 5a-CB: Autofix / Ajuste</b><br/>Via @agent-router"]
+    Step5aCB --> Step5a
     Step5a -- "Sucesso (REVIEW_PENDING)" --> Step5b["<b>Subetapa 5b: Revisão Pós-Execução</b><br/>revisao_conformidade_pos_execucao via @agent-router<br/>(@code-review / @pr-gatekeeper)"]
 ```
+<!-- workflow-sync:end workflow-ui-layout-mermaid -->
 
+<!-- workflow-sync:begin workflow-ui-layout-estados -->
 | Estado | Responsável | Entrada | Saída / Critério |
 | :--- | :--- | :--- | :--- |
 | 1. Plano UI/Layout | `@arch-advisor` / `@arch-advisor` (read-only, sem tools `playwright/*`) | Pedido + contexto de `[PROJETO-ALVO]` | Plano R-064 com seção UI/Layout e aprovação humana (`plan_ref` aprovado) |
 | 2. Setup de Auth | `@test-engineer` / `@test-engineer` | Plano aprovado | `storageState` gerado fora do versionamento; usuário de teste dedicado, menor privilégio, ambiente não produtivo; SSO/MFA via `--user-data-dir` com login humano |
 | 3. Loop VFL | `@developer` / `@developer` | Sessão autenticada | Ajustes mínimos + evidências por viewport; `browser_close` ao final |
 | 4. Quality Gate | Executor + revisão do fluxo de origem | Evidências | Checklist do VFL aprovado; sem credenciais literais |
+<!-- workflow-sync:end workflow-ui-layout-estados -->
 
 **Invariantes**:
 - R-064: nenhuma edição de código de produção sem `plan_ref` aprovado; aprovação humana obrigatória antes do Estado 2.

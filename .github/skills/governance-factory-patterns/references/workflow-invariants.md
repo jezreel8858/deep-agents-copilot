@@ -7,12 +7,8 @@
 
 ## As 8 Regras Invariantes de Origem de Workflow (`W-01` a `W-08`)
 
-### W-01 (Invariante 1) — Sincronia Quádrupla Obrigatória (R-050)
-Todo workflow criado ou modificado deve manter paridade exata de ID, nome, contagem e numeração de etapas entre:
-1. `.github/agents/workflows.md` (índice, Regra 7 da § 1.5, diagrama Mermaid e tabela § 2.1);
-2. `.github/agents/workflows/workflow-<id>.md` (sub-arquivo detalhado);
-3. `.github/agents/workflows/invariantes-e-protocolos.md` (contratos transversais, ex.: § 6.2 e § 10.7);
-4. `.github/agents/routing-graph.yaml` (bloco `workflows:` e `metadata.total_workflows`).
+### W-01 (Invariante 1) — Paridade Gerada (R-050)
+Declare estados, transições, gates e vistas documentais em `.github/agents/routing-graph.yaml`. O `governance_sync` projeta os blocos estruturais de `workflows.md`, `workflow-<id>.md`, `invariantes-e-protocolos.md` e `agent-router.agent.md`. Mantenha a prosa normativa e os contratos manuais no Markdown. Preserve a numeração e os papéis de cada projeção quando a vista Copilot e a execução headless tiverem granularidades diferentes. Confira `python -m tools.governance_sync --dry-run`, aplique com `--apply` e valide com `--check` no mesmo diff.
 
 ### W-02 (Invariante 2) — Numeração Sequencial Monotônica de Estados
 Os estados principais em `workflow-<id>.md` devem seguir numeração inteira sequencial estrita (`Estado 1`, `Estado 2`, `Estado 3`...), admitindo sufixo alfabético apenas para sub-ramificações ou gates intermediários explícitos (ex.: `Estado 2b`, `Estado 5b`) ou pré-estado inicial documentado (`Pré-Estado 0`), sendo terminantemente proibida a duplicação de números de estado (como dois itens `3. **Estado 3`).
@@ -45,8 +41,8 @@ Todo workflow que execute planos físicos R-064 (`active_plan_ref` em `docs/plan
 
 ---
 
-## Checklist Rápido Pré-Commit de Paridade Quádrupla
-- [ ] **W-01**: `workflows.md`, `workflow-<id>.md`, `invariantes-e-protocolos.md` (§ 6.2) e `routing-graph.yaml` possuem a mesma contagem e semântica de etapas?
+## Checklist Rápido Pré-Commit de Paridade Gerada
+- [ ] **W-01**: O grafo declara uma origem por fato estrutural e todos os blocos derivados passam em `governance_sync --check`?
 - [ ] **W-02**: Numeração de estados em `workflow-<id>.md` é monotônica crescente sem duplicatas?
 - [ ] **W-03**: Passo pré-HITL do `@plan-critic` (§ 10.7) consta explicitamente antes de `ask_questions` em todos os sub-arquivos R-064?
 - [ ] **W-04**: `R-065` está referenciado nos estados de `quality_review_loop` e desambiguado de `R-064`?

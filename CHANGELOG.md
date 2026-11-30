@@ -10,6 +10,10 @@ Formato: [Semantic Versioning](https://semver.org/) | [Conventional Commits](htt
 
 - Skill de verificação antes da conclusão, adaptada do Superpowers, com mapa de compatibilidade para as demais práticas.
 
+### Changed
+
+- A estrutura dos workflows canônicos passou a ser gerada a partir de `routing-graph.yaml`, com detecção de drift e compatibilidade com o runner headless.
+
 ## [2.62.0] — 2026-11-22
 
 ### Removed
