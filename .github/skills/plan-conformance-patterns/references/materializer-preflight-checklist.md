@@ -3,9 +3,9 @@
 Referência **Nível 3** validada via Node.js por `@docs-engineer` antes de gravar em `docs/plans/<tipo>/`. `[F]` = forma (corrige); `[C]` = conteúdo (devolve via `plano_revisao_conteudo`).
 
 - **P1:** [F] `implementation`: exigir `tier`, `plan_ref`, `rollback_plan` já definidos | [C] valor a decidir (M2).
-- **P2:** [F] `plan_ref` autorreferencial: apontar ao pai ou omitir (`plan-frontmatter-r064.md`) | [C] plano pai correto (M4).
+- **P2:** [F] `implementation`: `plan_ref` aponta ao próprio plano | [C] linhagem em `parent_plan_ref` (M4).
 - **P3:** [F] bloquear placeholders (`TODO`, `TBD`, reticências isoladas), incl. `rollback_plan` | [C] texto substituto (M8).
-- **P4:** [F] `created_at >= 2026-11-15`: 6 chaves v2, `reviewer != author`, `author_ref == author` (Node) | [C] `parent_plan_ref` (M4).
+- **P4:** [F] frontmatter R-064 via `python -m tools.plan_lineage_query.preflight` | [C] IDs e linhagem da fonte (M4).
 - **P5:** [F] `allowed_files`: validar existência/criação, vedar condicionais e alinhar contagem | [C] alvo sem tarefa (M6).
 - **P6:** [F] regex `^\d{8}-\d{6}-[a-z0-9-]+\.md$`, `plan_type == subpasta` e seções do template | [C] slug/título (M1).
 - **P7:** [F] IDs `T-NN`, `target_files` ⊆ `allowed_files` e `verification_command` não interativo | [C] atomicidade 2–5 min (M7).
