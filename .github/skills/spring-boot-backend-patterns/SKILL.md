@@ -14,7 +14,7 @@ tools: []
 
 # Spring Boot Backend Patterns
 
-> Esta skill cobre o modo **Advisory** (análise/recomendação, sem código). Para o modo **Implementação** (codificar feature/bugfix), ver [`spring-boot-implementation-patterns`](../spring-boot-implementation-patterns/SKILL.md).
+> Esta skill cobre o modo **Advisory** (análise/recomendação, sem código). Para o modo **Implementação** (codificar feature/bugfix), ver [`spring-boot-implementation-patterns`](references/implementacao.md).
 
 ## Quando NÃO Usar
 
@@ -62,3 +62,9 @@ tools: []
 - Java SE (Oracle): https://docs.oracle.com/en/java/javase/
 - OpenJDK: https://openjdk.org/projects/jdk/
 
+## Procedimentos sob demanda
+
+Selecione implementação ou performance com base no módulo Spring Boot. Para testes, use a referência JUnit da [skill backend](../test-implementation-backend/SKILL.md) quando o módulo declarar esse runner.
+
+- [Implementacao](references/implementacao.md) — Preservar convenções de produção, transações e configuração do stack.
+- [Performance](references/performance.md) — Preservar JVM, concorrência e medições específicas.

@@ -6,33 +6,35 @@
 
 ```yaml
 ---
-status: DRAFT | APPROVED
-approved: false | true
+status: DRAFT
+approved: false
 author: "@refactor-planner"
 plan_type: "refactor"
 created_at: "AAAA-MM-DD"
 related-planning-doc: "docs/plans/architecture/<arquivo>.md | N/A"
-review_verdict: PASS | PASS_WITH_NITS | NEEDS_REVISION | ESCALATED_HITL
-review_rounds: 1
-reviewer: "@plan-critic"
-review_tier1: PASS | FAIL
+review_verdict: PENDING
+review_rounds: 0
+reviewer: null
+review_tier1: PENDING
 session_id: "sess-20261115-exemplo"
 workflow_id: "WORKFLOW-REFACTORING"
 workflow_trace_id: "wf-trace-20261115-000001"
 parent_plan_ref: "N/A — plano raiz"
 critic_rubric_gaps: []
 critic_findings_summary:
-  rounds: 1
+  rounds: 0
   blockers: 0
   majors: 0
   minors: 0
   nits: 0
-  last_verdict: "PASS"
+  last_verdict: null
   author_ref: "@refactor-planner"
 allowed_files:
   - "caminho/ou/glob/**"
 ---
 ```
+
+O materializador preenche os valores da sessão e do plano. Os vereditos `PASS`, `PASS_WITH_NITS`, `NEEDS_REVISION` e `ESCALATED_HITL` são gravados após parecer efetivo.
 
 ## Destino e Papel Read-Only (R-064)
 

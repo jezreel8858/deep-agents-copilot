@@ -534,12 +534,12 @@ def test_smell_2_21_visual_blindness_and_ui_contracts_documented():
     )
 
     # Valida presença do protocolo Canonical Sibling First no angular-developer consolidado (Fase 2)
-    dev_file = SKILLS_DIR / "angular-implementation-patterns" / "SKILL.md"
+    dev_file = SKILLS_DIR / "angular-frontend-patterns" / "references" / "implementacao.md"
     assert dev_file.exists()
     dev_content = dev_file.read_text(encoding="utf-8")
     assert "Canonical Sibling" in dev_content, remediation(
-        "a skill angular-implementation-patterns deve exigir Canonical Sibling First",
-        fix_hint="Adicione a menção ao protocolo 'Canonical Sibling First' em angular-implementation-patterns/SKILL.md.",
+        "a referência de implementação Angular deve exigir Canonical Sibling First",
+        fix_hint="Adicione a menção ao protocolo 'Canonical Sibling First' em angular-frontend-patterns/references/implementacao.md.",
     )
 
 # ─────────────────────────────────────────────────────────────

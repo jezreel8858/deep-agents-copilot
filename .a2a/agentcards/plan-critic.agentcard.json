@@ -17,7 +17,7 @@
   ],
   "skills": [
     "plan-conformance-patterns",
-    "reflection-self-critique-patterns",
+    "verification-before-completion",
     "context-mode",
     "agent-contracts",
     "handoff-governance",
@@ -45,7 +45,7 @@
     "data_sensitivity": "internal"
   },
   "model_preferences": {
-    "recommended_model": "Claude Sonnet 5.5",
+    "recommended_model": "GPT-6.1 Terra",
     "cost_tier": "1x"
   },
   "input_contract": {

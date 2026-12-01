@@ -6,7 +6,7 @@ description: >-
   impacto, testes e performance. Também verifica somente estilo e convenções
   quando solicitado. Classifica achados por severidade, nunca
   corrige o código e delega para agents especializados quando necessário.
-model: "Claude Sonnet 5.5"
+model: "Gemini 4 Hydrogen"
 tools: ['list_dir', 'grep_search', 'file_search', 'run_in_terminal', 'context-mode/ctx_batch', 'run_subagent', 'context-mode/ctx_search', 'context-mode/ctx_index', 'context-mode/ctx_resume']
 ---
 

@@ -12,6 +12,8 @@ seguranca final de producao.
 
 from __future__ import annotations
 
+from governance_runner.policy import decide_path_scope
+
 import logging
 import re
 from collections.abc import Mapping
@@ -748,14 +750,11 @@ class PermissionPolicyStub:
     def _caminho_permitido(self, caminho: Path) -> bool:
         """Guarda 4: `caminho` deve resolver dentro do workspace, fora de bloqueios."""
         resolved = caminho.resolve()
-        try:
-            resolved.relative_to(self._workspace_root)
-        except ValueError:
-            return False
-        if any(segment in _BLOCKED_PATH_SEGMENTS for segment in resolved.parts):
-            return False
-        if resolved.name.startswith(".env"):
-            return False
-        if resolved.suffix in _BLOCKED_SUFFIXES:
-            return False
-        return True
+        return decide_path_scope(
+            contained=resolved.is_relative_to(self._workspace_root),
+            in_allowed_files=not (
+                any(segment.casefold() in _BLOCKED_PATH_SEGMENTS for segment in resolved.parts)
+                or resolved.name.casefold().startswith(".env")
+                or resolved.suffix.casefold() in _BLOCKED_SUFFIXES
+            ),
+        ).allowed

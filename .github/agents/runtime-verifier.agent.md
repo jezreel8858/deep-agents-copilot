@@ -6,7 +6,7 @@ description: >-
   codificadores — build limpo, dependências instaladas, portas/serviços
   dependentes (Docker/emulador/DB local) disponíveis, cache não corrompido.
   Read-only por definição: nunca corrige, apenas diagnostica e reporta bloqueio.
-model: "Gemini 4 Carbon"
+model: "MAI Code 2"
 tools: ['list_dir', 'grep_search', 'file_search', 'run_in_terminal', 'run_subagent', 'context-mode/ctx_batch', 'context-mode/ctx_search', 'context-mode/ctx_index', 'context-mode/ctx_doctor', 'context-mode/ctx_resume']
 ---
 
@@ -44,6 +44,10 @@ Pedido recebido (geralmente pré-requisito de @test-strategy ou codificador)?
 │
 └─ Gerar veredito: PRONTO (todos os checks OK) | BLOQUEADO (1+ check falhou, causa objetiva)
 ```
+
+## Recibo de prontidão local
+
+Leia [runtime-readiness](../skills/runtime-readiness/SKILL.md) e anexe o recibo Python quando houver pré-requisitos locais declarados no workflow ou no adapter. O recibo é uma evidência de pré-requisito para bug fix, SCA e migração. Preserve os demais checks, a decisão de bloqueio e os testes do fluxo.
 
 ## Checks Padrão por Stack
 

@@ -77,7 +77,7 @@ agents:
     estimated_time_minutes: 15
   prompt-structuring:
     id: prompt-structuring
-    model: Gemini 4 Carbon
+    model: Gemini 4 Hydrogen
     priority: 1.5
     version: 2.0.0
     domain: Refinamento estrutural de prompt (passo mandatorio)
@@ -252,7 +252,7 @@ agents:
     - code-tracing
     - business-rules-governance
     - integration-contract-analysis
-    - socratic-grilling-patterns
+    - structured-intake-patterns
     estimated_time_minutes: 30
   deep-search:
     id: deep-search
@@ -381,7 +381,7 @@ agents:
     - task-decomposition-patterns
     - mermaid-diagrams
     - code-tracing
-    - socratic-grilling-patterns
+    - structured-intake-patterns
     - figma-mcp
     - figma-design-to-code-patterns
     estimated_time_minutes: 45
@@ -408,7 +408,7 @@ agents:
     - .github/agents/catalog.yaml
     - .github/skills/governance-audit-patterns/SKILL.md
     - .github/skills/agent-contracts/SKILL.md
-    - .github/skills/harness-eval/SKILL.md
+    - .github/skills/agent-evals-lab/references/avaliacao-de-harness.md
     related_agents:
     - agent-router
     - governance-factory
@@ -455,7 +455,7 @@ agents:
     - .github/copilot-instructions.md
     - .github/agents/README.md
     - .github/skills/governance-factory-patterns/SKILL.md
-    - .github/skills/harness-eval/SKILL.md
+    - .github/skills/agent-evals-lab/references/avaliacao-de-harness.md
     related_agents:
     - deep-search
     - tech-solution-architect
@@ -483,7 +483,7 @@ agents:
     estimated_time_minutes: 30
   governance-maintainer:
     id: governance-maintainer
-    model: Gemini 4 Carbon
+    model: MAI Code 2
     priority: 8.9
     version: 1.0.0
     domain: Manutenção atômica, refatoração e sincronização em lote de artefatos declarativos da governanca
@@ -506,7 +506,7 @@ agents:
     - .github/copilot-instructions.md
     - .github/agents/README.md
     - .github/skills/efficient-batch-code-modification/SKILL.md
-    - .github/skills/harness-eval/SKILL.md
+    - .github/skills/agent-evals-lab/references/avaliacao-de-harness.md
     related_agents:
     - agent-router
     - governance-factory
@@ -534,7 +534,7 @@ agents:
     estimated_time_minutes: 20
   runtime-verifier:
     id: runtime-verifier
-    model: Gemini 4 Carbon
+    model: MAI Code 2
     priority: 3.2
     version: 1.0.0
     domain: Verificacao de saude do ambiente de execucao (build/sandbox)
@@ -570,10 +570,11 @@ agents:
     - terminal-governance
     - agent-contracts
     - embedded-runtime-governance
+    - runtime-readiness
     estimated_time_minutes: 10
   pr-gatekeeper:
     id: pr-gatekeeper
-    model: Gemini 4 Carbon
+    model: Gemini 4 Hydrogen
     priority: 4.5
     version: 2.0.0
     domain: Preparacao de entrega (PR/commit/changelog)
@@ -592,7 +593,7 @@ agents:
     - .github/copilot-instructions.md
     - .github/skills/terminal-governance/SKILL.md
     - .github/skills/git-governance/SKILL.md
-    - .github/skills/git-conflict-resolution-patterns/SKILL.md
+    - .github/skills/git-governance/references/conflitos.md
     - .github/skills/efficient-batch-code-modification/SKILL.md
     - .github/skills/context-mode/SKILL.md
     - .github/projects.local.yaml
@@ -618,7 +619,7 @@ agents:
     - git-governance
     - agent-contracts
     - terminal-governance
-    - git-conflict-resolution-patterns
+    - git-governance
     - embedded-runtime-governance
     - jira-mcp
     - jira-writing-patterns
@@ -762,7 +763,7 @@ agents:
     estimated_time_minutes: 20
   plan-critic:
     id: plan-critic
-    model: Claude Sonnet 5.5
+    model: GPT-6.1 Terra
     priority: 4.75
     version: 1.0.0
     domain: Revisao cetica universal pre-HITL de planos R-064 (Two-Tier Hybrid, Dupla Lente)
@@ -796,7 +797,7 @@ agents:
     - context-mode/ctx_index
     related_skills:
     - plan-conformance-patterns
-    - reflection-self-critique-patterns
+    - verification-before-completion
     - context-mode
     - agent-contracts
     - handoff-governance
@@ -854,21 +855,20 @@ agents:
     - handoff-governance
     - repository-hygiene-patterns
     estimated_time_minutes: 15
-  adapter-generator:
-    id: adapter-generator
-    model: Gemini 4 Carbon
-    priority: 10.7
-    domain: Geracao automatica de adapters
-    description: Gera automaticamente adapters por-projeto em `.github/instructions/local/`
-      (gitignored, R-043) via scanner read-only de stack e arquitetura. Opera em modos
-      scan, generate-one e batch, integrando-se a `/add-project-context`.
+  binding-initializer:
+    id: binding-initializer
+    model: MAI Code 2
+    priority: 10.5
+    domain: Inicializacao de binding context
+    description: Inicializa o binding R-034 e opera em scan, geração e backfill de adapters locais.
     keywords:
-    - adapter
-    - convencoes
-    - instrucoes
+    - binding
+    - catalog
+    - health check
+    - inicializar
+    - contexto binding
+    - esqueleto
     - gerar adapters
-    - .instructions.md
-    - scanner
     - detectar stack
     prerequisite_docs:
     - CLAUDE.md
@@ -877,49 +877,6 @@ agents:
     - .github/agents/catalog.yaml
     - .github/instructions/README.md
     related_agents:
-    - agent-router
-    - docs-engineer
-    tools:
-    - file_search
-    - list_dir
-    - get_errors
-    - grep_search
-    - run_subagent
-    - context-mode/ctx_execute
-    - context-mode/ctx_execute
-    - context-mode/ctx_index
-    - context-mode/ctx_search
-    - context-mode/ctx_batch
-    related_skills:
-    - context-mode
-    - agent-contracts
-    - project-scanner
-    estimated_time_minutes: 20
-    version: 1.0.0
-  binding-initializer:
-    id: binding-initializer
-    model: Gemini 4 Carbon
-    priority: 10.5
-    domain: Inicializacao de binding context
-    description: Agente operacional de inicialização de binding context. Detecta ausência
-      de `catalog.yaml` e `binding.md` via Health Check (R-034), coleta o nome do
-      ecossistema via `ask_questions` (1 pergunta) e gera o esqueleto dos artefatos.
-      Projetos são adicionados depois via `/add-project-context`.
-    keywords:
-    - binding
-    - catalog
-    - health check
-    - inicializar
-    - contexto binding
-    - esqueleto
-    prerequisite_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/README.md
-    - .github/agents/catalog.yaml
-    - .github/instructions/README.md
-    related_agents:
-    - adapter-generator
     - agent-router
     - docs-engineer
     tools:
@@ -937,6 +894,7 @@ agents:
     - context-mode
     - agent-contracts
     - project-scanner
+    - governance-factory-patterns
     estimated_time_minutes: 10
     version: 1.0.0
   business-rules-extractor:
@@ -993,7 +951,7 @@ agents:
     version: 1.1.0
   codegraph-engine:
     id: codegraph-engine
-    model: Gemini 4 Carbon
+    model: MAI Code 2
     priority: 4.95
     version: 4.1.1
     domain: Grafo de conhecimento de codigo-fonte (imports, chamadas, blast radius,
@@ -1046,7 +1004,7 @@ agents:
     estimated_time_minutes: 30
   code-review:
     id: code-review
-    model: Claude Sonnet 5.5
+    model: Gemini 4 Hydrogen
     priority: 4.5
     domain: Revisao de codigo antes do merge (read-only, severidade)
     description: Revisa código (diff/PR) antes do merge por qualidade, segurança,
@@ -1190,7 +1148,7 @@ agents:
     estimated_time_minutes: 30
   devops-engineer:
     id: devops-engineer
-    model: Claude Sonnet 5.5
+    model: MAI Code 2
     priority: 8.9
     version: 1.0.0
     domain: Revisao de artefatos DevOps (read-only)
@@ -1233,7 +1191,7 @@ agents:
     estimated_time_minutes: 25
   docs-engineer:
     id: docs-engineer
-    model: Gemini 4 Carbon
+    model: MAI Code 2
     priority: 6.5
     version: 1.0.0
     domain: Ciclo de vida de documentacao tecnica (autoria + curadoria)
@@ -1273,7 +1231,7 @@ agents:
     - documentation-writing-patterns
     - mermaid-diagrams
     - agent-contracts
-    - reflection-self-critique-patterns
+    - verification-before-completion
     estimated_time_minutes: 25
   feature-planner:
     id: feature-planner
@@ -1428,7 +1386,7 @@ agents:
     - agent-contracts
     - context-mode
     - efficient-batch-code-modification
-    - socratic-grilling-patterns
+    - structured-intake-patterns
     - jira-mcp
     - jira-writing-patterns
     - figma-mcp
@@ -1436,7 +1394,7 @@ agents:
     estimated_time_minutes: 25
   security-reviewer:
     id: security-reviewer
-    model: Claude Sonnet 5.5
+    model: Grok 4.7
     priority: 4.55
     version: 1.0.0
     domain: Revisao especializada de seguranca de aplicacao (read-only)
@@ -1521,7 +1479,7 @@ agents:
     estimated_time_minutes: 20
   developer:
     id: developer
-    model: Claude Sonnet 5.5
+    model: MAI Code 2
     priority: 8.0
     version: 1.0.0
     domain: Entrega de software com contexto do projeto
@@ -1561,7 +1519,7 @@ agents:
     estimated_time_minutes: 20
   test-engineer:
     id: test-engineer
-    model: Claude Sonnet 5.5
+    model: MAI Code 2
     priority: 8.0
     version: 1.0.0
     domain: Entrega de software com contexto do projeto
@@ -1601,6 +1559,6 @@ agents:
     estimated_time_minutes: 20
 
 metadata:
-  total_agents: 34
+  total_agents: 33
   last_updated: '2026-11-20T00:00:00Z'
   changelog: '2026-11-20 (50) — Implementação e validação determinística completa do roadmap P1–P8 de governança e observabilidade: (P1) Stop-Hook mecânico R-068 em tools/hooks/validate_step_receipt.js registrado em .github/hooks/context-mode.json; (P2) Plan-Drift Guard R-064 validando mutações Git contra allowed_files e bloqueando execução em planos DRAFT; (P3) Decomposição em micro-tarefas (task_id, target_files, verification_command_output) em receipt-step-delta-schema.yaml; (P4) Trilha append-only .context/audit/<trace>.jsonl e CLI forense tools/audit_log_query.py; (P5) Eval A/B de utilidade de skills (treatment vs. baseline) em tests/evals/skill_ab_eval.py; (P6) Pipeline unificado Factory -> Eval -> Audit em tools/toolsmith_verify.py; (P7) Self-Improvement Loop pós-falha integrado ao /plan-lessons-harvester via audit_log_query --harvest-lessons; (P8) Empacotamento por stack e exportador multi-runtime (copilot, claude-code, cursor) em tools/export_bundle.py. Validado via python -m tools.toolsmith_verify --core — 100% PASS.'

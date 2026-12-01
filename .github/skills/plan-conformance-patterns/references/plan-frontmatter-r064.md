@@ -6,28 +6,28 @@
 
 ```yaml
 ---
-status: DRAFT | APPROVED
-approved: false | true
+status: DRAFT
+approved: false
 author: "@<nome-do-agent-planejador>"
 plan_type: "feature | refactor | architecture | implementation | test-strategy | bug-triage | requirements | governance"
 created_at: "AAAA-MM-DD"
 related-planning-doc: "docs/plans/<tipo>/<arquivo>.md | N/A"
-review_verdict: PASS | PASS_WITH_NITS | NEEDS_REVISION | ESCALATED_HITL
-review_rounds: 1
-reviewer: "@plan-critic"
-review_tier1: PASS | FAIL
+review_verdict: PENDING
+review_rounds: 0
+reviewer: null
+review_tier1: PENDING
 session_id: "sess-20261115-r064-otel"
 workflow_id: "WORKFLOW-FEATURE-DEVELOPMENT"
 workflow_trace_id: "wf-feature-20261115-200000"
 parent_plan_ref: "N/A — plano raiz | docs/plans/requirements/<AAAAMMDD-HHMMSS>-<slug>.md"
 critic_rubric_gaps: []
 critic_findings_summary:
-  rounds: 1
+  rounds: 0
   blockers: 0
   majors: 0
   minors: 0
   nits: 0
-  last_verdict: "PASS"
+  last_verdict: null
   author_ref: "@<agent-planejador-ou-advisor>"
 allowed_files:
   - "caminho/ou/glob/**"
@@ -111,6 +111,16 @@ allowed_files:
 ). Prefixos `PLAN-`, `REQ-` ou nomes sem timestamp são estritamente proibidos.
 - Divergência entre `allowed_files` e diff real reabre o Gate 2 (Plan Drift Detection).
 
+## Portão Python de admissão à revisão
+
+O comando de referência na raiz do workspace é `python -m tools.plan_lineage_query.preflight <plan_path>`. Em validação, retorna JSON com `status`, `plan_path`, `sha256` e `errors`. O processo retorna 0 para PASS e código diferente de 0 para falha. As validações do Schema v2 reutilizam `validate_plan_v2_frontmatter`.
+
+1. Materialização ou emenda em DRAFT: passe os bytes UTF-8 candidatos ao comando com `--stdin --expect-rounds <N>`. Use N=0 na primeira submissão e a contagem observada no workflow nas emendas. Em caso de PASS, grave os mesmos bytes e valide o arquivo persistido com `--expect-sha256 <hash>`. O materializador saneia forma já decidida. Valores substantivos ou de sessão ausentes voltam à fonte responsável.
+2. Antes de cada envio ao crítico, inclusive reenvios e chamadas diretas, o chamador roda o mesmo comando no arquivo persistido com `--expect-rounds <N>`, obtendo N do estado de revisão do workflow. Se recebeu um hash do materializador, use `--expect-sha256 <hash>`. O chamador passa o caminho e o hash obtido diretamente da ferramenta ao crítico. Saída ausente, inválida ou FAIL bloqueia o envio e o Gate HITL. A falha fica no preflight, sem parecer e sem incrementar `review_rounds`.
+3. O crítico lê o snapshot com `python -m tools.plan_lineage_query.preflight <plan_path> --expect-sha256 <hash> --snapshot` via `ctx_batch` e revisa somente o Markdown emitido pelo comando com código 0. Se o arquivo mudar entre leitura e parecer, o chamador descarta o parecer e revalida. Depois de persistir o parecer em DRAFT, o materializador roda o preflight para conferir a coerência dos metadados.
+
+Primeira submissão usa `review_verdict: PENDING`, `review_tier1: PENDING`, `review_rounds: 0`, `reviewer: null`, contadores zerados e `last_verdict: null`. Na revisão seguinte, mantenha o último parecer efetivamente registrado até existir um novo. Para `implementation`, `plan_ref` é o caminho deste próprio plano de execução. Use `parent_plan_ref` e `related-planning-doc` para linhagem. O comando cobre o frontmatter do DRAFT, com o opt-in e o cutoff v2 vigentes. A promoção humana e a auditoria pós-execução seguem suas transições próprias.
+
 ## Metadados de Revisão Cética Pré-HITL (R-064 / ADR-0014)
 
 Todo plano avaliado pelo Quality Gate Pré-HITL Two-Tier Hybrid registra no frontmatter:
@@ -130,7 +140,7 @@ Para eliminar pontos cegos de rastreabilidade entre sessões de chat, execuçõe
 | `workflow_id` | enum canônico | Nome do workflow canônico em execução: `WORKFLOW-FEATURE-DEVELOPMENT`, `WORKFLOW-BUG-FIX`, `WORKFLOW-REFACTORING`, `WORKFLOW-FRAMEWORK-MIGRATION`, `WORKFLOW-GOVERNANCE-MAINTENANCE`, `WORKFLOW-TECHNICAL-ANALYSIS`, `WORKFLOW-DEPENDENCY-VULNERABILITY-REMEDIATION`, `WORKFLOW-RELEASE-READINESS`, `WORKFLOW-UI-LAYOUT`, `WORKFLOW-PROMPT-SYNTHESIS`. |
 | `workflow_trace_id` | string (`^[a-z0-9][a-z0-9-]{7,95}$`) | Instância única de execução do workflow (`trace_id` lógico de ponta a ponta). |
 | `parent_plan_ref` | string | `"N/A — plano raiz"` (para planos primários como `requirements`, `bug-triage`, `governance`) ou caminho explícito existente em `docs/plans/<tipo>/<AAAAMMDD-HHMMSS>-<slug>.md` (ex.: plano `architecture`/`feature` apontando para `requirements`). |
-| `critic_rubric_gaps` | lista YAML (`list[str]`) | Lista de códigos canônicos da rubrica (`T1-1..T1-8`, `T2-1..T2-7` ou `T2-SCOPE`, `T2-YAGNI`, `T2-TRACE`, `T2-ALT`, `T2-ADR`, `T2-TEST`, `T2-SEC`) que falharam nas rodadas de revisão antes da aprovação (`[]` quando aprovado na 1ª rodada sem falhas). |
+| `critic_rubric_gaps` | lista YAML (`list[str]`) | Lista de códigos canônicos da rubrica (`T1-1..T1-8`, `T2-1..T2-7` ou `T2-SCOPE`, `T2-YAGNI`, `T2-TRACE`, `T2-ALT`, `T2-ADR`, `T2-TEST`, `T2-SEC`, `T2-COH`, `T2-CONS`, `T2-COMP`, `T2-MICRO-TASKS`, `T2-RCA`) que falharam nas rodadas de revisão antes da aprovação (`[]` quando aprovado na 1ª rodada sem falhas). |
 | `critic_findings_summary` | objeto YAML | Objeto estruturado `{ rounds, blockers, majors, minors, nits, last_verdict, author_ref }` consolidando a telemetria quantitativa e o autor auditado (`author_ref == author` e `reviewer != author`). |
 
 ### Política de Transição Retrocompatível (Cutoff `2026-11-15`)

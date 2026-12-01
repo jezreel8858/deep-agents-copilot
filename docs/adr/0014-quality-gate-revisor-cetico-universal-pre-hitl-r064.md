@@ -44,7 +44,7 @@ O R-064 persiste planos nas 8 subpastas de `docs/plans/<tipo>/` antes do Gate de
 ## 5. Decisão
 Aprovada no HITL a **Opção B**: novo subagente `@plan-critic` Read-Only combinado ao **Tier 1 Determinístico**, com política **Fast-Pass 1x + Teto 2x (3x em `tier: full`)**.
 ## 6. Desenho Operacional
-1. **Two-Tier Hybrid**: Tier 1 (frontmatter R-064, nomenclatura, grounding de `allowed_files`, seções do template, placeholders) e Tier 2 semântico isolado recebendo só `{plan_path, requisitos_originais, adapters_r043}`.
+1. **Two-Tier Hybrid**: Tier 1 (frontmatter R-064, nomenclatura, grounding de `allowed_files`, seções do template, placeholders) e Tier 2 semântico isolado recebendo `{plan_path, sha256, requisitos_originais, adapters_r043}`. O [contrato operacional R-064](../../.github/agents/workflows/invariantes-e-protocolos.md) exige preflight Python do frontmatter pelo chamador antes de cada envio. O hash vincula o parecer aos bytes validados.
 2. **Dupla Lente**: Gate 1 (domínio, categorias não-implementation) e Gate 2 (código, `implementation`).
 3. **Rubrica modular R-043**: Núcleo Comum + critérios das 8 categorias + adapters de stack e de projeto local (`pre-hitl-skeptical-review-rubric.md`).
 4. **Severidade**: `BLOCKER`/`HIGH` bloqueantes; `MEDIUM`/`LOW`/`NIT` sob Noise Budget <= 5; Guard R-065 preservado.

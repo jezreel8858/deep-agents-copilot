@@ -1,13 +1,7 @@
 {
   "protocol": "A2A/1.0.0",
-  "total_agentcards": 34,
+  "total_agentcards": 33,
   "agents": {
-    "adapter-generator": {
-      "name": "Adapter Generator",
-      "role": "specialist",
-      "domain": "Geracao automatica de adapters",
-      "version": "1.0.0"
-    },
     "adr-sentinel": {
       "name": "Adr Sentinel",
       "role": "auditor",

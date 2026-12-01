@@ -49,6 +49,8 @@ VALID_RUBRIC_GAP_CODES: set[str] = {
     "T2-COH",
     "T2-CONS",
     "T2-COMP",
+    "T2-MICRO-TASKS",
+    "T2-RCA",
 }
 
 VALID_REVIEW_VERDICTS: set[str | None] = {
@@ -122,19 +124,19 @@ def validate_plan_v2_frontmatter(
         )
 
     session_id = frontmatter.get("session_id")
-    if not isinstance(session_id, str) or not _CORRELATION_ID_RE.match(session_id):
+    if not isinstance(session_id, str) or not _CORRELATION_ID_RE.fullmatch(session_id):
         errors.append(
             f"[{plan_rel_path}] T1-8 session_id inválido ({session_id!r}); deve respeitar {CORRELATION_ID_REGEX}"
         )
 
     workflow_trace_id = frontmatter.get("workflow_trace_id")
-    if not isinstance(workflow_trace_id, str) or not _CORRELATION_ID_RE.match(workflow_trace_id):
+    if not isinstance(workflow_trace_id, str) or not _CORRELATION_ID_RE.fullmatch(workflow_trace_id):
         errors.append(
             f"[{plan_rel_path}] T1-8 workflow_trace_id inválido ({workflow_trace_id!r}); deve respeitar {CORRELATION_ID_REGEX}"
         )
 
     workflow_id = frontmatter.get("workflow_id")
-    if workflow_id not in VALID_WORKFLOW_IDS:
+    if not isinstance(workflow_id, str) or workflow_id not in VALID_WORKFLOW_IDS:
         errors.append(
             f"[{plan_rel_path}] T1-8 workflow_id inválido ({workflow_id!r}); esperado um de {sorted(VALID_WORKFLOW_IDS)}"
         )
@@ -185,7 +187,7 @@ def validate_plan_v2_frontmatter(
             errors.append(
                 f"[{plan_rel_path}] T1-8 critic_rubric_gaps excede o limite de 15 itens ({len(gaps)})"
             )
-        invalid_gaps = [g for g in gaps if g not in VALID_RUBRIC_GAP_CODES]
+        invalid_gaps = [g for g in gaps if not isinstance(g, str) or g not in VALID_RUBRIC_GAP_CODES]
         if invalid_gaps:
             errors.append(
                 f"[{plan_rel_path}] T1-8 critic_rubric_gaps contém códigos inválidos: {invalid_gaps}"
@@ -207,7 +209,7 @@ def validate_plan_v2_frontmatter(
                     f"[{plan_rel_path}] T1-8 critic_findings_summary.{num_key} deve ser inteiro >= 0 (recebido: {val!r})"
                 )
         last_verdict = summary.get("last_verdict")
-        if last_verdict not in VALID_REVIEW_VERDICTS:
+        if last_verdict is not None and (not isinstance(last_verdict, str) or last_verdict not in VALID_REVIEW_VERDICTS):
             errors.append(
                 f"[{plan_rel_path}] T1-8 critic_findings_summary.last_verdict inválido: {last_verdict!r}"
             )
@@ -226,7 +228,7 @@ def validate_plan_v2_frontmatter(
         )
 
     review_verdict = frontmatter.get("review_verdict")
-    if review_verdict not in VALID_REVIEW_VERDICTS:
+    if review_verdict is not None and (not isinstance(review_verdict, str) or review_verdict not in VALID_REVIEW_VERDICTS):
         errors.append(
             f"[{plan_rel_path}] T1-8 review_verdict inválido: {review_verdict!r}"
         )

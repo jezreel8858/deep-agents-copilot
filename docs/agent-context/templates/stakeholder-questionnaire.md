@@ -1,6 +1,6 @@
 # Template: Questionário de Decisão para Stakeholder
 
-> **Uso**: sintetizar um impasse técnico complexo em uma pergunta objetiva e assíncrona para um stakeholder de negócio externo, sem exigir presença síncrona nem conhecimento técnico profundo. Produzido tipicamente ao final do protocolo "Grill-with-Docs" (`.github/skills/socratic-grilling-patterns/SKILL.md`) quando a Fronteira Ativa de perguntas exige uma decisão de negócio fora do escopo do usuário do chat.
+> **Uso**: sintetizar um impasse técnico complexo em uma pergunta objetiva e assíncrona para um stakeholder de negócio externo, sem exigir presença síncrona nem conhecimento técnico profundo. Produzido tipicamente ao final do protocolo "Grill-with-Docs" (`.github/skills/structured-intake-patterns/references/entrevista-socratica.md`) quando a Fronteira Ativa de perguntas exige uma decisão de negócio fora do escopo do usuário do chat.
 
 ---
 

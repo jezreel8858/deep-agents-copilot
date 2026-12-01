@@ -19,7 +19,7 @@
     "git-governance",
     "agent-contracts",
     "terminal-governance",
-    "git-conflict-resolution-patterns",
+    "git-governance",
     "embedded-runtime-governance",
     "jira-mcp",
     "jira-writing-patterns"
@@ -48,7 +48,7 @@
     "data_sensitivity": "internal"
   },
   "model_preferences": {
-    "recommended_model": "Gemini 4 Carbon",
+    "recommended_model": "Gemini 4 Hydrogen",
     "cost_tier": "1x"
   },
   "input_contract": {

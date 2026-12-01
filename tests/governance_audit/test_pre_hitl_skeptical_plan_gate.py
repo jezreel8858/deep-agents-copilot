@@ -106,7 +106,7 @@ def tier1_validate(plan_path: Path, repo_root: Path = REPO_ROOT) -> list[str]:
     if fm.get("plan_type") == "implementation":
         violations += [f"T1-4 campo ausente: {f}" for f in IMPLEMENTATION_FIELDS if f not in fm]
     for entry in fm.get("allowed_files") or []:
-        if not (glob.glob(str(repo_root / entry), recursive=True) or (repo_root / entry).exists()):
+        if not any(Path(match).is_file() for match in glob.iglob(str(repo_root / entry), recursive=True)):
             violations.append(f"T1-5 allowed_files sem grounding físico: {entry}")
     if not re.search(r"^#\s+\S", text, re.MULTILINE):
         violations.append("T1-6 H1 ausente")
@@ -213,9 +213,35 @@ def test_templates_have_pre_hitl_review_section(template: str):
 
 
 # ---------------------------------------------------------------- Tier 1 sobre os planos de governança
-def test_tier1_passes_on_source_governance_plan():
-    assert SOURCE_PLAN.is_file()
-    assert tier1_validate(SOURCE_PLAN) == []
+def test_tier1_preserves_source_plan_with_documented_skill_migration():
+    skills = REPO_ROOT / ".github/skills"
+    migrations = yaml.safe_load(_read(skills / "legacy-references.yaml"))
+    retired = "reflection-self-critique-patterns"
+    historical_glob = f".github/skills/{retired}/**"
+
+    assert historical_glob in _frontmatter(_read(SOURCE_PLAN))["allowed_files"]
+    assert tier1_validate(SOURCE_PLAN) == [
+        f"T1-5 allowed_files sem grounding físico: {historical_glob}",
+    ]
+    assert migrations[retired] == "verification-before-completion/references/autorrevisao.md"
+    assert (skills / migrations[retired]).is_file()
+
+
+def test_tier1_rejects_recursive_glob_covering_only_empty_directories(tmp_path: Path):
+    plan = tmp_path / "governance/20261201-120000-validacao.md"
+    plan.parent.mkdir()
+    (tmp_path / "vazio/subdiretorio").mkdir(parents=True)
+    plan.write_text(
+        '---\nstatus: DRAFT\napproved: false\nplan_type: governance\n'
+        'author: "@codex"\ncreated_at: "2026-12-01"\nrelated-planning-doc: "N/A"\n'
+        'allowed_files: ["vazio/**"]\n---\n# Plano\n',
+        encoding="utf-8",
+    )
+    assert tier1_validate(plan, repo_root=tmp_path) == [
+        "T1-5 allowed_files sem grounding físico: vazio/**",
+    ]
+    (tmp_path / "vazio/subdiretorio/arquivo.md").touch()
+    assert tier1_validate(plan, repo_root=tmp_path) == []
 
 
 def test_tier1_passes_on_r067_governance_plan():

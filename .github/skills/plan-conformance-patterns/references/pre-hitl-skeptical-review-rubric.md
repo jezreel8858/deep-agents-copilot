@@ -14,18 +14,24 @@
 | T1-1 | Nomenclatura | Regex `^\d{8}-\d{6}-[a-z0-9]+(-[a-z0-9]+)*\.md$` em `docs/plans/<tipo>/` |
 | T1-2 | Frontmatter R-064 | `status: DRAFT`, `approved: false`, `author`, `plan_type`, `created_at` (ISO), `related-planning-doc`, `allowed_files` |
 | T1-3 | plan_type x subpasta | `plan_type` == nome da pasta pai |
-| T1-4 | Campos de implementation | `tier`, `plan_ref`, `rollback_plan` presentes |
+| T1-4 | Campos de implementation | `tier` válido, `plan_ref` apontando ao próprio plano e `rollback_plan` preenchido, sem placeholders. A efetividade do rollback é conteúdo. |
 | T1-5 | Grounding de allowed_files | Cada caminho/glob resolve para arquivo(s) existente(s) (ou é alvo declarado de criação) |
 | T1-6 | Seções do template | Todas as seções obrigatórias do template da categoria presentes |
 | T1-7 | Placeholders | Ausência de `TODO`, `TBD`, `<...>` e `...` isolado (fora de blocos de código) |
-| T1-8 | Schema v2 — Correlação OTel e Telemetria do Revisor Cético | Quando `created_at >= "2026-11-15"` (ou opt-in explícito v2), valida `session_id` (`^[a-z0-9][a-z0-9-]{7,95}$`), `workflow_id` (enum dos 10 workflows canônicos), `workflow_trace_id` (`^[a-z0-9][a-z0-9-]{7,95}$`), `parent_plan_ref` (`"N/A — plano raiz"` ou arquivo existente em `docs/plans/<tipo>/<AAAAMMDD-HHMMSS>-<slug>.md`), `critic_rubric_gaps` (`T1-1`..`T1-8`, `T2-1`..`T2-7` / `T2-SCOPE`..`T2-SEC`), `critic_findings_summary` (`{ rounds, blockers, majors, minors, nits, last_verdict, author_ref }`) e segregação estrita `reviewer != author` / `author_ref == author`. |
+| T1-8 | Schema v2 — Correlação OTel e Telemetria do Revisor Cético | Quando `created_at >= "2026-11-15"` (ou opt-in explícito v2), valida `session_id` (`^[a-z0-9][a-z0-9-]{7,95}$`), `workflow_id` (enum dos 10 workflows canônicos), `workflow_trace_id` (`^[a-z0-9][a-z0-9-]{7,95}$`), `parent_plan_ref` (`"N/A — plano raiz"` ou arquivo existente em `docs/plans/<tipo>/<AAAAMMDD-HHMMSS>-<slug>.md`), `critic_rubric_gaps` (`T1-1`..`T1-8`, `T2-1`..`T2-7` / `T2-SCOPE`..`T2-SEC`, `T2-MICRO-TASKS`, `T2-RCA`), `critic_findings_summary` (`{ rounds, blockers, majors, minors, nits, last_verdict, author_ref }`) e segregação estrita `reviewer != author` / `author_ref == author`. |
 
-Tier 1 FAIL => achados `BLOCKER`, `review_tier1: FAIL`, Tier 2 não é acionado.
+O chamador executa `python -m tools.plan_lineage_query.preflight` para T1-1 a T1-4, T1-8 e a restrição de caminhos no frontmatter C10. FAIL bloqueia a submissão com diagnóstico do preflight, sem consumir `review_rounds`. O crítico confirma o hash do snapshot e trabalha sobre o conteúdo, incluindo T1-5 a T1-7 no corpo, C10 territorial e o Tier 2.
 
 ## 3. Tier 2 — Semântico Isolado (@plan-critic)
 - **Context Firewall**: entrada restrita a `{plan_path, requisitos_originais, adapters_r043}`; sem histórico de racionalizações do planejador.
 - **Independência**: `reviewer: "@plan-critic"` != `author`.
 - **Verify Before Criticize**: crítica exige evidência (seção/linha + regra, ADR, adapter ou caminho real); sem evidência => `UNKNOWN`.
+
+### Evidências para as causas mais recorrentes
+
+- Ancore caminhos, símbolos, comandos e contagens no checkout ativo. Diferencie alvos existentes de criações planejadas e confronte requisitos, tarefas, critérios de aceite e escopo de mutação.
+- Inspecione se o comando de verificação detecta o defeito antes da correção e se confirma o critério de aceite depois. Para mudanças de contrato, confira também os casos de borda e os consumidores afetados.
+- Em `implementation` e `refactor`, avalie se cada tarefa tem uma entrega verificável, dependências e alvos coerentes. Para rollback, confira pré-condições, restauração seletiva e revalidação sem perda de alterações preexistentes. Em governança corretiva, confira a neutralização da causa antes de aprovar a correção do sintoma.
 
 ## 4. Núcleo Comum Inegociável (Códigos T2-1 a T2-7)
 1. **T2-1 (`T2-SCOPE`)**: Escopo coerente com R-001 e sem scope creep.

@@ -45,7 +45,7 @@ default (perfil padrão canônico)
 
 ## 4. Allowlist de Modelos em 3 Camadas (D8)
 
-1. **Allowlist Estática Versionada (`model-allowlist.yaml`):** Fonte canônica declarativa contendo o catálogo de modelos homologados, provedores (`anthropic`, `google`, `openai`, `xai`, `github`), faixas de custo (`cost_rank`) e flag `pinnable`.
+1. **Allowlist Estática Versionada (`model-allowlist.yaml`):** Fonte canônica declarativa contendo o catálogo de modelos homologados, provedores, faixas de custo (`cost_rank`) e flag `pinnable`.
 2. **Job Agendado de Atualização (`.github/workflows/model-allowlist-refresh.yml`):** Execução periódica (cron semanal / dispatch manual) para verificar aposentadorias (`retirement_date`) e atualizações de catálogo.
 3. **Auditoria de Frescor:** Modelos cujo `verified_at` exceda 30 dias acionam avisos na suíte de testes de governança, garantindo manutenção contínua sem quebrar builds.
 
@@ -67,14 +67,15 @@ O mapeamento de agentes e prompts para tiers de custo (`tier_map` em `model-prof
 |---|---|---|
 | `premium` | Raciocínio profundo, arquitetura e debug complexo (`tech-solution-architect`, `debugger`) | `Claude Opus 5.5` |
 | `orchestration` | Roteamento transversal, orquestração e implementação (`*-router`, `prompt:implement`) | `Claude Sonnet 5.5` |
-| `standard` | Especialistas de domínio, revisores, planejadores e pesquisa profunda | `Claude Sonnet 5.5` |
-| `light` | Executores operacionais, templates de agent e prompts analíticos/validação | `Gemini 4 Carbon` |
+| `standard` | Planejamento, especialistas de domínio e pesquisa profunda | `Claude Sonnet 5.5` |
+| `execution` | Implementação, testes, documentação e operação | `MAI Code 2` |
+| `light` | Revisão e validação leves, templates de agent e prompts analíticos | `Gemini 4 Hydrogen` |
 | `utility` | Automações mecânicas, gestão de contexto de sessão e templates de prompt | `Gemini 4 Hydrogen` |
 | `stack-arch` | Consultores de arquitetura especializados por stack (`*-arch-advisor`) | `Claude Sonnet 5.5` |
 | `stack-squad` | Desenvolvedores e engenheiros de teste por stack (`*-developer`, `*-test-engineer`) | `Gemini 4 Carbon` |
 
 ### Perfis Canônicos Homologados
 - **`default`:** Perfil canônico de máxima fidelidade técnica, espelhado diretamente nos frontmatters de todos os agents e prompts.
-- **`balanceado`:** Otimização intermediária (`extends: default`), substituindo `Claude Opus 5.5` por `Claude Sonnet 5.5` no tier `premium`, adotando `Gemini 4 Carbon` em `stack-arch` e aplicando overrides específicos para `Gemini 4 Carbon` em `security-reviewer`, `code-review` e `bug-triage`.
+- **`balanceado`:** Otimização intermediária (`extends: default`), substituindo `Claude Opus 5.5` por `Claude Sonnet 5.5` no tier `premium`, usando `Gemini 4 Hydrogen` em `bug-triage` e herdando execução e revisão do `default`.
 - **`economico`:** Modo de baixo consumo (`extends: balanceado`), rebaixando `orchestration` e `stack-arch` para `Gemini 4 Hydrogen`, e padronizando `standard`, `light`, `utility` e `stack-squad` em `Claude Haiku 5.5`. Mantém conformidade estrita com a Regra D6 (custo do pai >= custo do filho no grafo de roteamento).
 

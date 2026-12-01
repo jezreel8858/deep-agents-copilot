@@ -135,3 +135,50 @@ def descobrir_comandos(
         github_dir,
     )
     return itens
+
+
+_LEGACY_SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+_LEGACY_REFERENCE = re.compile(r"[a-z0-9-]+/references/[a-z0-9-]+\.md")
+_SLASH_COMMAND = re.compile(r"^\s*/([a-z0-9-]+)(?=\s|$)")
+
+
+def descobrir_referencias_legadas(github_dir: Path) -> dict[str, str]:
+    """Resolve antigos comandos para referências que existem na skill canônica."""
+    skills = github_dir / "skills"
+    config = skills / "legacy-references.yaml"
+    if not config.is_file():
+        return {}
+    try:
+        loaded = yaml.safe_load(config.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, yaml.YAMLError):
+        logger.warning("prompts_catalog: mapa de referências legadas inválido")
+        return {}
+    if not isinstance(loaded, dict):
+        return {}
+
+    result = {}
+    for name, reference in loaded.items():
+        if not isinstance(name, str) or not _LEGACY_SLUG.fullmatch(name):
+            continue
+        if not isinstance(reference, str) or not _LEGACY_REFERENCE.fullmatch(reference):
+            continue
+        target = skills / reference
+        canonical = skills / reference.split("/", 1)[0] / "SKILL.md"
+        if (
+            (skills / name / "SKILL.md").exists()
+            or not canonical.is_file()
+            or not target.is_file()
+            or not target.resolve().is_relative_to(skills.resolve())
+        ):
+            continue
+        result[name] = f".github/skills/{reference}"
+    return result
+
+
+def resolver_skill_legada(mensagem: str, referencias: dict[str, str]) -> str:
+    """Inclui o caminho canônico sem alterar a lista pública de comandos."""
+    match = _SLASH_COMMAND.match(mensagem)
+    target = referencias.get(match[1]) if match else None
+    if target is None:
+        return mensagem
+    return f"{mensagem}\n\nProcedimento de skill correspondente: `{target}`."

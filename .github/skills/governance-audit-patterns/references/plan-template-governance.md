@@ -6,36 +6,38 @@
 
 ```yaml
 ---
-status: DRAFT | APPROVED
-approved: false | true
+status: DRAFT
+approved: false
 author: "@agent-auditor"
 plan_type: "governance"
 created_at: "AAAA-MM-DD"
 related-planning-doc: "N/A"
-review_verdict: PASS | PASS_WITH_NITS | NEEDS_REVISION | ESCALATED_HITL
+review_verdict: PENDING
 post_exec_review_verdict: null # PASS | PASS_WITH_WARNINGS | FAIL (preenchido na Etapa 5b por @agent-auditor)
 post_exec_reviewer: "@agent-auditor"
 post_exec_reviewed_at: null # YYYY-MM-DD
-review_rounds: 1
-reviewer: "@plan-critic"
-review_tier1: PASS | FAIL
+review_rounds: 0
+reviewer: null
+review_tier1: PENDING
 session_id: "sess-20261115-exemplo"
 workflow_id: "WORKFLOW-GOVERNANCE-MAINTENANCE"
 workflow_trace_id: "wf-trace-20261115-000001"
 parent_plan_ref: "N/A — plano raiz"
 critic_rubric_gaps: []
 critic_findings_summary:
-  rounds: 1
+  rounds: 0
   blockers: 0
   majors: 0
   minors: 0
   nits: 0
-  last_verdict: "PASS"
+  last_verdict: null
   author_ref: "@agent-auditor"
 allowed_files:
   - "caminho/ou/glob/**"
 ---
 ```
+
+O materializador preenche os valores da sessão e do plano. Os vereditos `PASS`, `PASS_WITH_NITS`, `NEEDS_REVISION` e `ESCALATED_HITL` são gravados após parecer efetivo.
 
 ## Destino e Papel Read-Only (R-064)
 

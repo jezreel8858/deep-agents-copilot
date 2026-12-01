@@ -228,7 +228,7 @@ Já normatizado por R-016/R-020 e pelas seções 1-4 desta skill: banner de iden
 | Analista/Read-only | 5 seções: Abordagem·Componentes·Evidências·Riscos·Próximo Passo | `tech-solution-architect`, `bug-triage` | "Data/Insight Agent" exige leitura humana rica — tabelas/bullets |
 | Analista / Híbrido Documental | 5 seções ou Documentação Gerada + Evidências rastreáveis | `business-rules-extractor` | Analisa código read-only e gera documentação estruturada em markdown (`docs/business-rules/`) |
 | Especialista de Recomendação | 5 seções + Trade-offs/Riscos explícitos (modo Advisory) | `angular-engineer`, `spring-boot-engineer`, `spring-reactive-engineer` | Mesma classe de Insight Agent, com recomendação técnica declarada |
-| Operacional/Executor | Resultado→Evidências→Validações→Próximo Passo (compacto, checklist) | `test-engineer`, `governance-factory`, `binding-initializer`, `adapter-generator`, `docs-engineer` | "Specialist Skills" tem output estreito e determinístico |
+| Operacional/Executor | Resultado→Evidências→Validações→Próximo Passo (compacto, checklist) | `test-engineer`, `governance-factory`, `binding-initializer`, `binding-initializer`, `docs-engineer` | "Specialist Skills" tem output estreito e determinístico |
 
 **Regra de ouro:** a Camada 1 nunca muda entre perfis. A Camada 2 pode e deve variar — forçar um router no template rico de 5 seções (ou um analista no bloco compacto de decisão) é *format mismatch* contra a pesquisa acima.
 

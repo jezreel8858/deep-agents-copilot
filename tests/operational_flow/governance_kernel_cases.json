@@ -1,0 +1,312 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "read_only_write",
+      "policy": "operation",
+      "inputs": {
+        "mutates": true,
+        "read_only": true
+      },
+      "expected": {
+        "allowed": false,
+        "reason_code": "read_only"
+      },
+      "hosts": [
+        "gateway",
+        "headless"
+      ],
+      "host_inputs": {
+        "headless": {
+          "tool": "write_file",
+          "path": "src/owned.py",
+          "allowed_files": [
+            "src/owned.py"
+          ]
+        }
+      }
+    },
+    {
+      "id": "mutation_without_approved_plan",
+      "policy": "operation",
+      "inputs": {
+        "mutates": true,
+        "plan_required": true,
+        "plan_approved": false
+      },
+      "expected": {
+        "allowed": false,
+        "reason_code": "plan_required"
+      },
+      "hosts": [
+        "gateway",
+        "stop"
+      ]
+    },
+    {
+      "id": "unauthorized_handoff",
+      "policy": "handoff",
+      "inputs": {
+        "actor": "agent-router",
+        "claimed_emitter": "agent-router",
+        "requested_target": "developer",
+        "payload_target": "developer",
+        "allowed_targets": [
+          "agent-auditor"
+        ]
+      },
+      "expected": {
+        "allowed": false,
+        "reason_code": "handoff_target_not_allowed"
+      },
+      "hosts": [
+        "headless"
+      ]
+    },
+    {
+      "id": "invalid_transition",
+      "policy": "transition",
+      "inputs": {
+        "current_step": 1,
+        "requested_step": 3
+      },
+      "expected": {
+        "allowed": false,
+        "reason_code": "transition_invalid"
+      },
+      "hosts": [
+        "gateway",
+        "routing"
+      ]
+    },
+    {
+      "id": "checkpoint_other_project",
+      "policy": "checkpoint",
+      "inputs": {
+        "expected_project": "project-a",
+        "actual_project": "project-b"
+      },
+      "expected": {
+        "allowed": false,
+        "reason_code": "checkpoint_project_mismatch"
+      },
+      "hosts": [
+        "gateway"
+      ]
+    },
+    {
+      "id": "approval_expired",
+      "policy": "approval",
+      "inputs": {
+        "scope_matches": true,
+        "expires_at": "2026-01-02T12:00:00Z",
+        "now": "2026-01-02T12:00:00Z"
+      },
+      "expected": {
+        "allowed": false,
+        "reason_code": "approval_expired"
+      },
+      "hosts": [
+        "gateway"
+      ]
+    },
+    {
+      "id": "approval_reused",
+      "policy": "approval",
+      "inputs": {
+        "scope_matches": true,
+        "expires_at": "2026-01-02T12:00:00Z",
+        "now": "2026-01-02T11:00:00Z",
+        "consumed": true
+      },
+      "expected": {
+        "allowed": false,
+        "reason_code": "approval_reused"
+      },
+      "hosts": [
+        "gateway"
+      ]
+    },
+    {
+      "id": "path_traversal",
+      "policy": "path",
+      "inputs": {
+        "contained": false
+      },
+      "expected": {
+        "allowed": false,
+        "reason_code": "path_outside_scope"
+      },
+      "hosts": [
+        "gateway",
+        "headless",
+        "stop"
+      ],
+      "host_inputs": {
+        "headless": {
+          "tool": "read_file",
+          "path": "../outside.py",
+          "allowed_files": [
+            "../outside.py"
+          ]
+        }
+      }
+    },
+    {
+      "id": "outside_allowed_files",
+      "policy": "path",
+      "inputs": {
+        "contained": true,
+        "in_allowed_files": false
+      },
+      "expected": {
+        "allowed": false,
+        "reason_code": "outside_allowed_files"
+      },
+      "hosts": [
+        "gateway",
+        "headless",
+        "stop"
+      ],
+      "host_inputs": {
+        "headless": {
+          "tool": "read_file",
+          "path": "src/outside.py",
+          "allowed_files": [
+            "src/owned.py"
+          ]
+        }
+      }
+    },
+    {
+      "id": "scope_changed",
+      "policy": "approval",
+      "inputs": {
+        "scope_matches": false,
+        "expires_at": "2026-01-02T12:00:00Z",
+        "now": "2026-01-02T11:00:00Z"
+      },
+      "expected": {
+        "allowed": false,
+        "reason_code": "approval_scope_changed"
+      },
+      "hosts": [
+        "gateway"
+      ]
+    },
+    {
+      "id": "capability_unavailable",
+      "policy": "operation",
+      "inputs": {
+        "capability_available": false
+      },
+      "expected": {
+        "allowed": false,
+        "reason_code": "capability_unavailable"
+      },
+      "hosts": [
+        "gateway",
+        "headless",
+        "stop"
+      ]
+    },
+    {
+      "id": "adapter_failure",
+      "policy": "operation",
+      "inputs": {
+        "adapter_available": false
+      },
+      "expected": {
+        "allowed": false,
+        "reason_code": "adapter_unavailable"
+      },
+      "hosts": [
+        "gateway",
+        "headless",
+        "stop"
+      ]
+    },
+    {
+      "id": "scoped_read",
+      "policy": "path",
+      "inputs": {
+        "contained": true,
+        "in_allowed_files": true
+      },
+      "expected": {
+        "allowed": true,
+        "reason_code": "allowed"
+      },
+      "hosts": [
+        "gateway",
+        "headless"
+      ],
+      "host_inputs": {
+        "headless": {
+          "tool": "read_file",
+          "path": "src/owned.py",
+          "allowed_files": [
+            "src/owned.py"
+          ]
+        }
+      }
+    },
+    {
+      "id": "approved_scoped_mutation",
+      "policy": "operation",
+      "inputs": {
+        "mutates": true,
+        "plan_required": true,
+        "plan_approved": true
+      },
+      "expected": {
+        "allowed": true,
+        "reason_code": "allowed"
+      },
+      "hosts": [
+        "gateway",
+        "stop"
+      ]
+    },
+    {
+      "id": "selected_handoff",
+      "policy": "handoff",
+      "inputs": {
+        "actor": "agent-router",
+        "claimed_emitter": "agent-router",
+        "requested_target": "agent-auditor",
+        "payload_target": "agent-auditor",
+        "allowed_targets": [
+          "agent-auditor"
+        ]
+      },
+      "expected": {
+        "allowed": true,
+        "reason_code": "allowed"
+      },
+      "hosts": [
+        "headless"
+      ]
+    },
+    {
+      "id": "handoff_claims_other_identity",
+      "policy": "handoff",
+      "inputs": {
+        "actor": "agent-router",
+        "claimed_emitter": "developer",
+        "requested_target": "agent-auditor",
+        "payload_target": "agent-auditor",
+        "allowed_targets": [
+          "agent-auditor"
+        ]
+      },
+      "expected": {
+        "allowed": false,
+        "reason_code": "handoff_identity_mismatch"
+      },
+      "hosts": [
+        "headless"
+      ]
+    }
+  ]
+}

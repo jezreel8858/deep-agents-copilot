@@ -13,14 +13,12 @@ skills:
   developer:
   - agent-contracts
   - angular-frontend-patterns
-  - angular-implementation-patterns
   - code-tracing
   - context-mode
   - design-system-component-contracts
   - efficient-batch-code-modification
   - figma-design-to-code-patterns
   - figma-mcp
-  - frontend-componentization-patterns
   - frontend-visual-feedback-loop
   - handoff-governance
   - playwright-mcp

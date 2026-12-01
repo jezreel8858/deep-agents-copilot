@@ -24,7 +24,7 @@
     "code-tracing",
     "business-rules-governance",
     "integration-contract-analysis",
-    "socratic-grilling-patterns"
+    "structured-intake-patterns"
   ],
   "tools": [
     "grep_search",

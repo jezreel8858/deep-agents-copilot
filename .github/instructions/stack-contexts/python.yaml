@@ -25,6 +25,5 @@ skills:
   - terminal-governance
   - test-coverage-governance
   - test-implementation-backend
-  - test-implementation-python
 adapters:
 - python-backend.instructions.md

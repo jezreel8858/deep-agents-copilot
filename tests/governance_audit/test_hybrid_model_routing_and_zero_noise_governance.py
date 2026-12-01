@@ -12,7 +12,8 @@ from __future__ import annotations
 from pathlib import Path
 import pytest
 import yaml
-from tests.governance_audit._helpers import remediation
+from tests.governance_audit._helpers import load_profiles, remediation
+from tools.model_profiles.resolver import resolve_profile, resolve_target_model
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 AGENTS_DIR = REPO_ROOT / ".github" / "agents"
@@ -37,13 +38,15 @@ def get_executor_agent_files() -> list[Path]:
     return [AGENTS_DIR / f"{role}.agent.md" for role in sorted(DELIVERY_EXECUTORS)]
 
 
-def test_delivery_executors_follow_standard_model_profile():
-    profiles = yaml.safe_load((REPO_ROOT / "model-profiles.yaml").read_text(encoding="utf-8"))
-    expected = profiles["profiles"]["default"]["tiers"]["standard"]
+def test_delivery_executors_follow_execution_model_profile():
+    profiles = load_profiles(REPO_ROOT)
+    default = resolve_profile("default", profiles["profiles"])
+    assert DELIVERY_EXECUTORS <= set(profiles["tier_map"]["execution"])
     catalog = yaml.safe_load((AGENTS_DIR / "catalog.yaml").read_text(encoding="utf-8"))["agents"]
     for file in get_executor_agent_files():
         role = file.name.removesuffix(".agent.md")
         frontmatter = parse_frontmatter(file.read_text(encoding="utf-8"))
+        expected = resolve_target_model(role, "execution", default)
         assert frontmatter["model"] == catalog[role]["model"] == expected
 
 

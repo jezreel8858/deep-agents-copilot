@@ -260,3 +260,7 @@ Os metadados persistidos no frontmatter YAML dos planos em `docs/plans/<tipo>/` 
 | `workflow_id` | `gen_ai.operation.name` / `workflow.name` | Identifica o fluxo canônico orquestrado pelo `@agent-router`. |
 | `author` / `reviewer` | `gen_ai.agent.name` | Identifica o agente planejador/advisor Read-Only (`author` / `author_ref`) e o revisor cético independente (`reviewer: "@plan-critic"`). |
 | `critic_rubric_gaps` / `critic_findings_summary` | `gen_ai.evaluation.*` | Telemetria de qualidade pré-HITL por código de rubrica (`T1-1..T1-8`, `T2-1..T2-7`) para auditoria via `python -m tools.plan_lineage_query`. |
+
+## Procedimentos sob demanda
+
+- [Langfuse](references/langfuse.md) — Preservar integração, datasets/experimentos, privacidade e referência em telemetry.py.

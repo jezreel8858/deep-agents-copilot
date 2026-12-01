@@ -3,7 +3,7 @@ name: project-scanner-governance
 description: "Define diretrizes e padrões para boas práticas para análise automática de repositórios e detecção de stack, frameworks, estrutura, codestyle e arquitetura. Essencial para customização de adapters e descoberta de convenções reais do projeto. Use quando atuar em scan project, detectar stack, analisar repositório. Não use para tarefas fora do escopo de project-scanner ou implementação direta de código de negócio não relacionado."
 tier: 2
 related_agents:
-  - "adapter-generator"
+  - "binding-initializer"
 related_skills:
   - "context-mode"
   - "agent-contracts"
@@ -89,7 +89,7 @@ Regra de saída: reportar apenas a categoria (múltiplos sinais → listar todos
 
 ## 4) Uso no Adapter Generator
 
-Quando `adapter-generator` é disparado:
+Quando `binding-initializer` é disparado:
 
 1. **Executa scanner** no `projeto_path` (P6)
 2. **Consolida project_profile**
@@ -102,7 +102,7 @@ Quando `adapter-generator` é disparado:
    detected_language: "TypeScript"
    detected_testing: "Jasmine/Karma + Playwright"
    detected_architecture: "component-based"
-   source: "adapter-generator-scanner"
+   source: "binding-initializer-scanner"
    scan_timestamp: "2026-06-11T14:30:00Z"
    ---
    ```
@@ -156,7 +156,7 @@ Quando `adapter-generator` é disparado:
 
 ## 8) Referências
 
-- `.github/agents/adapter-generator.agent.md` — implementação
+- `.github/skills/governance-factory-patterns/references/adapters-locais.md` — implementação
 - `binding-initializer.agent.md` — P6 coleta projeto_path
 - `.github/projects.local.yaml` — overlay local de binding com `path` do projeto (R-043)
 

@@ -17,7 +17,7 @@ from governance_runner.reporters.checks import publicar_check
 from governance_runner.reporters.pr_comment import publicar_comentario_sticky
 from governance_runner.routing.graph_loader import GraphValidationError, carregar_grafo
 from governance_runner.runner.budget import Budget
-from governance_runner.runner.sdk_adapter import criar_cliente_sdk_real
+from governance_runner.runner.sdk_adapter import SDKAdapterUnavailableError, criar_cliente_sdk_real
 from governance_runner.runner.use_cases import executar_agent_audit
 
 __all__ = ["main", "construir_parser", "COPILOT_SDK_TOKEN_ENV"]
@@ -362,6 +362,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 0
 
         print(f"ERRO: use-case '{args.use_case}' nao suportado nesta fase PoC.", file=sys.stderr)
+        return 2
+    except SDKAdapterUnavailableError as exc:
+        print(f"ERRO FATAL [governance-runner]: {exc.decision.reason_code}", file=sys.stderr)
         return 2
     except Exception as exc:
         print(f"ERRO FATAL [governance-runner]: {exc.__class__.__name__}: {exc}", file=sys.stderr)

@@ -409,7 +409,7 @@ def _instalar_copilot_falso(
     class _FakeClient:
         ultima_instancia: "_FakeClient | None" = None
 
-        def __init__(self, github_token: str) -> None:
+        def __init__(self, github_token: str, env: dict[str, str] | None = None) -> None:
             self.github_token = github_token
             self.working_directory_recebido: str | None = None
             self.additional_directories_recebido: list[str] | None = None
@@ -1209,7 +1209,7 @@ class TestStreamChatAgUiSubagentNesting:
                 return None
 
         class _FakeClient:
-            def __init__(self, github_token: str) -> None:
+            def __init__(self, github_token: str, env: dict[str, str] | None = None) -> None:
                 self.github_token = github_token
 
             async def create_session(
@@ -1430,11 +1430,20 @@ class TestBridgeEdicaoArquivoFallbackResolvedPath:
     `file_name` quando `resolved_path` vem vazio.
     """
 
+    @pytest.mark.parametrize(
+        "case", [
+            "approved", "reject", "target_drift", "scope_drift", "expired",
+            "plan_missing", "capability_missing",
+        ]
+    )
     async def test_deve_usar_file_name_como_fallback_quando_resolved_path_vazio(
-        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, case: str
     ) -> None:
+        from datetime import UTC, datetime, timedelta
+        from types import SimpleNamespace
         from local_chat_gateway.sdk_session import (
             _EDICOES_ARQUIVO_PENDENTES,
+            WriteAuthorization,
             resolver_edicao_arquivo,
             stream_chat_ag_ui,
         )
@@ -1443,6 +1452,27 @@ class TestBridgeEdicaoArquivoFallbackResolvedPath:
         conteudo_atual = "linha1\nlinha2\nlinha3\n"
         arquivo.write_text(conteudo_atual, encoding="utf-8")
         conteudo_novo = "linha1\nlinha2 MODIFICADA\nlinha3\n"
+
+        proof = "trusted-operator-fingerprint"
+        authorization = WriteAuthorization(
+            SimpleNamespace(expires_at=datetime.now(UTC) + timedelta(minutes=5)),
+            proof,
+            "stored-revision",
+        )
+        consume_calls = []
+
+        def authorize(path, expected, nonce):
+            assert path == arquivo
+            if expected is None:
+                return None if case == "plan_missing" else authorization
+            assert expected == authorization and nonce is not None
+            consume_calls.append(nonce)
+            return None if case == "scope_drift" else authorization
+
+        if case == "expired":
+            monkeypatch.setattr(
+                "local_chat_gateway.sdk_session._TIMEOUT_EDICAO_ARQUIVO_SEGUNDOS", 0.05
+            )
 
         class PermissionRequestWrite:
             def __init__(
@@ -1482,11 +1512,12 @@ class TestBridgeEdicaoArquivoFallbackResolvedPath:
                 tarefa_permissao = asyncio.ensure_future(
                     self._on_permission_request(perm_request, {})
                 )
-                # `_bridge_edicao_arquivo` enfileira o `CustomEvent` e SO
-                # ENTAO registra o Future pendente -- aguarda ate aparecer
-                # em `_EDICOES_ARQUIVO_PENDENTES` (sem depender do timeout
-                # real de 30min) e resolve com "reject" (decisao irrelevante
-                # para este teste, que valida apenas o payload do diff).
+                if case in {"plan_missing", "capability_missing"}:
+                    decision = await tarefa_permissao
+                    assert type(decision).__name__ == "PermissionDecisionReject"
+                    assert not _EDICOES_ARQUIVO_PENDENTES
+                    self._callback(_Evento(AssistantIdleData()))
+                    return
                 for _ in range(1000):
                     if _EDICOES_ARQUIVO_PENDENTES:
                         break
@@ -1495,8 +1526,23 @@ class TestBridgeEdicaoArquivoFallbackResolvedPath:
                     _EDICOES_ARQUIVO_PENDENTES
                 ), "CustomEvent nao foi enfileirado a tempo"
                 request_id = next(iter(_EDICOES_ARQUIVO_PENDENTES))
-                resolver_edicao_arquivo(request_id, aprovado=False)
-                await tarefa_permissao
+                assert not resolver_edicao_arquivo(request_id, aprovado=True)
+                assert request_id in _EDICOES_ARQUIVO_PENDENTES
+                if case == "target_drift":
+                    arquivo.write_text("changed externally", encoding="utf-8")
+                if case != "expired":
+                    assert resolver_edicao_arquivo(
+                        request_id, aprovado=case != "reject", operator_proof=proof
+                    )
+                decision = await tarefa_permissao
+                assert type(decision).__name__ == (
+                    "PermissionDecisionApproveOnce" if case == "approved"
+                    else "PermissionDecisionReject"
+                )
+                assert not resolver_edicao_arquivo(
+                    request_id, aprovado=True, operator_proof=proof
+                )
+                assert len(consume_calls) == int(case in {"approved", "scope_drift"})
                 self._callback(_Evento(AssistantIdleData()))
 
             async def __aenter__(self) -> "_FakeSession":
@@ -1506,7 +1552,7 @@ class TestBridgeEdicaoArquivoFallbackResolvedPath:
                 return None
 
         class _FakeClient:
-            def __init__(self, github_token: str) -> None:
+            def __init__(self, github_token: str, env: dict[str, str] | None = None) -> None:
                 pass
 
             async def create_session(
@@ -1574,8 +1620,19 @@ class TestBridgeEdicaoArquivoFallbackResolvedPath:
                 thread_id="thread-1",
                 run_id="run-1",
                 permission_mode="apply",
+                write_authorizer=authorize,
+                guarded_write=(
+                    None if case == "capability_missing"
+                    else lambda *_: fake_rpc.PermissionDecisionApproveOnce()
+                ),
             )
         ]
+
+        if case in {"plan_missing", "capability_missing"}:
+            assert not any(
+                isinstance(e, CustomEvent) and e.name == "file_edit_requested" for e in eventos
+            )
+            return
 
         evento_pedido = next(
             e
@@ -1877,7 +1934,7 @@ class TestStreamChatMcpServers:
         class _FakeClientLocal:
             ultima_instancia: "_FakeClientLocal | None" = None
 
-            def __init__(self, github_token: str) -> None:
+            def __init__(self, github_token: str, env: dict[str, str] | None = None) -> None:
                 type(self).ultima_instancia = self
                 self.mcp_servers_recebido: Any = None
                 self.excluded_tools_recebido: Any = None
@@ -2280,7 +2337,7 @@ class TestStreamChatExcludedToolsBloqueiaTaskFantasma:
         class _FakeClientLocal2:
             ultima_instancia: "_FakeClientLocal2 | None" = None
 
-            def __init__(self, github_token: str) -> None:
+            def __init__(self, github_token: str, env: dict[str, str] | None = None) -> None:
                 type(self).ultima_instancia = self
                 self.excluded_tools_recebido: Any = None
 
@@ -2413,3 +2470,18 @@ async def test_ag_ui_persiste_uma_vez_quando_consumidor_fecha_stream(monkeypatch
     await stream.aclose()
     await stream.aclose()
     assert motivos == ["GeneratorExit"]
+
+
+def test_sdk_environment_excludes_gateway_authority(monkeypatch: pytest.MonkeyPatch) -> None:
+    from local_chat_gateway.sdk_session import _sdk_environment
+
+    private = (
+        "GATEWAY_API_KEY", "GATEWAY_OPERATOR_APPROVAL_TOKEN",
+        "GATEWAY_APPROVED_PLAN_ATTESTATIONS_PATH",
+    )
+    for name in private:
+        monkeypatch.setenv(name, "operator-only")
+    monkeypatch.setenv("GATEWAY_TEST_VISIBLE", "public")
+    environment = _sdk_environment()
+    assert {name.upper() for name in environment}.isdisjoint(private)
+    assert environment["GATEWAY_TEST_VISIBLE"] == "public"

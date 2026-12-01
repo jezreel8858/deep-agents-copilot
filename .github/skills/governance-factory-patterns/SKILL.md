@@ -132,3 +132,8 @@ Antes de importar ou adaptar qualquer skill externa (URL, repositório GitHub, m
 - `.github/prompts/templates/prompt-template.md` — Template SSOT de Prompts.
 - `.github/skills/templates/skill-template.md` — Template SSOT de Skills.
 - `CLAUDE.md` e `.github/copilot-instructions.md` — Regras normativas da governança.
+
+## Contexto de projeto e adapters
+
+- [Contexto de projeto](references/contexto-de-projeto.md): intake, registro, remoção e validação do overlay local.
+- [Adapters locais](references/adapters-locais.md): modos scan, generate-one e batch com confirmação e verificação de fronteira.

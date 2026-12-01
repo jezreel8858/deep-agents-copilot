@@ -293,3 +293,7 @@ A transição de chamadas diretas de ferramentas (tool-calling declarativo) para
 | **`COMPUTE_READONLY`** | 7 agents Read-Only Score 0 (`agent-auditor`, `tech-solution-architect`, `performance-agent`, `refactor-planner`, `business-rules-extractor`, `codegraph-engine`, `ddd-bounded-context-mapper`) + prompts analíticos (`validate.prompt.md`, `strategic-review.prompt.md`) | `ctx_execute`, `ctx_batch`, `ctx_search`, `ctx_index`, `ctx_resume` | `CLAUSE_BATCH_OR_EXEC_READONLY` — `ctx_execute` JS estritamente Read-Only para agregação/parsing em memória; proibido `fs.writeFileSync`, `fs.appendFileSync`, `fs.unlinkSync`, `fs.rmSync` |
 | **`GATHER_ONLY`** | 24 agents consultivos, revisores, planejadores e auditores sem computação pesada | `ctx_batch`, `ctx_search`, `ctx_index`, `ctx_resume` (sem `ctx_execute`) | `CLAUSE_BATCH_ONLY` — coleta e busca em lote via `ctx_batch` e `ctx_search`; proibido instruir `ctx_execute` no corpo |
 | **`ROUTER_EXEMPT`** | 6 roteadores puros (`agent-router` e domain routers, R-054) | Nenhuma (isentos de `context-mode`) | Sem `<execution_protocol>` de `context-mode` (passthrough OTEL puro) |
+
+## Procedimentos sob demanda
+
+- [Compactacao](references/compactacao.md) — Contrato e template de resumo também para fallback sem MCP.
