@@ -12,7 +12,7 @@ import uuid
 from dataclasses import dataclass
 from typing import Sequence
 
-from governance_runner.routing.model import Grafo
+from governance_runner.routing.model import Grafo, TipoNo
 from governance_runner.routing.router import rotear
 from governance_runner.runner.budget import Budget
 from governance_runner.runner.sdk_adapter import (
@@ -168,7 +168,8 @@ def executar_agent_audit(
         ),
     )
 
-    delegar = criar_delegar_tool(decisao)
+    emissor = next((no.id for no in grafo.nos_por_id if no.tipo is TipoNo.ENTRY_POINT), "")
+    delegar = criar_delegar_tool(decisao, emissor_confiavel=emissor)
     permission_handler = construir_permission_handler_read_only(escopo, strict_empty_scope=True)
 
     try:
@@ -200,6 +201,7 @@ def executar_agent_audit(
         )
 
     veredicto_custo = orcamento.registrar_custo(resposta.premium_requests_consumidos)
+    capacidade = resposta._delegation_decision
     achados = tuple(
         Achado(
             arquivo=str(item.get("arquivo", "")),
@@ -218,5 +220,5 @@ def executar_agent_audit(
         achados=achados,
         custo=orcamento.custo_atual,
         trace_id=trace_id,
-        motivo=veredicto_custo.motivo,
+        motivo=capacidade.reason_code if capacidade is not None else veredicto_custo.motivo,
     )

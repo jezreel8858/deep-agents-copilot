@@ -7,7 +7,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { execSync } = require('node:child_process');
+const { execFileSync } = require('node:child_process');
 
 const REQUIRED_RECEIPT_FIELDS = [
   'receipt_id',
@@ -24,6 +24,7 @@ const REQUIRED_RECEIPT_FIELDS = [
 
 const VALID_STATUS = new Set(['done', 'failed', 'blocked']);
 const VALID_MODES = new Set(['mutation', 'readonly_analysis']);
+const VALID_PLAN_EXEC_STATUS = new Set(['APPROVED', 'IN_PROGRESS']);
 const MAX_INLINE_ITEMS = 10;
 const HARNESS_IGNORED_PREFIXES = ['.context/', '.worktrees/'];
 const BASELINE_REL_PATH = '.context/.subagent-baseline.json';
@@ -244,104 +245,173 @@ function extractCorrelationFromText(text, hookInput = {}) {
 }
 
 function readMarkdownFrontmatter(filePath) {
-  if (!fs.existsSync(filePath)) return null;
-  const raw = fs.readFileSync(filePath, 'utf8').replace(/\r\n/g, '\n');
-  if (!raw.startsWith('---\n')) return null;
-  const endIdx = raw.indexOf('\n---\n', 4);
-  if (endIdx === -1) return null;
-  return parseSimpleYaml(raw.slice(4, endIdx));
-}
-
-function getGitChangedFiles(cwd) {
   try {
-    const out = execSync('git status --porcelain -uall', {
-      cwd,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    });
-    return out
-        .split(/\r?\n/)
-        .filter((line) => line.length >= 4)
-        .map((line) => {
-          let rel = line.slice(3).trim();
-          if (rel.includes(' -> ')) {
-            rel = rel.split(' -> ').pop().trim();
-          }
-          return normalizeRelPath(rel.replace(/^"|"$/g, ''));
-        })
-        .filter(
-            (rel) =>
-                rel &&
-                !HARNESS_IGNORED_PREFIXES.some((prefix) => rel.startsWith(prefix))
-        );
+    if (!fs.statSync(filePath).isFile()) return null;
+    const raw = fs.readFileSync(filePath, 'utf8').replace(/\r\n/g, '\n');
+    if (!raw.startsWith('---\n')) return null;
+    const endIdx = raw.indexOf('\n---\n', 4);
+    if (endIdx === -1) return null;
+    return parseSimpleYaml(raw.slice(4, endIdx));
   } catch {
-    return [];
+    return null;
   }
 }
 
-function fingerprintFile(cwd, relPath) {
+function normalizeProjectPath(value) {
+  if (typeof value !== 'string' || !value || /[:\x00-\x1f]/.test(value)) return null;
+  const normalized = value.replace(/\\/g, '/').replace(/^\.\//, '');
+  const parts = normalized.split('/');
+  if (parts.some((part) => !part || part === '.' || part === '..' || /[. ]$/.test(part))) {
+    return null;
+  }
+  return normalized;
+}
+
+function pathIsOutside(parent, candidate) {
+  const relative = path.relative(parent, candidate);
+  return relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative);
+}
+
+function resolveProjectPath(cwd, value) {
+  const relative = normalizeProjectPath(value);
+  if (!relative) return null;
+
   try {
-    const abs = path.resolve(cwd, relPath);
-    if (!fs.existsSync(abs)) return 'DELETED';
-    const stat = fs.statSync(abs);
-    if (stat.isDirectory()) return 'DIR';
-    const buf = fs.readFileSync(abs);
-    return crypto.createHash('sha1').update(buf).digest('hex');
+    const root = fs.realpathSync.native(cwd);
+    const candidate = path.join(root, relative);
+    let ancestor = candidate;
+    while (!fs.lstatSync(ancestor, { throwIfNoEntry: false })) {
+      ancestor = path.dirname(ancestor);
+    }
+    const physicalAbsolute = path.resolve(fs.realpathSync.native(ancestor), path.relative(ancestor, candidate));
+    if (pathIsOutside(root, physicalAbsolute)) return null;
+    const physicalRelative = path.relative(root, physicalAbsolute).split(path.sep).join('/');
+    return { relative, candidate, physicalRelative };
   } catch {
-    return 'UNREADABLE';
+    return null;
+  }
+}
+
+function unavailableObservation(reasonCode = 'adapter_unavailable') {
+  return { state: 'unavailable', files: [], reasonCode };
+}
+
+function observedFiles(files) {
+  return { state: files.length ? 'changed' : 'empty', files };
+}
+
+function observeGit(cwd) {
+  try {
+    // On Windows, Git and the hook input can spell the same path with different 8.3 aliases.
+    const gitRoot = execFileSync('git', ['rev-parse', '--show-toplevel'], {
+      cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
+    }).trimEnd();
+    if (path.relative(fs.realpathSync.native(cwd), fs.realpathSync.native(gitRoot))) {
+      return unavailableObservation();
+    }
+
+    const out = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(
+        execFileSync('git', ['status', '--porcelain=v1', '-z', '--renames', '-uall'], {
+          cwd, stdio: ['ignore', 'pipe', 'ignore'],
+        })
+    );
+    const records = out.split('\0');
+    records.pop();
+    const files = new Set();
+    for (let index = 0; index < records.length; index += 1) {
+      const record = records[index];
+      const names = [record.slice(3)];
+      if (/[RC]/.test(record.slice(0, 2))) names.push(records[++index]);
+      for (const name of names) {
+        // Git emits slash-separated names on all supported hosts.
+        if (!name || name.includes('\\')) return unavailableObservation();
+        if (!HARNESS_IGNORED_PREFIXES.some((prefix) => name.startsWith(prefix))) files.add(name);
+      }
+    }
+    return observedFiles([...files]);
+  } catch (error) {
+    return unavailableObservation(error.code === 'ENOENT' ? 'capability_unavailable' : 'adapter_unavailable');
+  }
+}
+
+function getGitChangedFiles(cwd) {
+  return observeGit(cwd).files;
+}
+
+function fingerprintFile(cwd, relPath) {
+  const scoped = resolveProjectPath(cwd, relPath);
+  if (!scoped) return null;
+  try {
+    const stat = fs.lstatSync(scoped.candidate, { throwIfNoEntry: false });
+    if (!stat) return 'DELETED';
+    if (stat.isSymbolicLink()) return 'LINK:' + fs.readlinkSync(scoped.candidate);
+    if (!stat.isFile()) return null;
+    return crypto.createHash('sha1').update(fs.readFileSync(scoped.candidate)).digest('hex');
+  } catch {
+    return null;
   }
 }
 
 function captureTurnBaseline(cwd) {
-  const changed = getGitChangedFiles(cwd);
-  const files = {};
-  for (const rel of changed) {
-    files[rel] = fingerprintFile(cwd, rel);
+  const observation = observeGit(cwd);
+  const files = Object.fromEntries(observation.files.map((rel) => [rel, fingerprintFile(cwd, rel)]));
+  const baselinePath = resolveProjectPath(cwd, BASELINE_REL_PATH);
+  if (!baselinePath) return unavailableObservation();
+
+  try {
+    fs.mkdirSync(path.dirname(baselinePath.candidate), { recursive: true });
+    fs.writeFileSync(
+        baselinePath.candidate,
+        JSON.stringify({ captured_at: new Date().toISOString(), state: observation.state, files }),
+        'utf8'
+    );
+    return observation;
+  } catch {
+    return unavailableObservation();
   }
-  const baselinePath = path.resolve(cwd, BASELINE_REL_PATH);
-  fs.mkdirSync(path.dirname(baselinePath), { recursive: true });
-  fs.writeFileSync(
-      baselinePath,
-      JSON.stringify({ captured_at: new Date().toISOString(), files }, null, 2),
-      'utf8'
-  );
 }
 
 function removeTurnBaseline(cwd) {
-  const baselinePath = path.resolve(cwd, BASELINE_REL_PATH);
+  const baselinePath = resolveProjectPath(cwd, BASELINE_REL_PATH);
+  if (!baselinePath) return;
   try {
-    if (fs.existsSync(baselinePath)) {
-      fs.unlinkSync(baselinePath);
-    }
+    fs.rmSync(baselinePath.candidate, { force: true });
   } catch {
-    // ignore cleanup error
+    // Limpeza de melhor esforço.
   }
 }
 
-function getTurnChangedFiles(cwd, options = {}) {
-  const { consumeBaseline = true } = options;
-  const currentChanged = getGitChangedFiles(cwd);
-  const baselinePath = path.resolve(cwd, BASELINE_REL_PATH);
-  if (!fs.existsSync(baselinePath)) {
-    return currentChanged;
-  }
+function observeTurn(cwd, { consumeBaseline = true } = {}) {
+  const current = observeGit(cwd);
+  if (current.state === 'unavailable') return current;
+  const baselinePath = resolveProjectPath(cwd, BASELINE_REL_PATH);
+  if (!baselinePath) return unavailableObservation();
 
-  let baselineFiles = {};
   try {
-    const parsed = JSON.parse(fs.readFileSync(baselinePath, 'utf8'));
-    baselineFiles = (parsed && parsed.files) || {};
-  } catch {
-    baselineFiles = {};
-  } finally {
-    if (consumeBaseline) {
-      removeTurnBaseline(cwd);
+    if (!fs.lstatSync(baselinePath.candidate, { throwIfNoEntry: false })) return current;
+    const baseline = JSON.parse(fs.readFileSync(baselinePath.candidate, 'utf8'));
+    if (!baseline?.files || Array.isArray(baseline.files) || typeof baseline.files !== 'object'
+        || baseline.state === 'unavailable') {
+      return unavailableObservation();
     }
+    const candidates = new Set([...current.files, ...Object.keys(baseline.files)]);
+    const changed = [];
+    for (const rel of candidates) {
+      const before = baseline.files[rel];
+      const after = fingerprintFile(cwd, rel);
+      // Never use unreadable evidence to subtract a changed file.
+      if (!Object.hasOwn(baseline.files, rel) || !before || !after || after !== before) changed.push(rel);
+    }
+    return observedFiles(changed);
+  } catch {
+    return unavailableObservation();
+  } finally {
+    if (consumeBaseline) removeTurnBaseline(cwd);
   }
+}
 
-  return currentChanged.filter((rel) => {
-    if (!(rel in baselineFiles)) return true;
-    return fingerprintFile(cwd, rel) !== baselineFiles[rel];
-  });
+function getTurnChangedFiles(cwd, options) {
+  return observeTurn(cwd, options).files;
 }
 
 function matchesAllowedPattern(filePath, pattern) {
@@ -382,6 +452,29 @@ function checkAllowedFiles(touchedFiles, allowedFiles) {
   };
 }
 
+function isAllowedPattern(value) {
+  return typeof value === 'string' && Boolean(normalizeProjectPath(value.trim().replace(/[/\\]$/, '')));
+}
+
+function isDocsOnlyPath(relative) {
+  return relative === 'README.md' || relative === 'CHANGELOG.md'
+      || (relative.startsWith('docs/') && !relative.startsWith('docs/plans/')
+          && /\.(?:md|mdx|rst|txt|adoc)$/i.test(relative));
+}
+
+function isEligiblePlanPath(relative, touchedFiles) {
+  const kind = /^docs\/plans\/(implementation|test-strategy|governance)\/[^/]+\.md$/.exec(relative)?.[1];
+  if (kind === 'implementation') return true;
+  if (!touchedFiles.length) return false;
+  if (kind === 'test-strategy') {
+    return touchedFiles.every((file) => /(?:^|\/)tests\//.test(file));
+  }
+  return kind === 'governance' && touchedFiles.every((file) =>
+    file === 'AGENTS.md' || file === 'CLAUDE.md'
+    || /^(?:\.github\/(?:agents|hooks|instructions|prompts|skills)\/|docs\/plans\/|tools\/hooks\/)/.test(file)
+  );
+}
+
 function validateReceiptPayload({ receipt, cwd, gitChangedFiles }) {
   const errors = [];
 
@@ -389,7 +482,7 @@ function validateReceiptPayload({ receipt, cwd, gitChangedFiles }) {
     errors.push(
         'R-068: Bloco YAML `receipt:` obrigatório ausente na conclusão da etapa.'
     );
-    return { valid: false, errors, driftDetected: false, touchedCount: (gitChangedFiles || []).length };
+    return { valid: false, errors, driftDetected: false, reasonCode: 'receipt_required', touchedCount: (gitChangedFiles || []).length };
   }
 
   for (const field of REQUIRED_RECEIPT_FIELDS) {
@@ -430,7 +523,7 @@ function validateReceiptPayload({ receipt, cwd, gitChangedFiles }) {
       errors.push(
           "R-068: 'receipt.step_delta' é obrigatório quando 'status == done'."
       );
-      return { valid: false, errors, driftDetected, touchedCount: (gitChangedFiles || []).length };
+      return { valid: false, errors, driftDetected, reasonCode: 'receipt_invalid', touchedCount: (gitChangedFiles || []).length };
     }
 
     if (!VALID_MODES.has(delta.mode)) {
@@ -494,15 +587,17 @@ function validateReceiptPayload({ receipt, cwd, gitChangedFiles }) {
       )
       : [];
 
-  const allTouched = Array.from(
-      new Set(
-          [...declaredModified, ...declaredCreated, ...(gitChangedFiles || [])]
-              .map(normalizeRelPath)
-              .filter(Boolean)
-      )
-  );
+  const touchedPaths = [...new Set([...declaredModified, ...declaredCreated, ...(gitChangedFiles || [])])];
+  const scopedPaths = touchedPaths.map((file) => resolveProjectPath(cwd, file));
+  if (scopedPaths.includes(null)) {
+    errors.push('R-064: Caminho da etapa inválido ou fora da raiz do projeto.');
+    return { valid: false, errors, driftDetected: true, touchedCount: touchedPaths.length, reasonCode: 'path_outside_scope' };
+  }
 
+  const allTouched = [...new Set(scopedPaths.flatMap(({ relative, physicalRelative }) => [relative, physicalRelative]))];
+  let reasonCode;
   if (delta.mode === 'readonly_analysis' && allTouched.length > 0) {
+    reasonCode = 'read_only';
     errors.push(
         `R-056/R-068: Agente 'readonly_analysis' não pode mutar arquivos (${allTouched.join(', ')}).`
     );
@@ -511,6 +606,7 @@ function validateReceiptPayload({ receipt, cwd, gitChangedFiles }) {
   if (Array.isArray(delta.target_files) && delta.target_files.length > 0 && allTouched.length > 0) {
     const taskScopeCheck = checkAllowedFiles(allTouched, delta.target_files);
     if (!taskScopeCheck.within_allowed_files) {
+      reasonCode ||= 'outside_allowed_files';
       driftDetected = true;
       errors.push(
           `R-068 (micro_task_scope_violation): Mutação fora de target_files da micro-tarefa${delta.task_id ? ` '${delta.task_id}'` : ''}: ${taskScopeCheck.out_of_scope_files.join(', ')}`
@@ -518,44 +614,67 @@ function validateReceiptPayload({ receipt, cwd, gitChangedFiles }) {
     }
   }
 
-  if (receipt.plan_ref && receipt.plan_ref !== 'N/A') {
-    const planAbsPath = path.resolve(cwd, receipt.plan_ref);
-    const fm = readMarkdownFrontmatter(planAbsPath);
-    if (!fm) {
-      errors.push(
-          `R-064: Plano referenciado não encontrado ou sem frontmatter válido: '${receipt.plan_ref}'.`
-      );
+  const requiresPlan = allTouched.some((file) => !isDocsOnlyPath(file))
+      || (delta.mode === 'mutation' && allTouched.length === 0);
+  const planRef = receipt.plan_ref;
+  if (planRef && planRef !== 'N/A') {
+    const scopedPlan = resolveProjectPath(cwd, planRef);
+    if (!scopedPlan) {
+      reasonCode ||= 'path_outside_scope';
+      driftDetected = true;
+      errors.push('R-064: O plano precisa estar dentro da raiz do projeto.');
+    } else if (requiresPlan && (!isEligiblePlanPath(scopedPlan.relative, allTouched)
+        || !isEligiblePlanPath(scopedPlan.physicalRelative, allTouched))) {
+      reasonCode ||= 'plan_required';
+      errors.push('R-064: O tipo do plano físico não cobre o efeito da etapa.');
     } else {
-      const VALID_PLAN_EXEC_STATUS = new Set(['APPROVED', 'IN_PROGRESS']);
-      if (
-          (receipt.status === 'done' || allTouched.length > 0) &&
-          (!fm.status || !VALID_PLAN_EXEC_STATUS.has(fm.status))
-      ) {
-        errors.push(
-            `R-064: Plano '${receipt.plan_ref}' está com status '${fm.status || 'AUSENTE'}' (exigido: 'APPROVED' ou 'IN_PROGRESS').`
-        );
-      }
-      if (Array.isArray(fm.allowed_files) && allTouched.length > 0) {
-        const scopeCheck = checkAllowedFiles(allTouched, fm.allowed_files);
-        if (!scopeCheck.within_allowed_files) {
-          driftDetected = true;
+      const fm = readMarkdownFrontmatter(scopedPlan.candidate);
+      if (!fm) {
+        reasonCode ||= 'plan_required';
+        errors.push('R-064: Plano referenciado não encontrado ou sem frontmatter válido.');
+      } else {
+        const execStatus = VALID_PLAN_EXEC_STATUS.has(fm.status);
+        if (
+            (requiresPlan && fm.approved !== true)
+            || ((receipt.status === 'done' || allTouched.length > 0 || requiresPlan) && !execStatus)
+        ) {
+          reasonCode ||= 'plan_required';
           errors.push(
-              `R-064 (plan_drift_detected): Mutação detectada fora de allowed_files do plano '${receipt.plan_ref}': ${scopeCheck.out_of_scope_files.join(', ')}`
+              `R-064: Plano em status '${fm.status || 'AUSENTE'}' ou inelegível; exige plano apto em 'APPROVED' ou 'IN_PROGRESS'.`
           );
+        }
+        if (requiresPlan && (!Array.isArray(fm.allowed_files) || !fm.allowed_files.every(isAllowedPattern))) {
+          reasonCode ||= 'outside_allowed_files';
+          driftDetected = true;
+          errors.push('R-064: Mutação de código exige allowed_files declarado no plano físico.');
+        }
+        if (Array.isArray(fm.allowed_files) && allTouched.length > 0) {
+          const scopeCheck = checkAllowedFiles(allTouched, fm.allowed_files);
+          if (!scopeCheck.within_allowed_files) {
+            reasonCode ||= 'outside_allowed_files';
+            driftDetected = true;
+            errors.push(
+                `R-064 (plan_drift_detected): Mutação detectada fora de allowed_files do plano: ${scopeCheck.out_of_scope_files.join(', ')}`
+            );
+          }
         }
       }
     }
+  } else if (requiresPlan) {
+    reasonCode ||= 'plan_required';
+    errors.push('R-064: Mutação de código exige plano de implementação físico aprovado.');
   }
 
   return {
     valid: errors.length === 0,
     errors,
     driftDetected,
-    touchedCount: allTouched.length,
+    touchedCount: touchedPaths.length,
+    reasonCode: reasonCode ?? (errors.length ? 'receipt_invalid' : 'allowed'),
   };
 }
 
-function appendAuditLog({ cwd, hookEvent, correlation, receipt, validationResult, decision }) {
+function appendAuditLog({ cwd, hookEvent, correlation, receipt, validationResult, decision, observation }) {
   try {
     const delta = (receipt && receipt.step_delta) || {};
     const conformance = delta.plan_conformance || {};
@@ -581,14 +700,16 @@ function appendAuditLog({ cwd, hookEvent, correlation, receipt, validationResult
       within_allowed_files: withinAllowed,
       overflow_ref: delta.overflow_ref || 'N/A',
       decision,
+      reason_code: validationResult.reasonCode,
+      git_observation: observation,
       drift_detected: Boolean(validationResult.driftDetected),
       errors: validationResult.errors || [],
     };
 
-    const auditDir = path.resolve(cwd, AUDIT_DIR_REL_PATH);
-    fs.mkdirSync(auditDir, { recursive: true });
-    const auditFile = path.join(auditDir, `${correlation.workflow_trace_id}.jsonl`);
-    fs.appendFileSync(auditFile, `${JSON.stringify(entry)}\n`, 'utf8');
+    const auditFile = resolveProjectPath(cwd, AUDIT_DIR_REL_PATH + '/' + correlation.workflow_trace_id + '.jsonl');
+    if (!auditFile) return;
+    fs.mkdirSync(path.dirname(auditFile.candidate), { recursive: true });
+    fs.appendFileSync(auditFile.candidate, JSON.stringify(entry) + '\n', 'utf8');
   } catch {
     // Nunca interromper execução se o disco estiver readonly
   }
@@ -611,13 +732,26 @@ function extractAssistantText(hookInput) {
 }
 
 function runHook(rawStdin, defaultCwd = process.cwd()) {
-  let hookInput = {};
-  if (rawStdin && rawStdin.trim()) {
-    try {
-      hookInput = JSON.parse(rawStdin);
-    } catch {
-      hookInput = {};
+  let hookInput;
+  try {
+    hookInput = JSON.parse(rawStdin);
+    if (!hookInput || typeof hookInput !== 'object' || Array.isArray(hookInput)
+        || (hookInput.cwd != null && typeof hookInput.cwd !== 'string')) {
+      throw new TypeError('Invalid hook payload');
     }
+  } catch {
+    const error = 'R-068: O host não entregou um evento Stop verificável.';
+    return {
+      exitCode: 2,
+      output: {
+        decision: 'block',
+        reason_code: 'adapter_unavailable',
+        git_observation: 'unavailable',
+        reason: 'RECEIPT_VALIDATION_FAILED (R-068): ' + error,
+        drift_detected: false,
+        errors: [error],
+      },
+    };
   }
 
   const cwd = hookInput.cwd ? path.resolve(hookInput.cwd) : defaultCwd;
@@ -625,10 +759,14 @@ function runHook(rawStdin, defaultCwd = process.cwd()) {
   const isSubagentStop = eventLower === 'subagentstop';
 
   if (eventLower === 'subagentstart') {
-    captureTurnBaseline(cwd);
+    const observation = captureTurnBaseline(cwd);
     return {
       exitCode: 0,
-      output: { decision: 'approve' },
+      output: {
+        decision: 'approve',
+        reason_code: observation.reasonCode ?? 'baseline_captured',
+        git_observation: observation.state,
+      },
     };
   }
 
@@ -642,72 +780,61 @@ function runHook(rawStdin, defaultCwd = process.cwd()) {
   const assistantText = extractAssistantText(hookInput);
   const correlation = extractCorrelationFromText(assistantText, hookInput);
   const receipt = extractReceiptFromText(assistantText);
+  const observation = observeTurn(cwd, { consumeBaseline: false });
+  const gitChangedFiles = observation.files;
+  const isDocsSummary = !receipt && eventLower === 'stop' && observation.state === 'changed'
+      && /^\s*workflow_tracking\s*:/m.test(assistantText)
+      && gitChangedFiles.every((file) => {
+        const scoped = resolveProjectPath(cwd, file);
+        return scoped && isDocsOnlyPath(scoped.relative) && isDocsOnlyPath(scoped.physicalRelative);
+      });
 
-  if (eventLower === 'stop' && !receipt && /^\s*workflow_tracking\s*:/m.test(assistantText)) {
-    removeTurnBaseline(cwd);
+  if (!receipt && (observation.state === 'empty' || isDocsSummary)) {
+    if (!isSubagentStop) removeTurnBaseline(cwd);
     return {
       exitCode: 0,
-      output: { decision: 'approve' },
+      output: { decision: 'approve', reason_code: 'allowed', git_observation: observation.state },
     };
   }
 
-  const gitChangedFiles = getTurnChangedFiles(cwd, { consumeBaseline: false });
+  const result = observation.state === 'unavailable'
+      ? {
+        valid: false,
+        errors: ['R-068: Observação Git indisponível para verificar o efeito do turno.'],
+        driftDetected: false,
+        touchedCount: 0,
+        reasonCode: observation.reasonCode,
+      }
+      : validateReceiptPayload({ receipt, cwd, gitChangedFiles });
 
-  if (!receipt && gitChangedFiles.length === 0) {
-    if (!isSubagentStop) {
-      removeTurnBaseline(cwd);
-    }
-    return {
-      exitCode: 0,
-      output: { decision: 'approve' },
-    };
-  }
-
-  const result = validateReceiptPayload({
-    receipt,
-    cwd,
-    gitChangedFiles,
-  });
-
-  if (result.valid) {
-    appendAuditLog({
-      cwd,
-      hookEvent: eventLower || 'stop',
-      correlation,
-      receipt,
-      validationResult: result,
-      decision: 'approve',
-    });
-    if (isSubagentStop) {
-      captureTurnBaseline(cwd);
-    } else {
-      removeTurnBaseline(cwd);
-    }
-    return {
-      exitCode: 0,
-      output: { decision: 'approve' },
-    };
-  }
-
+  const decision = result.valid ? 'approve' : 'block';
   appendAuditLog({
     cwd,
     hookEvent: eventLower || 'stop',
     correlation,
     receipt,
     validationResult: result,
-    decision: 'block',
+    decision,
+    observation: observation.state,
   });
+  const output = { decision, reason_code: result.reasonCode, git_observation: observation.state };
+  if (result.valid) {
+    if (isSubagentStop) {
+      captureTurnBaseline(cwd);
+    } else {
+      removeTurnBaseline(cwd);
+    }
+    return { exitCode: 0, output };
+  }
 
   const prefix = result.driftDetected
       ? 'PLAN_DRIFT_DETECTED (R-064)'
       : 'RECEIPT_VALIDATION_FAILED (R-068)';
-  const reason = `${prefix}: ${result.errors.join(' | ')}`;
-
   return {
     exitCode: 2,
     output: {
-      decision: 'block',
-      reason,
+      ...output,
+      reason: prefix + ': ' + result.errors.join(' | '),
       drift_detected: result.driftDetected,
       errors: result.errors,
     },

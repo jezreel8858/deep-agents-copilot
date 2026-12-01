@@ -25,6 +25,7 @@ from typing import Any, Final, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
+from sqlalchemy.exc import SQLAlchemyError
 
 from governance_runner.routing.stack_context import (
     DELIVERY_ROLES,
@@ -54,7 +55,7 @@ from local_chat_gateway.api.schemas import (
 )
 from local_chat_gateway.auth import require_bearer_token
 from local_chat_gateway.checkpoint_engine import parse_checkpoint_response
-from local_chat_gateway.config import Settings, get_settings
+from local_chat_gateway.config import Settings, get_settings, operator_credential_fingerprint
 from local_chat_gateway.permission_policy import (
     READ_ONLY_TOOL_PREFIXES,
     decidir_chamada_escopada,
@@ -63,10 +64,13 @@ from local_chat_gateway.permission_policy import (
     PermissionPolicyStub,
     tool_call_nao_escrita_e_segura,
 )
+from local_chat_gateway.plan_attestation import load_plan_attestation
 from local_chat_gateway.projects_catalog import carregar_projetos, resolver_vinculo_modulo
 from local_chat_gateway.sdk_session import (
     PROMPT_TESTE_ELICITATION,
     SDKUnavailableError,
+    WriteAuthorization,
+    WriteAuthorizer,
     read_sdk_token,
     resolver_edicao_arquivo,
     resolver_elicitacao,
@@ -757,6 +761,7 @@ class _ContextoTurno:
     checkpoint_aberto: bool
     custom_agents: list[Mapping[str, Any]] | None
     additional_directories: tuple[str, ...] = ()
+    write_authorizer: WriteAuthorizer | None = None
     handoff_origem: str | None = None
     handoff_motivo: str | None = None
     # Campos aditivos (pedido do usuario, 2026-10-02): dados de governanca
@@ -767,6 +772,95 @@ class _ContextoTurno:
     etapa: int | None = None
     score_roteamento: float | None = None
     drift_detectado: bool | None = None
+
+
+def _build_write_authorizer(
+    read_settings: Callable[[], Settings],
+    store: SessionStore,
+    *,
+    session_id: str,
+    revision: str,
+    project_id: str,
+    project_root: Path,
+    workflow: str,
+    agent: str,
+) -> WriteAuthorizer:
+    project_scope = f"{project_id}:{project_root}"
+    initial_workspace = Path(read_settings().gateway_workspace_dir).resolve()
+
+    def authorize(
+        path: Path,
+        expected: WriteAuthorization | None = None,
+        nonce: str | None = None,
+    ) -> WriteAuthorization | None:
+        nonlocal revision
+        try:
+            settings_now = read_settings()
+            operator = operator_credential_fingerprint(settings_now)
+            current_workspace = Path(settings_now.gateway_workspace_dir).resolve()
+            if (
+                operator is None
+                or settings_now.gateway_permission_mode != "apply"
+                or not settings_now.gateway_governance_permissions
+                or current_workspace != initial_workspace
+            ):
+                return None
+            projects = carregar_projetos(
+                projects_yaml_path=settings_now.projects_local_yaml,
+                projects_root_path_host=settings_now.projects_root_path,
+            )
+            binding = resolver_vinculo_modulo(projects, settings_now.gateway_workspace_dir)
+            if binding is None or binding[0].id != project_id:
+                return None
+            if Path(binding[0].path_container).resolve() != project_root:
+                return None
+            session = store.get_session(session_id)
+            if (
+                session is None
+                or session.projeto_escopo != project_scope
+                or session.workflow != workflow
+                or session.agente_ativo != agent
+                or session.write_revision != revision
+                or store.is_session_expired(session_id)
+                or store.is_checkpoint_open(session_id)
+            ):
+                return None
+            relative = path.relative_to(project_root).as_posix()
+            # The deployment's common SDK working directory may contain additional workspaces.
+            workspace_roots = (
+                current_workspace,
+                *(Path(project.path_container) for project in projects),
+            )
+            attestation = load_plan_attestation(
+                settings_now,
+                project_id=project_id,
+                project_root=project_root,
+                workspace_roots=workspace_roots,
+                workflow=workflow,
+                agent=agent,
+                relative_target=relative,
+            )
+            if attestation is None:
+                return None
+            current = WriteAuthorization(attestation, operator, revision)
+            if expected is None:
+                return current
+            if nonce is None or expected != current or not store.consume_write_revision(
+                session_id=session_id,
+                project_scope=project_scope,
+                workflow=workflow,
+                agent=agent,
+                revision=revision,
+                nonce=nonce,
+            ):
+                return None
+            revision = nonce
+            return current
+        except (OSError, RuntimeError, ValueError, SQLAlchemyError):
+            logger.warning("write_decision: allowed=False reason=adapter_unavailable")
+            return None
+
+    return authorize
 
 
 async def _preparar_turno_de_governanca(
@@ -988,6 +1082,7 @@ async def _preparar_turno_de_governanca(
         compiled.bytes_used, compiled.sources, compiled.omissions,
     )
     system_message = compiled.text
+    write_revision = uuid.uuid4().hex
     persistiu = session_store.persistir_estado_turno(
         estado_esperado,
         checkpoint_id=checkpoint_id_para_resolver,
@@ -999,6 +1094,7 @@ async def _preparar_turno_de_governanca(
         agente_ativo=sessao_nova.agente_ativo,
         aprovacoes={nome: True for nome in sessao_nova.aprovacoes},
         projeto_escopo=projeto_escopo,
+        write_revision=write_revision,
     )
     if not persistiu:
         return "[GOVERNANCA] A sessão ou o checkpoint mudou. Reenvie o objetivo do turno."
@@ -1014,6 +1110,27 @@ async def _preparar_turno_de_governanca(
         enable_workflow_writes=settings.gateway_governance_permissions,
     )
     custom_agents = getattr(request.app.state, "custom_agents", None)
+    write_authorizer = None
+    if (
+        settings.gateway_permission_mode == "apply"
+        and settings.gateway_governance_permissions
+        and settings.gateway_approved_plan_attestations_path is not None
+        and operator_credential_fingerprint(settings) is not None
+        and role in {"developer", "test-engineer", "docs-engineer", "governance-maintainer"}
+        and projeto is not None
+        and project_root is not None
+        and sessao_nova.workflow is not None
+    ):
+        write_authorizer = _build_write_authorizer(
+            lambda: request.app.state.settings,
+            session_store,
+            session_id=session_id,
+            revision=write_revision,
+            project_id=projeto.id,
+            project_root=project_root,
+            workflow=sessao_nova.workflow.value,
+            agent=sessao_nova.agente_ativo,
+        )
 
     return _ContextoTurno(
         system_message=system_message,
@@ -1023,6 +1140,7 @@ async def _preparar_turno_de_governanca(
         checkpoint_aberto=checkpoint_aberto,
         custom_agents=custom_agents,
         additional_directories=(str(project_root),) if project_root is not None else (),
+        write_authorizer=write_authorizer,
         handoff_origem=decisao.handoff_origem,
         handoff_motivo=decisao.handoff_motivo,
         workflow=(
@@ -1338,6 +1456,7 @@ async def agui_run(
             ],
             attachments=anexos_turno_atual or None,
             permission_handler=contexto.permission_handler,
+            write_authorizer=contexto.write_authorizer,
             thread_id=session_id,
             run_id=run_input.run_id,
             working_directory=settings.gateway_workspace_dir,
@@ -1474,7 +1593,9 @@ _ACOES_EDICAO_ARQUIVO_VALIDAS: Final[frozenset[str]] = frozenset({"approve", "re
     "/v1/file-edit/{request_id}/respond",
     dependencies=[Depends(require_bearer_token)],
 )
-async def file_edit_respond(request_id: str, payload: dict[str, Any]) -> dict[str, str]:
+async def file_edit_respond(
+    request_id: str, payload: dict[str, Any], request: Request
+) -> dict[str, str]:
     """Resolve uma edicao de arquivo pendente de aprovacao humana no chat
     (`PermissionRequestWrite`) com a decisao real do usuario -- feature
     pedida explicitamente pelo usuario (2026-10-02) para visualizar o DIFF
@@ -1508,7 +1629,17 @@ async def file_edit_respond(request_id: str, payload: dict[str, Any]) -> dict[st
             status_code=400,
             detail=f"action invalida: {action!r} (esperado um de {sorted(_ACOES_EDICAO_ARQUIVO_VALIDAS)})",
         )
-    resolvido = resolver_edicao_arquivo(request_id, aprovado=(action == "approve"))
+    proof = None
+    if action == "approve":
+        proof = operator_credential_fingerprint(
+            request.app.state.settings, request.headers.get("X-Gateway-Operator-Approval", "")
+        )
+        if proof is None:
+            logger.warning("write_decision: allowed=False reason=operator_unauthorized")
+            raise HTTPException(status_code=403, detail="aprovação de operador indisponível")
+    resolvido = resolver_edicao_arquivo(
+        request_id, aprovado=(action == "approve"), operator_proof=proof
+    )
     if not resolvido:
         raise HTTPException(
             status_code=404,

@@ -1,15 +1,17 @@
 """config — Settings do gateway via pydantic-settings, lidas de .env.
 
-Espelha exatamente as variaveis documentadas em `.env.example` (Secao 3.2 do
-BLUEPRINT_LOCAL_CHAT_GATEWAY.md).
+As opções gerais estão em `.env.example`. A implantação de autorização de
+operador está documentada em `docs/guides/governance-kernel.md`.
 """
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEFAULT_GOVERNANCE_CONTEXT_BUDGET_BYTES = 96 * 1024
@@ -43,6 +45,12 @@ class Settings(BaseSettings):
 
     gateway_api_key: str = Field(
         default=FORBIDDEN_GATEWAY_API_KEY, alias="GATEWAY_API_KEY"
+    )
+    gateway_approved_plan_attestations_path: Path | None = Field(
+        default=None, alias="GATEWAY_APPROVED_PLAN_ATTESTATIONS_PATH"
+    )
+    gateway_operator_approval_token: SecretStr | None = Field(
+        default=None, alias="GATEWAY_OPERATOR_APPROVAL_TOKEN", exclude=True
     )
     gateway_bind: str = Field(default="127.0.0.1", alias="GATEWAY_BIND")
     gateway_port: int = Field(default=8080, alias="GATEWAY_PORT")
@@ -145,7 +153,11 @@ class Settings(BaseSettings):
         default_factory=_default_governance_github_dir, alias="GOVERNANCE_GITHUB_DIR"
     )
 
-    @field_validator("governance_graph_path", "governance_schema_path", mode="before")
+    @field_validator(
+        "governance_graph_path", "governance_schema_path",
+        "gateway_approved_plan_attestations_path", "gateway_operator_approval_token",
+        mode="before",
+    )
     @classmethod
     def _string_vazia_vira_none(cls, valor: object) -> object:
         """Normaliza string vazia (comum em `.env`/docker-compose sem valor) para `None`.
@@ -254,6 +266,27 @@ class Settings(BaseSettings):
                 "GATEWAY_API_KEY nao pode ser 'change-me' — defina um valor "
                 "real no .env antes de subir o gateway."
             )
+
+
+def operator_credential_fingerprint(
+    settings: Settings, presented: str | None = None
+) -> str | None:
+    """Identify the current operator credential without sending its value downstream."""
+    configured = settings.gateway_operator_approval_token
+    if configured is None:
+        return None
+    token = configured.get_secret_value()
+    if not token or token.strip() != token:
+        return None
+    try:
+        proof = token.encode("utf-8")
+        shared_bearer = settings.gateway_api_key.encode("utf-8")
+        candidate = proof if presented is None else presented.encode("utf-8")
+    except UnicodeError:
+        return None
+    if hmac.compare_digest(proof, shared_bearer) or not hmac.compare_digest(proof, candidate):
+        return None
+    return hashlib.sha256(b"gateway-operator-approval\0" + proof).hexdigest()
 
 
 def get_settings() -> Settings:

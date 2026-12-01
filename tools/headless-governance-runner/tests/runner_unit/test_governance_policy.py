@@ -1,0 +1,145 @@
+from __future__ import annotations
+
+import json
+from dataclasses import FrozenInstanceError
+from datetime import datetime
+from pathlib import Path
+
+import pytest
+
+from governance_runner.policy import (
+    decide_approval,
+    decide_checkpoint,
+    decide_handoff,
+    decide_operation,
+    decide_path_scope,
+)
+from governance_runner.routing.model import (
+    Catalogo,
+    DecisaoRota,
+    EtapaSpec,
+    Evento,
+    Fase,
+    NivelRouting,
+    Sessao,
+    TabelaTransicao,
+    Workflow,
+)
+from governance_runner.routing.state_machine import TransicaoInvalidaError, transicionar
+from governance_runner.runner.sdk_adapter import (
+    DelegacaoNaoAutorizadaError,
+    construir_permission_handler_read_only,
+    criar_delegar_tool,
+)
+
+FIXTURES = Path(__file__).resolve().parents[4] / "tests/operational_flow/governance_kernel_cases.json"
+CASES = json.loads(FIXTURES.read_text(encoding="utf-8"))["cases"]
+POLICIES = {
+    "approval": decide_approval,
+    "checkpoint": decide_checkpoint,
+    "handoff": decide_handoff,
+    "operation": decide_operation,
+    "path": decide_path_scope,
+}
+
+
+def test_shared_fixture_has_unique_ids_and_all_mandatory_cases() -> None:
+    ids = {case["id"] for case in CASES}
+    assert len(ids) == len(CASES)
+    assert {
+        "read_only_write",
+        "mutation_without_approved_plan",
+        "unauthorized_handoff",
+        "invalid_transition",
+        "checkpoint_other_project",
+        "approval_expired",
+        "approval_reused",
+        "path_traversal",
+        "outside_allowed_files",
+        "scope_changed",
+        "capability_unavailable",
+        "adapter_failure",
+    } <= ids
+
+
+@pytest.mark.parametrize(
+    "case", [item for item in CASES if item["policy"] != "transition"], ids=lambda case: case["id"]
+)
+def test_shared_kernel_decision_is_deterministic(case: dict) -> None:
+    inputs = dict(case["inputs"])
+    if case["policy"] == "approval":
+        inputs["expires_at"] = datetime.fromisoformat(inputs["expires_at"])
+        inputs["now"] = datetime.fromisoformat(inputs["now"])
+    decision = POLICIES[case["policy"]](**inputs)
+    assert decision.allowed is case["expected"]["allowed"]
+    assert decision.reason_code == case["expected"]["reason_code"]
+    assert decision.policy_id
+    assert decision == POLICIES[case["policy"]](**inputs)
+    with pytest.raises(FrozenInstanceError):
+        decision.allowed = False
+
+
+def test_approval_without_time_evidence_is_denied() -> None:
+    decision = decide_approval(
+        scope_matches=True, expires_at=None, now=datetime.fromisoformat("2026-01-02T11:00:00Z")
+    )
+    assert not decision.allowed
+    assert decision.reason_code == "approval_missing"
+    assert decision.required_gate == "human_approval"
+
+
+def test_plan_evidence_is_bounded_to_status_markers() -> None:
+    decision = decide_operation(mutates=True, plan_required=True, plan_approved=True)
+    assert decision.evidence == ("approved_plan_verified",)
+
+
+def test_fixture_invalid_transition_exercises_existing_state_machine() -> None:
+    case = next(item for item in CASES if item["id"] == "invalid_transition")
+    workflow = Workflow.BUG_FIX
+    spec = EtapaSpec(agent_permitidos=frozenset({"developer"}))
+    transicoes = TabelaTransicao(etapas={(workflow, 3): spec}, catalogo=Catalogo())
+    sessao = Sessao(Fase.EM_WORKFLOW, workflow, case["inputs"]["current_step"], "developer")
+    with pytest.raises(TransicaoInvalidaError, match="R-050"):
+        transicionar(
+            sessao,
+            Evento(
+                origem="developer",
+                agente_solicitado="developer",
+                etapa_solicitada=case["inputs"]["requested_step"],
+            ),
+            transicoes,
+        )
+
+
+@pytest.mark.parametrize(
+    "case", [item for item in CASES if "headless" in item.get("host_inputs", {})],
+    ids=lambda case: case["id"]
+)
+def test_headless_permission_adapter_conforms_to_shared_fixture(case: dict) -> None:
+    source = case["host_inputs"]["headless"]
+    handler = construir_permission_handler_read_only(source["allowed_files"])
+    result = handler(source["tool"], {"path": source["path"]})
+    assert result.permitido is case["expected"]["allowed"]
+    assert result.motivo == case["expected"]["reason_code"]
+
+
+@pytest.mark.parametrize(
+    "case", [item for item in CASES if item["policy"] == "handoff"], ids=lambda case: case["id"]
+)
+def test_headless_handoff_adapter_uses_host_actor_and_target(case: dict) -> None:
+    data = case["inputs"]
+    route = DecisaoRota(data["allowed_targets"][0], None, NivelRouting.RULE_BASED, 1.0)
+    delegate = criar_delegar_tool(route, emissor_confiavel=data["actor"])
+    payload = {
+        "versao": "1.0",
+        "para": data["payload_target"],
+        "motivo": "auditoria",
+        "emissor": {"nome": data["claimed_emitter"]},
+        "contexto": {"solicitacao_original": "Auditar", "trabalho_realizado": "Seleção do destino"},
+    }
+
+    if case["expected"]["allowed"]:
+        assert delegate(data["requested_target"], payload).para == data["requested_target"]
+    else:
+        with pytest.raises(DelegacaoNaoAutorizadaError, match=case["expected"]["reason_code"]):
+            delegate(data["requested_target"], payload)

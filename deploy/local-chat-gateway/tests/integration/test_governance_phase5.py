@@ -720,3 +720,39 @@ def test_deriva_nao_herda_aprovacao_que_o_destino_exige(
     assert (record.workflow, record.agente_ativo, record.aprovacoes) == (
         "WORKFLOW-TECHNICAL-ANALYSIS", "tech-solution-architect", {"1": True},
     )
+
+
+@pytest.mark.parametrize(
+    ("presented", "expected_status"),
+    [(None, 403), ("test-real-key", 403), ("untrusted", 403), ("isolated-operator-secret", 200)],
+)
+def test_file_edit_approval_route_requires_independent_operator(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+    presented: str | None,
+    expected_status: int,
+) -> None:
+    from pydantic import SecretStr
+
+    client.app.state.settings = client.app.state.settings.model_copy(update={
+        "gateway_operator_approval_token": SecretStr("isolated-operator-secret"),
+    })
+    resolved = []
+
+    def resolve(request_id, *, aprovado, operator_proof):
+        resolved.append((request_id, aprovado, bool(operator_proof)))
+        return True
+
+    monkeypatch.setattr(routes_module, "resolver_edicao_arquivo", resolve)
+    headers = auth_headers.copy()
+    if presented is not None:
+        headers["X-Gateway-Operator-Approval"] = presented
+    response = client.post("/v1/file-edit/pending/respond", headers=headers, json={"action": "approve"})
+    assert response.status_code == expected_status
+    if expected_status == 403:
+        assert not resolved
+        headers["X-Gateway-Operator-Approval"] = "isolated-operator-secret"
+        response = client.post("/v1/file-edit/pending/respond", headers=headers, json={"action": "approve"})
+    assert response.json() == {"status": "ok"}
+    assert resolved == [("pending", True, True)]
