@@ -11,6 +11,9 @@ from pathlib import Path
 import pytest
 import yaml
 
+from tests.governance_audit._helpers import load_profiles
+from tools.model_profiles.resolver import resolve_profile, resolve_target_model
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CHECKLIST_PATH = (
     REPO_ROOT
@@ -149,7 +152,11 @@ def test_t3_plan_lessons_harvester_prompt_two_phases_and_safeguards():
 
     assert fm.get("name") == "plan-lessons-harvester"
     assert fm.get("router_bypass") == "slash_workflow"
-    assert fm.get("model") == "Gemini 4 Carbon"
+    profiles = load_profiles(REPO_ROOT)
+    default = resolve_profile("default", profiles["profiles"])
+    prompt_key = "prompt:plan-lessons-harvester"
+    tier = next(tier for tier, keys in profiles["tier_map"].items() if prompt_key in keys)
+    assert fm.get("model") == resolve_target_model(prompt_key, tier, default)
     tools = set(fm.get("tools") or [])
     for required_tool in (
         "ask_questions",

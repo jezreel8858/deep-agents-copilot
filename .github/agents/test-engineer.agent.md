@@ -2,7 +2,7 @@
 name: test-engineer
 version: "1.0.0"
 description: "Projeta, implementa e corrige testes automatizados com o runner e a ordem de execução definidos pelo projeto e pelo workflow."
-model: "Claude Sonnet 5.5"
+model: "MAI Code 2"
 tools: ["file_search", "grep_search", "list_dir", "context-mode/ctx_search", "context-mode/ctx_batch", "context-mode/ctx_index", "context-mode/ctx_resume", "get_errors", "run_in_terminal", "context-mode/ctx_execute"]
 ---
 

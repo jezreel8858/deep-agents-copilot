@@ -4,7 +4,7 @@ version: "1.0.0"
 description: >-
   Inicializa o binding R-034 e executa scan read-only ou gera adapters locais
   nos modos explícitos scan, generate-one e batch após o gate aplicável.
-model: "Gemini 4 Carbon"
+model: "MAI Code 2"
 tools: ['ask_questions', 'context-mode/ctx_execute', 'grep_search', 'file_search', 'list_dir', 'run_subagent', 'context-mode/ctx_search', 'context-mode/ctx_batch', 'context-mode/ctx_index', 'context-mode/ctx_resume']
 ---
 

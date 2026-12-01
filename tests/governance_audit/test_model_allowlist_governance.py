@@ -28,14 +28,14 @@ from tests.governance_audit._helpers import (
     load_profiles,
     safe_load_yaml_unique,
 )
-from tools.model_profiles.resolver import resolve_profile
+from tools.model_profiles.resolver import resolve_profile, resolve_target_model
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 ALLOWLIST_PATH = REPO_ROOT / "model-allowlist.yaml"
 PROFILES_PATH = REPO_ROOT / "model-profiles.yaml"
 CATALOG_PATH = REPO_ROOT / ".github" / "agents" / "catalog.yaml"
 
-VALID_PROVIDERS = {"anthropic", "google", "openai", "xai", "github"}
+VALID_PROVIDERS = {"anthropic", "google", "openai", "xai", "github", "microsoft", "moonshot-ai"}
 VALID_STATUSES = {"ga", "preview", "deprecated", "retired", "special"}
 VALID_COST_LABELS = {"low", "medium", "high", "variable", None}
 
@@ -45,6 +45,8 @@ PROVIDER_PREFIX_RULES = {
     "GPT": "openai",
     "Grok": "xai",
     "Auto": "github",
+    "MAI": "microsoft",
+    "Kimi": "moonshot-ai",
 }
 
 
@@ -85,7 +87,7 @@ def test_catalog_frontmatter_default_allowlist_parity():
         if not tier:
             mismatches.append(f"Agent '{agent_name}' não possui tier associado em tier_map")
         else:
-            def_model = resolved_default["tiers"].get(tier)
+            def_model = resolve_target_model(agent_name, tier, resolved_default)
             if cat_model != def_model:
                 mismatches.append(f"Agent '{agent_name}': catalog.yaml='{cat_model}' != default_resolvido='{def_model}'")
 
@@ -189,21 +191,38 @@ def test_cost_rank_unique_contiguous_and_tie_breaking():
         f"cost_ranks devem ser contíguos de 1 a {len(pinnable_models)}, obteve: {sorted_ranks}"
     )
 
-    # Menor rank é Haiku, maior é Opus
-    assert models["Claude Haiku 5.5"]["cost_rank"] == 1
-    assert models["Claude Opus 5.5"]["cost_rank"] == len(pinnable_models)
-
-    # Desempate determinístico verificado
-    # Claude Sonnet 5.5 e GPT-6.1 Sol têm mesmos custos de input/output (300/1500)
-    sonnet = models["Claude Sonnet 5.5"]
-    sol = models["GPT-6.1 Sol"]
-    assert sonnet["cost"]["input"] == sol["cost"]["input"]
-    assert sonnet["cost"]["output"] == sol["cost"]["output"]
-    # Desempate alfabético: "Claude Sonnet 5.5" < "GPT-6.1 Sol" => rank(Sonnet) < rank(Sol)
-    assert sonnet["name"] < sol["name"]
-    assert sonnet["cost_rank"] < sol["cost_rank"], (
-        f"Desempate alfabético falhou: {sonnet['name']} ({sonnet['cost_rank']}) vs {sol['name']} ({sol['cost_rank']})"
+    by_rate = sorted(
+        pinnable_models,
+        key=lambda model: (model["cost"]["input"], model["cost"]["output"], model["name"]),
     )
+    assert [model["cost_rank"] for model in by_rate] == expected_ranks
+
+
+def test_default_execution_cost_and_cross_provider_review():
+    profiles = load_profiles(REPO_ROOT)
+    default = resolve_profile("default", profiles["profiles"])
+    models = {model["name"]: model for model in load_allowlist(REPO_ROOT)["models"]}
+
+    key_to_tier = {key: tier for tier, keys in profiles["tier_map"].items() for key in keys}
+
+    def model_for(role):
+        return models[resolve_target_model(role, key_to_tier[role], default)]
+
+    executor = models["MAI Code 2"]
+    for role in ("developer", "test-engineer", "docs-engineer", "devops-engineer"):
+        assert model_for(role) == executor
+
+    planners = ("arch-advisor", "feature-planner", "refactor-planner", "tech-solution-architect", "test-strategy")
+    for role in planners:
+        planner = model_for(role)
+        assert planner["provider"] == "anthropic"
+        assert executor["cost"]["input"] < planner["cost"]["input"]
+        assert executor["cost"]["output"] < planner["cost"]["output"]
+
+    reviewers = ("plan-critic", "code-review", "security-reviewer")
+    providers = {model_for(role)["provider"] for role in reviewers}
+    assert len(providers) == len(reviewers)
+    assert providers.isdisjoint({executor["provider"], "anthropic"})
 
 
 def test_all_repo_frontmatter_models_in_allowlist():

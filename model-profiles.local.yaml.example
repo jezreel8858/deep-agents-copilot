@@ -15,7 +15,7 @@ profiles:
     extends: economico
     description: "Perfil customizado para desenvolvimento local de baixo custo."
     tiers:
-      standard: Grok 4.7
+      execution: MAI Code 2 Flash
     agents:
       tech-solution-architect: Claude Opus 5.5
     prompts:

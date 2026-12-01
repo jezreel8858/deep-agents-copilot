@@ -20,13 +20,15 @@ Este guia orienta desenvolvedores sobre como alternar o consumo de modelos LLM e
 
 | Perfil | Objetivo | Principais Modelos Mapeados |
 |---|---|---|
-| `default` | Padrão canônico do repositório | Claude Opus 5.5 (arquitetura/debug complexo), Claude Sonnet 5.5 (routers/desenvolvedores), Gemini 4 Hydrogen (operacionais/testes) |
-| `balanceado` | Relação equilibrada custo x raciocínio | Claude Sonnet 5.5 (orquestração), Gemini 4 Hydrogen (tarefas analíticas e operacionais) |
-| `economico` | Redução máxima de consumo/créditos | Claude Haiku 5.5 (orquestração e standard), Gemini 4 Hydrogen (tarefas leves) |
+| `default` | Padrão do repositório | Claude Opus 5.5 para arquitetura e diagnóstico complexo, Claude Sonnet 5.5 para planejamento e MAI Code 2 para execução. GPT-6.1 Terra revisa planos, Gemini 4 Hydrogen revisa código e Grok 4.7 revisa segurança. |
+| `balanceado` | Economia em arquitetura e diagnóstico | Segue as escolhas de execução e revisão do default, usa Claude Sonnet 5.5 no tier premium e Gemini 4 Hydrogen na triagem de bugs. |
+| `economico` | Redução máxima de consumo/créditos | Gemini 4 Hydrogen na orquestração, Claude Sonnet 5.5 no tier premium e Claude Haiku 5.5 nos demais tiers e nas revisões |
 
 > ⚠️ **Aviso de Perda de Qualidade (D5):** Perfis rebaixados (`balanceado`, `economico`) reduzem significativamente a capacidade de raciocínio lógico em decomposições arquiteturais complexas, refatorações multi-arquivo e diagnósticos de erros sutis. Ao aplicar um perfil econômico, esteja ciente de que agents de arquitetura e planejamento operarão com capacidade analítica reduzida.
 
 ---
+
+O catálogo registra os modelos do seletor e as opções adicionais da referência pública. As opções sem confirmação no seletor ficam com pinning desabilitado. Os preços em créditos por milhão de tokens usam a tarifa-base oficial no campo `cost`, com tarifas de contexto longo e de promoções nos campos correspondentes. Onde há divergência, `picker_cost` registra a tarifa exibida na conta. O `cost_rank` ordena entrada, saída e nome para a regra D6. O rank não estima o custo total de uma execução nem mede a qualidade do modelo.
 
 ## 3. Comandos Principais (`tools.model_profiles`)
 
