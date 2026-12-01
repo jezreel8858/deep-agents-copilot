@@ -130,7 +130,7 @@ flowchart TD
 ## 3. Especificação dos Workflows Canônicos e de Ciclo de Vida (9 Workflows Determinísticos)
 
 > **Nota de Exceção Explícita de Governança — Agentes de Bootstrap e Onboarding (R-050)**:
-> Os agentes `@binding-initializer` e `@adapter-generator` são categorizados formalmente como agentes de bootstrap técnico e verificação estrutural (`tipo: health_check` / onboarding de tooling local). Por sua natureza de ciclo de vida prévio (execução isolada sob demanda para inicialização de bindings e geração de adapters), eles operam intencionalmente fora dos 9 workflows operacionais canônicos aqui especificados, estando catalogados em `catalog.yaml` para suporte operacional e diagnóstico de ambiente.
+> O agente `@binding-initializer` é categorizado formalmente como agente de bootstrap técnico e verificação estrutural (`tipo: health_check` / onboarding de tooling local). Por sua natureza de ciclo de vida prévio (execução isolada sob demanda para inicialização de bindings e geração de adapters), eles operam intencionalmente fora dos 9 workflows operacionais canônicos aqui especificados, estando catalogados em `catalog.yaml` para suporte operacional e diagnóstico de ambiente.
 
 ---
 

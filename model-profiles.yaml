@@ -39,7 +39,6 @@ tier_map:
     - prompt:plan
     - prompt:strategic-review
   light:
-    - adapter-generator
     - binding-initializer
     - codegraph-engine
     - docs-engineer

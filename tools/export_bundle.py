@@ -295,6 +295,18 @@ def export_bundle(
             raw_bytes = rewrite(raw_bytes, src_rel, dst_rel)
         _write_artifact(src_rel, dst_rel, kind, raw_bytes)
 
+    # Os procedimentos mantêm seus comandos na mesma posição em todos os hosts.
+    for skill, tool in (
+        ("governance-factory-patterns", "tools/project_adapter_materialization.py"),
+        ("runtime-readiness", "tools/runtime_readiness.py"),
+    ):
+        if skill not in resolved["skills"]:
+            continue
+        path = repo_root / tool
+        if not path.is_file() or path.is_symlink() or not path.resolve().is_relative_to(repo_root.resolve()):
+            raise ValueError(f"Comando obrigatório ausente no bundle: {tool}")
+        _write_artifact(tool, tool, "skill_tool", path.read_bytes())
+
     # 4. Manifestos de contexto da stack
     for extra_path in resolved["extra_files"]:
         src_rel = extra_path.relative_to(repo_root).as_posix()

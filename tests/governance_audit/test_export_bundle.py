@@ -75,3 +75,11 @@ def test_cursor_exports_transitive_relative_reference_with_fragment(tmp_path: Pa
     action = output / ".cursor/skills/start/references/action.md"
     assert "(../../extra/references/out.md#evidence)" in action.read_text(encoding="utf-8")
     assert (action.parent / "../../extra/references/out.md").is_file()
+
+
+def test_core_bundle_includes_local_binding_and_readiness_commands(tmp_path: Path) -> None:
+    output = tmp_path / "bundle"
+    result = export_bundle(stack="core", target="cursor", output_dir=output)
+    assert result["verdict"] == "PASS"
+    assert (output / "tools/project_adapter_materialization.py").is_file()
+    assert (output / "tools/runtime_readiness.py").is_file()

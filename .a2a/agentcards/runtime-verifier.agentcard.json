@@ -18,7 +18,8 @@
   "skills": [
     "terminal-governance",
     "agent-contracts",
-    "embedded-runtime-governance"
+    "embedded-runtime-governance",
+    "runtime-readiness"
   ],
   "tools": [
     "list_dir",

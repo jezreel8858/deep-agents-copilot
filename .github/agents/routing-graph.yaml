@@ -86,11 +86,7 @@ nos:
 
   - id: binding-initializer
     tipo: health_check
-    descricao: "Inicialização de binding context — acionado antes da triagem se instructions ou template de overlay ausentes"
-
-  - id: adapter-generator
-    tipo: downstream
-    descricao: "Geração automática de adapters via /add-project-context"
+    descricao: "Bootstrap R-034; modos scan e geração de adapters locais são explícitos"
 
   - id: arch-advisor
     tipo: downstream
@@ -742,6 +738,42 @@ arestas:
       tipo: health_check
       regra: "R-034"
       gatilho: ".github/instructions/README.md ausente OU .github/projects.local.yaml.example ausente"
+
+  - de: agent-router
+    para: binding-initializer
+    prioridade: 0.4
+    threshold_score: 0.9
+    nivel_routing: rule-based
+    condicoes:
+      keywords: ["gerar adapter local"]
+      sinal: "Onboarding local em modo explícito; scan read-only, geração somente após confirmação."
+
+  - de: agent-router
+    para: binding-initializer
+    prioridade: 0.4
+    threshold_score: 0.9
+    nivel_routing: rule-based
+    condicoes:
+      keywords: ["gerar adapters locais"]
+      sinal: "Onboarding local em modo explícito; scan read-only, geração somente após confirmação."
+
+  - de: agent-router
+    para: binding-initializer
+    prioridade: 0.4
+    threshold_score: 0.9
+    nivel_routing: rule-based
+    condicoes:
+      keywords: ["gerar adapters faltantes"]
+      sinal: "Onboarding local em modo explícito; scan read-only, geração somente após confirmação."
+
+  - de: agent-router
+    para: binding-initializer
+    prioridade: 0.4
+    threshold_score: 0.9
+    nivel_routing: rule-based
+    condicoes:
+      keywords: ["adapter-generator"]
+      sinal: "Onboarding local em modo explícito; scan read-only, geração somente após confirmação."
 
   # Prompt structuring (pré-classificação para casos ambíguos/abertos) — exceção R-041
   - de: agent-router

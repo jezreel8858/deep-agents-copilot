@@ -57,7 +57,7 @@ APRENDIZADO ────────────────────┼─�
 - **Estrutura**: Declaração do objetivo → Contexto de ativação → Sequência de execução com tratamento de contingências → Critério de pronto (DoD).
 - **Exemplos no Projeto**:
   - `.github/agents/workflows.md`: Guia de condução dos 8 workflows canônicos (Bug-Fix, Refactoring, Feature, Migration, etc.).
-  - `.github/skills/project-context-builder/SKILL.md`: Como executar `/add-project-context` para escanear novos repositórios.
+  - `.github/skills/governance-factory-patterns/references/contexto-de-projeto.md`: Como executar `/add-project-context` para escanear novos repositórios.
   - `.github/skills/efficient-batch-code-modification/SKILL.md`: Como realizar edições em lote único via context-mode.
 
 ### 2.3 Quadrante 3: Referência Técnica (Information-Oriented)

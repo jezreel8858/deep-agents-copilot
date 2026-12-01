@@ -4,7 +4,7 @@
   "id": "binding-initializer",
   "name": "Binding Initializer",
   "version": "1.0.0",
-  "description": "Agente operacional de inicialização de binding context. Detecta ausência de `catalog.yaml` e `binding.md` via Health Check (R-034), coleta o nome do ecossistema via `ask_questions` (1 pergunta) e gera o esqueleto dos artefatos. Projetos são adicionados depois via `/add-project-context`.",
+  "description": "Inicializa o binding R-034 e opera em scan, geração e backfill de adapters locais.",
   "domain": "Inicializacao de binding context",
   "role": "specialist",
   "capabilities": [
@@ -13,12 +13,15 @@
     "health check",
     "inicializar",
     "contexto binding",
-    "esqueleto"
+    "esqueleto",
+    "gerar adapters",
+    "detectar stack"
   ],
   "skills": [
     "context-mode",
     "agent-contracts",
-    "project-scanner"
+    "project-scanner",
+    "governance-factory-patterns"
   ],
   "tools": [
     "ask_questions",

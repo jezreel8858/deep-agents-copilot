@@ -41,7 +41,6 @@ SCORE_2_AGENTS = {
 }
 
 SCORE_3_AGENTS = {
-    "adapter-generator",
     "binding-initializer",
     "bug-triage",
     "business-rules-extractor",

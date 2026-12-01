@@ -24,7 +24,6 @@ WORKFLOWS_PATH = REPO_ROOT / ".github" / "agents" / "workflows.md"
 # Agentes de bootstrap / health-check intencionalmente fora dos 9 workflows canônicos
 BOOTSTRAP_EXCEPTION_AGENTS = {
     "binding-initializer",
-    "adapter-generator",
 }
 
 

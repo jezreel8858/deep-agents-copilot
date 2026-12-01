@@ -26,6 +26,7 @@ Os procedimentos consolidados aparecem como referências nas skills canônicas. 
 
 | Skill | Tier sugerido | Quando usar |
 |---|---|---|
+| [runtime-readiness](runtime-readiness/SKILL.md) | Tier 2 | Registrar pré-requisitos locais para bug fix, SCA e migração. |
 | [verification-before-completion](verification-before-completion/SKILL.md) | Tier 2 | Sustentar conclusões com verificações atuais e evidência por módulo. [Compatibilidade com Superpowers](verification-before-completion/references/superpowers-compatibility.md) |
 | **`prompt-engineering-patterns`** | 🧠 **Tier 2** | Técnicas consolidadas (APE/OPRO/DSPy/Anthropic/OpenAI) para estruturar prompts em seções canônicas Markdown (## Tarefa, ## Contexto, ## Restrições e Não-Escopo, ## Formato de Saída Esperado), detectar ambiguidade objetivamente e aplicar self-critique — base do agent `prompt-structuring` |
 | `harness-engineering-patterns` | Tier 1 | Fornece diretrizes e heurísticas de Harness Engineering: diagnóstico harness vs modelo, heurística da zona inteligente (~100k tokens), poda anti-bloat e execução autônoma Ralph Loop |
@@ -47,7 +48,6 @@ Os procedimentos consolidados aparecem como referências nas skills canônicas. 
 | **`playwright-mcp`** | 🧠 **Tier 1** | Automação de navegador real via Accessibility Tree (`browser_snapshot`) para o servidor MCP `microsoft/playwright-mcp` — seletores semânticos, ciclo de vida de abas, inspeção de rede/console e guardrails de segurança (RCE, prompt injection) |
 | **`test-coverage-governance`** | 🧪 **Tier 2** | Estratégia agnóstica de cobertura por risco, seams pré-acordados (testing-first + refactor fora do loop) e relatórios consolidados |
 | `project-scanner` | Tier 2 | Scanner automático de projetos para detecção de stack e convenções |
-| **`project-context-builder`** | 🏗️ **Tier 2** | Scanner automático de projetos, scaffolding guiado e suporte a Bounded Contexts (`CONTEXT-MAP.md`) |
 | `git-governance` | Tier 2 | SSOT modular de git workflow: branch naming, commits A/B, PR com matriz de risco e rollback, guardrail de segredos em camadas e Keep a Changelog — `references/` com 5 módulos |
 | **`terminal-governance`** | 🔧 **Tier 1** | Boas práticas obrigatórias para uso de `run_in_terminal` — prevenção de poluição de contexto, truncamento de saída, não-interativo, lote, padrões proibidos e watchdog obrigatório (`timeout -k` / `Start-Job`+`Wait-Job`) para comando potencialmente bloqueante |
 | **`code-tracing`** | 🔧 **Tier 1** | Rastrear código do sintoma à causa raiz — grep vs semântico, stack trace parsing, call graph, rastreio de API/método, coleta mínima de evidências |
