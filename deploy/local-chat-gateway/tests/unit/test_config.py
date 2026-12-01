@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from local_chat_gateway.config import Settings
+from local_chat_gateway.config import Settings, operator_credential_fingerprint
 
 
 class TestGovernanceSchemaPathVazioViraNone:
@@ -186,3 +186,34 @@ def test_governance_context_budget_has_positive_default():
     assert Settings().governance_context_budget_bytes == 96 * 1024
     with pytest.raises(ValidationError):
         Settings(GATEWAY_GOVERNANCE_CONTEXT_BUDGET_BYTES=0)
+
+
+def test_gateway_plan_attestation_and_operator_credentials_are_opt_in(monkeypatch, tmp_path):
+    monkeypatch.setenv("GATEWAY_APPROVED_PLAN_ATTESTATIONS_PATH", "")
+    monkeypatch.setenv("GATEWAY_OPERATOR_APPROVAL_TOKEN", "")
+    empty = Settings(_env_file=None)
+    assert empty.gateway_approved_plan_attestations_path is None
+    assert operator_credential_fingerprint(empty) is None
+
+    monkeypatch.setenv("GATEWAY_API_KEY", "fixture-general-bearer")
+    monkeypatch.setenv("GATEWAY_APPROVED_PLAN_ATTESTATIONS_PATH", str(tmp_path / "plans.json"))
+    monkeypatch.setenv("GATEWAY_OPERATOR_APPROVAL_TOKEN", "fixture-operator-only")
+    settings = Settings(_env_file=None)
+    assert settings.gateway_approved_plan_attestations_path == tmp_path / "plans.json"
+    assert "gateway_operator_approval_token" not in settings.model_dump()
+    assert "fixture-operator-only" not in repr(settings)
+
+    configured = operator_credential_fingerprint(settings)
+    assert configured and configured == operator_credential_fingerprint(settings, "fixture-operator-only")
+    assert operator_credential_fingerprint(settings, "") is None
+    assert operator_credential_fingerprint(settings, "different") is None
+    assert operator_credential_fingerprint(settings, "fixture-general-bearer") is None
+
+    monkeypatch.setenv("GATEWAY_OPERATOR_APPROVAL_TOKEN", "fixture-general-bearer")
+    shared = Settings(_env_file=None)
+    assert operator_credential_fingerprint(shared) is None
+
+    monkeypatch.setenv("GATEWAY_OPERATOR_APPROVAL_TOKEN", "new-fixture-operator-only")
+    rotated = Settings(_env_file=None)
+    assert operator_credential_fingerprint(rotated, "fixture-operator-only") is None
+    assert operator_credential_fingerprint(rotated) != configured

@@ -58,6 +58,7 @@ sessions_table = Table(
     Column("agente_ativo", String, nullable=True, default=None),
     Column("aprovacoes", JSON, nullable=True, default=None),
     Column("projeto_escopo", String, nullable=True),
+    Column("write_revision", String, nullable=True),
 )
 
 checkpoints_table = Table(
@@ -137,6 +138,7 @@ _COLUNAS_ADITIVAS_SESSIONS: tuple[Column[Any], ...] = (
     sessions_table.c.agente_ativo,
     sessions_table.c.aprovacoes,
     sessions_table.c.projeto_escopo,
+    sessions_table.c.write_revision,
 )
 
 
@@ -196,6 +198,7 @@ class SessionRecord:
     agente_ativo: str | None = None
     aprovacoes: dict[str, Any] | None = None
     projeto_escopo: str | None = None
+    write_revision: str | None = None
 
 
 @dataclass(frozen=True)
@@ -349,6 +352,7 @@ class SessionStore:
                         agente_ativo=None,
                         aprovacoes=None,
                         projeto_escopo=None,
+                        write_revision=None,
                     )
                 )
                 conn.execute(
@@ -379,6 +383,7 @@ class SessionStore:
             agente_ativo=row.agente_ativo,
             aprovacoes=row.aprovacoes,
             projeto_escopo=row.projeto_escopo,
+            write_revision=row.write_revision,
         )
 
     def is_session_expired(self, session_id: str, *, now: int | None = None) -> bool:
@@ -449,7 +454,7 @@ class SessionStore:
             conn.execute(
                 update(sessions_table)
                 .where(sessions_table.c.session_id == session_id)
-                .values(**valores)
+                .values(write_revision=None, **valores)
             )
 
     def persistir_estado_turno(
@@ -463,6 +468,7 @@ class SessionStore:
         agente_ativo: str | None,
         aprovacoes: dict[str, Any],
         projeto_escopo: str | None = None,
+        write_revision: str | None = None,
     ) -> bool:
         """Persiste o turno se a sessão e o checkpoint ainda forem os esperados."""
         session_id = esperado.session_id
@@ -473,7 +479,7 @@ class SessionStore:
                 select(sessions_table).where(sessions_table.c.session_id == session_id)
             ).mappings().first()
             campos = ("created_at", "fase", "workflow", "etapa", "agente_ativo",
-                      "aprovacoes", "projeto_escopo")
+                      "aprovacoes", "projeto_escopo", "write_revision")
             if sessao is None or any(sessao[campo] != getattr(esperado, campo) for campo in campos):
                 return False
             if int(time.time()) - sessao["last_seen_at"] > self._session_ttl_s:
@@ -501,10 +507,44 @@ class SessionStore:
                 .values(
                     fase=fase, workflow=workflow, etapa=etapa,
                     agente_ativo=agente_ativo, aprovacoes=aprovacoes,
-                    projeto_escopo=projeto_escopo,
+                    projeto_escopo=projeto_escopo, write_revision=write_revision,
                 )
             )
         return True
+
+    def consume_write_revision(
+        self,
+        *,
+        session_id: str,
+        project_scope: str,
+        workflow: str,
+        agent: str,
+        revision: str,
+        nonce: str,
+    ) -> bool:
+        """Replace the current authorization revision while no checkpoint is open."""
+        if not revision or not nonce or nonce == revision:
+            return False
+        open_checkpoint = (
+            select(checkpoints_table.c.checkpoint_id)
+            .where(checkpoints_table.c.session_id == session_id, checkpoints_table.c.resolved == 0)
+            .exists()
+        )
+        with self._engine.begin() as conn:
+            result = conn.execute(
+                update(sessions_table)
+                .where(
+                    sessions_table.c.session_id == session_id,
+                    sessions_table.c.projeto_escopo == project_scope,
+                    sessions_table.c.workflow == workflow,
+                    sessions_table.c.agente_ativo == agent,
+                    sessions_table.c.write_revision == revision,
+                    sessions_table.c.last_seen_at >= int(time.time()) - self._session_ttl_s,
+                    ~open_checkpoint,
+                )
+                .values(write_revision=nonce)
+            )
+        return result.rowcount == 1
 
     def reiniciar_workflow_obsoleto(self, session_id: str, agente_obsoleto: str) -> bool:
         """Volta ao router e encerra checkpoints da topologia anterior na mesma transacao."""
@@ -537,6 +577,7 @@ class SessionStore:
                     etapa=0,
                     agente_ativo=None,
                     aprovacoes=None,
+                    write_revision=None,
                     **campos,
                 )
             )
@@ -565,6 +606,11 @@ class SessionStore:
                     question=question,
                     resolved=0,
                 )
+            )
+            conn.execute(
+                update(sessions_table)
+                .where(sessions_table.c.session_id == session_id)
+                .values(write_revision=None)
             )
 
     def resolve_checkpoint(self, checkpoint_id: str) -> None:

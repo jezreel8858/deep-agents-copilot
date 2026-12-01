@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -14,7 +15,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 HOOK_SCRIPT = REPO_ROOT / "tools" / "hooks" / "validate_step_receipt.js"
 HOOKS_CONFIG = REPO_ROOT / ".github" / "hooks" / "context-mode.json"
 
-NODE_AVAILABLE = shutil.which("node") is not None
+NODE_EXECUTABLE = shutil.which("node")
+NODE_AVAILABLE = NODE_EXECUTABLE is not None
 
 
 def _init_temp_git_repo(tmp_path: Path) -> Path:
@@ -51,14 +53,16 @@ def _init_temp_git_repo(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def _run_hook(cwd: Path, payload: dict) -> tuple[int, dict]:
+def _run_hook(cwd: Path, payload: dict | str, *, env: dict[str, str] | None = None) -> tuple[int, dict]:
+    assert NODE_EXECUTABLE is not None
     proc = subprocess.run(
-        ["node", str(HOOK_SCRIPT)],
-        input=json.dumps(payload),
+        [NODE_EXECUTABLE, str(HOOK_SCRIPT)],
+        input=json.dumps(payload) if isinstance(payload, dict) else payload,
         text=True,
         capture_output=True,
         cwd=cwd,
         timeout=10,
+        env=env,
     )
     return proc.returncode, json.loads(proc.stdout.strip())
 
@@ -381,3 +385,236 @@ def test_audit_log_harvest_lessons_groups_recurring_failures(tmp_path: Path) -> 
     assert candidate["rule_code"] == "R-064:plan_drift"
     assert candidate["occurrences"] == 2
     assert "planner-preflight-checklist.md" in candidate["suggested_hardening_target"]
+
+
+KERNEL_FIXTURES = REPO_ROOT / "tests" / "operational_flow" / "governance_kernel_cases.json"
+PLAN_REF = "docs/plans/implementation/20261120-020000-feature-demo.md"
+SCOPED_FILE = "src/service/PedidoService.java"
+OTHER_FILE = "src/service/OutroService.java"
+
+
+def _receipt(*, plan_ref: str = PLAN_REF, declared_file: str = SCOPED_FILE) -> str:
+    return f"""Agent output
+
+```yaml
+receipt:
+  receipt_id: "rcpt-kernel"
+  n: 1
+  agent: "@developer"
+  banner_ref: "developer"
+  handoff_seq: 1
+  artefato: "workspace"
+  plan_ref: {json.dumps(plan_ref)}
+  gate_resolucao: "none"
+  verdict_from_agent: "IMPLEMENTED"
+  status: "done"
+  step_delta:
+    mode: "mutation"
+    files_modified:
+      - path: {json.dumps(declared_file)}
+    files_created: []
+    plan_conformance:
+      within_allowed_files: true
+      out_of_scope_files: []
+    notes_for_next_step: "Validate scope"
+```
+"""
+
+
+def _stop_fixture_cases() -> list[dict]:
+    fixtures = json.loads(KERNEL_FIXTURES.read_text(encoding="utf-8"))
+    return [case for case in fixtures["cases"] if "stop" in case["hosts"]]
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível no ambiente")
+@pytest.mark.parametrize("case", _stop_fixture_cases(), ids=lambda case: case["id"])
+def test_stop_conforms_to_applicable_shared_cases(case: dict, tmp_path: Path) -> None:
+    case_id = case["id"]
+    repo = tmp_path if case_id == "adapter_failure" else _init_temp_git_repo(tmp_path)
+    hook_env = None
+    plan_ref = PLAN_REF
+    declared_file = SCOPED_FILE
+    if case_id == "mutation_without_approved_plan":
+        plan_ref = "N/A"
+    elif case_id == "path_traversal":
+        declared_file = "../outside.py"
+    elif case_id == "outside_allowed_files":
+        declared_file = OTHER_FILE
+    elif case_id == "capability_unavailable":
+        no_tools = tmp_path / "tool-path"
+        no_tools.mkdir()
+        hook_env = {**os.environ, "PATH": str(no_tools)}
+    elif case_id not in {"adapter_failure", "approved_scoped_mutation"}:
+        pytest.fail(f"No Stop scenario for shared case {case_id}")
+
+    if case_id not in {"adapter_failure", "capability_unavailable", "path_traversal"}:
+        (repo / declared_file).write_text("class Updated {}\n", encoding="utf-8")
+
+    code, out = _run_hook(
+        repo,
+        {
+            "cwd": str(repo),
+            "hook_event_name": "Stop",
+            "last_assistant_message": _receipt(plan_ref=plan_ref, declared_file=declared_file),
+        },
+        env=hook_env,
+    )
+    expected = case["expected"]
+    assert (code, out["decision"]) == ((0, "approve") if expected["allowed"] else (2, "block"))
+    assert out["reason_code"] == expected["reason_code"]
+    if case_id in {"adapter_failure", "capability_unavailable"}:
+        assert out["git_observation"] == "unavailable"
+    elif case_id == "path_traversal":
+        assert out["git_observation"] == "empty"
+    else:
+        assert out["git_observation"] == "changed"
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível no ambiente")
+def test_stop_accounts_for_both_sides_of_rename(tmp_path: Path) -> None:
+    repo = _init_temp_git_repo(tmp_path)
+    destination = "src/dto/Renamed.java"
+    subprocess.run(["git", "mv", "--", OTHER_FILE, destination], cwd=repo, check=True)
+
+    code, out = _run_hook(
+        repo, {"cwd": str(repo), "last_assistant_message": _receipt(declared_file=destination)}
+    )
+    assert (code, out["reason_code"], out["git_observation"]) == (2, "outside_allowed_files", "changed")
+    assert OTHER_FILE in out["reason"]
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível no ambiente")
+def test_stop_distinguishes_missing_baseline_from_corrupt_baseline(tmp_path: Path) -> None:
+    repo = _init_temp_git_repo(tmp_path)
+    payload = {"cwd": str(repo), "hook_event_name": "Stop"}
+    code, out = _run_hook(repo, payload)
+    assert (code, out["decision"], out["git_observation"]) == (0, "approve", "empty")
+
+    baseline = repo / ".context" / ".subagent-baseline.json"
+    baseline.parent.mkdir(exist_ok=True)
+    baseline.write_text("{invalid JSON", encoding="utf-8")
+    code, out = _run_hook(repo, payload)
+    assert (code, out["reason_code"], out["git_observation"]) == (2, "adapter_unavailable", "unavailable")
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível no ambiente")
+def test_stop_preserves_snapshot_isolation_for_existing_changes(tmp_path: Path) -> None:
+    repo = _init_temp_git_repo(tmp_path)
+    (repo / OTHER_FILE).write_text("class PreexistingChange {}\n", encoding="utf-8")
+    start, _ = _run_hook(repo, {"cwd": str(repo), "hook_event_name": "SubagentStart"})
+    assert start == 0
+    (repo / SCOPED_FILE).write_text("class ScopedChange {}\n", encoding="utf-8")
+
+    code, out = _run_hook(repo, {"cwd": str(repo), "last_assistant_message": _receipt()})
+    assert (code, out["decision"], out["git_observation"]) == (0, "approve", "changed")
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível no ambiente")
+@pytest.mark.parametrize("invalid_part", ["plan", "missing_target"])
+def test_stop_checks_physical_containment(tmp_path: Path, invalid_part: str) -> None:
+    repo_path = tmp_path / "repo"
+    repo_path.mkdir()
+    repo = _init_temp_git_repo(repo_path)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    plan_path = repo / PLAN_REF
+    external_plan = outside / "external.md"
+    external_plan.write_text(plan_path.read_text(encoding="utf-8"), encoding="utf-8")
+    declared_file = SCOPED_FILE
+    try:
+        if invalid_part == "plan":
+            plan_path.unlink()
+            plan_path.symlink_to(external_plan)
+        else:
+            (repo / "src" / "external").symlink_to(outside, target_is_directory=True)
+            declared_file = "src/external/not-yet-created.java"
+    except OSError as exc:
+        pytest.skip(f"Links simbólicos indisponíveis: {exc}")
+
+    code, out = _run_hook(
+        repo, {"cwd": str(repo), "last_assistant_message": _receipt(declared_file=declared_file)}
+    )
+    assert (code, out["reason_code"]) == (2, "path_outside_scope")
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível no ambiente")
+@pytest.mark.parametrize("invalid_field", ["approved", "allowed_files", "malformed_allowed_files"])
+def test_stop_requires_conclusive_physical_plan(tmp_path: Path, invalid_field: str) -> None:
+    repo = _init_temp_git_repo(tmp_path)
+    plan = repo / PLAN_REF
+    original = plan.read_text(encoding="utf-8")
+    if invalid_field == "approved":
+        changed = original.replace("approved: true", "approved: false")
+    elif invalid_field == "allowed_files":
+        changed = original.replace("allowed_files:", "scope_example:")
+    else:
+        changed = original.replace('  - "src/dto/*"', '  - "../*"')
+    plan.write_text(changed, encoding="utf-8")
+    subprocess.run(["git", "add", "--", PLAN_REF], cwd=repo, check=True)
+    subprocess.run(["git", "commit", "-qm", "test: setup physical plan"], cwd=repo, check=True)
+    (repo / SCOPED_FILE).write_text("class ScopedChange {}\n", encoding="utf-8")
+
+    code, out = _run_hook(repo, {"cwd": str(repo), "last_assistant_message": _receipt()})
+    expected = "plan_required" if invalid_field == "approved" else "outside_allowed_files"
+    assert (code, out["reason_code"]) == (2, expected)
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível no ambiente")
+@pytest.mark.parametrize("has_receipt", [True, False])
+def test_stop_preserves_docs_only_and_checks_summary_evidence(tmp_path: Path, has_receipt: bool) -> None:
+    repo = _init_temp_git_repo(tmp_path)
+    docs_file = "docs/notes.md"
+    (repo / docs_file).write_text("# Documentation\n", encoding="utf-8")
+    message = (
+        _receipt(plan_ref="N/A", declared_file=docs_file)
+        if has_receipt
+        else "workflow_tracking:\n  status: done"
+    )
+    payload = {"cwd": str(repo), "hook_event_name": "Stop", "last_assistant_message": message}
+    code, out = _run_hook(repo, payload)
+    assert (code, out["decision"], out["git_observation"]) == (0, "approve", "changed")
+
+    (repo / SCOPED_FILE).write_text("class CodeChange {}\n", encoding="utf-8")
+    code, out = _run_hook(repo, payload)
+    expected = "plan_required" if has_receipt else "receipt_required"
+    assert (code, out["reason_code"], out["git_observation"]) == (2, expected, "changed")
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível no ambiente")
+@pytest.mark.parametrize(
+    ("kind", "scoped_file"),
+    [("test-strategy", "tests/test_demo.py"), ("governance", ".github/skills/demo.md")],
+)
+def test_stop_preserves_scoped_typed_plan_exceptions(tmp_path: Path, kind: str, scoped_file: str) -> None:
+    repo = _init_temp_git_repo(tmp_path)
+    plan_ref = f"docs/plans/{kind}/20261120-020000-demo.md"
+    plan_path = repo / plan_ref
+    plan_path.parent.mkdir()
+    plan_path.write_text(
+        f'---\nstatus: APPROVED\napproved: true\nallowed_files:\n  - "{scoped_file}"\n---\n',
+        encoding="utf-8",
+    )
+    start, _ = _run_hook(repo, {"cwd": str(repo), "hook_event_name": "SubagentStart"})
+    assert start == 0
+    scoped_path = repo / scoped_file
+    scoped_path.parent.mkdir(parents=True)
+    scoped_path.write_text("synthetic change\n", encoding="utf-8")
+    payload = {
+        "cwd": str(repo),
+        "hook_event_name": "SubagentStop",
+        "last_assistant_message": _receipt(plan_ref=plan_ref, declared_file=scoped_file),
+    }
+    code, out = _run_hook(repo, payload)
+    assert (code, out["reason_code"]) == (0, "allowed")
+
+    (repo / SCOPED_FILE).write_text("class ApplicationChange {}\n", encoding="utf-8")
+    code, out = _run_hook(repo, payload)
+    assert (code, out["reason_code"]) == (2, "plan_required")
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível no ambiente")
+@pytest.mark.parametrize("bad_payload", ["{broken JSON", "null"])
+def test_stop_refuses_unverifiable_event_transport(tmp_path: Path, bad_payload: str) -> None:
+    repo = _init_temp_git_repo(tmp_path)
+    code, out = _run_hook(repo, bad_payload)
+    assert (code, out["reason_code"], out["git_observation"]) == (2, "adapter_unavailable", "unavailable")

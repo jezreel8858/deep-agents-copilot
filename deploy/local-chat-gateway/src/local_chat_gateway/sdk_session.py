@@ -71,13 +71,20 @@ from __future__ import annotations
 import asyncio
 import difflib
 import logging
+import os
+import stat
 import time
 import uuid
-from collections.abc import AsyncIterator, Callable, Mapping, Sequence
+from collections.abc import AsyncIterator, Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from hmac import compare_digest
 from pathlib import Path
 from typing import Any, Final, Literal, TypeVar
 
 from ag_ui.core import Event as AgUiEvent
+from governance_runner.policy import decide_approval, decide_operation
 
 from local_chat_gateway import turn_recorder
 from local_chat_gateway.api.schemas import (
@@ -89,6 +96,7 @@ from local_chat_gateway.api.schemas import (
 from local_chat_gateway.permission_policy import comando_terminal_e_seguro
 from local_chat_gateway.config import get_settings
 from local_chat_gateway.mcp_servers_catalog import construir_mcp_servers
+from local_chat_gateway.plan_attestation import PlanAttestation
 from local_chat_gateway.session_store import SessionStore
 
 _MODEL_ID: Final[str] = "deep-agents/router"
@@ -133,6 +141,15 @@ def read_sdk_token(token_file: str) -> str:
             f"arquivo de token do Copilot SDK esta vazio: {token_file}"
         )
     return token
+
+
+def _sdk_environment() -> dict[str, str]:
+    private = {
+        "gateway_api_key",
+        "gateway_operator_approval_token",
+        "gateway_approved_plan_attestations_path",
+    }
+    return {name: value for name, value in os.environ.items() if name.casefold() not in private}
 
 
 def _import_copilot() -> Any:
@@ -423,6 +440,53 @@ def _identificador_e_seguro_nativo(perm_request: Any) -> tuple[str, bool]:
 _T = TypeVar("_T")
 
 
+@dataclass(frozen=True)
+class WriteAuthorization:
+    plan: PlanAttestation
+    operator_fingerprint: str
+    session_revision: str
+
+
+WriteAuthorizer = Callable[[Path, WriteAuthorization | None, str | None], WriteAuthorization | None]
+
+
+def _native_write_path(request: Any) -> str:
+    return str(getattr(request, "resolved_path", None) or getattr(request, "file_name", None) or "")
+
+
+def _write_rejection(mode: str, checkpoint_open: bool, target: str) -> str | None:
+    if mode == "read_only":
+        return "Modo read_only ativo: escrita de arquivos negada."
+    if mode != "apply":
+        return "Modo propose ativo: alteracoes devem ser propostas como diff."
+    if checkpoint_open:
+        return "Escrita bloqueada: ha um checkpoint humano pendente."
+    if not _caminho_escrita_seguro(target):
+        return "Caminho de arquivo bloqueado para escrita (Guarda 4)."
+    return None
+
+
+def _native_non_write_allowed(
+    request: Any,
+    invocation: Mapping[str, Any],
+    handler: Callable[[str, Mapping[str, Any]], bool],
+    mode: str,
+) -> bool:
+    identifier, native_safe = _identificador_e_seguro_nativo(request)
+    allowed = (
+        identifier != "write"
+        and (identifier != "shell" or native_safe)
+        and handler(identifier, _permission_params(request, invocation))
+    )
+    if identifier in {"shell", "mcp"}:
+        logger.info(
+            "bridge_permissao_%s identificador=%s seguro_nativo=%s permission_mode=%s "
+            "permitido=%s (handler_escopado)",
+            identifier, identifier, native_safe, mode, allowed,
+        )
+    return allowed
+
+
 async def _itens_sessao(fila: asyncio.Queue[Any]) -> AsyncIterator[Any]:
     while True:
         item = await asyncio.wait_for(fila.get(), timeout=_TIMEOUT_SESSAO_SEGUNDOS)
@@ -559,59 +623,14 @@ async def stream_chat(
 
     def _bridge_permissao(perm_request: Any, invocation: Mapping[str, Any]) -> Any:
         if isinstance(perm_request, PermissionRequestWrite):
-            if permission_mode == "read_only":
-                return PermissionDecisionReject(
-                    feedback="Modo read_only ativo: escrita de arquivos negada."
-                )
-            if permission_mode == "propose":
-                return PermissionDecisionReject(
-                    feedback=(
-                        "Modo propose ativo: alteracoes devem ser propostas como diff."
-                    )
-                )
-            if permission_mode == "apply":
-                if checkpoint_aberto:
-                    return PermissionDecisionReject(
-                        feedback="Escrita bloqueada: ha um checkpoint humano pendente."
-                    )
-                caminho = str(
-                    getattr(perm_request, "resolved_path", "")
-                    or getattr(perm_request, "file_name", "")
-                    or ""
-                )
-                if not _caminho_escrita_seguro(caminho):
-                    return PermissionDecisionReject(
-                        feedback="Caminho de arquivo bloqueado para escrita (Guarda 4)."
-                    )
-                return PermissionDecisionReject(
-                    feedback="Use o fluxo com revisão de diff para solicitar escrita."
-                )
-        identificador, seguro_nativo = _identificador_e_seguro_nativo(perm_request)
-        permitido = (
-            identificador != "write"
-            and (not isinstance(perm_request, PermissionRequestShell) or seguro_nativo)
-            and permission_handler(identificador, _permission_params(perm_request, invocation))
+            path = _native_write_path(perm_request)
+            reason = _write_rejection(permission_mode, checkpoint_aberto, path)
+            return PermissionDecisionReject(
+                feedback=reason or "Use o fluxo com revisão de diff para solicitar escrita."
+            )
+        permitido = _native_non_write_allowed(
+            perm_request, invocation, permission_handler, permission_mode
         )
-        if isinstance(perm_request, PermissionRequestShell):
-            logger.info(
-                "bridge_permissao_shell identificador=%s seguro_nativo=%s "
-                "permission_mode=%s permitido=%s "
-                "(handler_escopado)",
-                identificador,
-                seguro_nativo,
-                permission_mode,
-                permitido,
-            )
-        if isinstance(perm_request, PermissionRequestMcp):
-            logger.info(
-                "bridge_permissao_mcp identificador=%s seguro_nativo=%s "
-                "permission_mode=%s permitido=%s "
-                "(handler_escopado)",
-                identificador,
-                seguro_nativo,
-                permission_mode,
-                permitido,
-            )
         if permitido:
             return PermissionDecisionApproveOnce()
         return PermissionDecisionReject(
@@ -846,7 +865,7 @@ async def stream_chat(
                 )
             )
 
-    async with copilot.CopilotClient(github_token=token) as client:
+    async with copilot.CopilotClient(github_token=token, env=_sdk_environment()) as client:
         async with await client.create_session(
             on_permission_request=_bridge_permissao,
             mcp_servers=construir_mcp_servers(get_settings()),
@@ -1052,7 +1071,7 @@ _INTERVALO_HEARTBEAT_PERGUNTA_SEGUNDOS: Final[float] = 20.0
 #: escrita real apos aprovacao/rejeicao explicita no componente
 #: `FileEditBridge.tsx` -- nunca silenciosamente, mesmo em
 #: `GATEWAY_PERMISSION_MODE=apply`.
-_EDICOES_ARQUIVO_PENDENTES: Final[dict[str, "asyncio.Future[bool]"]] = {}
+_EDICOES_ARQUIVO_PENDENTES: Final[dict[str, "asyncio.Future[str | None]"]] = {}
 
 #: Mesmo orcamento de `_TIMEOUT_ELICITACAO_SEGUNDOS`, para edicao de arquivo.
 _TIMEOUT_EDICAO_ARQUIVO_SEGUNDOS: Final[float] = 1800.0
@@ -1136,7 +1155,9 @@ def resolver_pergunta_usuario(
     return True
 
 
-def resolver_edicao_arquivo(request_id: str, *, aprovado: bool) -> bool:
+def resolver_edicao_arquivo(
+    request_id: str, *, aprovado: bool, operator_proof: str | None = None
+) -> bool:
     """Resolve uma edicao de arquivo (`PermissionRequestWrite`) pendente de
     aprovacao humana no chat, com a decisao real do usuario.
 
@@ -1160,10 +1181,12 @@ def resolver_edicao_arquivo(request_id: str, *, aprovado: bool) -> bool:
         bool: `True` se resolvida; `False` se desconhecida/ja resolvida/
         expirada (o chamador deve devolver HTTP 404 neste caso).
     """
+    if aprovado and not operator_proof:
+        return False
     future = _EDICOES_ARQUIVO_PENDENTES.pop(request_id, None)
     if future is None or future.done():
         return False
-    future.set_result(aprovado)
+    future.set_result(operator_proof if aprovado else None)
     return True
 
 
@@ -1192,25 +1215,102 @@ def _resolver_modelo_agent(
     return None
 
 
-def _ler_conteudo_atual_arquivo(resolved_path: str) -> str:
-    """Le o conteudo ATUAL (antes da escrita) de `resolved_path`.
+@dataclass(frozen=True)
+class _WriteEffect:
+    before: str | None
+    after: str
+    identity: tuple[int, ...]
 
-    Retorna string vazia se o arquivo ainda nao existir (caso de CRIACAO de
-    arquivo novo -- o diff completo entao mostra 100% das linhas como
-    adicionadas, corretamente) ou se nao puder ser lido (ex.: binario,
-    permissao, path vazio). NUNCA propaga excecao -- usado apenas para
-    montar o diff completo exibido no chat (`FileEditBridge.tsx`); uma
-    falha de leitura aqui jamais deve bloquear a aprovacao da escrita real.
-    """
-    if not resolved_path:
-        return ""
+
+_MAX_WRITE_BYTES = 2 * 1024 * 1024
+
+
+def _write_identity(info: os.stat_result) -> tuple[int, ...]:
+    return (
+        info.st_dev, info.st_ino, info.st_mode, info.st_nlink,
+        # Windows path stat and fstat report different creation times for the
+        # same file. Identity, modification time and the bytes bind it there.
+        info.st_size, info.st_mtime_ns, info.st_ctime_ns if os.name == "posix" else 0,
+    )
+
+
+@contextmanager
+def _open_write_parent(path: Path) -> Iterator[int | None]:
+    if os.open not in os.supports_dir_fd or not hasattr(os, "O_NOFOLLOW"):
+        yield None
+        return
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    parent = os.open(path.anchor, flags)
     try:
-        caminho = Path(resolved_path)
-        if not caminho.is_file():
-            return ""
-        return caminho.read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return ""
+        for segment in path.parent.parts[1:]:
+            child = os.open(segment, flags, dir_fd=parent)
+            os.close(parent)
+            parent = child
+        yield parent
+    finally:
+        os.close(parent)
+
+
+def _read_write_target(path: Path, parent: int | None) -> tuple[str | None, os.stat_result]:
+    name = path if parent is None else path.name
+    try:
+        info = os.stat(name, dir_fd=parent, follow_symlinks=False)
+    except FileNotFoundError:
+        return None, path.parent.stat() if parent is None else os.fstat(parent)
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        raise ValueError("write_target_type")
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    flags |= getattr(os, "O_BINARY", 0)
+    with os.fdopen(os.open(name, flags, dir_fd=parent), "rb") as file:
+        if _write_identity(os.fstat(file.fileno())) != _write_identity(info):
+            raise ValueError("write_target_changed")
+        contents = file.read(_MAX_WRITE_BYTES + 1)
+        if len(contents) > _MAX_WRITE_BYTES:
+            raise ValueError("write_target_too_large")
+        if _write_identity(os.fstat(file.fileno())) != _write_identity(info):
+            raise ValueError("write_target_changed")
+    return contents.decode("utf-8"), info
+
+
+def _snapshot_write_effect(request: Any, path: Path) -> _WriteEffect | None:
+    """Bind a single SDK write and its complete text to an unchanged absolute target."""
+    if (
+        getattr(request, "managed_approval_required", False)
+        or getattr(request, "request_sandbox_bypass", False)
+        or getattr(request, "sandbox_path_grant", None) is not None
+    ):
+        return None
+    try:
+        if not path.is_absolute() or path.resolve() != path or not path.parent.is_dir():
+            return None
+        with _open_write_parent(path) as parent:
+            before, info = _read_write_target(path, parent)
+        current = path.stat() if before is not None else path.parent.stat()
+        if _write_identity(current) != _write_identity(info):
+            return None
+
+        after = getattr(request, "new_file_contents", None)
+        edits = getattr(request, "file_edits", None)
+        if edits:
+            if len(edits) != 1 or edits[0].after is None:
+                return None
+            edit = edits[0]
+            if Path(edit.after.path) != path or (
+                edit.before is not None and Path(edit.before.path) != path
+            ):
+                return None
+            if (edit.before.content if edit.before is not None else None) != before:
+                return None
+            if after is not None and edit.after.content != after:
+                return None
+            after = edit.after.content
+        if not isinstance(after, str) or len(after.encode("utf-8")) > _MAX_WRITE_BYTES:
+            return None
+        if path.resolve() != path:
+            return None
+        return _WriteEffect(before, after, _write_identity(info))
+    except (OSError, RuntimeError, ValueError):
+        return None
 
 
 def _gerar_linhas_diff_completo(antigo: str, novo: str) -> list[dict[str, Any]]:
@@ -1306,8 +1406,14 @@ async def stream_chat_ag_ui(
     etapa: int | None = None,
     score_roteamento: float | None = None,
     drift_detectado: bool | None = None,
+    write_authorizer: WriteAuthorizer | None = None,
+    guarded_write: Callable[[Any, Path, _WriteEffect], Any | None] | None = None,
 ) -> AsyncIterator[AgUiEvent]:
     """Variante AG-UI nativa de `stream_chat` (ver nota de modulo acima).
+
+    A host that can atomically bind a permission response to the verified
+    target and contents may supply guarded_write. The stock Copilot SDK's
+    ApproveOnce cannot carry that binding, so the default rejects apply.
 
     Args:
         agent_model: Valor de `model:` do frontmatter do `.agent.md` ativo
@@ -1499,74 +1605,51 @@ async def stream_chat_ag_ui(
         perm_request: Any, invocation: Mapping[str, Any]
     ) -> Any:
         if isinstance(perm_request, PermissionRequestWrite):
-            if permission_mode == "read_only":
-                return PermissionDecisionReject(
-                    feedback="Modo read_only ativo: escrita de arquivos negada."
-                )
-            if permission_mode == "propose":
-                return PermissionDecisionReject(
-                    feedback=(
-                        "Modo propose ativo: alteracoes devem ser propostas como diff."
-                    )
-                )
-            if permission_mode == "apply":
-                if checkpoint_aberto:
-                    return PermissionDecisionReject(
-                        feedback="Escrita bloqueada: ha um checkpoint humano pendente."
-                    )
-                caminho = str(
-                    getattr(perm_request, "resolved_path", "")
-                    or getattr(perm_request, "file_name", "")
-                    or ""
-                )
-                if not _caminho_escrita_seguro(caminho):
-                    return PermissionDecisionReject(
-                        feedback="Caminho de arquivo bloqueado para escrita (Guarda 4)."
-                    )
-                if not permission_handler("write", {"path": caminho}):
-                    return PermissionDecisionReject(feedback="Escrita fora da política do projeto.")
-                # Feature pedida pelo usuario (2026-10-02, paridade com o
-                # plugin Copilot da IDE): NUNCA aplicar a escrita
-                # silenciosamente so por `permission_mode == "apply"` --
-                # pausa e mostra o DIFF completo no chat
-                # (`FileEditBridge.tsx`), aguardando aprovacao/rejeicao
-                # explicita de TODAS as linhas antes de liberar a escrita
-                # real. `_bridge_edicao_arquivo` (abaixo, mesmo padrao de
-                # `_bridge_elicitacao`/`_bridge_user_input`) so retorna
-                # apos o usuario decidir (ou o timeout de 30min expirar).
-                aprovado = await _bridge_edicao_arquivo(perm_request)
-                if aprovado:
-                    return PermissionDecisionApproveOnce()
-                return PermissionDecisionReject(
-                    feedback="Usuário revisou o diff proposto e optou por NÃO aplicar a alteração."
-                )
+            path = _native_write_path(perm_request)
+            reason = _write_rejection(permission_mode, checkpoint_aberto, path)
+            if reason is not None:
+                return PermissionDecisionReject(feedback=reason)
+            decision = decide_operation(
+                capability_available=(
+                    write_authorizer is not None and guarded_write is not None
+                    and not subagents_abertos
+                    and not invocation.get("program_tool_call_id")
+                ),
+                mutates=True,
+            )
+            if not decision.allowed or write_authorizer is None or guarded_write is None:
+                logger.warning("write_decision: allowed=False reason=%s", decision.reason_code)
+                return PermissionDecisionReject(feedback="O SDK não oferece aplicação vinculada ao efeito.")
+            if not permission_handler("write", {"path": path}):
+                return PermissionDecisionReject(feedback="Escrita fora da política do projeto.")
+            target = Path(path)
+            authorization = write_authorizer(target, None, None)
+            decision = decide_operation(
+                mutates=True, plan_required=True, plan_approved=authorization is not None
+            )
+            if not decision.allowed or authorization is None:
+                logger.warning("write_decision: allowed=False reason=%s", decision.reason_code)
+                return PermissionDecisionReject(feedback="Plano de escrita verificável indisponível.")
+            effect = _snapshot_write_effect(perm_request, target)
+            if effect is None:
+                logger.warning("write_decision: allowed=False reason=write_effect_unverifiable")
+                return PermissionDecisionReject(feedback="O SDK não comprovou o efeito da edição.")
+            if not await _bridge_edicao_arquivo(perm_request, target, authorization, effect):
+                return PermissionDecisionReject(feedback="Aplicação da alteração sem aprovação válida.")
+            try:
+                response = guarded_write(perm_request, target, effect)
+            except Exception:
+                logger.warning("write_decision: allowed=False reason=adapter_unavailable")
+                return PermissionDecisionReject(feedback="Adapter de escrita indisponível.")
+            if response is None:
+                logger.warning("write_decision: allowed=False reason=capability_unavailable")
+                return PermissionDecisionReject(feedback="O SDK não confirmou a aplicação vinculada.")
+            logger.info("write_decision: allowed=True reason=allowed effect=preauthorized")
+            return response
 
-        identificador, seguro_nativo = _identificador_e_seguro_nativo(perm_request)
-        permitido = (
-            identificador != "write"
-            and (not isinstance(perm_request, PermissionRequestShell) or seguro_nativo)
-            and permission_handler(identificador, _permission_params(perm_request, invocation))
+        permitido = _native_non_write_allowed(
+            perm_request, invocation, permission_handler, permission_mode
         )
-        if isinstance(perm_request, PermissionRequestShell):
-            logger.info(
-                "bridge_permissao_shell identificador=%s seguro_nativo=%s "
-                "permission_mode=%s permitido=%s "
-                "(handler_escopado)",
-                identificador,
-                seguro_nativo,
-                permission_mode,
-                permitido,
-            )
-        if isinstance(perm_request, PermissionRequestMcp):
-            logger.info(
-                "bridge_permissao_mcp identificador=%s seguro_nativo=%s "
-                "permission_mode=%s permitido=%s "
-                "(handler_escopado)",
-                identificador,
-                seguro_nativo,
-                permission_mode,
-                permitido,
-            )
         if permitido:
             return PermissionDecisionApproveOnce()
         return PermissionDecisionReject(
@@ -1591,88 +1674,62 @@ async def stream_chat_ag_ui(
             turno_persistido = True
             turn_recorder.persistir(turno_acumulado, turn_recorder_store)
 
-    async def _bridge_edicao_arquivo(perm_request: Any) -> bool:
-        """Ponte real entre uma escrita de arquivo pendente
-        (`PermissionRequestWrite`) e o usuario -- paridade com o plugin
-        Copilot da IDE (visualizar o diff proposto e aprovar/ignorar ANTES
-        da escrita real ocorrer no disco, pedido explicito do usuario,
-        2026-10-02). Mesmo padrao de ponte assincrona de
-        `_bridge_elicitacao`/`_bridge_user_input`: emite `CustomEvent(name=
-        "file_edit_requested")` no stream AG-UI consumido pelo frontend
-        (`apps/web/copilot/FileEditBridge.tsx`) e aguarda -- SEM bloquear o
-        event loop -- ate `resolver_edicao_arquivo` (acionada pelo endpoint
-        `POST /v1/file-edit/{request_id}/respond`) resolver o
-        `asyncio.Future` correspondente com a decisao real do usuario.
-
-        O `diff` (unified diff, ja pronto para renderizacao linha-a-linha)
-        e o `intention` vem PRONTOS do proprio SDK (campos confirmados por
-        introspeccao real de `copilot.session_events.PermissionRequestWrite`,
-        2026-10-02) -- nenhuma geracao de diff e feita aqui.
-
-        Args:
-            perm_request: Instancia de `PermissionRequestWrite` recebida em
-                `_bridge_permissao`.
-
-        Returns:
-            bool: `True` se o usuario aprovou a escrita; `False` se
-            ignorou/rejeitou OU se o tempo limite expirou sem resposta
-            (fail-safe: NUNCA escreve por omissao/timeout).
-        """
-        if not aceitando_eventos:
+    async def _bridge_edicao_arquivo(
+        request: Any, path: Path, authorization: WriteAuthorization, effect: _WriteEffect
+    ) -> bool:
+        if not aceitando_eventos or write_authorizer is None:
             return False
         request_id = uuid.uuid4().hex
-        # Bug real corrigido (2026-10-02, reportado pelo usuario: diff
-        # mostrando o arquivo INTEIRO como "adicionado" mesmo pedindo so 5
-        # linhas): `perm_request.resolved_path` pode vir VAZIO/`None` para
-        # certas escritas de arquivo EXISTENTE (confirmado por evidencia
-        # real -- o header do modal, que usa `file_name` e nao
-        # `resolved_path`, exibia o caminho absoluto correto, enquanto
-        # `_ler_conteudo_atual_arquivo(resolved_path)` recebia string vazia
-        # e caia no ramo "arquivo novo", tratando TODO o conteudo proposto
-        # como adicionado contra um "antigo" em branco). O guard de
-        # seguranca (`_caminho_escrita_seguro`, acima) ja aplicava este
-        # MESMO fallback `resolved_path or file_name` -- faltava replicar
-        # aqui. Usa-se `caminho_efetivo` tanto para ler o conteudo atual
-        # quanto no `resolved_path` enviado ao front-end, garantindo que o
-        # dedup anti-loop por caminho (`FileEditBridge.tsx`, comparando
-        # `item.resolvedPath`) tambem funcione corretamente.
-        resolved_path_bruto = str(getattr(perm_request, "resolved_path", "") or "")
-        file_name_bruto = str(getattr(perm_request, "file_name", "") or "")
-        caminho_efetivo = resolved_path_bruto or file_name_bruto
-        novo_conteudo = getattr(perm_request, "new_file_contents", None)
-        # Diff COMPLETO (todas as linhas do arquivo, pedido explicito do
-        # usuario 2026-10-02) -- so e possivel quando o SDK fornece o
-        # conteudo novo INTEIRO (`new_file_contents`); se vier `None` (ex.:
-        # algum tipo de escrita que o SDK nao preenche este campo), cai
-        # para o `diff` truncado (hunks) como fallback, tratado pelo
-        # frontend (`FileEditBridge.tsx`/`diffParser.parsearDiff`).
-        linhas_diff_completo: list[dict[str, Any]] = []
-        if isinstance(novo_conteudo, str):
-            conteudo_antigo = _ler_conteudo_atual_arquivo(caminho_efetivo)
-            linhas_diff_completo = _gerar_linhas_diff_completo(
-                conteudo_antigo, novo_conteudo
-            )
+        deadline = min(
+            authorization.plan.expires_at,
+            datetime.now(UTC) + timedelta(seconds=_TIMEOUT_EDICAO_ARQUIVO_SEGUNDOS),
+        )
         fila.put_nowait(
             CustomEvent(
                 name="file_edit_requested",
                 value={
                     "request_id": request_id,
-                    "file_name": file_name_bruto,
-                    "resolved_path": caminho_efetivo,
-                    "diff": str(getattr(perm_request, "diff", "") or ""),
-                    "lines": linhas_diff_completo,
-                    "intention": str(getattr(perm_request, "intention", "") or ""),
+                    "file_name": str(path),
+                    "resolved_path": str(path),
+                    "diff": str(getattr(request, "diff", "") or ""),
+                    "lines": _gerar_linhas_diff_completo(effect.before or "", effect.after),
+                    "intention": str(getattr(request, "intention", "") or ""),
                 },
             )
         )
-        return await _aguardar_interacao(
+        operator = await _aguardar_interacao(
             _EDICOES_ARQUIVO_PENDENTES, request_id, pendencias_turno, fila,
             lambda nome: CustomEvent(name=nome, value={"request_id": request_id}),
             evento="file_edit",
             intervalo=_INTERVALO_HEARTBEAT_EDICAO_ARQUIVO_SEGUNDOS,
-            timeout=_TIMEOUT_EDICAO_ARQUIVO_SEGUNDOS,
-            expirado=False,
+            timeout=max(0.0, (deadline - datetime.now(UTC)).total_seconds()),
+            expirado=None,
         )
+        scope_matches = (
+            operator is not None and compare_digest(operator, authorization.operator_fingerprint)
+            and aceitando_eventos and not subagents_abertos
+            and _native_write_path(request) == str(path)
+            and _snapshot_write_effect(request, path) == effect
+            and permission_handler("write", {"path": str(path)})
+        )
+        now = datetime.now(UTC)
+        decision = decide_approval(
+            scope_matches=scope_matches,
+            expires_at=deadline,
+            now=now,
+            granted=operator is not None,
+        )
+        if not decision.allowed:
+            reason = "approval_expired" if now >= deadline else decision.reason_code
+            logger.warning("write_decision: allowed=False reason=%s", reason)
+            return False
+        if write_authorizer(path, authorization, request_id) != authorization:
+            logger.warning("write_decision: allowed=False reason=approval_scope_changed")
+            return False
+        if _snapshot_write_effect(request, path) != effect:
+            logger.warning("write_decision: allowed=False reason=approval_scope_changed")
+            return False
+        return True
 
     nomes_por_tool_call_id: dict[str, str] = {}
     # Rastreia `tool_call_id`s de subagent com `SubagentStartedEvent` ja
@@ -2168,7 +2225,7 @@ async def stream_chat_ag_ui(
         }
 
     try:
-        async with copilot.CopilotClient(github_token=token) as client:
+        async with copilot.CopilotClient(github_token=token, env=_sdk_environment()) as client:
             async with await client.create_session(
                 on_permission_request=_bridge_permissao,
                 mcp_servers=construir_mcp_servers(get_settings()),
@@ -2206,12 +2263,12 @@ async def stream_chat_ag_ui(
                     if system_message is not None
                     else {"mode": "append", "content": _REFORCO_ASK_USER_ELICITATION}
                 ),
-                custom_agents=(list(custom_agents) if custom_agents else None),
+                custom_agents=(list(custom_agents) if custom_agents and guarded_write is None else None),
                 # Bloqueio DURO da tool nativa `task` -- ver comentario
                 # completo na outra chamada de `create_session` acima
                 # (bug real: log confirmou delegacao fantasma `agent_name=
                 # task` com label livre nao-catalogado, ~332k tokens).
-                excluded_tools=["task"],
+                excluded_tools=(["task", "run_subagent"] if guarded_write else ["task"]),
             ) as session:
                 session.on(_on_event)
                 await session.send(

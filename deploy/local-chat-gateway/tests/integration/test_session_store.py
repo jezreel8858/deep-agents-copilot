@@ -618,3 +618,39 @@ def test_reserva_concorrente_nao_ultrapassa_teto_diario(tmp_db_path: Path) -> No
         resultados = list(pool.map(store.reservar_premium_request, ["2026-11-30"] * 2))
     assert sorted(resultados) == [False, True]
     assert store.is_daily_budget_exhausted("2026-11-30")
+
+
+def test_write_revision_is_single_use_bound_to_project_and_checkpoint(tmp_db_path: Path) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    store = SessionStore(tmp_db_path)
+    current = store.create_session("write-session")
+    fields = {
+        "session_id": current.session_id,
+        "project_scope": "project-a:/workspace/a",
+        "workflow": "WORKFLOW-BUG-FIX",
+        "agent": "developer",
+        "revision": "turn-one",
+    }
+    assert store.persistir_estado_turno(
+        current, checkpoint_id=None, fase="workflow", workflow=fields["workflow"],
+        etapa=4, agente_ativo=fields["agent"], aprovacoes={},
+        projeto_escopo=fields["project_scope"], write_revision=fields["revision"],
+    )
+    assert not store.consume_write_revision(**{**fields, "project_scope": "project-b"}, nonce="wrong")
+
+    def consume(nonce: str) -> bool:
+        return store.consume_write_revision(**fields, nonce=nonce)
+
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        results = list(workers.map(consume, ("first", "second")))
+    assert sum(results) == 1
+    assert not store.consume_write_revision(**fields, nonce="replay")
+    written = store.get_session(current.session_id)
+    assert written is not None and written.write_revision == ("first" if results[0] else "second")
+
+    store.record_checkpoint("new-checkpoint", current.session_id, "Review scope")
+    store.resolve_checkpoint("new-checkpoint")
+    assert not store.consume_write_revision(
+        **{**fields, "revision": written.write_revision}, nonce="after-checkpoint",
+    )

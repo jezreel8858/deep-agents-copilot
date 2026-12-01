@@ -430,6 +430,7 @@ Nota (v1.4): `projeto_alvo` coexiste com `etapas[]` no mesmo bloco `workflow_tra
 
 > **Fonte de verdade normativa:** [`CLAUDE.md`](../../../CLAUDE.md) § R-064 e [`.github/copilot-instructions.md`](../../copilot-instructions.md) § 1.1 e § 2.  
 > **Diretórios canônicos:** [`docs/plans/`](../../../docs/plans/README.md) e [`docs/plans/implementation/`](../../../docs/plans/implementation/README.md).
+> **Enforcement por host:** o [guia do Governance Kernel](../../../docs/guides/governance-kernel.md) descreve controles preventivos do SDK, evidência detectiva no Stop e a decisão de recusar um efeito crítico quando o host não consegue comprovar uma capacidade obrigatória.
 
 ### 10.1 Princípio Operacional e Estrutura dos Gates
 
