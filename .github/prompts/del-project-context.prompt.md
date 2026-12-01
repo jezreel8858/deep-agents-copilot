@@ -51,7 +51,7 @@ constraints:
   - "Operação destrutiva — exigir confirmação explícita"
   - "Validar YAML imediatamente após alteração"
   - "NÃO remove adapters globais nem código-fonte"
-  - "NÃO usa rm ou operações shell destrutivas — Python via project-context-builder"
+  - "NÃO usa rm ou operações shell destrutivas — Python conforme a referência de contexto de projeto"
   - "NUNCA edita .github/agents/catalog.yaml (compartilhado/commitado) — R-043"
   - "Registrar ação em audit.log"
 ---
@@ -176,7 +176,7 @@ Se remover por engano:
 ---
 
 **Status**: Prompt v1.2 (Local Overlay Pattern — R-043)
-**Integração**: Agent `project-context-builder`
+**Integração**: [Contexto de projeto](../skills/governance-factory-patterns/references/contexto-de-projeto.md)
 **Dependência**: `yaml-governance` skill
 **Referência**: `/add-project-context` (operação inversa)
 **Audit**: Registrado em `.github/hooks/context-mode.json`

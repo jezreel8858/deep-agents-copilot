@@ -232,8 +232,8 @@ Pedido recebido (já refinado por @prompt-structuring ou via Fast-Path)?
 |- É manutenção atômica, refatoração estrutural, renomeação ou sincronização em lote de artefatos declarativos de governança existentes (.github/** exceto *.py, CLAUDE.md, README.md, CHANGELOG.md)?
 |  |- Sim -> @governance-maintainer (Veto Fail-Closed a *.py/pytest: alterações ou execuções em tools/**/*.py, scripts/**/*.py, tests/**/*.py, conftest.py e pyproject.toml exigem handoff obrigatório para @agent-router -> 1º @arch-advisor -> 2º @developer / @test-engineer)
 |  \- Não
-|- É geração automática de arquivos adapter (.instructions.md) via scanner de convenções de projeto?
-|  |- Sim -> @adapter-generator
+|- É geração de adapters locais, backfill ou uma chamada legada `@adapter-generator`?
+|  |- Sim -> @binding-initializer com modo explícito (scan, generate-one ou batch)
 |  \- Não
 |- É criação, padronização ou revisão de agents (.agent.md), skills (SKILL.md) ou prompts (.prompt.md)?
 |  |- Sim -> @governance-factory
@@ -445,7 +445,7 @@ workflow_tracking:
 - [@governance-factory](governance-factory.agent.md) para criação, padronização e revisão de agents (`.agent.md`), skills (`SKILL.md`), prompts (`.prompt.md`) ou novas stacks de domínio. Toda solicitação de IMPORTAÇÃO de skill externa aciona compulsoriamente o Protocolo de Avaliação de Pertinência (R-067) antes de qualquer criação de arquivo.
 - [@agent-auditor](agent-auditor.agent.md) para auditoria semântica/estrutural do catálogo de governança (agents, skills, prompts), detecção de gaps, smells, redundância/verbosidade de saída e conformidade (read-only) — sempre o primeiro passo antes de qualquer correção.
 - [@governance-maintainer](governance-maintainer.agent.md) para manutenção atômica, refatoração em cascata, renomeações em lote e sincronização de catálogos e referências de governança — não confundir com `@agent-auditor` (que diagnostica smells/gaps primeiro; governance-maintainer só aplica a correção já aprovada pelo usuário).
-- [@adapter-generator](adapter-generator.agent.md) para geração automática de adapters (.instructions.md) via scanner de convenções de projetos adicionados.
+- [@binding-initializer](binding-initializer.agent.md) para geração automática de adapters (.instructions.md) via scanner de convenções de projetos adicionados.
 - [@ddd-bounded-context-mapper](ddd-bounded-context-mapper.agent.md) para mapeamento semântico de domínios de negócio por nomenclatura, identificação de Bounded Contexts e God Classes.
 - [@adr-sentinel](adr-sentinel.agent.md) para auditoria de conformidade de blueprints, propostas e diffs contra Architectural Decision Records (ADRs) documentados.
 - [@repo-hygiene-auditor](repo-hygiene-auditor.agent.md) para auditoria de higiene estrutural, documentação essencial (README/CONTRIBUTING/LICENSE) e práticas de CI/CD.

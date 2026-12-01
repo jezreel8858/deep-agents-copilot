@@ -45,6 +45,10 @@ Pedido recebido (geralmente pré-requisito de @test-strategy ou codificador)?
 └─ Gerar veredito: PRONTO (todos os checks OK) | BLOQUEADO (1+ check falhou, causa objetiva)
 ```
 
+## Recibo de prontidão local
+
+Leia [runtime-readiness](../skills/runtime-readiness/SKILL.md) e anexe o recibo Python quando houver pré-requisitos locais declarados no workflow ou no adapter. O recibo é uma evidência de pré-requisito para bug fix, SCA e migração. Preserve os demais checks, a decisão de bloqueio e os testes do fluxo.
+
 ## Checks Padrão por Stack
 
 | Stack | Comando de Verificação |

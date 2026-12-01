@@ -299,3 +299,12 @@ A autorização humana no chat abrangeu o plano e suas ondas. A base de execuç�
 - `runtime-verifier` e `codegraph-engine`: faltam os recibos determinísticos equivalentes aceitos pelos consumidores do workflow e os cenários de indisponibilidade por host. A skill nova `runtime-readiness` continua condicionada a esse contrato.
 
 A retirada de agentes e de compatibilidade deve usar os gates acima e os critérios de reversão desta proposta. A aprovação do plano autoriza executar as ondas com esses critérios.
+
+
+## Continuação após o merge do PR #77
+
+Base `b3307d5`. O onboarding conserva o health check R-034 e passa a usar `binding-initializer` também nos três modos explícitos de adapters. A geração confirmada usa escrita confinada ao diretório local, preserva adapters existentes por padrão e publica o arquivo completo de forma atômica. `project-context-builder` passa a ser referência de `governance-factory-patterns`; os comandos antigos continuam apontando para a referência. O catálogo ativo passa a 33 agentes, e o ID antigo de adapter continua reconhecido como intenção de roteamento, sem nó ativo.
+
+A coleta de pré-requisitos locais agora tem recibo Python de arquivos, executáveis e portas TCP em loopback usado pelo `runtime-verifier` em bug fix, SCA e migração. A skill `runtime-readiness` explica o escopo da evidência e o bloqueio. O número de skills permanece 55, com uma migração e uma criação.
+
+O veredito permissivo do recibo cobre somente os pré-requisitos declarados. Preservam-se o gate de runtime e a identidade atual até existir equivalência para os demais checks do verificador. Para CodeGraph, permanece pendente o contrato de execução e recibo por host. Para as demais fusões, continuam pendentes os gates de ferramentas e de comportamento por modo descritos acima. A janela de observação de sessões e comandos legados também continua aberta.

@@ -25,3 +25,4 @@ test-implementation-angular-vitest: test-implementation-frontend/references/angu
 test-implementation-python: test-implementation-backend/references/python-pytest.md
 test-implementation-react-vitest: test-implementation-frontend/references/react-vitest.md
 test-implementation-spring-boot: test-implementation-backend/references/spring-boot-junit.md
+project-context-builder: governance-factory-patterns/references/contexto-de-projeto.md

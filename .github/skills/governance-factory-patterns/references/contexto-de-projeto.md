@@ -1,51 +1,4 @@
----
-name: project-context-builder
-tier: 2
-type: discovery-and-generation
-input_type: path-based
-output_type: structured-artifacts
-
-description: "Define diretrizes e padrões para scanner automático de projetos + Copilot Chat. Detecta stack, padrões e convenções localmente (offline), depois Copilot gera novo_projeto.yaml + arquivo local de instruções (.md) usando SEU PRÓPRIO MODELO (sem APIs externas). Funciona via `/add-project-context`. Use quando atuar em /add-project-context, novo projeto, adicionar projeto ao binding. Não use para tarefas fora do escopo de project-context-builder ou implementação direta de código de negócio não relacionado."
-
-triggers:
-  - "/add-project-context"
-  - "novo projeto"
-  - "adicionar projeto ao binding"
-  - "scaffolding automático"
-  - "escanear projeto"
-
-
-capabilities:
-  - name: "scan_project_structure"
-    input: "caminho relativo ou absoluto do projeto"
-    output: "detected stack, patterns, examples, conventions"
-    
-  - name: "generate_project_yaml"
-    input: "scan output + nome + tipo + descrição"
-    output: "novo_projeto.yaml pronto para atualização atômica do catalog"
-    
-  - name: "generate_instructions_md"
-    input: "scan output + patterns coletados"
-    output: "arquivo local de instruções (.md) com conventions do projeto"
-
-workflow:
-  1: "User informa caminho do projeto"
-  2: "Scanner detecta stack, coleta exemplos (offline)"
-  3: "Bot pergunta estrutura (nome, tipo, extends, descrição)"
-  4: "Copilot Chat usa seu modelo para gerar artefatos (sem APIs)"
-  5: "Executa atualização guiada priorizando context-mode (ctx_execute, ctx_batch, ctx_search, ctx_index — R-056)"
-
-constraints:
-  - "Scanner executado localmente (offline, sem custo)"
-  - "Geração de artefatos feita por Copilot Chat (seu modelo, sem APIs externas)"
-  - "Sempre pedir confirmação antes de criar arquivos"
-  - "Fallback para atualização manual com preview em caso de falha de tooling"
-
-category: process
-tools: ['read_file', 'create_file', 'list_dir', 'grep_search', 'file_search', 'read', 'edit', 'search']
----
-
-# project-context-builder — Skill de Descoberta de Projeto
+# Descoberta e registro de contexto de projeto
 
 ## Quando Usar
 
@@ -53,7 +6,7 @@ tools: ['read_file', 'create_file', 'list_dir', 'grep_search', 'file_search', 'r
 
 ## Quando NÃO Usar
 
-- Não usar para demandas fora do domínio de `project-context-builder` ou quando outra skill específica cobrir integralmente o escopo.
+- Não usar para demandas fora do contexto de projeto ou quando outra skill específica cobrir integralmente o escopo.
 
 ## Diretrizes e Padrões Canônicos
 
@@ -205,7 +158,7 @@ Adicionar novo tipo de stack:
 
 ## Checklist de Conformidade
 
-- [ ] Diretrizes, contratos e restrições de escopo de `project-context-builder` verificados e atendidos.
+- [ ] Diretrizes, contratos e restrições do contexto de projeto verificados e atendidos.
 
 ## Referências
 

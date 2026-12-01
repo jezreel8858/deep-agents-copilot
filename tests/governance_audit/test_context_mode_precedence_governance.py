@@ -176,7 +176,6 @@ def test_governance_maintainer_and_peer_agents_align_with_context_mode_precedenc
 
 
 EXECUTOR_AGENT_NAMES = {
-    "adapter-generator.agent.md",
     "binding-initializer.agent.md",
     "business-rules-extractor.agent.md",
     "database-specialist.agent.md",

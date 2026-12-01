@@ -46,7 +46,7 @@ APRENDIZADO ────────────────────┼─�
   - [Planos de Planejamento e Taxonomia `docs/plans/<tipo>/`](plans/README.md): Convenção das 8 subpastas canônicas (`feature/`, `refactor/`, `architecture/`, `implementation/`, `test-strategy/`, `bug-triage/`, `requirements/`, `governance/`), frontmatter R-064 e delegação de escrita.
   - [Planos de Implementação Técnica](plans/implementation/README.md): Convenção e template do Plano de Implementação técnica (`docs/plans/implementation/`).
 - **Como Adicionar Contexto de Novo Projeto**:
-  - [Project Context Builder](../.github/skills/project-context-builder/SKILL.md): Como executar `/add-project-context` para gerar adapters em `local/` sem vazar dados para o repositório público (R-043/R-044).
+  - [Project Context Builder](../.github/skills/governance-factory-patterns/references/contexto-de-projeto.md): Como executar `/add-project-context` para gerar adapters em `local/` sem vazar dados para o repositório público (R-043/R-044).
 - **Como Operar em Modo Context Mode**:
   - [Context Mode MCP Guide](agent-context/context-mode.md): Boas práticas de execução no sandbox, Think-in-Code e prevenção de saturação da janela de contexto (R-056).
 - **Como Auditar e Corrigir Smells de Agentes**:
