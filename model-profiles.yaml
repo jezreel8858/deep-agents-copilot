@@ -12,8 +12,6 @@ tier_map:
     - prompt:implement
   standard:
     - arch-advisor
-    - developer
-    - test-engineer
     - adr-sentinel
     - agent-auditor
     - bug-triage
@@ -23,7 +21,6 @@ tier_map:
     - database-specialist
     - ddd-bounded-context-mapper
     - deep-search
-    - devops-engineer
     - feature-planner
     - governance-factory
     - performance-agent
@@ -38,16 +35,20 @@ tier_map:
     - prompt:deep-search
     - prompt:plan
     - prompt:strategic-review
-  light:
+  execution:
     - binding-initializer
     - codegraph-engine
+    - developer
+    - devops-engineer
     - docs-engineer
     - governance-maintainer
+    - runtime-verifier
+    - templates/operational-agent
+    - test-engineer
+  light:
     - pr-gatekeeper
     - prompt-structuring
-    - runtime-verifier
     - templates/agent-template
-    - templates/operational-agent
     - prompt:craft-prompt
     - prompt:eval-workflows
     - prompt:plan-lessons-harvester
@@ -71,24 +72,27 @@ tier_map:
 
 profiles:
   default:
-    description: "Configuração canônica espelhada nos frontmatters atuais do repositório."
+    description: "Planejamento com Claude, execução com MAI Code 2 e revisões com provedores distintos."
     tiers:
       premium: Claude Opus 5.5
       orchestration: Claude Sonnet 5.5
       standard: Claude Sonnet 5.5
-      light: Gemini 4 Carbon
+      execution: MAI Code 2
+      light: Gemini 4 Hydrogen
       utility: Gemini 4 Hydrogen
+    agents:
+      plan-critic: GPT-6.1 Terra
+      code-review: Gemini 4 Hydrogen
+      security-reviewer: Grok 4.7
 
   balanceado:
     extends: default
-    description: "Substitui Opus por Sonnet no tier premium; otimiza revisores selecionados com Gemini 4 Carbon."
+    description: "Substitui Opus por Sonnet no tier premium e usa Gemini 4 Hydrogen na triagem de bugs."
     quality_warning: "Arquitetura e debug profundo perdem raciocínio premium."
     tiers:
       premium: Claude Sonnet 5.5
     agents:
-      security-reviewer: Gemini 4 Carbon
-      code-review: Gemini 4 Carbon
-      bug-triage: Gemini 4 Carbon
+      bug-triage: Gemini 4 Hydrogen
 
   economico:
     extends: balanceado
@@ -97,9 +101,11 @@ profiles:
     tiers:
       orchestration: Gemini 4 Hydrogen
       standard: Claude Haiku 5.5
+      execution: Claude Haiku 5.5
       light: Claude Haiku 5.5
       utility: Claude Haiku 5.5
     agents:
+      plan-critic: Claude Haiku 5.5
       security-reviewer: Claude Haiku 5.5
       code-review: Claude Haiku 5.5
       bug-triage: Claude Haiku 5.5

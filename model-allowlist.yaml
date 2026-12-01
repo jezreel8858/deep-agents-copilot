@@ -1,10 +1,14 @@
 schema_version: 1
-verified_at: "2026-11-09"          # frescor global; > 30 dias => aviso
+verified_at: "2026-12-01"
 freshness_days: 30
-source: "jetbrains-model-picker-screenshot@2026-11-09; https://docs.github.com/copilot/reference/ai-models/supported-models"
+source: "GitHub Copilot Docs e seletor da conta anexado à atualização de 2026-12-01"
 sources:
-  official: https://docs.github.com/copilot/reference/ai-models/supported-models
-  picker: jetbrains-model-picker-screenshot@2026-11-09
+  official: https://docs.github.com/en/copilot/reference/ai-models/supported-models
+  pricing: https://docs.github.com/en/copilot/reference/copilot-billing/models-and-pricing
+  picker: github-copilot-model-picker@2026-12-01
+# cost usa a tarifa-base pública em créditos por milhão de tokens (USD * 100).
+# Para cache_write sem coluna pública, usa-se o seletor quando disponível, ou zero.
+# cost_rank ordena por entrada, saída e nome; apenas modelos vistos no seletor têm rank.
 models:
   - name: Auto
     provider: github
@@ -20,102 +24,339 @@ models:
       cache_write: null
     cost_rank: null
 
+  - name: MAI Code 2 Flash
+    provider: microsoft
+    status: ga
+    pinnable: true
+    retirement_date: null
+    availability: picker
+    cost: {label: low, unit: credits_per_1M_tokens, input: 5, output: 25, cache_read: 0.5, cache_write: 0}
+    cost_rank: 1
+    picker_cost: {input: 10, output: 50, cache_read: 1, cache_write: 0}
+    promotional_pricing_ends_at: "2027-05-17"
+    post_promotion_cost: {input: 10, output: 50, cache_read: 1, cache_write: 0}
+
   - name: Claude Haiku 5.5
     provider: anthropic
     status: ga
     pinnable: true
     retirement_date: null
-    cost:
-      label: low
-      unit: credits_per_1M_tokens
-      input: 10
-      output: 50
-      cache_read: 1
-      cache_write: 12
-    cost_rank: 1
+    availability: picker
+    cost: {label: low, unit: credits_per_1M_tokens, input: 10, output: 50, cache_read: 1, cache_write: 12.5}
+    cost_rank: 2
+    long_context_cost: {above_input_tokens: 100000, input: 50, output: 250, cache_read: 5, cache_write: 62.5}
+
+  - name: GPT-6 Luna
+    provider: openai
+    status: ga
+    pinnable: true
+    retirement_date: null
+    availability: picker
+    cost: {label: low, unit: credits_per_1M_tokens, input: 10, output: 50, cache_read: 1, cache_write: 12.5}
+    cost_rank: 3
+    picker_cost: {input: 20, output: 75, cache_read: 2, cache_write: 25}
+    long_context_cost: {above_input_tokens: 272000, input: 20, output: 75, cache_read: 2, cache_write: 25}
+
+  - name: GPT-5.6 Luna
+    provider: openai
+    status: ga
+    pinnable: true
+    retirement_date: null
+    availability: picker
+    cost: {label: low, unit: credits_per_1M_tokens, input: 20, output: 120, cache_read: 2, cache_write: 25}
+    cost_rank: 4
+    long_context_cost: {above_input_tokens: 200000, input: 40, output: 180, cache_read: 4, cache_write: 50}
+
+  - name: MAI-Code-1.1-Flash
+    provider: microsoft
+    status: ga
+    pinnable: true
+    retirement_date: null
+    availability: picker
+    cost: {label: low, unit: credits_per_1M_tokens, input: 20, output: 120, cache_read: 2, cache_write: 25}
+    cost_rank: 5
+    picker_warning: true
+
+  - name: GPT-5.4 nano
+    provider: openai
+    status: ga
+    pinnable: false
+    retirement_date: null
+    availability: codex_extension_only
+    cost: {label: low, unit: credits_per_1M_tokens, input: 20, output: 125, cache_read: 2, cache_write: 0}
+    cost_rank: null
+
+  - name: MAI Code 2
+    provider: microsoft
+    status: ga
+    pinnable: true
+    retirement_date: null
+    availability: picker
+    cost: {label: low, unit: credits_per_1M_tokens, input: 50, output: 250, cache_read: 2.5, cache_write: 0}
+    cost_rank: 6
+    picker_cost: {input: 100, output: 500, cache_read: 5, cache_write: 0}
+    promotional_pricing_ends_at: "2027-05-17"
+    post_promotion_cost: {input: 100, output: 500, cache_read: 5, cache_write: 0}
+
+  - name: Gemini 3.8 Flash
+    provider: google
+    status: ga
+    pinnable: true
+    retirement_date: null
+    availability: picker
+    cost: {label: low, unit: credits_per_1M_tokens, input: 75, output: 375, cache_read: 7.5, cache_write: 0}
+    cost_rank: 7
+    picker_warning: true
+    promotional_pricing_ends_at: "2026-12-31"
+
+  - name: Claude Haiku 4.5
+    provider: anthropic
+    status: ga
+    pinnable: true
+    retirement_date: null
+    availability: picker
+    cost: {label: low, unit: credits_per_1M_tokens, input: 100, output: 500, cache_read: 10, cache_write: 125}
+    cost_rank: 8
+
+  - name: GPT-6.1 Terra
+    provider: openai
+    status: ga
+    pinnable: true
+    retirement_date: null
+    availability: picker
+    cost: {label: low, unit: credits_per_1M_tokens, input: 100, output: 500, cache_read: 5, cache_write: 125}
+    cost_rank: 9
+    long_context_cost: {above_input_tokens: 272000, input: 200, output: 750, cache_read: 10, cache_write: 250}
 
   - name: Gemini 4 Hydrogen
     provider: google
     status: ga
     pinnable: true
     retirement_date: null
-    cost:
-      label: medium
-      unit: credits_per_1M_tokens
-      input: 150
-      output: 750
-      cache_read: 7.5
-      cache_write: 0
-    cost_rank: 2
+    availability: picker
+    cost: {label: medium, unit: credits_per_1M_tokens, input: 150, output: 750, cache_read: 7.5, cache_write: 0}
+    cost_rank: 10
+
+  - name: GPT-5.3-Codex
+    provider: openai
+    status: ga
+    pinnable: true
+    retirement_date: null
+    availability: picker
+    cost: {label: medium, unit: credits_per_1M_tokens, input: 175, output: 1400, cache_read: 17.5, cache_write: 0}
+    cost_rank: 11
+
+  - name: Grok 4.5
+    provider: xai
+    status: ga
+    pinnable: false
+    retirement_date: null
+    availability: official_only
+    cost: {label: medium, unit: credits_per_1M_tokens, input: 200, output: 600, cache_read: 50, cache_write: 0}
+    cost_rank: null
+    long_context_cost: {above_input_tokens: 200000, input: 400, output: 1200, cache_read: 100, cache_write: 0}
+
+  - name: Grok 4.6
+    provider: xai
+    status: ga
+    pinnable: true
+    retirement_date: null
+    availability: picker
+    cost: {label: medium, unit: credits_per_1M_tokens, input: 200, output: 600, cache_read: 50, cache_write: 0}
+    cost_rank: 12
+    picker_warning: true
+    picker_cost: {input: 400, output: 1200, cache_read: 100, cache_write: 0}
+    long_context_cost: {above_input_tokens: 200000, input: 400, output: 1200, cache_read: 100, cache_write: 0}
 
   - name: Grok 4.7
     provider: xai
     status: ga
     pinnable: true
     retirement_date: null
-    cost:
-      label: medium
-      unit: credits_per_1M_tokens
-      input: 200
-      output: 600
-      cache_read: 50
-      cache_write: 0
-    cost_rank: 3
+    availability: picker
+    cost: {label: medium, unit: credits_per_1M_tokens, input: 200, output: 600, cache_read: 50, cache_write: 0}
+    cost_rank: 13
+    long_context_cost: {above_input_tokens: 200000, input: 400, output: 1200, cache_read: 100, cache_write: 0}
 
-  - name: Gemini 4 Carbon
-    provider: google
+  - name: Claude Sonnet 5
+    provider: anthropic
     status: ga
     pinnable: true
     retirement_date: null
-    cost:
-      label: medium
-      unit: credits_per_1M_tokens
-      input: 200
-      output: 1000
-      cache_read: 10
-      cache_write: 0
-    cost_rank: 4
+    availability: picker
+    cost: {label: medium, unit: credits_per_1M_tokens, input: 200, output: 1000, cache_read: 20, cache_write: 250}
+    cost_rank: 14
 
-  # Desempate determinístico (custos in/out idênticos entre Claude Sonnet 5.5 e GPT-6.1 Sol):
-  # Ordenação alfabética por name: Claude Sonnet 5.5 = rank 4, GPT-6.1 Sol = rank 5.
   - name: Claude Sonnet 5.5
     provider: anthropic
     status: ga
     pinnable: true
     retirement_date: null
-    cost:
-      label: medium
-      unit: credits_per_1M_tokens
-      input: 300
-      output: 1500
-      cache_read: 30
-      cache_write: 375
-    cost_rank: 5
+    availability: picker
+    cost: {label: medium, unit: credits_per_1M_tokens, input: 200, output: 1000, cache_read: 10, cache_write: 250}
+    cost_rank: 15
+
+  - name: GPT-6 Sol
+    provider: openai
+    status: ga
+    pinnable: true
+    retirement_date: null
+    availability: picker
+    cost: {label: medium, unit: credits_per_1M_tokens, input: 200, output: 1000, cache_read: 20, cache_write: 250}
+    cost_rank: 16
+    picker_cost: {input: 400, output: 1500, cache_read: 40, cache_write: 500}
+    long_context_cost: {above_input_tokens: 272000, input: 400, output: 1500, cache_read: 40, cache_write: 500}
 
   - name: GPT-6.1 Sol
     provider: openai
     status: ga
     pinnable: true
     retirement_date: null
-    cost:
-      label: medium
-      unit: credits_per_1M_tokens
-      input: 300
-      output: 1500
-      cache_read: 30
-      cache_write: 375
-    cost_rank: 6
+    availability: picker
+    cost: {label: medium, unit: credits_per_1M_tokens, input: 200, output: 1000, cache_read: 10, cache_write: 250}
+    cost_rank: 17
+    long_context_cost: {above_input_tokens: 272000, input: 400, output: 1500, cache_read: 20, cache_write: 500}
+
+  - name: GPT-6.2 Sol
+    provider: openai
+    status: ga
+    pinnable: true
+    retirement_date: null
+    availability: picker
+    cost: {label: medium, unit: credits_per_1M_tokens, input: 200, output: 1000, cache_read: 10, cache_write: 250}
+    cost_rank: 18
+    long_context_cost: {above_input_tokens: 272000, input: 400, output: 1500, cache_read: 20, cache_write: 500}
+
+  - name: Gemini 4 Argon
+    provider: google
+    status: ga
+    pinnable: true
+    retirement_date: null
+    availability: picker
+    cost: {label: medium, unit: credits_per_1M_tokens, input: 200, output: 1000, cache_read: 10, cache_write: 0}
+    cost_rank: 19
+    picker_warning: true
+    promotional_pricing_ends_at: "2026-12-01"
+
+  - name: Claude Sonnet 4.6
+    provider: anthropic
+    status: ga
+    pinnable: false
+    retirement_date: "2026-09-01"
+    availability: legacy_annual
+    cost: {label: medium, unit: credits_per_1M_tokens, input: 300, output: 1500, cache_read: 30, cache_write: 375}
+    cost_rank: null
+
+  - name: Gemini 4 Neon
+    provider: google
+    status: ga
+    pinnable: true
+    retirement_date: null
+    availability: picker
+    cost: {label: medium, unit: credits_per_1M_tokens, input: 300, output: 1500, cache_read: 15, cache_write: 0}
+    cost_rank: 20
+
+  - name: Kimi K3
+    provider: moonshot-ai
+    status: ga
+    pinnable: true
+    retirement_date: null
+    availability: picker
+    cost: {label: medium, unit: credits_per_1M_tokens, input: 300, output: 1500, cache_read: 30, cache_write: 0}
+    cost_rank: 21
+    picker_warning: true
 
   - name: Claude Opus 5.5
     provider: anthropic
     status: ga
     pinnable: true
     retirement_date: null
-    cost:
-      label: high
-      unit: credits_per_1M_tokens
-      input: 500
-      output: 2500
-      cache_read: 50
-      cache_write: 625
-    cost_rank: 7
+    availability: picker
+    cost: {label: high, unit: credits_per_1M_tokens, input: 400, output: 2000, cache_read: 20, cache_write: 500}
+    cost_rank: 22
+
+  - name: GPT-5.6 Sol
+    provider: openai
+    status: ga
+    pinnable: true
+    retirement_date: null
+    availability: picker
+    cost: {label: high, unit: credits_per_1M_tokens, input: 400, output: 2000, cache_read: 40, cache_write: 500}
+    cost_rank: 23
+    long_context_cost: {above_input_tokens: 272000, input: 800, output: 3000, cache_read: 80, cache_write: 1000}
+
+  - name: Gemini 4 Carbon
+    provider: google
+    status: ga
+    pinnable: true
+    retirement_date: null
+    availability: picker
+    cost: {label: high, unit: credits_per_1M_tokens, input: 400, output: 2000, cache_read: 20, cache_write: 0}
+    cost_rank: 24
+    picker_cost: {input: 200, output: 1000, cache_read: 10, cache_write: 0}
+
+  - name: Claude Opus 4.8
+    provider: anthropic
+    status: ga
+    pinnable: false
+    retirement_date: "2026-11-16"
+    availability: legacy_annual
+    cost: {label: high, unit: credits_per_1M_tokens, input: 500, output: 2500, cache_read: 50, cache_write: 625}
+    cost_rank: null
+
+  - name: Claude Fable 5.2
+    provider: anthropic
+    status: ga
+    pinnable: true
+    retirement_date: null
+    availability: picker
+    cost: {label: high, unit: credits_per_1M_tokens, input: 800, output: 4000, cache_read: 20, cache_write: 1000}
+    cost_rank: 25
+
+  - name: GPT-6.2 Astra
+    provider: openai
+    status: ga
+    pinnable: true
+    retirement_date: null
+    availability: picker
+    cost: {label: high, unit: credits_per_1M_tokens, input: 800, output: 4000, cache_read: 40, cache_write: 1000}
+    cost_rank: 26
+    long_context_cost: {above_input_tokens: 272000, input: 1600, output: 6000, cache_read: 80, cache_write: 2000}
+
+  - name: Claude Fable 5
+    provider: anthropic
+    status: ga
+    pinnable: true
+    retirement_date: null
+    availability: picker
+    cost: {label: high, unit: credits_per_1M_tokens, input: 1000, output: 5000, cache_read: 100, cache_write: 1250}
+    cost_rank: 27
+    picker_warning: true
+
+  - name: Claude Fable 5.1
+    provider: anthropic
+    status: ga
+    pinnable: true
+    retirement_date: null
+    availability: picker
+    cost: {label: high, unit: credits_per_1M_tokens, input: 1000, output: 5000, cache_read: 25, cache_write: 1250}
+    cost_rank: 28
+
+  - name: Claude Opus 4.8 (fast mode) (preview)
+    provider: anthropic
+    status: preview
+    pinnable: false
+    retirement_date: null
+    availability: official_only
+    cost: {label: high, unit: credits_per_1M_tokens, input: 1000, output: 5000, cache_read: 100, cache_write: 1250}
+    cost_rank: null
+
+  - name: GPT-6 Astra
+    provider: openai
+    status: ga
+    pinnable: true
+    retirement_date: null
+    availability: picker
+    cost: {label: high, unit: credits_per_1M_tokens, input: 1000, output: 5000, cache_read: 100, cache_write: 1250}
+    cost_rank: 29
+    long_context_cost: {above_input_tokens: 272000, input: 2000, output: 7500, cache_read: 200, cache_write: 2500}

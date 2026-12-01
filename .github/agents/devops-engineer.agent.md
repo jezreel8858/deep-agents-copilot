@@ -5,7 +5,7 @@ description: >-
   Revisa artefatos DevOps — Dockerfile, Kubernetes, CI/CD pipelines,
   Infrastructure-as-Code — por segurança, resiliência e boas práticas.
   Nunca corrige, apenas analisa e reporta. Read-only.
-model: "Claude Sonnet 5.5"
+model: "MAI Code 2"
 tools: ['list_dir', 'grep_search', 'file_search', 'run_subagent', 'context-mode/ctx_search', 'context-mode/ctx_batch', 'context-mode/ctx_index', 'context-mode/ctx_resume']
 ---
 

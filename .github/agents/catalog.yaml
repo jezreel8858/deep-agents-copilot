@@ -77,7 +77,7 @@ agents:
     estimated_time_minutes: 15
   prompt-structuring:
     id: prompt-structuring
-    model: Gemini 4 Carbon
+    model: Gemini 4 Hydrogen
     priority: 1.5
     version: 2.0.0
     domain: Refinamento estrutural de prompt (passo mandatorio)
@@ -483,7 +483,7 @@ agents:
     estimated_time_minutes: 30
   governance-maintainer:
     id: governance-maintainer
-    model: Gemini 4 Carbon
+    model: MAI Code 2
     priority: 8.9
     version: 1.0.0
     domain: Manutenção atômica, refatoração e sincronização em lote de artefatos declarativos da governanca
@@ -534,7 +534,7 @@ agents:
     estimated_time_minutes: 20
   runtime-verifier:
     id: runtime-verifier
-    model: Gemini 4 Carbon
+    model: MAI Code 2
     priority: 3.2
     version: 1.0.0
     domain: Verificacao de saude do ambiente de execucao (build/sandbox)
@@ -574,7 +574,7 @@ agents:
     estimated_time_minutes: 10
   pr-gatekeeper:
     id: pr-gatekeeper
-    model: Gemini 4 Carbon
+    model: Gemini 4 Hydrogen
     priority: 4.5
     version: 2.0.0
     domain: Preparacao de entrega (PR/commit/changelog)
@@ -763,7 +763,7 @@ agents:
     estimated_time_minutes: 20
   plan-critic:
     id: plan-critic
-    model: Claude Sonnet 5.5
+    model: GPT-6.1 Terra
     priority: 4.75
     version: 1.0.0
     domain: Revisao cetica universal pre-HITL de planos R-064 (Two-Tier Hybrid, Dupla Lente)
@@ -857,7 +857,7 @@ agents:
     estimated_time_minutes: 15
   binding-initializer:
     id: binding-initializer
-    model: Gemini 4 Carbon
+    model: MAI Code 2
     priority: 10.5
     domain: Inicializacao de binding context
     description: Inicializa o binding R-034 e opera em scan, geração e backfill de adapters locais.
@@ -951,7 +951,7 @@ agents:
     version: 1.1.0
   codegraph-engine:
     id: codegraph-engine
-    model: Gemini 4 Carbon
+    model: MAI Code 2
     priority: 4.95
     version: 4.1.1
     domain: Grafo de conhecimento de codigo-fonte (imports, chamadas, blast radius,
@@ -1004,7 +1004,7 @@ agents:
     estimated_time_minutes: 30
   code-review:
     id: code-review
-    model: Claude Sonnet 5.5
+    model: Gemini 4 Hydrogen
     priority: 4.5
     domain: Revisao de codigo antes do merge (read-only, severidade)
     description: Revisa código (diff/PR) antes do merge por qualidade, segurança,
@@ -1148,7 +1148,7 @@ agents:
     estimated_time_minutes: 30
   devops-engineer:
     id: devops-engineer
-    model: Claude Sonnet 5.5
+    model: MAI Code 2
     priority: 8.9
     version: 1.0.0
     domain: Revisao de artefatos DevOps (read-only)
@@ -1191,7 +1191,7 @@ agents:
     estimated_time_minutes: 25
   docs-engineer:
     id: docs-engineer
-    model: Gemini 4 Carbon
+    model: MAI Code 2
     priority: 6.5
     version: 1.0.0
     domain: Ciclo de vida de documentacao tecnica (autoria + curadoria)
@@ -1394,7 +1394,7 @@ agents:
     estimated_time_minutes: 25
   security-reviewer:
     id: security-reviewer
-    model: Claude Sonnet 5.5
+    model: Grok 4.7
     priority: 4.55
     version: 1.0.0
     domain: Revisao especializada de seguranca de aplicacao (read-only)
@@ -1479,7 +1479,7 @@ agents:
     estimated_time_minutes: 20
   developer:
     id: developer
-    model: Claude Sonnet 5.5
+    model: MAI Code 2
     priority: 8.0
     version: 1.0.0
     domain: Entrega de software com contexto do projeto
@@ -1519,7 +1519,7 @@ agents:
     estimated_time_minutes: 20
   test-engineer:
     id: test-engineer
-    model: Claude Sonnet 5.5
+    model: MAI Code 2
     priority: 8.0
     version: 1.0.0
     domain: Entrega de software com contexto do projeto
