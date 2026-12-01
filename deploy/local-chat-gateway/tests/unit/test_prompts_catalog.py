@@ -153,3 +153,28 @@ def test_deve_descobrir_prompts_e_skills_juntos_ordenados(tmp_path: Path) -> Non
     # Prompts (ordem alfabetica) primeiro, depois skills (ordem alfabetica).
     assert nomes == ["a-prompt", "b-prompt", "z-skill"]
     assert [item["kind"] for item in resultado] == ["prompt", "prompt", "skill"]
+
+
+def test_legacy_skill_resolves_without_reappearing_in_picker(tmp_path):
+    from local_chat_gateway.prompts_catalog import (
+        descobrir_referencias_legadas,
+        resolver_skill_legada,
+    )
+
+    skills = tmp_path / "skills"
+    _escrever(skills / "canonical" / "SKILL.md", "---\nname: canonical\n---\n")
+    _escrever(skills / "canonical" / "references" / "recipe.md", "# Receita")
+    _escrever(
+        skills / "legacy-references.yaml",
+        "retired: canonical/references/recipe.md\ninvalid: ../away.md\nmissing: canonical/references/missing.md\n",
+    )
+
+    references = descobrir_referencias_legadas(tmp_path)
+    assert list(references) == ["retired"]
+    assert [item["name"] for item in descobrir_comandos(tmp_path)] == ["canonical"]
+    assert resolver_skill_legada("/retired pedido", references) == (
+        "/retired pedido\n\nProcedimento de skill correspondente: "
+        "`.github/skills/canonical/references/recipe.md`."
+    )
+    for text in ("/retired-new", "citar /retired", "/retired/path"):
+        assert resolver_skill_legada(text, references) == text

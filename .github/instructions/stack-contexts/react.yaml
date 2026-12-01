@@ -9,7 +9,6 @@ skills:
   - frontend-visual-feedback-loop
   - playwright-mcp
   - react-frontend-patterns
-  - react-performance-patterns
   - specialist-hybrid-advisory-implementation-patterns
   developer:
   - agent-contracts
@@ -19,12 +18,10 @@ skills:
   - efficient-batch-code-modification
   - figma-design-to-code-patterns
   - figma-mcp
-  - frontend-componentization-patterns
   - frontend-visual-feedback-loop
   - handoff-governance
   - playwright-mcp
-  - react-implementation-patterns
-  - react-responsive-ui-patterns
+  - react-frontend-patterns
   - terminal-governance
   test-engineer:
   - agent-contracts
@@ -37,6 +34,5 @@ skills:
   - terminal-governance
   - test-coverage-governance
   - test-implementation-frontend
-  - test-implementation-react-vitest
 adapters:
 - react-frontend.instructions.md

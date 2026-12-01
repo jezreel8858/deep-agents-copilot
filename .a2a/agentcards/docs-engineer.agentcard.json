@@ -19,7 +19,7 @@
     "documentation-writing-patterns",
     "mermaid-diagrams",
     "agent-contracts",
-    "reflection-self-critique-patterns"
+    "verification-before-completion"
   ],
   "tools": [
     "grep_search",

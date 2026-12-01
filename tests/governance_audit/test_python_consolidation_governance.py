@@ -7,4 +7,4 @@ def test_capacidades_de_entrega_por_papel():
     assert set(context["skills"]) == {"arch-advisor", "developer", "test-engineer"}
     assert {'performance-engineering-patterns', 'embedded-runtime-governance'} <= set(context["skills"]["arch-advisor"])
     assert {'performance-engineering-patterns', 'embedded-runtime-governance'} <= set(context["skills"]["developer"])
-    assert {'test-coverage-governance', 'test-implementation-python'} <= set(context["skills"]["test-engineer"])
+    assert {'test-coverage-governance', 'test-implementation-backend'} <= set(context["skills"]["test-engineer"])

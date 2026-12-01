@@ -8,7 +8,7 @@ AGENTS = Path(__file__).resolve().parents[2] / ".github" / "agents"
 
 def test_spring_reactive_preserva_performance_no_papel_developer():
     skills = read_stack_context("spring-reactive")["skills"]
-    assert {"spring-reactive-performance-patterns", "performance-engineering-patterns"} <= set(skills["developer"])
+    assert {"spring-reactive-webflux-patterns", "performance-engineering-patterns"} <= set(skills["developer"])
     catalog = safe_load_yaml_unique((AGENTS / "catalog.yaml").read_text(encoding="utf-8"))
     assert "developer" in catalog["agents"]
     assert "spring-reactive-perf-tuner" not in catalog["agents"]

@@ -551,3 +551,15 @@ def test_repositorio_preserva_contratos_executaveis_e_editoriais() -> None:
     )
     assert caso_estilo["expected"]["agent_route"] == "code-review"
     assert "modo_revisao: somente_estilo" in caso_estilo["expected"]["output_contains"]
+
+
+def test_workflow_destinations_do_not_repeat_exact_agents():
+    graph = yaml.safe_load((REPO_ROOT / GRAPH_PATH).read_text(encoding="utf-8"))
+    for workflow in graph["workflows"] + graph["workflows_auxiliares"]:
+        for step in workflow["estados"]:
+            for field in ("agents_permitidos", "co_agentes", "sub_rotinas_permitidas"):
+                destinations = step.get(field)
+                if isinstance(destinations, list):
+                    assert len(destinations) == len(set(destinations)), (
+                        workflow["id"], step["etapa"], field
+                    )

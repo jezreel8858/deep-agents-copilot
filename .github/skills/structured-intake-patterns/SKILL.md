@@ -230,3 +230,7 @@ Toda invocação da ferramenta `ask_questions` em intake estruturado, desambigua
 - [ ] **CA-03 (`description` estruturado)**: `[Consequência prática / O que faz] + [Trade-off principal ou quando escolher]`.
 - [ ] **CA-04 (`(Recomendado)` na 1ª opção)**: 1ª opção `(Recomendado)` para melhor prática técnica (exceção para decisão puramente de negócio).
 - [ ] **CA-05 (Anti-Strawman e Ergonomia)**: 2–4 opções reais, 1–4 perguntas/chamada, `header` ≤ 25 chars e `allowFreeformInput: true`.
+
+## Procedimentos sob demanda
+
+- [Entrevista socratica](references/entrevista-socratica.md) — Preservar árvore, Grill-with-Docs e handoff; entrada de workflow aponta ao mesmo seletor.

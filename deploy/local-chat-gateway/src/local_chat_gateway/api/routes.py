@@ -34,6 +34,7 @@ from governance_runner.routing.stack_context import (
 )
 
 from local_chat_gateway import governance, governance_pipeline
+from local_chat_gateway.prompts_catalog import resolver_skill_legada
 from local_chat_gateway.knowledge import retrieve
 from local_chat_gateway.api.schemas import (
     AgentCatalogItem,
@@ -1183,6 +1184,14 @@ async def chat_completions(
     # repassado a todas as funcoes de emissao de span deste turno.
     turno_trace_id = uuid.uuid4().hex
     mensagem_atual = (payload.messages[-1].content or "") if payload.messages else ""
+    if payload.messages and payload.messages[-1].role == "user":
+        referencias = getattr(request.app.state, "skill_legacy_references", {})
+        prompt = resolver_skill_legada(mensagem_atual, referencias)
+        if prompt != mensagem_atual:
+            atualizada = payload.messages[-1].model_copy(update={"content": prompt})
+            payload = payload.model_copy(update={"messages": [*payload.messages[:-1], atualizada]})
+            mensagem_atual = prompt
+
 
     contexto = await _preparar_turno_de_governanca(
         request=request,
@@ -1383,6 +1392,8 @@ async def agui_run(
         ),
         ("", []),
     )
+    referencias = getattr(request.app.state, "skill_legacy_references", {})
+    mensagem_atual = resolver_skill_legada(mensagem_atual, referencias)
     turno_trace_id = uuid.uuid4().hex
 
     encoder = EventEncoder(accept=request.headers.get("accept"))

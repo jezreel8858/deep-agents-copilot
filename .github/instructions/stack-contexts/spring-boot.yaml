@@ -13,8 +13,7 @@ skills:
   - embedded-runtime-governance
   - handoff-governance
   - performance-engineering-patterns
-  - spring-boot-implementation-patterns
-  - spring-boot-performance-patterns
+  - spring-boot-backend-patterns
   - terminal-governance
   test-engineer:
   - agent-contracts
@@ -25,6 +24,6 @@ skills:
   - handoff-governance
   - terminal-governance
   - test-coverage-governance
-  - test-implementation-spring-boot
+  - test-implementation-backend
 adapters:
 - spring-boot-backend.instructions.md

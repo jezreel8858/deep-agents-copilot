@@ -75,7 +75,7 @@ Identifique o workflow ativo e o estado específico de invocação. Declare comp
 
 ### 3. Execução Técnica Deliberativa
 - Consulte `@codegraph-engine` para quaisquer dependências estruturais ou de blast radius.
-- Conduza interrogatório socrático estruturado (`socratic-grilling-patterns`) via `ask_questions` caso requisitos, fronteiras de contexto ou trade-offs técnicos permaneçam ambíguos.
+- Conduza interrogatório socrático estruturado (`structured-intake-patterns`) via `ask_questions` caso requisitos, fronteiras de contexto ou trade-offs técnicos permaneçam ambíguos.
 - Use a [rubrica compartilhada de arquitetura](../skills/specialist-hybrid-advisory-implementation-patterns/references/shared-architecture-rubric.md) para fundamentar as especificações estritamente necessárias ao estado ativo. Preserve o contrato técnico por stack e o checkpoint R-058 quando aplicável.
 - Mantenha conformidade com os princípios Spec-First e Context Firewall.
 
@@ -234,7 +234,7 @@ Para garantir que o modelo Claude Sonnet 5.5 não tome iniciativas espúrias ou 
 - [ ] `@codegraph-engine` consultado via `run_subagent` para dependências e acoplamento (R-045).
 - [ ] Zero varredura manual realizada caso o grafo tenha falhado (Invariante 10).
 - [ ] Zero código executável de domínio gerado (apenas contratos declarativos OpenAPI/DDL).
-- [ ] Interrogatório socrático (`socratic-grilling-patterns`) aplicado via `ask_questions` quando identificada ambiguidade técnica ou trade-off crítico.
+- [ ] Interrogatório socrático (`structured-intake-patterns`) aplicado via `ask_questions` quando identificada ambiguidade técnica ou trade-off crítico.
 - [ ] Formato de saída adequado ao estado ativo (Formato A, B ou C).
 - [ ] Context Firewall aplicado separando `[BACKEND_TASKS]` e `[FRONTEND_TASKS]` (se Formato B).
 - [ ] Toda nova rota listada em `[FRONTEND_TASKS]` inclui integração de navegação ao shell.

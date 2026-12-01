@@ -16,7 +16,7 @@ def test_frontend_context_selects_test_last_and_test_skills(stack):
     context_path = GITHUB / "instructions" / "stack-contexts" / f"{stack}.yaml"
     context = yaml.safe_load(context_path.read_text(encoding="utf-8"))
     assert context["ordem_testes"] == "test-last"
-    assert f"{stack}-implementation-patterns" in context["skills"]["developer"]
+    assert f"{stack}-frontend-patterns" in context["skills"]["developer"]
     assert any(skill.startswith("test-implementation-") for skill in context["skills"]["test-engineer"])
 
 
@@ -40,7 +40,7 @@ def test_feature_graph_keeps_tdd_default_and_documents_test_last_override():
     assert "etapa 7 antes da 6" in red["excecao_dominio_frontend"]
 
 
-@pytest.mark.parametrize("skill", ["angular-implementation-patterns", "test-implementation-frontend"])
+@pytest.mark.parametrize("skill", ["angular-frontend-patterns/references/implementacao.md", "test-implementation-frontend/SKILL.md"])
 def test_frontend_skills_document_test_last(skill):
-    content = (SKILLS / skill / "SKILL.md").read_text(encoding="utf-8")
+    content = (SKILLS / skill).read_text(encoding="utf-8")
     assert "Test-Last" in content

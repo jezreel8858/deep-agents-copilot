@@ -193,3 +193,7 @@ Toda subtask e todo plano de decomposição DEVE classificar seu nível de rever
 - Cockburn — níveis "sea/sub-functional" de decomposição de user stories.
 - Prática de mercado: granularidade 2-3 níveis como regra geral para custo-benefício de coordenação.
 - `references/plan-template-feature.md` — template de plano `feature`/`architecture` (R-064).
+
+## Procedimentos sob demanda
+
+- [Spikes e prototipos](references/spikes-e-prototipos.md) — Preservar critério de descarte e promoção mediante plano formal.

@@ -14,6 +14,7 @@ import argparse
 import hashlib
 import json
 import os
+import posixpath
 import re
 import shutil
 import zipfile
@@ -28,6 +29,7 @@ AGENTS_ROOT = REPO_ROOT / ".github" / "agents"
 SKILLS_ROOT = REPO_ROOT / ".github" / "skills"
 
 SKILL_REF_RE = re.compile(r"\.github/skills/([a-z0-9_-]+)/([A-Za-z0-9_./-]+)")
+RELATIVE_LINK_RE = re.compile(r"(\]\()([^\s()<>#]+)(#[^\s()]*)?(\))")
 CORE_AGENTS = ("agent-root", "agent-router", "arch-advisor", "developer", "test-engineer")
 
 
@@ -110,14 +112,42 @@ def resolve_stack_dependencies(
             for match in SKILL_REF_RE.finditer(md_text):
                 skill_names.add(match.group(1))
 
+    # Expand only references that resolve to an actual skill. Relative links
+    # are resolved from the source document, including nested references.
     skill_files: list[Path] = []
-    for sk_name in sorted(skill_names):
+    pending = set(skill_names)
+    while pending:
+        sk_name = min(pending)
+        pending.remove(sk_name)
+        if not re.fullmatch(r"[a-z0-9_-]+", sk_name):
+            raise ValueError(f"Nome inválido de skill: {sk_name}")
         sk_dir = skills_root / sk_name
-        if not sk_dir.exists() or not sk_dir.is_dir():
+        if not sk_dir.is_dir():
             continue
+        if sk_dir.is_symlink() or not sk_dir.resolve().is_relative_to(skills_root.resolve()):
+            raise ValueError(f"Diretório de skill fora do catálogo: {sk_dir}")
         for file_path in sorted(sk_dir.rglob("*")):
-            if file_path.is_file() and "__pycache__" not in file_path.parts:
-                skill_files.append(file_path)
+            if not file_path.is_file() or any(
+                part.startswith(".") or part == "__pycache__"
+                for part in file_path.relative_to(sk_dir).parts
+            ):
+                continue
+            if file_path.is_symlink() or not file_path.resolve().is_relative_to(sk_dir.resolve()):
+                raise ValueError(f"Recurso de skill fora do diretório: {file_path}")
+            skill_files.append(file_path)
+            if file_path.suffix != ".md":
+                continue
+            src_rel = file_path.relative_to(repo_root).as_posix()
+            md_text = file_path.read_text(encoding="utf-8", errors="replace")
+            refs = {match.group(1) for match in SKILL_REF_RE.finditer(md_text)}
+            for link in RELATIVE_LINK_RE.finditer(md_text):
+                linked = _source_link(link.group(2), src_rel)
+                match = SKILL_REF_RE.fullmatch(linked)
+                if match:
+                    refs.add(match.group(1))
+            new_skills = {name for name in refs - skill_names if (skills_root / name / "SKILL.md").is_file()}
+            pending.update(new_skills)
+            skill_names.update(new_skills)
 
     return {
         "stack": stack,
@@ -127,6 +157,27 @@ def resolve_stack_dependencies(
         "skill_files": skill_files,
         "extra_files": extra_files,
     }
+
+
+def _source_link(link: str, source: str) -> str:
+    if link.startswith(".github/skills/"):
+        return link
+    return posixpath.normpath(posixpath.join(posixpath.dirname(source), link))
+
+
+def _rewrite_skill_links(text: str, source: str, target: str, destinations: dict[str, str]) -> str:
+    def relative_link(match: re.Match[str]) -> str:
+        linked = _source_link(match.group(2), source)
+        bundled = destinations.get(linked)
+        if bundled is None:
+            return match.group(0)
+        relative = posixpath.relpath(bundled, posixpath.dirname(target))
+        return f"]({relative}{match.group(3) or ''})"
+
+    def rooted_link(match: re.Match[str]) -> str:
+        return destinations.get(match.group(0), match.group(0))
+
+    return SKILL_REF_RE.sub(rooted_link, RELATIVE_LINK_RE.sub(relative_link, text))
 
 
 def _strip_frontmatter(md_text: str) -> tuple[dict[str, Any], str]:
@@ -155,9 +206,29 @@ def export_bundle(
     output_dir.mkdir(parents=True, exist_ok=True)
 
     exported: list[ExportedArtifact] = []
+    skill_destinations: dict[str, str] = {}
+    for path in resolved["skill_files"]:
+        src = path.relative_to(repo_root).as_posix()
+        rel = path.relative_to(repo_root / ".github" / "skills").as_posix()
+        if target == "copilot":
+            skill_destinations[src] = src
+        elif target == "claude-code":
+            skill_destinations[src] = f".claude/skills/{rel}"
+        elif path.name == "SKILL.md":
+            skill_destinations[src] = f".cursor/rules/skill-{path.parent.name}.mdc"
+        else:
+            skill_destinations[src] = f".cursor/skills/{rel}"
+
+    def rewrite(data: bytes, source: str, destination: str) -> bytes:
+        return _rewrite_skill_links(
+            data.decode("utf-8"), source, destination, skill_destinations
+        ).encode("utf-8")
+
 
     def _write_artifact(src_rel: str, dst_rel: str, kind: str, content_bytes: bytes) -> None:
         dst_path = output_dir / dst_rel
+        if not dst_path.resolve().is_relative_to(output_dir.resolve()):
+            raise ValueError(f"Destino fora do bundle: {dst_rel}")
         dst_path.parent.mkdir(parents=True, exist_ok=True)
         dst_path.write_bytes(content_bytes)
         exported.append(
@@ -185,7 +256,7 @@ def export_bundle(
             "CLAUDE.md",
             "CLAUDE.md",
             "instructions",
-            claude_md.read_bytes(),
+            rewrite(claude_md.read_bytes(), "CLAUDE.md", "CLAUDE.md"),
         )
 
     # 2. Agents
@@ -196,33 +267,33 @@ def export_bundle(
             _write_artifact(src_rel, src_rel, "agent", raw_bytes)
         elif target == "claude-code":
             dst_rel = f".claude/agents/{ag_path.name.replace('.agent.md', '.md')}"
-            _write_artifact(src_rel, dst_rel, "agent", raw_bytes)
+            _write_artifact(src_rel, dst_rel, "agent", rewrite(raw_bytes, src_rel, dst_rel))
         elif target == "cursor":
             text = raw_bytes.decode("utf-8", errors="replace")
             meta, body = _strip_frontmatter(text)
             slug = ag_path.name.replace(".agent.md", "")
             desc = str(meta.get("description") or f"Agent {slug}").replace('"', "'")
             mdc = f'---\ndescription: "{desc}"\nalwaysApply: false\n---\n\n{body}'
-            _write_artifact(src_rel, f".cursor/rules/agent-{slug}.mdc", "agent_rule", mdc.encode("utf-8"))
+            dst_rel = f".cursor/rules/agent-{slug}.mdc"
+            _write_artifact(src_rel, dst_rel, "agent_rule", rewrite(mdc.encode("utf-8"), src_rel, dst_rel))
 
     # 3. Skills & Referências
     for sk_path in resolved["skill_files"]:
         src_rel = sk_path.relative_to(repo_root).as_posix()
-        rel_inside_skills = sk_path.relative_to(repo_root / ".github" / "skills").as_posix()
+        dst_rel = skill_destinations[src_rel]
         raw_bytes = sk_path.read_bytes()
-        if target == "copilot":
-            _write_artifact(src_rel, src_rel, "skill", raw_bytes)
-        elif target == "claude-code":
-            _write_artifact(src_rel, f".claude/skills/{rel_inside_skills}", "skill", raw_bytes)
-        elif target == "cursor" and sk_path.name == "SKILL.md":
-            text = raw_bytes.decode("utf-8", errors="replace")
-            meta, body = _strip_frontmatter(text)
-            skill_slug = sk_path.parent.name
-            desc = str(meta.get("description") or f"Skill {skill_slug}").replace('"', "'")
-            mdc = f'---\ndescription: "{desc}"\nalwaysApply: false\n---\n\n{body}'
-            _write_artifact(src_rel, f".cursor/rules/skill-{skill_slug}.mdc", "skill_rule", mdc.encode("utf-8"))
-        elif target == "cursor" and sk_path.name.startswith("LICENSE"):
-            _write_artifact(src_rel, f".cursor/skills/{rel_inside_skills}", "skill_license", raw_bytes)
+        if target == "cursor" and sk_path.name == "SKILL.md":
+            meta, body = _strip_frontmatter(raw_bytes.decode("utf-8"))
+            desc = str(meta.get("description") or f"Skill {sk_path.parent.name}").replace('"', "'")
+            raw_bytes = f'---\ndescription: "{desc}"\nalwaysApply: false\n---\n\n{body}'.encode("utf-8")
+            kind = "skill_rule"
+        elif target == "cursor":
+            kind = "skill_license" if sk_path.name.startswith("LICENSE") else "skill_resource"
+        else:
+            kind = "skill"
+        if target != "copilot" and sk_path.suffix == ".md":
+            raw_bytes = rewrite(raw_bytes, src_rel, dst_rel)
+        _write_artifact(src_rel, dst_rel, kind, raw_bytes)
 
     # 4. Manifestos de contexto da stack
     for extra_path in resolved["extra_files"]:
@@ -233,9 +304,11 @@ def export_bundle(
         if target == "copilot":
             _write_artifact(src_rel, src_rel, kind, raw_bytes)
         elif target == "claude-code":
-            _write_artifact(src_rel, f".claude/instructions/{relative_to_instructions}", kind, raw_bytes)
+            dst_rel = f".claude/instructions/{relative_to_instructions}"
+            _write_artifact(src_rel, dst_rel, kind, rewrite(raw_bytes, src_rel, dst_rel))
         elif target == "cursor":
-            _write_artifact(src_rel, f".cursor/instructions/{relative_to_instructions}", kind, raw_bytes)
+            dst_rel = f".cursor/instructions/{relative_to_instructions}"
+            _write_artifact(src_rel, dst_rel, kind, rewrite(raw_bytes, src_rel, dst_rel))
 
     manifest = {
         "bundle_version": "1.0.0",

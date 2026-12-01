@@ -259,3 +259,7 @@ A mineração é executada sob demanda (ex.: auditoria periódica pelo `agent-au
 ## Checklist de Conformidade
 
 - [ ] Diretrizes, contratos e restrições de escopo de `agent-evals-lab` verificados e atendidos.
+
+## Procedimentos sob demanda
+
+- [Avaliacao de harness](references/avaliacao-de-harness.md) — Preservar tracks, schema, glossário, protocolo, judge prompts e atribuição; atualizar consumidores de caminhos literais.

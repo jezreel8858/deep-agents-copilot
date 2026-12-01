@@ -252,3 +252,6 @@ Demais achados → alertar (🟠/🟡), nunca bloquear por preferência de estil
 - Padrões observados em ferramentas de mercado (CodeRabbit, Qodo/PR-Agent, Sourcery, DeepSource, SonarQube AI CodeFix) — revisão diff-only, severidade blocker/major/minor, complemento a SAST/lint.
 - Tech Leads Club — *agent-skills*: `the-judge` (autor Felipe Rodrigues, licença CC-BY-4.0) — https://github.com/tech-leads-club/agent-skills — fonte do Convergence Contract, Noise Budget, Evidence-First e heurística anti-AI Slop.
 
+## Procedimentos sob demanda
+
+- [Sonarqube](references/sonarqube.md) — Preservar Quality Gate, hotspots e comportamento quando o conector estiver indisponível.

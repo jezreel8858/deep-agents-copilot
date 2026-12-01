@@ -229,3 +229,13 @@ Ao validar suites de teste frontend, os agentes de IA devem proteger ativamente 
 - Test Pyramid Frontend: https://martinfowler.com/articles/practical-test-pyramid.html#TheImportanceOfTestAutomation
 - Testing Trophy: https://kentcdodds.com/blog/the-testing-trophy-and-testing-classifications
 - E2E Best Practices: https://playwright.dev/docs/best-practices
+
+## Seleção do runner
+
+Identifique o runner no manifesto e na configuração efetiva do módulo. Em monorepo, faça a seleção por módulo, incluindo a ordem de testes do workflow. Se as configurações não distinguirem as alternativas, registre a ambiguidade e peça resolução antes de escolher comandos ou alterar testes.
+
+## Procedimentos sob demanda
+
+- [Angular jasmine](references/angular-jasmine.md) — Manter Jasmine/Karma conforme manifestos do projeto; preservar exemplos e provas de fallback legado.
+- [Angular vitest](references/angular-vitest.md) — Manter Vitest Angular e migração de runner, com seleção por configuração.
+- [React vitest](references/react-vitest.md) — Manter Vitest/RTL e limites de componente, integração e E2E.

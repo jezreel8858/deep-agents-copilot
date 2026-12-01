@@ -87,3 +87,6 @@ tools: []
 - Angular Components (guidance aplicável): https://angular.dev/guide/components
 - Angular Style Guide (guidance aplicável): https://angular.dev/style-guide
 
+## Procedimentos sob demanda
+
+- [Componentizacao](references/componentizacao.md) — Preservar identificação de limites e reuso, com critérios distintos de compatibilidade e depreciação.

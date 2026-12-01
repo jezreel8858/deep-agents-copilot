@@ -109,7 +109,7 @@ def salvar(dados: dict) -> None:
 - **Higiene de Execução (Zero-Noise)**: Priorizar execução via `ctx_execute` (Think in Code). Se usar terminal, aplicar compulsoriamente `-q --tb=short` e filtro pipe:
   `pytest -q --tb=short tests/unit/test_arquivo.py 2>&1 | grep -E "FAILED|ERROR|passed in" | head -40`
 
-Para padrões detalhados de testes, consulte `test-implementation-python`.
+Para padrões detalhados de testes, consulte `test-implementation-backend`.
 
 ### Configuração do Projeto
 
@@ -139,7 +139,7 @@ testpaths = ["tests"]
 
 - `CLAUDE.md` e `.github/copilot-instructions.md` para governança global.
 - Este documento para as convenções genéricas de backend Python.
-- `test-implementation-python` para padrões detalhados de testes.
+- `test-implementation-backend` para padrões detalhados de testes.
 - Adapter específico do projeto (ex.: `.github/instructions/<projeto>-python-backend.instructions.md`) para customizações de framework e estrutura de projeto.
 
 <!-- R-064/R-065: Cadeia pós-plano unificada: *-arch-advisor / planejador retorna motivo: "plano_materializacao_pendente" -> @docs-engineer (materializador único docs/plans/<tipo>/ DRAFT) -> @plan-critic (R-065) -> Gate HITL -> executor (Q&A consultivo isento). -->
