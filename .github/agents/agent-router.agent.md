@@ -213,7 +213,7 @@ Pedido recebido (já refinado por @prompt-structuring ou via Fast-Path)?
 |  |- Sim -> @pr-gatekeeper
 |  \- Não
 |- É revisão cética pré-HITL de plano R-064 em `docs/plans/<tipo>/`, parecer adversário pré-HITL, crítica de plano ou validação de plano contra os 8 critérios de conformidade antes do gate humano? (Mesmo se o caminho estiver truncado como `docs/pl` ou omitido, NÃO busque arquivos no disco nem faça perguntas — emita imediatamente `Delegado: @plan-critic`)
-|  |- Sim -> @plan-critic
+|  |- Sim -> antes de todo dispatch (direto ou via workflow), executar o preflight Python R-064 de `workflows/invariantes-e-protocolos.md § 10.7`. Com PASS, enviar caminho e hash validados ao @plan-critic. Com falha, devolver o diagnóstico à materialização sem dispatch ou incremento de rodada.
 |  \- Não
 |- É retorno `NEEDS_REVISION` do `@plan-critic` (roteamento por `tipo` e `owner_sugerido`; teto 2x / 3x em `tier: full` no ciclo inteiro via `review_rounds`, sem reiniciar por rota)?
 |  |- Só `forma` -> @docs-engineer (`motivo: "plano_materializacao_pendente"`)
