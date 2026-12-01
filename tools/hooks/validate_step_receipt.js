@@ -277,13 +277,13 @@ function resolveProjectPath(cwd, value) {
   if (!relative) return null;
 
   try {
-    const root = fs.realpathSync(cwd);
+    const root = fs.realpathSync.native(cwd);
     const candidate = path.join(root, relative);
     let ancestor = candidate;
     while (!fs.lstatSync(ancestor, { throwIfNoEntry: false })) {
       ancestor = path.dirname(ancestor);
     }
-    const physicalAbsolute = path.resolve(fs.realpathSync(ancestor), path.relative(ancestor, candidate));
+    const physicalAbsolute = path.resolve(fs.realpathSync.native(ancestor), path.relative(ancestor, candidate));
     if (pathIsOutside(root, physicalAbsolute)) return null;
     const physicalRelative = path.relative(root, physicalAbsolute).split(path.sep).join('/');
     return { relative, candidate, physicalRelative };
@@ -302,10 +302,11 @@ function observedFiles(files) {
 
 function observeGit(cwd) {
   try {
+    // On Windows, Git and the hook input can spell the same path with different 8.3 aliases.
     const gitRoot = execFileSync('git', ['rev-parse', '--show-toplevel'], {
       cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
     }).trimEnd();
-    if (path.relative(fs.realpathSync(cwd), fs.realpathSync(gitRoot))) {
+    if (path.relative(fs.realpathSync.native(cwd), fs.realpathSync.native(gitRoot))) {
       return unavailableObservation();
     }
 

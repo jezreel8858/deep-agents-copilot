@@ -618,3 +618,25 @@ def test_stop_refuses_unverifiable_event_transport(tmp_path: Path, bad_payload: 
     repo = _init_temp_git_repo(tmp_path)
     code, out = _run_hook(repo, bad_payload)
     assert (code, out["reason_code"], out["git_observation"]) == (2, "adapter_unavailable", "unavailable")
+
+
+@pytest.mark.skipif(os.name != "nt" or not NODE_AVAILABLE, reason="Requer caminho 8.3 do Windows e Node.js")
+def test_stop_observes_windows_short_checkout_path(tmp_path: Path) -> None:
+    import ctypes
+
+    repo = tmp_path / "receipt-validator-long-repository"
+    repo.mkdir()
+    _init_temp_git_repo(repo)
+    buffer = ctypes.create_unicode_buffer(32768)
+    length = ctypes.windll.kernel32.GetShortPathNameW(str(repo), buffer, len(buffer))
+    if not 0 < length < len(buffer) or buffer.value.casefold() == str(repo).casefold():
+        pytest.skip("Não há alias 8.3 no volume de testes")
+    alias = Path(buffer.value)
+    payload = {"cwd": str(alias), "last_assistant_message": "Agente Ativo: developer\nTurno."}
+
+    code, out = _run_hook(repo, payload)
+    assert (code, out["decision"], out["git_observation"]) == (0, "approve", "empty")
+
+    (repo / SCOPED_FILE).write_text("class UnreceiptedChange {}\n", encoding="utf-8")
+    code, out = _run_hook(repo, payload)
+    assert (code, out["decision"], out["git_observation"]) == (2, "block", "changed")
