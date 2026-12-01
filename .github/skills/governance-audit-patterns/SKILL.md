@@ -177,3 +177,7 @@ Plano fora de `docs/plans/<tipo>/` (incl. caminhos legados `docs/plans/implement
 
 - **Tier 1 (Determinístico — `pytest`)**: Executar `tests/governance_audit/test_agent_guardrails_regression.py` para validar que 100% dos agents possuem classificação unívoca em **Agency Score (0–3)** e cumprem os invariantes de tools e cláusulas obrigatórias sem órfãos.
 - **Tier 2 (Semântico — `@agent-auditor`)**: Auditar a proporcionalidade dos guardrails contra [`.github/skills/agent-safety-guardrails/references/agency-score-matrix.md`](../agent-safety-guardrails/references/agency-score-matrix.md), prevenindo *Under-Guardrailing* (`ASI01..ASI10:2026`) e *Over-Guardrailing / Context Bloat*.
+
+## Procedimentos sob demanda
+
+- [Auditoria de drift](references/auditoria-de-drift.md) — Preservar janitor read-only, categorias, periodicidade como orientação e aprovações próprias.

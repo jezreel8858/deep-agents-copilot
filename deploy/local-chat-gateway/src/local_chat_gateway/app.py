@@ -10,7 +10,7 @@ from fastapi import FastAPI
 from local_chat_gateway import governance_pipeline
 from local_chat_gateway.agent_catalog import descobrir_custom_agents
 from local_chat_gateway.api.routes import router
-from local_chat_gateway.prompts_catalog import descobrir_comandos
+from local_chat_gateway.prompts_catalog import descobrir_comandos, descobrir_referencias_legadas
 from local_chat_gateway.config import Settings, get_settings
 from local_chat_gateway.logging_config import configurar_logging
 from local_chat_gateway.session_store import get_session_store
@@ -55,6 +55,11 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     # (mesmo padrao tolerante de `custom_agents` -- falha de descoberta
     # NUNCA derruba o startup, lista vazia e um resultado valido).
     app.state.commands_catalog = descobrir_comandos(settings.governance_github_dir)
+    referencias = descobrir_referencias_legadas(settings.governance_github_dir)
+    comandos_ativos = {comando["name"] for comando in app.state.commands_catalog}
+    app.state.skill_legacy_references = {
+        slug: path for slug, path in referencias.items() if slug not in comandos_ativos
+    }
     # Retencao automatica da tabela `turns` (pedido explicito do usuario,
     # 2026-10-02): expurgo 1x no startup, nunca em request path -- ver
     # `Settings.gateway_turn_retention_days` e `SessionStore.purge_old_turns`.

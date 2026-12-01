@@ -100,3 +100,8 @@ tools: []
 - Kubernetes Patterns — https://kubernetes.io/docs/concepts/workloads/pods/
 - `.github/instructions/devops.instructions.md` (adapter genérico deste projeto).
 
+## Procedimentos sob demanda
+
+Para um parecer read-only de infraestrutura, identifique o tipo de artefato e a fase do ciclo de entrega. Inspecione os arquivos e a evidência disponível, priorize falhas por impacto e registre arquivo, regra, evidência e consequência no parecer. A revisão consultiva não executa mudanças no cluster, no pipeline ou na IaC. Comandos de verificação ficam a cargo do papel explicitamente autorizado.
+
+- [Wizard cli](references/wizard-cli.md) — Receita de construção de wizard Shell/Bash; ativação por tarefa de CLI, com execução subordinada às permissões do agente.

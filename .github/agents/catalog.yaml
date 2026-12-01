@@ -252,7 +252,7 @@ agents:
     - code-tracing
     - business-rules-governance
     - integration-contract-analysis
-    - socratic-grilling-patterns
+    - structured-intake-patterns
     estimated_time_minutes: 30
   deep-search:
     id: deep-search
@@ -381,7 +381,7 @@ agents:
     - task-decomposition-patterns
     - mermaid-diagrams
     - code-tracing
-    - socratic-grilling-patterns
+    - structured-intake-patterns
     - figma-mcp
     - figma-design-to-code-patterns
     estimated_time_minutes: 45
@@ -408,7 +408,7 @@ agents:
     - .github/agents/catalog.yaml
     - .github/skills/governance-audit-patterns/SKILL.md
     - .github/skills/agent-contracts/SKILL.md
-    - .github/skills/harness-eval/SKILL.md
+    - .github/skills/agent-evals-lab/references/avaliacao-de-harness.md
     related_agents:
     - agent-router
     - governance-factory
@@ -455,7 +455,7 @@ agents:
     - .github/copilot-instructions.md
     - .github/agents/README.md
     - .github/skills/governance-factory-patterns/SKILL.md
-    - .github/skills/harness-eval/SKILL.md
+    - .github/skills/agent-evals-lab/references/avaliacao-de-harness.md
     related_agents:
     - deep-search
     - tech-solution-architect
@@ -506,7 +506,7 @@ agents:
     - .github/copilot-instructions.md
     - .github/agents/README.md
     - .github/skills/efficient-batch-code-modification/SKILL.md
-    - .github/skills/harness-eval/SKILL.md
+    - .github/skills/agent-evals-lab/references/avaliacao-de-harness.md
     related_agents:
     - agent-router
     - governance-factory
@@ -592,7 +592,7 @@ agents:
     - .github/copilot-instructions.md
     - .github/skills/terminal-governance/SKILL.md
     - .github/skills/git-governance/SKILL.md
-    - .github/skills/git-conflict-resolution-patterns/SKILL.md
+    - .github/skills/git-governance/references/conflitos.md
     - .github/skills/efficient-batch-code-modification/SKILL.md
     - .github/skills/context-mode/SKILL.md
     - .github/projects.local.yaml
@@ -618,7 +618,7 @@ agents:
     - git-governance
     - agent-contracts
     - terminal-governance
-    - git-conflict-resolution-patterns
+    - git-governance
     - embedded-runtime-governance
     - jira-mcp
     - jira-writing-patterns
@@ -796,7 +796,7 @@ agents:
     - context-mode/ctx_index
     related_skills:
     - plan-conformance-patterns
-    - reflection-self-critique-patterns
+    - verification-before-completion
     - context-mode
     - agent-contracts
     - handoff-governance
@@ -1273,7 +1273,7 @@ agents:
     - documentation-writing-patterns
     - mermaid-diagrams
     - agent-contracts
-    - reflection-self-critique-patterns
+    - verification-before-completion
     estimated_time_minutes: 25
   feature-planner:
     id: feature-planner
@@ -1428,7 +1428,7 @@ agents:
     - agent-contracts
     - context-mode
     - efficient-batch-code-modification
-    - socratic-grilling-patterns
+    - structured-intake-patterns
     - jira-mcp
     - jira-writing-patterns
     - figma-mcp

@@ -33,3 +33,7 @@ Antes de afirmar que uma mudança funciona, que um teste passou ou que o diff es
 Resultados de etapas anteriores podem ser reaproveitados quando correspondem ao mesmo estado relevante e o recibo identifica comando e resultado. Preserve a autoria de testes do workflow, os gates de revisão e a aprovação humana. Use esta verificação para sustentar a decisão de status da etapa.
 
 Consulte [o mapa de compatibilidade do Superpowers](references/superpowers-compatibility.md) para localizar as demais práticas no catálogo local. A adaptação mantém a [licença MIT](references/LICENSE.superpowers).
+
+## Procedimentos sob demanda
+
+- [Autorrevisao](references/autorrevisao.md) — Preservar reflexão opcional e link ao plano; mover qualquer regra do parecer independente para plan-conformance-patterns, com fonte única.

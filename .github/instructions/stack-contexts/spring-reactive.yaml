@@ -4,7 +4,6 @@ skills:
   - agent-contracts
   - context-mode
   - handoff-governance
-  - spring-reactive-implementation-patterns
   - spring-reactive-webflux-patterns
   developer:
   - agent-contracts
@@ -14,8 +13,6 @@ skills:
   - embedded-runtime-governance
   - handoff-governance
   - performance-engineering-patterns
-  - spring-reactive-implementation-patterns
-  - spring-reactive-performance-patterns
   - spring-reactive-webflux-patterns
   - terminal-governance
   test-engineer:
@@ -25,7 +22,7 @@ skills:
   - efficient-batch-code-modification
   - embedded-runtime-governance
   - handoff-governance
-  - spring-reactive-implementation-patterns
+  - spring-reactive-webflux-patterns
   - terminal-governance
   - test-coverage-governance
   - test-implementation-backend

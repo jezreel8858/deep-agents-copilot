@@ -1173,7 +1173,7 @@ regressao:
     turno_2_deteccao: sem deriva — implementação dentro do domínio Angular
     turno_2_agent_route: angular-engineer (mesmo agent, troca para modo Implementação)
     turno_2_requisito: teste escrito/atualizado antes de reportar sucesso (testing-first,
-      skill angular-implementation-patterns)
+      skill angular-frontend-patterns)
   nao_deve:
     turno_2_agent_route: retorno a @agent-router por deriva_de_intencao (angular-engineer
       JÁ cobre implementação no próprio domínio)
@@ -1245,7 +1245,7 @@ regressao:
     confianca: alta
     score_minimo: 0.85
     modo_esperado: Implementação
-    requisito: teste de regressão antes da correção (testing-first, skill spring-boot-implementation-patterns)
+    requisito: teste de regressão antes da correção (testing-first, skill spring-boot-backend-patterns)
   critico: true
   threshold: 0.9
 - id: canon-017

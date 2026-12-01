@@ -14,7 +14,7 @@ tools: []
 
 # React Frontend Patterns
 
-> Esta skill cobre o modo **Advisory** (análise/recomendação, sem código). Para o modo **Implementação** (codificar feature/bugfix), ver [`react-implementation-patterns`](../react-implementation-patterns/SKILL.md).
+> Esta skill cobre o modo **Advisory** (análise/recomendação, sem código). Para o modo **Implementação** (codificar feature/bugfix), ver [`react-implementation-patterns`](references/implementacao.md).
 
 ## Quando NÃO Usar
 
@@ -60,3 +60,11 @@ tools: []
 - Rules of Hooks: https://react.dev/warnings/invalid-hook-call-warning
 - You Might Not Need an Effect: https://react.dev/learn/you-might-not-need-an-effect
 - Web.dev Core Web Vitals: https://web.dev/vitals/
+
+## Procedimentos sob demanda
+
+Selecione implementação, performance ou layout pelo objetivo no módulo React. Para testes, consulte [testes frontend](../test-implementation-frontend/SKILL.md) e confirme o runner.
+
+- [Implementacao](references/implementacao.md) — Preservar regras do framework e variantes de runtime.
+- [Performance](references/performance.md) — Preservar Web Vitals e profiling no contexto de React.
+- [Layout responsivo](references/layout-responsivo.md) — Preservar layout responsivo e pontos de entrada do VFL.

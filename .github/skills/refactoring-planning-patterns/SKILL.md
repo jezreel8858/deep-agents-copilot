@@ -207,3 +207,5 @@ Evitar dependência exclusiva de `git revert` em produção. Planejar contingên
 - Hammant, Paul. *Branch by Abstraction* (https://paulhammant.com/blog/branch-by-abstraction.html)
 - Martin, Robert C. *Clean Architecture: Software Structure and Design*. Prentice Hall, 2017.
 - `references/plan-template-refactor.md` — template de plano `refactor` (R-064).
+
+Para análise em DDD, consulte [mapeamento de bounded contexts](references/bounded-contexts.md).

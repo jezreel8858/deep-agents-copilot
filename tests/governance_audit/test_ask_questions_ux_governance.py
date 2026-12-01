@@ -24,7 +24,7 @@ def test_ca03_ca04_ca05_ssot_in_structured_intake_patterns() -> None:
 
 
 def test_ca06_peer_skills_alignment() -> None:
-    socratic = _read(".github/skills/socratic-grilling-patterns/SKILL.md")
+    socratic = _read(".github/skills/structured-intake-patterns/references/entrevista-socratica.md")
     assert "CA-03" in socratic and "CA-04" in socratic and "CA-05" in socratic
     assert "structured-intake-patterns" in socratic
     assert "(Recomendado)" in socratic

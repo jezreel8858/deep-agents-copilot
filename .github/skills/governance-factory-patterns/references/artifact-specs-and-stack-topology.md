@@ -115,7 +115,7 @@ Regras mandatórias: (a) perfil 100% Read-Only (sem tools mutativas/`ctx_execute
 
 ### 3.1) Gate de Autocrítica Semântica (grounded, 1 round — obrigatório)
 
-> Fecha o gap que a checklist estrutural acima **não cobre**: coerência de *conteúdo*, não de *forma*. Baseado no padrão single-shot de [`reflection-self-critique-patterns/SKILL.md`](../reflection-self-critique-patterns/SKILL.md) §2 — aplicado aqui porque os 3 factory agents **geram artefato revisável** (diferente de um Retriever decidindo parar/continuar uma chamada externa, que é anti-padrão de uso desta mesma skill).
+> Fecha o gap que a checklist estrutural acima **não cobre**: coerência de *conteúdo*, não de *forma*. Baseado no padrão single-shot de [`verification-before-completion/references/autorrevisao.md`](../../verification-before-completion/references/autorrevisao.md) §2 — aplicado aqui porque os 3 factory agents **geram artefato revisável** (diferente de um Retriever decidindo parar/continuar uma chamada externa, que é anti-padrão de uso desta mesma skill).
 
 Antes de finalizar o conteúdo (antes do Checklist §3), responder objetivamente, com evidência (não opinião):
 
@@ -249,7 +249,7 @@ Nenhuma criação/revisão de artefato de governança é considerada completa se
 - `CLAUDE.md` — R-015 (atualização atômica de catálogo).
 - `.github/copilot-instructions.md` — R-042 (tooling mínimo, `run_subagent` bloqueante).
 - `.github/skills/agent-contracts/SKILL.md` §8-9 — baseline de formato de saída e tooling mínimo por perfil.
-- `.github/skills/reflection-self-critique-patterns/SKILL.md` — padrão de autocrítica grounded 1-round usado no gate §3.1.
+- `.github/skills/verification-before-completion/references/autorrevisao.md` — padrão de autocrítica grounded 1-round usado no gate §3.1.
 - `.github/skills/governance-audit-patterns/SKILL.md` — taxonomia de smells usada como referência de coerência semântica no gate §3.1 (auditoria pós-hoc equivalente feita por `agent-auditor`).
 - `CLAUDE.md` — R-067 (Protocolo de Avaliação de Pertinência de Importação de Skills).
 - GitHub Docs — [Supported AI models in GitHub Copilot](https://docs.github.com/copilot/reference/ai-models/supported-models) — fonte oficial de nomenclatura de modelo, usada em §9.

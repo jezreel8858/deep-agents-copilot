@@ -81,7 +81,7 @@ Camada 3 (agente) bloqueante antes de qualquer mensagem/PR; achado → parar, re
 
 ## 8) Conflitos de Merge/Rebase
 
-Nunca `--abort` como fuga (só base errada ou pedido humano); diagnosticar hunk a hunk, preservar intenção de ambos os lados, sem refatorações acessórias, rodar checks antes de `--continue`; sem `git push --force` por agentes (R-031). Procedimento completo: `.github/skills/git-conflict-resolution-patterns/SKILL.md`.
+Nunca `--abort` como fuga (só base errada ou pedido humano); diagnosticar hunk a hunk, preservar intenção de ambos os lados, sem refatorações acessórias, rodar checks antes de `--continue`; sem `git push --force` por agentes (R-031). Procedimento completo: `.github/skills/git-governance/references/conflitos.md`.
 
 ## 9) Checklist Pré-PR
 
@@ -99,3 +99,8 @@ Nunca `--abort` como fuga (só base errada ou pedido humano); diagnosticar hunk 
 - Keep a Changelog 1.1: https://keepachangelog.com/en/1.1.0/
 - Regra 50/72: https://cbea.ms/git-commit/
 - Consumidores: `.github/prompts/commit.prompt.md`, `.github/agents/pr-gatekeeper.agent.md`
+
+## Procedimentos sob demanda
+
+- [Conflitos](references/conflitos.md) — Preservar merge/rebase, exceções, resolução por arquivo e guardrails; ancorar junto ao procedimento atual.
+- [Worktrees](references/worktrees.md) — Preservar isolamento, trabalho paralelo, remoção segura e checagem de alterações locais.

@@ -14,7 +14,7 @@ tools: []
 
 # Spring Reactive / WebFlux Patterns
 
-> Esta skill cobre o modo **Advisory** (análise/recomendação, sem código). Para o modo **Implementação** (codificar feature/bugfix), ver [`spring-reactive-implementation-patterns`](../spring-reactive-implementation-patterns/SKILL.md).
+> Esta skill cobre o modo **Advisory** (análise/recomendação, sem código). Para o modo **Implementação** (codificar feature/bugfix), ver [`spring-reactive-implementation-patterns`](references/implementacao.md).
 
 ## Quando NÃO Usar
 
@@ -62,3 +62,9 @@ tools: []
 - Micrometer Docs: https://docs.micrometer.io/
 - OpenTelemetry Java: https://opentelemetry.io/docs/languages/java/
 
+## Procedimentos sob demanda
+
+Selecione implementação ou performance com base no módulo WebFlux e preserve os limites de scheduler e bloqueio. Consulte a [skill de testes backend](../test-implementation-backend/SKILL.md) para seleção de runner.
+
+- [Implementacao](references/implementacao.md) — Preservar fluxo não bloqueante e exemplos WebFlux.
+- [Performance](references/performance.md) — Preservar backpressure, scheduler e diagnóstico Reactor.

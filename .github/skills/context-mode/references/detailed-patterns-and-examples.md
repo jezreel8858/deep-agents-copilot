@@ -63,4 +63,4 @@ ctx_index({ path: "docs/context/decisoes-arquiteturais.md", source: "projeto-alp
 - ❌ Buscar memória long-term sem `source` declarado (retorna mistura ambígua de sessões)
 - ❌ Tratar `ctx_index` sem `source` como memória permanente (comportamento não garantido entre sessões)
 
-> **Memória procedimental** (avançado): capacidade de agents atualizarem seus próprios system prompts com base em feedback acumulado. Consulte a skill [`agent-memory-policy`](./../agent-memory-policy/SKILL.md) (Tier 3 — Experimental) para política completa, guardrails e ciclo de atualização controlada.
+> **Memória procedimental** (avançado): capacidade de agents atualizarem seus próprios system prompts com base em feedback acumulado. Consulte a skill [`agent-memory-policy`](../../agent-memory-policy/SKILL.md) (Tier 3 — Experimental) para política completa, guardrails e ciclo de atualização controlada.

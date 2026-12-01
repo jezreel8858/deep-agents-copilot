@@ -191,7 +191,7 @@ Exceder o budget exige justificativa explícita no relatório final
 (ex.: fontes conflitantes que exigem desempate) — nunca silenciosa.
 ```
 
-Este checkpoint é uma aplicação restrita do padrão de autocrítica de 1 round descrito em `reflection-self-critique-patterns/SKILL.md` — usado aqui como **critério de parada** (stop-condition) antes de escalar para nova chamada externa, não como revisão de qualidade de um artefato gerado.
+Este checkpoint é uma aplicação restrita do padrão de autocrítica de 1 round descrito em `verification-before-completion/references/autorrevisao.md` — usado aqui como **critério de parada** (stop-condition) antes de escalar para nova chamada externa, não como revisão de qualidade de um artefato gerado.
 
 **Por que 3 e não um número maior:** pesquisa profunda (`tavily_research`, `search_depth="advanced"`) já retorna múltiplas fontes por chamada — 3 chamadas cobrem o padrão hierárquico (busca ampla → refinamento → extração/desempate) sem justificar rodadas adicionais de "confirmação".
 
@@ -202,7 +202,7 @@ Este checkpoint é uma aplicação restrita do padrão de autocrítica de 1 roun
 - Tavily MCP Docs: https://docs.tavily.com/
 - R-019 (Busca web proativa): `CLAUDE.md`
 - Integração ctx: `.github/skills/context-mode/SKILL.md`
-- Critério de parada (checkpoint de autocrítica): `.github/skills/reflection-self-critique-patterns/SKILL.md`
+- Critério de parada (checkpoint de autocrítica): `.github/skills/verification-before-completion/references/autorrevisao.md`
 - Anthropic, "How we built our multi-agent research system" (2026) — https://www.anthropic.com/engineering/multi-agent-research-system — padrão orchestrator-worker (base da § 7).
 - Encytics, "The Router-Planner Pattern" (2026) — https://www.encytics.ai/insights/blog/router-planner-pattern-multi-agent-architecture
 - arXiv:2506.18096, "Deep Research Agents: A Systematic Examination" (2025) — retrieval planning dinâmico e síntese estruturada.

@@ -185,3 +185,12 @@ Ao validar suites de teste, os agentes de IA devem proteger ativamente a janela 
 - Test Pyramid: https://martinfowler.com/articles/practical-test-pyramid.html
 - Unit Testing Principles: https://enterprisecraftsmanship.com/posts/unit-testing-best-practices/
 - Test Coverage: https://martinfowler.com/bliki/CodeCoverage.html
+
+## Seleção do runner
+
+Identifique o runner no manifesto e na configuração efetiva do módulo. Em monorepo, faça a seleção por módulo, incluindo a ordem de testes do workflow. Se as configurações não distinguirem as alternativas, registre a ambiguidade e peça resolução antes de escolher comandos ou alterar testes.
+
+## Procedimentos sob demanda
+
+- [Python pytest](references/python-pytest.md) — Manter fixtures, pytest e fontes de configuração existentes.
+- [Spring boot junit](references/spring-boot-junit.md) — Manter JUnit/Mockito, fixtures e isolamento de integração.

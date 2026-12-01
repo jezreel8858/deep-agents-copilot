@@ -54,7 +54,7 @@ Gating:
 ├─ Atomicidade (teste do "e"): não-atômico → sugerir split
 ├─ Classificar tipo/escopo/formato A|B (references/commit-formats.md)
 ├─ Classificar risco (references/risk-matrix.md) e montar Plano de Rollback
-├─ Conflito/divergência → git-conflict-resolution-patterns
+├─ Conflito/divergência → git-governance
 ├─ Conformidade com plano (plan-conformance-patterns, R-064) quando houver plano aprovado
 └─ Emitir blocos conforme Q1/Q4 (usuário aplica manualmente)
 ```

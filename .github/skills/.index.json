@@ -1,7 +1,7 @@
 {
   "version": "1.0",
   "domain": "governanca-ai-generica",
-  "generated_at": "2026-10-08",
+  "generated_at": "2026-12-01",
   "summary": {
     "total_skills": 82
   },
@@ -72,22 +72,6 @@
       "description": "Define diretrizes e padrões para convenções de observabilidade para agents de IA com OpenTelemetry GenAI Semantic Conventions v1.41+ (2026). Cobre spans (invoke_agent, execute_tool, chat), métricas de tokens/latência/custo, logs estruturados e integração com backends (Langfuse Cloud, Datadog). Use quando atuar em observability agent, opentelemetry llm, otel genai. Não use para tarefas fora do escopo de agent-observability-otel ou implementação direta de código de negócio não relacionado."
     },
     {
-      "name": "langfuse-observability",
-      "tier": 2,
-      "category": "observability",
-      "path": ".github/skills/langfuse-observability/SKILL.md",
-      "description": "Define diretrizes e padrões para especialização Langfuse para observabilidade de LLMs/Agents: modelo de dados trace→observations (span/generation/event), prompt management versionado com labels, evaluations/datasets/scores (LLM-as-judge) e integração com coding assistants via CLI/SDK/MCP. Complementa `agent-observability-otel` (convenções OTel GenAI vendor-neutral) com práticas Langfuse-specific (2025/2026). Use quando atuar em langfuse, prompt versioning, prompt management. Não use para tarefas fora do escopo de langfuse-observability ou implementação direta de código de negócio não relacionado.",
-      "tools": [
-        "context-mode"
-      ],
-      "related_agents": [
-        "@tech-solution-architect",
-        "@context-builder",
-        "@test-strategy",
-        "@agent-router"
-      ]
-    },
-    {
       "name": "agent-safety-guardrails",
       "tier": 1,
       "category": "security",
@@ -109,40 +93,6 @@
       "category": "quality",
       "description": "Define diretrizes e padrões para boas práticas e patterns de codificação Angular para componentes modernos, templates, reatividade, segurança e consistência arquitetural. Use quando atuar em boas práticas angular, padrões de componente angular, standalone angular. Não use para tarefas fora do escopo de angular-frontend-patterns ou implementação direta de código de negócio não relacionado.",
       "path": ".github/skills/angular-frontend-patterns/SKILL.md",
-      "related_agents": [
-        "@angular-router",
-        "@tech-solution-architect",
-        "@test-strategy"
-      ]
-    },
-    {
-      "name": "angular-implementation-patterns",
-      "tier": 2,
-      "category": "quality",
-      "description": "Define diretrizes e padrões para padrões de mercado consolidados (2026) para IMPLEMENTAR features novas e correções de bug em Angular — fronteira Signals/RxJS, workflow testing-first, diffs mínimos e checklist de PR. Contraparte de execução da `angular-frontend-patterns` (que é só análise/recomendação). Use quando atuar em implementar componente angular, corrigir bug angular, feature angular nova. Não use para tarefas fora do escopo de angular-implementation-patterns ou implementação direta de código de negócio não relacionado.",
-      "path": ".github/skills/angular-implementation-patterns/SKILL.md",
-      "related_agents": [
-        "@angular-router"
-      ]
-    },
-    {
-      "name": "angular-performance-patterns",
-      "tier": 2,
-      "category": "quality",
-      "path": ".github/skills/angular-performance-patterns/SKILL.md",
-      "related_agents": [
-        "@angular-router",
-        "@performance-agent",
-        "@tech-solution-architect"
-      ],
-      "description": "Define diretrizes e padrões para diretrizes enterprise de engenharia de performance para Angular (v17–v21+): Zoneless change detection, fine-grained reactivity com Signals, @defer views, SSR com incremental hydration e event replay, Core Web Vitals (INP/LCP/CLS), NgOptimizedImage, bundle budgets e prevenção de memory leaks. Use quando atuar em performance angular, otimização angular, zoneless angular. Não use para tarefas fora do escopo de angular-performance-patterns ou implementação direta de código de negócio não relacionado."
-    },
-    {
-      "name": "angular-responsive-ui-patterns",
-      "tier": 2,
-      "category": "quality",
-      "description": "Define diretrizes e padrões para diretrizes para responsividade em Angular: mobile-first, breakpoints, layout fluido, container queries, imagens responsivas, acessibilidade e validação em múltiplas larguras de tela. Use quando atuar em responsividade angular, angular responsivo, layout mobile first angular. Não use para tarefas fora do escopo de angular-responsive-ui-patterns ou implementação direta de código de negócio não relacionado.",
-      "path": ".github/skills/angular-responsive-ui-patterns/SKILL.md",
       "related_agents": [
         "@angular-router",
         "@tech-solution-architect",
@@ -267,33 +217,6 @@
       "description": "Define diretrizes e padrões para política de confiança e fallback para decisões de roteamento e execução de agents. Define escala de score (0-1), thresholds de ação, estratégias de escalonamento e exemplos concretos de aplicação por agent. Use quando atuar em confiança, confianca, fallback. Não use para tarefas fora do escopo de confidence-fallback-policy ou implementação direta de código de negócio não relacionado."
     },
     {
-      "name": "continuous-garbage-collection-patterns",
-      "tier": 2,
-      "category": "process",
-      "description": "Define diretrizes e padrões para diretrizes para varreduras periódicas de baixo custo (\"Janitor Tasks\") que detectam drift documental, código morto, duplicação de regras entre camadas de governança e desalinhamento entre catálogo/agents/skills em execução — complementando a auditoria sob demanda do agent-auditor/repo-hygiene-auditor com um modo de saneamento contínuo inspirado no conceito de \"garbage collection\" de código-fonte aplicado a artefatos de governança e documentação viva. Base de conhecimento para o modo autônomo de repo-hygiene-auditor e governance-maintainer. Use quando atuar em garbage collection de governança, drift de documentação, saneamento contínuo. Não use para tarefas fora do escopo de continuous-garbage-collection-patterns ou implementação direta de código de negócio não relacionado.",
-      "path": ".github/skills/continuous-garbage-collection-patterns/SKILL.md",
-      "related_agents": [
-        "@repo-hygiene-auditor",
-        "@governance-maintainer",
-        "@agent-auditor"
-      ]
-    },
-    {
-      "name": "context-compact",
-      "tier": 2,
-      "category": "process",
-      "path": ".github/skills/context-compact/SKILL.md",
-      "tools": [
-        "context-mode"
-      ],
-      "related_agents": [
-        "@context-builder",
-        "@deep-search",
-        "@tech-solution-architect"
-      ],
-      "description": "Define diretrizes e padrões para boas práticas para compactar contexto pós-leitura em ambientes multi-projeto. Use quando o material bruto já foi lido e precisa virar um resumo executivo, enxuto e executável para outro agent. Não use para tarefas fora do escopo de context-compact ou implementação direta de código de negócio não relacionado."
-    },
-    {
       "name": "context-mode",
       "tier": 1,
       "category": "process",
@@ -400,18 +323,6 @@
       ]
     },
     {
-      "name": "frontend-componentization-patterns",
-      "tier": 2,
-      "category": "process",
-      "description": "Define diretrizes e padrões para padrões genéricos de componentização frontend para reduzir acoplamento, aumentar reutilização e melhorar manutenibilidade sem depender de framework específico. Use quando atuar em componentização frontend, quebrar componente grande, design de componente reutilizável. Não use para tarefas fora do escopo de frontend-componentization-patterns ou implementação direta de código de negócio não relacionado.",
-      "path": ".github/skills/frontend-componentization-patterns/SKILL.md",
-      "related_agents": [
-        "@angular-router",
-        "@tech-solution-architect",
-        "@test-strategy"
-      ]
-    },
-    {
       "name": "frontend-visual-feedback-loop",
       "tier": 2,
       "category": "quality",
@@ -449,21 +360,6 @@
         "@pr-gatekeeper"
       ],
       "description": "Define diretrizes e padrões para índice canônico (SSOT) de git workflow — branch naming, commits semânticos, PRs com matriz de risco e rollback, guardrail de segredos e changelog. Use quando atuar em como nomear branch, padrão de commit, convention de PR. Não use para tarefas fora do escopo de git-governance ou implementação direta de código de negócio não relacionado."
-    },
-    {
-      "name": "git-worktree-governance",
-      "tier": 2,
-      "category": "governance",
-      "description": "Define diretrizes e padrões para diretrizes de ciclo de vida e isolamento para execução de agentes paralelos e explorações especulativas via Git Worktrees sem colisão de arquivos ou concorrência de build. Use quando atuar em git worktree, worktree governance, execução paralela de agentes. Não use para tarefas fora do escopo de git-worktree-governance ou implementação direta de código de negócio não relacionado.",
-      "path": ".github/skills/git-worktree-governance/SKILL.md",
-      "tools": [
-        "run_in_terminal"
-      ],
-      "related_agents": [
-        "@refactor-planner",
-        "@tech-solution-architect",
-        "@governance-maintainer"
-      ]
     },
     {
       "name": "governance-audit-patterns",
@@ -514,36 +410,6 @@
         "@tech-solution-architect"
       ],
       "description": "Fornece diretrizes e heurísticas canônicas de Harness Engineering — o subconjunto de Context Engineering que trata do \"arnês\" ao redor do modelo (tools, system prompt, gestão de janela de contexto, permissões, hooks). Use quando precisar diagnosticar comportamento anômalo de agent (harness vs. modelo), podar instrução/contexto acumulado (\"bloat\"), aplicar o limiar prático de ~100k tokens de \"zona inteligente\" ou auditar minimalismo/progressive disclosure de arquivos AGENTS.md/CLAUDE.md/ instructions. Não use para avaliação de qualidade de resposta do modelo em si (isso é `agent-evals-lab`) nem para estruturação do prompt de tarefa (isso é `prompt-engineering-patterns`)."
-    },
-    {
-      "name": "harness-eval",
-      "tier": 2,
-      "category": "quality",
-      "path": ".github/skills/harness-eval/SKILL.md",
-      "description": "Define diretrizes e padrões para executa o protocolo de avaliação determinística de harness de agentes (Track A: regressão de instruções; Track B: calibração de prompts; Track C: auditoria dual-judge) comparando o comportamento esperado contra evidências observáveis. Use quando precisar auditar deterministicamente a fidelidade de execução de um harness/prompt contra claims e critérios de aceitação. Não use para diagnóstico contínuo de harness-vs-modelo (isso é `harness-engineering-patterns`) nem para métricas de qualidade de resposta do modelo em si (isso é `agent-evals-lab`).",
-      "license": "CC-BY-4.0",
-      "source_attribution": "Tech Leads Club (agent-skills)",
-      "imported_from": "https://github.com/tech-leads-club/agent-skills/tree/main/packages/skills-catalog/skills/(development)/harness-eval",
-      "tools": [],
-      "triggers": [
-        "quando precisar avaliar deterministamente a eficácia do harness de um agente",
-        "quando for necessário rodar auditoria dual-judge em prompts de agentes",
-        "quando executar testes de regressão de instruções ou calibração de harness",
-        "quando auditar fidelidade de execução contra claims e critérios de aceitação"
-      ],
-      "related_agents": [
-        "@agent-auditor",
-        "@governance-maintainer"
-      ],
-      "related_skills": [
-        "harness-engineering-patterns",
-        "agent-evals-lab"
-      ],
-      "depends_on": [],
-      "related_to": [
-        "harness-engineering-patterns",
-        "agent-evals-lab"
-      ]
     },
     {
       "name": "integration-contract-analysis",
@@ -706,17 +572,6 @@
       ]
     },
     {
-      "name": "reflection-self-critique-patterns",
-      "tier": 2,
-      "category": "process",
-      "description": "Define diretrizes e padrões para padrão generate → critique → revise (Reflection) para agents Executores reexaminarem o próprio artefato de saída antes de reportar sucesso — self-reflection de baixo custo (mesmo modelo) vs. critic separado (alto risco), com critério objetivo de quando aplicar cada um. Use quando atuar em reflection, self-critique, auto-crítica. Não use para tarefas fora do escopo de reflection-self-critique-patterns ou implementação direta de código de negócio não relacionado.",
-      "path": ".github/skills/reflection-self-critique-patterns/SKILL.md",
-      "related_agents": [
-        "@docs-engineer",
-        "@test-strategy"
-      ]
-    },
-    {
       "name": "repository-hygiene-patterns",
       "tier": 2,
       "category": "process",
@@ -748,19 +603,6 @@
       ]
     },
     {
-      "name": "sonarqube-governance",
-      "tier": 2,
-      "category": "quality",
-      "path": ".github/skills/sonarqube-governance/SKILL.md",
-      "tools": [
-        "sonarqube-monitor"
-      ],
-      "related_agents": [
-        "@tech-solution-architect"
-      ],
-      "description": "Define diretrizes e padrões para boas práticas para uso de SonarQube em métricas de qualidade, security hotspots, quality gates, análise de PR e integração CI/CD. Baseado em SonarQube 10+ e metodologia Clean as You Code (2025). Use quando atuar em sonarqube, sonar, qualidade de código. Não use para tarefas fora do escopo de sonarqube-governance ou implementação direta de código de negócio não relacionado."
-    },
-    {
       "name": "specialist-hybrid-advisory-implementation-patterns",
       "tier": 1,
       "category": "governance",
@@ -784,50 +626,6 @@
         "@spring-boot-router",
         "@tech-solution-architect"
       ]
-    },
-    {
-      "name": "spring-boot-implementation-patterns",
-      "tier": 2,
-      "category": "quality",
-      "description": "Define diretrizes e padrões para padrões de mercado consolidados (2026) para IMPLEMENTAR features novas e correções de bug em Spring Boot — virtual threads vs reativo, N+1/OSIV, DTOs de borda, workflow testing-first. Contraparte de execução da `spring-boot-backend-patterns` (que é só análise/recomendação). Use quando atuar em implementar service spring boot, corrigir bug spring boot, feature spring boot nova. Não use para tarefas fora do escopo de spring-boot-implementation-patterns ou implementação direta de código de negócio não relacionado.",
-      "path": ".github/skills/spring-boot-implementation-patterns/SKILL.md",
-      "related_agents": [
-        "@spring-boot-router"
-      ]
-    },
-    {
-      "name": "spring-boot-performance-patterns",
-      "tier": 2,
-      "category": "quality",
-      "path": ".github/skills/spring-boot-performance-patterns/SKILL.md",
-      "related_agents": [
-        "@spring-boot-router",
-        "@performance-agent",
-        "@tech-solution-architect"
-      ],
-      "description": "Define diretrizes e padrões para diretrizes enterprise de engenharia de performance para Spring Boot (Java 21–25+): Virtual Threads (Project Loom) e mitigação de carrier pinning, dimensionamento de pool HikariCP, eliminação sistemática de N+1 (Record DTOs e EntityGraph), cache multi-nível (Caffeine L1 + Redis L2), Generational ZGC, AppCDS e Spring AOT. Use quando atuar em performance spring boot, virtual threads spring boot, thread pinning loom. Não use para tarefas fora do escopo de spring-boot-performance-patterns ou implementação direta de código de negócio não relacionado."
-    },
-    {
-      "name": "spring-reactive-implementation-patterns",
-      "tier": 2,
-      "category": "quality",
-      "description": "Define diretrizes e padrões para padrões de mercado consolidados (2026) para IMPLEMENTAR features novas e correções de bug em Spring WebFlux/Reactor — composição não-bloqueante, tratamento de erro por operador, testing com StepVerifier/WebTestClient. Contraparte de execução da `spring-reactive-webflux-patterns` (só análise). Use quando atuar em implementar endpoint reativo, corrigir bug webflux, feature reativa nova. Não use para tarefas fora do escopo de spring-reactive-implementation-patterns ou implementação direta de código de negócio não relacionado.",
-      "path": ".github/skills/spring-reactive-implementation-patterns/SKILL.md",
-      "related_agents": [
-        "@spring-reactive-router"
-      ]
-    },
-    {
-      "name": "spring-reactive-performance-patterns",
-      "tier": 2,
-      "category": "quality",
-      "path": ".github/skills/spring-reactive-performance-patterns/SKILL.md",
-      "related_agents": [
-        "@spring-reactive-router",
-        "@performance-agent",
-        "@tech-solution-architect"
-      ],
-      "description": "Define diretrizes e padrões para diretrizes enterprise de engenharia de performance para Spring WebFlux e Project Reactor: proteção do event-loop do Netty com BlockHound, controle de concorrência e prefetch em flatMap, estratégias de backpressure (limitRate, buffer overflow, drop seguro), tuning de memória Netty (PooledByteBufAllocator) e dimensionamento de r2dbc-pool. Use quando atuar em performance webflux, performance reactor, bloqueio event loop. Não use para tarefas fora do escopo de spring-reactive-performance-patterns ou implementação direta de código de negócio não relacionado."
     },
     {
       "name": "spring-reactive-webflux-patterns",
@@ -931,30 +729,6 @@
       ]
     },
     {
-      "name": "test-implementation-angular-jasmine",
-      "tier": 2,
-      "category": "testing",
-      "scope": "especifico",
-      "stack": "Angular 21 + Jasmine + Karma + Playwright",
-      "description": "Define diretrizes e padrões para padrões consolidados para implementação de testes em Angular com Jasmine/Karma (runner legado). Use para projetos ainda em Jasmine ou em processo de migração. Para novos projetos Angular 20/21+, prefira test-implementation-angular-vitest. Use quando atuar em angular jasmine, jasmine karma, component test jasmine. Não use para tarefas fora do escopo de test-implementation-angular-jasmine ou implementação direta de código de negócio não relacionado.",
-      "path": ".github/skills/test-implementation-angular-jasmine/SKILL.md",
-      "related_agents": [
-        "@test-strategy"
-      ]
-    },
-    {
-      "name": "test-implementation-angular-vitest",
-      "tier": 2,
-      "category": "testing",
-      "scope": "especifico",
-      "stack": "Angular 20/21+ + Vitest 3+ + @angular/build:unit-test + @vitest/coverage-v8",
-      "description": "Define diretrizes e padrões para padrões consolidados para implementação de testes em Angular 20/21+ com Vitest, incluindo configuração nativa (Angular 20+ via @angular/build:unit-test), setup com TestBed, mocking com vi.fn()/vi.spyOn(), testes zoneless, Signals, cobertura com @vitest/coverage-v8 e migração de Jasmine/Karma. Use quando atuar em vitest angular, angular vitest, migrar jasmine vitest. Não use para tarefas fora do escopo de test-implementation-angular-vitest ou implementação direta de código de negócio não relacionado.",
-      "path": ".github/skills/test-implementation-angular-vitest/SKILL.md",
-      "related_agents": [
-        "@test-strategy"
-      ]
-    },
-    {
       "name": "test-implementation-backend",
       "tier": 2,
       "category": "testing",
@@ -972,32 +746,6 @@
       "scope": "generico",
       "description": "Define diretrizes e padrões para padrões genéricos e agnósticos para implementação de testes em qualquer projeto frontend, independente de framework. Define contratos, tipos de teste e estratégias de cobertura aplicáveis a qualquer stack client-side. Use quando atuar em testar frontend, testes de componente, component test. Não use para tarefas fora do escopo de test-implementation-frontend ou implementação direta de código de negócio não relacionado.",
       "path": ".github/skills/test-implementation-frontend/SKILL.md",
-      "related_agents": [
-        "@test-strategy"
-      ]
-    },
-    {
-      "name": "test-implementation-python",
-      "tier": 2,
-      "category": "testing",
-      "scope": "especifico",
-      "stack": "Python + pytest + coverage.py",
-      "description": "Define diretrizes e padrões para padrões consolidados para implementação de testes em Python com pytest, incluindo unit tests, integration tests e cobertura com coverage.py. Use quando atuar em python testing, pytest, python unit test. Não use para tarefas fora do escopo de test-implementation-python ou implementação direta de código de negócio não relacionado.",
-      "path": ".github/skills/test-implementation-python/SKILL.md",
-      "related_agents": [
-        "@test-strategy",
-        "@python-test-engineer",
-        "@python-integration-test-writer"
-      ]
-    },
-    {
-      "name": "test-implementation-spring-boot",
-      "tier": 2,
-      "category": "testing",
-      "scope": "especifico",
-      "stack": "Java + Spring Boot + JUnit 5 + Mockito + JaCoCo",
-      "description": "Define diretrizes e padrões para padrões consolidados para implementação de testes em Spring Boot com JUnit 5 e Mockito, incluindo unit tests, integration tests e testes de repositório. Use quando atuar em spring boot testing, junit 5, mockito. Não use para tarefas fora do escopo de test-implementation-spring-boot ou implementação direta de código de negócio não relacionado.",
-      "path": ".github/skills/test-implementation-spring-boot/SKILL.md",
       "related_agents": [
         "@test-strategy"
       ]
@@ -1021,130 +769,6 @@
       "description": "Define diretrizes e padrões para boas práticas genéricas para ler, gerar, revisar e validar arquivos YAML/YML com segurança, tipagem explícita e schema validation. Use quando atuar em yaml, yml, yamllint. Não use para tarefas fora do escopo de yaml-governance ou implementação direta de código de negócio não relacionado."
     },
     {
-      "name": "prototype-patterns",
-      "tier": 2,
-      "category": "process",
-      "path": ".github/skills/prototype-patterns/SKILL.md",
-      "tools": [
-        "context-mode"
-      ],
-      "related_agents": [
-        "@refactor-planner",
-        "@tech-solutions-architect",
-        "@frontend-developer",
-        "@backend-developer"
-      ],
-      "description": "Define diretrizes e padrões para padrão formalizado de prototipagem descartável para responder perguntas de design, validar modelos de estado e testar viabilidade de UI/API antes de implementar em produção. Use para spikes rápidos, prova de conceito (POC) e alinhamento HITL. Não use para código destinado diretamente a produção sem refatoração formal. Use quando atuar em protótipo, prototipagem, spike.",
-      "triggers": [
-        "protótipo",
-        "prototipagem",
-        "spike",
-        "proof of concept",
-        "POC",
-        "descartável",
-        "HITL rápido"
-      ],
-      "related_skills": [
-        "interactive-wizard-patterns",
-        "prompt-engineering-patterns",
-        "refactoring-planning-patterns"
-      ],
-      "depends_on": [
-        "prompt-engineering-patterns"
-      ],
-      "related_to": [
-        "interactive-wizard-patterns",
-        "refactoring-planning-patterns"
-      ]
-    },
-    {
-      "name": "interactive-wizard-patterns",
-      "tier": 2,
-      "category": "process",
-      "path": ".github/skills/interactive-wizard-patterns/SKILL.md",
-      "tools": [
-        "context-mode"
-      ],
-      "related_agents": [
-        "@devops-engineer",
-        "@governance-maintainer",
-        "@tech-solutions-architect"
-      ],
-      "description": "Define diretrizes e padrões para padrões para criação de scripts interativos e wizards passo a passo para operações que exigem intervenção humana (HITL), configuração de infraestrutura, credenciais, segredos de CI e migrações manuais de cutover. Use quando a automação 100% não for viável por restrições de permissão ou segurança. Não use para etapas totalmente automatizáveis.",
-      "triggers": [
-        "wizard",
-        "setup interativo",
-        "passo a passo manual",
-        "inicialização guiada",
-        "scaffolding",
-        "HITL interativo"
-      ],
-      "related_skills": [
-        "terminal-governance",
-        "structured-intake-patterns",
-        "prototype-patterns"
-      ],
-      "depends_on": [
-        "terminal-governance"
-      ],
-      "related_to": [
-        "prototype-patterns",
-        "structured-intake-patterns"
-      ]
-    },
-    {
-      "name": "git-conflict-resolution-patterns",
-      "tier": 2,
-      "category": "process",
-      "path": ".github/skills/git-conflict-resolution-patterns/SKILL.md",
-      "description": "Fornece protocolo determinístico para diagnosticar, investigar e resolver conflitos de merge, rebase ou cherry-pick em Git preservando a intenção semântica original de ambas as branches. Use quando um conflito precisar ser resolvido hunk a hunk com rastreabilidade de autoria e validação por testes. Não use para desfazer histórico (`git revert`) ou para resolução puramente automática sem revisão semântica.",
-      "tools": [],
-      "triggers": [
-        "conflito de merge",
-        "conflito de rebase",
-        "resolver conflito git",
-        "merge conflict",
-        "cherry-pick conflitante",
-        "hunk conflitante",
-        "divergência de branch"
-      ],
-      "related_agents": [
-        "@pr-gatekeeper",
-        "@governance-maintainer",
-        "@refactor-planner"
-      ],
-      "related_skills": [
-        "git-governance",
-        "terminal-governance"
-      ]
-    },
-    {
-      "name": "socratic-grilling-patterns",
-      "tier": 2,
-      "category": "process",
-      "path": ".github/skills/socratic-grilling-patterns/SKILL.md",
-      "description": "Fornece algoritmo de árvore de decisão e protocolo de registro concorrente (Grill-with-Docs) para conduzir interrogatório socrático estruturado via ask_questions, mapeando a fronteira ativa de incerteza até decisões arquiteturais documentadas. Use quando um requisito, decisão arquitetural ou trade-off técnico permanecer ambíguo após a primeira rodada de clarificação. Não use para coleta trivial de dados objetivos — usar structured-intake-patterns.",
-      "tools": [],
-      "triggers": [
-        "interrogatório socrático",
-        "socratic grilling",
-        "trade-off arquitetural",
-        "decisão ambígua",
-        "fronteira ativa",
-        "grill with docs",
-        "glossário ubíquo"
-      ],
-      "related_agents": [
-        "@requirements-analyst",
-        "@tech-solution-architect",
-        "@refactor-planner"
-      ],
-      "related_skills": [
-        "structured-intake-patterns",
-        "requirements-engineering-patterns"
-      ]
-    },
-    {
       "name": "react-frontend-patterns",
       "tier": 2,
       "category": "quality",
@@ -1154,46 +778,6 @@
         "@react-router",
         "@tech-solution-architect",
         "@test-strategy"
-      ]
-    },
-    {
-      "name": "react-implementation-patterns",
-      "tier": 2,
-      "category": "quality",
-      "description": "Define diretrizes e padrões para padrões de mercado 2025/2026 para implementar features/bugs em React (hooks, TanStack Query + Zustand, TDD red-green-refactor, checklist de PR) — contraparte de execução de react-frontend-patterns. Use quando atuar em implementar feature react, criar componente react, tanstack query zustand. Não use para tarefas fora do escopo de react-implementation-patterns ou implementação direta de código de negócio não relacionado.",
-      "path": ".github/skills/react-implementation-patterns/SKILL.md",
-      "related_agents": [
-        "@react-developer"
-      ]
-    },
-    {
-      "name": "react-performance-patterns",
-      "tier": 2,
-      "category": "quality",
-      "description": "Define diretrizes e padrões para diretrizes de performance e Core Web Vitals para aplicações React (React Compiler, code-splitting, streaming SSR, memoização orientada a medição). Use quando atuar em performance react, core web vitals react, react compiler. Não use para tarefas fora do escopo de react-performance-patterns ou implementação direta de código de negócio não relacionado.",
-      "path": ".github/skills/react-performance-patterns/SKILL.md",
-      "related_agents": [
-        "@react-arch-advisor"
-      ]
-    },
-    {
-      "name": "react-responsive-ui-patterns",
-      "tier": 2,
-      "category": "quality",
-      "description": "Define diretrizes e padrões para padrões de estilização Tailwind CSS/CSS Modules, layout responsivo mobile-first e acessibilidade WCAG 2.2 AA para componentes React. Use quando atuar em tailwind react, layout responsivo react, acessibilidade react. Não use para tarefas fora do escopo de react-responsive-ui-patterns ou implementação direta de código de negócio não relacionado.",
-      "path": ".github/skills/react-responsive-ui-patterns/SKILL.md",
-      "related_agents": [
-        "@react-developer"
-      ]
-    },
-    {
-      "name": "test-implementation-react-vitest",
-      "tier": 2,
-      "category": "quality",
-      "description": "Define diretrizes e padrões para padrões de teste unitário e de componente para React com Vitest e React Testing Library — mocks isolados, queries acessíveis e boundary de responsabilidade entre unit e component tests. Use quando atuar em vitest react, react testing library, teste unitario react. Não use para tarefas fora do escopo de test-implementation-react-vitest ou implementação direta de código de negócio não relacionado.",
-      "path": ".github/skills/test-implementation-react-vitest/SKILL.md",
-      "related_agents": [
-        "@react-test-engineer"
       ]
     },
     {
@@ -1326,7 +910,7 @@
   ],
   "metadata": {
     "total_agents": 34,
-    "total_skills": 79,
+    "total_skills": 55,
     "last_updated": "2026-10-04",
     "changelog": "2026-10-08 (43) — Consolidação do MCP Playwright nos agents frontend (20261008-governance-maintenance-playwright-mcp-frontend-consolidation, T1-T13): playwright-mcp fixada em @playwright/mcp@0.0.83 (flags validadas na doc oficial; --save-trace inexistente), seções Auth e Ambiente (storageState + --isolated; SSO/MFA via --user-data-dir; --extension proibido; segredos só por env) e MCP vs CLI; frontend-visual-feedback-loop com ordem de ferramentas, fonte única de viewports/cleanup e references/mcp-loop-runbook.md; related_agents reconciliados (agents consolidados angular/react). | 2026-10-05 (42) — Importada/adaptada a skill harness-eval (Tier 2, quality; CC-BY-4.0, source_attribution: Tech Leads Club agent-skills) consolidando protocolo determinístico de avaliação de harness via 3 trilhas (Track A: regressão de instruções; Track B: calibração de prompts; Track C: auditoria dual-judge), com suporte N3 em references/ (PROTOCOL.md, judge-prompts.md, GLOSSARY.md, claims.schema.json). Atualizado skill-template.md com campos opcionais license/source_attribution/imported_from e orientação de conformidade de licença para skills importadas. Delimitada fronteira em harness-engineering-patterns/SKILL.md (Quando NÃO Usar) distinguindo diagnóstico heurístico contínuo de auditoria formal dual-judge. total_skills 73->74. | 2026-09-26 (41) — Criadas skills git-conflict-resolution-patterns (Tier 2, process; protocolo de 4 passos para resolução de conflito hunk-a-hunk, base de pr-gatekeeper) e socratic-grilling-patterns (Tier 2, process; árvore de decisão + Fronteira Ativa + protocolo Grill-with-Docs, base de requirements-analyst/tech-solution-architect/refactor-planner), no âmbito do Roadmap de Adoção de Ativos. Enriquecida refactoring-planning-patterns com anti-padrão Pass-Through Method e checklist de Deep Module/Seams. Criado template docs/agent-context/templates/stakeholder-questionnaire.md. Atualizados CLAUDE.md (R-029 gatilho wait-what) e agent-contracts/SKILL.md (§ 0.2). catalog.yaml vinculado (pr-gatekeeper, tech-solution-architect, refactor-planner). total_skills 64->66. | 2026-09-23 (40) — Criada skill harness-engineering-patterns (Tier 1, process) consolidando diagnóstico harness-vs-modelo, heurística de zona inteligente (~100k tokens), poda de instrução 'delete e observe', progressive disclosure e Ralph Loop; total_skills 54->55. | 2026-09-06 (39) — Regra R-046 e injeção compulsória da skill efficient-batch-code-modification em prompt-structuring e em todos os agents implementadores de código (frontend/angular, backend/spring-boot, backend/spring-reactive, backend/ejb e database-specialist). | 2026-09-06 (38) — Criado agent governance-maintainer (v1.0.0) especialista em manutenção atômica, refatoração estrutural e sincronização em lote de artefatos de governança via context-mode e efficient-batch-code-modification; total_agents 34->35. | 2026-09-06 (37) — Criada skill efficient-batch-code-modification (Tier 1, process) orientando dry-run prévio em memória, single-turn batching de tool calls e diffs cirúrgicos mínimos para eliminar re-submissão recursiva de contexto e mitigar consumo excessivo de créditos Copilot em alterações multi-arquivo; total_skills 53->54. | 2026-09-06 (36) — Evolução oficial do agent analysis-architect para tech-solution-architect (v2.1.0): elaboração de Technical Blueprint com contratos de API (OpenAPI), modelo de dados e divisão de tarefas particionada por stack ([BACKEND_TASKS], [FRONTEND_TASKS]) para viabilizar o padrão Context Firewall; total_agents mantido em 34. | 2026-09-03 (35) — Criada skill codegraph-optave-usage documentando @optave/codegraph (github.com/optave/ops-codegraph-tool) como motor único de substituição do script legado motor-legado consumido pelo agent codegraph-engine. Decisão de negócio do usuário: migração TOTAL (não híbrida), com aceite explícito de gaps sem equivalente (RabbitMQ, SOAP cross-repo, classificação de coupling, risco por sensibilidade de dado, viewer HTML interativo, resolução cross-repo REST) — documentados como aviso explícito na skill, não omitidos. Orientação CLI via run_in_terminal preferencial sobre MCP (34 tools expostas; se usado, habilitar apenas subconjunto mínimo por R-024). total_skills 52->53. | 2026-09-02 (34) — Revisão de pre-fetch/skills dos agents angular/spring-boot/spring-reactive: corrigidas 3 entradas duplicadas em .index.json (angular-frontend-patterns, spring-boot-backend-patterns, spring-reactive-webflux-patterns — cada uma tinha 2 blocos conflitantes, um deles com related_agents referenciando o agent obsoleto @impact-architect, fundido em @analysis-architect em 2026-08-31). Descrições unificadas com o frontmatter real do SKILL.md; related_agents deduplicado (união, sem @impact-architect). total_skills 55->52 entradas (nomes únicos inalterados, 52). total_agents corrigido 35->34 (sincronização pendente da fusão test-engineer/docs-engineer/governance-factory de 2026-09-02). | 2026-09-01 (14) — A pedido do usuário ('revise o levantamento feito pelo Haiku... crie todos os agents identificados'), criadas 5 novas skills após pesquisa web (Tavily: OWASP Top 10:2025/ASVS 5.0/Agentic AI Security 2026, Core Web Vitals/N+1 2026, SOC 2/GDPR/LGPD 2026, task decomposition 2026): security-review-patterns, performance-engineering-patterns, compliance-governance-patterns, task-decomposition-patterns, devops-agent-patterns — base de conhecimento para os 9 novos agents (security-reviewer, performance-agent, compliance-guardrails, feature-planner, devops-engineer, debugger, code-style-enforcer, refactor-executor). agent-memory-policy e code-tracing (já existentes) reaproveitados sem duplicação (R-003) para debugger respectivamente. total_skills 47->52 (corrigido de inconsistência histórica 45/49 para contagem real de pastas). total_agents 26->35. | 2026-09-01 (13) — Removida a skill dependency-graph-mapping (Tier 2) do índice: capacidades absorvidas pelo agent codegraph-engine, apos Gate de Paridade Funcional (RNF-012) validado 9/9 com evidencia de execucao real. total_skills 50->49. | 2026-08-31 (12) — Análise de gaps de mercado (docs/plans/20260830-090100-categorizacao-agents-mercado.md §5) validada via pesquisa Tavily: Reflection puro e Fan-out/Parallelization NÃO justificam novo agent standalone (evita over-delegation/overengineering, R-011). Implementados como capacidades: (a) skill nova reflection-self-critique-patterns (Tier 2, process) consumida por docs-writer e test-implementation (self-reflection 1 round grounded antes de reportar sucesso); (b) capacidade 'Fan-out — Análise Paralela' adicionada diretamente a analysis-architect (Decision Tree + payload via handoff-governance), sem skill dedicada (1 único consumidor). total_skills 49->50. | 2026-08-31 (11) — Fase 3 do plano de otimização aplicada: removidos `research-router` e `impact-architect`; roteamento consolidado em `deep-search` (pesquisa interna/externa) e `analysis-architect` (impacto local tier B1 + cross-sistema). Atualizados `agent-router`, referências cruzadas no catálogo, README, routing-graph e casos de roteamento de forma atômica (R-015/R-040). — Criado agent requirements-analyst + skill requirements-engineering-patterns (ISO/IEC/IEEE 29148, EARS, INVEST, Gherkin/BDD, FURPS+, anti solution-jumping via Five Whys) consolidada de pesquisa de mercado. Perfil prospectivo (pedido ambíguo → requisito estruturado), distinto de business-rules-extractor (reverso: código → regra). Registrado em .index.json, README.md, agents/catalog.yaml, agents/README.md, routing-graph.yaml e casos-roteamento.yaml (R-015/R-040).\" | 2026-10-04 — Criada skill playwright-mcp (Tier 1, tooling): diretrizes de automação de navegador via Accessibility Tree (browser_snapshot) para microsoft/playwright-mcp, consumida pelos agentes de frontend elegíveis (angular-developer, angular-test-engineer, react-developer, react-test-engineer)."
   }

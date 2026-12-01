@@ -14,7 +14,7 @@ tools: []
 
 # Angular Frontend Patterns
 
-> Esta skill cobre o modo **Advisory** (análise/recomendação, sem código). Para o modo **Implementação** (codificar feature/bugfix), ver [`angular-implementation-patterns`](../angular-implementation-patterns/SKILL.md).
+> Esta skill cobre o modo **Advisory** (análise/recomendação, sem código). Para o modo **Implementação** (codificar feature/bugfix), ver [`angular-implementation-patterns`](references/implementacao.md).
 
 ## Quando NÃO Usar
 
@@ -61,3 +61,10 @@ tools: []
 - Angular Security Guide: https://angular.dev/guide/security
 - Web.dev Core Web Vitals: https://web.dev/vitals/
 
+## Procedimentos sob demanda
+
+Selecione implementação, performance ou layout pelo objetivo no módulo Angular. Para testes, use a [skill de testes frontend](../test-implementation-frontend/SKILL.md) e confirme Jasmine ou Vitest no checkout.
+
+- [Implementacao](references/implementacao.md) — Preservar implementação por versão e seleção por adapter.
+- [Performance](references/performance.md) — Preservar medições Angular; performance-engineering-patterns permanece decisão transversal.
+- [Layout responsivo](references/layout-responsivo.md) — Preservar responsividade Angular e verificação visual.
