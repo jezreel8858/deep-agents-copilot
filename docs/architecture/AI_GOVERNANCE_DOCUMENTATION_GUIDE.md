@@ -115,7 +115,7 @@ Em consonância com o protocolo aberto **Agent2Agent (A2A)** chancelado pela Lin
 
 1. **Representação Operacional (`.agent.md`)**:
    - Cabeçalho Frontmatter YAML estrito (`name`, `description`, `tier`, `category`, `tools`).
-   - Seções canônicas: *Contexto de Ativação*, *Diretrizes Inegociáveis*, *Quando Delegar*, *Anti-Padrões* e *Formato de Saída*.
+   - Seções canônicas: *Contexto de Ativação*, *Diretrizes Inegociáveis*, *Anti-Padrões* e *Formato de Saída*.
 2. **Representação em Manifesto Máquina-Máquina (`agentcard.json`)**:
    - Validada contra o schema canônico [`docs/schemas/agentcard.schema.json`](../schemas/agentcard.schema.json).
    - Exportada e auditada pela ferramenta em `tools/agentcard_exporter/`.
