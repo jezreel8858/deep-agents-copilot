@@ -17,6 +17,15 @@ HOOKS_CONFIG = REPO_ROOT / ".github" / "hooks" / "context-mode.json"
 
 NODE_EXECUTABLE = shutil.which("node")
 NODE_AVAILABLE = NODE_EXECUTABLE is not None
+POWERSHELL_EXECUTABLE = shutil.which("powershell.exe") if os.name == "nt" else None
+
+
+def _powershell_hook(config: Path, event: str) -> list[str]:
+    assert POWERSHELL_EXECUTABLE is not None
+    hooks = json.loads(config.read_text(encoding="utf-8"))["hooks"]
+    command = hooks[event][0]["powershell"]
+    assert "$" not in command, "O JetBrains interpola variáveis antes do PowerShell"
+    return [POWERSHELL_EXECUTABLE, "-NoProfile", "-NonInteractive", "-Command", command]
 
 
 def _init_temp_git_repo(tmp_path: Path) -> Path:
@@ -74,6 +83,492 @@ def test_hooks_json_registers_stop_and_subagent_stop() -> None:
     for event_name in ("subagentStop", "SubagentStop", "stop", "Stop"):
         assert event_name in hooks, f"Evento '{event_name}' ausente em .github/hooks/context-mode.json"
         assert any("validate_step_receipt.js" in entry.get("bash", "") for entry in hooks[event_name])
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível no ambiente")
+def test_decisao_de_avanco_exige_recibo_valido_e_correlacionado(tmp_path: Path) -> None:
+    receipt = """receipt:
+  receipt_id: rcpt-001
+  n: 1
+  agent: "@tech-solution-architect"
+  banner_ref: tech-solution-architect
+  handoff_seq: 1
+  artefato: N/A
+  plan_ref: N/A
+  gate_resolucao: none
+  verdict_from_agent: PASS
+  status: done
+  step_delta:
+    mode: readonly_analysis
+    plan_conformance: {within_allowed_files: true, out_of_scope_files: []}
+    notes_for_next_step: "Avaliação indisponível: teste local"
+"""
+    trace = "wf-a"
+    changes = [
+        ("n: 1", "n: 2", "receipt_dispatch_mismatch"),
+        ("n: 1", 'n: "1"', "receipt_invalid"),
+        ("n: 1", 'n: 2\n  "n": 1', "receipt_invalid"),
+        ("n: 1", "step: 1", "receipt_invalid"),
+        ("@tech-solution-architect", "@developer", "receipt_dispatch_mismatch"),
+        ("handoff_seq: 1", "handoff_seq: 2", "receipt_dispatch_mismatch"),
+        ("status: done", "status: blocked", "receipt_not_done"),
+        ("status: done", "status: failed", "receipt_not_done"),
+        ("{within_allowed_files: true, out_of_scope_files: []}", "{}", "receipt_invalid"),
+        ("within_allowed_files: true", 'within_allowed_files: false, "within_allowed_files": true', "receipt_invalid"),
+        ('"Avaliação indisponível: teste local"', "{note: teste}", "receipt_invalid"),
+    ]
+    cases = [(receipt, trace, [], "allowed")]
+    cases.extend((receipt.replace(old, new), trace, [], reason) for old, new, reason in changes)
+    cases.extend([
+        ("", trace, [], "receipt_required"),
+        (receipt, "wf-b", [], "receipt_dispatch_mismatch"),
+        (receipt, trace, None, "adapter_unavailable"),
+        (receipt, trace, ["README.md"], "read_only"),
+    ])
+    payloads = [
+        {"text": f"```yaml\n{body}```", "eventTrace": event_trace, "gitChangedFiles": files}
+        for body, event_trace, files, _ in cases
+    ]
+    script = """
+const { validateDispatchReceipt } = require(process.argv[1]);
+const inputs = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
+const expected = { trace: 'wf-a', n: 1, agent: '@tech-solution-architect', handoff_seq: 1 };
+console.log(JSON.stringify(inputs.map(input => validateDispatchReceipt({
+  ...input, expected, cwd: process.cwd(),
+}))));
+"""
+    proc = subprocess.run(
+        [NODE_EXECUTABLE, "-e", script, str(HOOK_SCRIPT)],
+        cwd=tmp_path,
+        input=json.dumps(payloads),
+        text=True,
+        capture_output=True,
+        timeout=10,
+        check=True,
+    )
+    assert json.loads(proc.stdout) == [
+        {"canAdvance": reason == "allowed", "reasonCode": reason} for *_, reason in cases
+    ]
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível no ambiente")
+def test_stop_bloqueia_recibo_duplicado_sem_mudanca_git(tmp_path: Path) -> None:
+    repo = _init_temp_git_repo(tmp_path)
+    code, out = _run_hook(repo, {
+        "cwd": str(repo),
+        "hook_event_name": "SubagentStop",
+        "last_assistant_message": "```yaml\nreceipt:\n  n: 1\n  n: 2\n```",
+    })
+    assert (code, out["decision"], out["reason_code"]) == (2, "block", "receipt_invalid")
+
+
+def _mcp(cwd: Path, calls: list[tuple[str, dict]], *, python: str | None = None) -> tuple[list[dict], str]:
+    """Executa o servidor MCP real via stdio e devolve as respostas das chamadas de tool."""
+    import sys
+
+    messages = [
+        {"id": 1, "method": "initialize", "params": {"protocolVersion": "2025-03-26"}},
+        {"method": "notifications/initialized"},
+        {"id": 2, "method": "tools/list"},
+    ]
+    messages.extend(
+        {"id": i, "method": "tools/call", "params": {"name": name, "arguments": args}}
+        for i, (name, args) in enumerate(calls, start=3)
+    )
+    # A trilha de auditoria fica fora do cwd para manter a verificação de efeitos isolada.
+    env = os.environ | {
+        "DAC_PYTHON": python or sys.executable,
+        "DAC_AUDIT_DIR": str(cwd.parent / f"{cwd.name}-audit"),
+    }
+    proc = subprocess.run(
+        [NODE_EXECUTABLE, str(HOOK_SCRIPT.with_name("receipt_mcp.js"))],
+        cwd=cwd,
+        input="".join(json.dumps({"jsonrpc": "2.0", **message}) + "\n" for message in messages),
+        text=True,
+        capture_output=True,
+        timeout=60,
+        check=True,
+        env=env,
+    )
+    replies = [json.loads(line) for line in proc.stdout.splitlines()]
+    assert [reply["id"] for reply in replies] == list(range(1, len(calls) + 3))
+    assert replies[0]["result"]["protocolVersion"] == "2025-03-26"
+    assert [tool["name"] for tool in replies[1]["result"]["tools"]] == [
+        "assess_execution_profile", "validate_advisory_receipt",
+        "validate_step_receipt", "resolve_target_project",
+    ]
+    return replies[2:], proc.stderr
+
+
+def _tool_result(reply: dict) -> dict | None:
+    if "error" in reply:
+        assert reply["error"]["code"] == -32602
+        return None
+    return json.loads(reply["result"]["content"][0]["text"])
+
+
+LEITURA_VERIFICADA = {"mutates": False, "scope_verified": True, "high_confidence": True, "impacts": []}
+NOTA_FAST = "Perfil: FAST | Risco: LOW | Status: CONFIRMED"
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível no ambiente")
+def test_mcp_avalia_perfil_pela_politica_e_respeita_lock(tmp_path: Path) -> None:
+    mutacao = {"mutates": True, "scope_verified": True, "high_confidence": True, "impacts": []}
+    calls = [
+        ("assess_execution_profile", {"trace": "qa", "evidence": LEITURA_VERIFICADA}),
+        ("assess_execution_profile", {"trace": "auth", "evidence": mutacao | {"impacts": ["SECURITY"]}}),
+        ("assess_execution_profile", {"trace": "feat", "evidence": mutacao}),
+        ("assess_execution_profile", {"trace": "vago", "evidence": {"mutates": True}}),
+        # Antes do lock, a verificação da etapa pode confirmar elegibilidade light (FAST).
+        ("assess_execution_profile", {"trace": "bug", "evidence": mutacao}),
+        ("assess_execution_profile", {"trace": "bug", "evidence": mutacao | {"light_eligible": True}}),
+        # Após o lock, o perfil confirmado não desce e impacto novo eleva.
+        ("assess_execution_profile", {"trace": "feat", "evidence": mutacao, "locked": True}),
+        ("assess_execution_profile", {"trace": "feat", "evidence": mutacao | {"light_eligible": True}}),
+        ("assess_execution_profile", {"trace": "feat", "evidence": mutacao | {"impacts": ["SCHEMA_MIGRATION"]}}),
+        ("assess_execution_profile", {"trace": "x", "evidence": {"mutates": "false"}}),
+        ("assess_execution_profile", {"trace": "x", "evidence": {"impacts": ["INEXISTENTE"]}}),
+        ("assess_execution_profile", {"trace": "x", "evidence": {}, "extra": 1}),
+    ]
+    replies, stderr = _mcp(tmp_path, calls)
+    assert not stderr and not list(tmp_path.iterdir())
+    resumo = [
+        None if (r := _tool_result(reply)) is None
+        else (r["execution_profile"], r["risk_level"], r["assessment_status"], r["locked"], r["change"])
+        for reply in replies
+    ]
+    assert resumo == [
+        ("FAST", "LOW", "CONFIRMED", False, "initial"),
+        ("STRICT", "HIGH", "CONFIRMED", False, "initial"),
+        ("STANDARD", "MODERATE", "CONFIRMED", False, "initial"),
+        ("STRICT", "UNKNOWN", "PROVISIONAL", False, "initial"),
+        ("STANDARD", "MODERATE", "CONFIRMED", False, "initial"),
+        ("FAST", "LOW", "CONFIRMED", False, "lowered"),
+        ("STANDARD", "MODERATE", "CONFIRMED", True, "unchanged"),
+        ("STANDARD", "MODERATE", "CONFIRMED", True, "unchanged"),
+        ("STRICT", "HIGH", "CONFIRMED", True, "raised"),
+        None, None, None,
+    ]
+    assert _tool_result(replies[0])["profile_note"] == NOTA_FAST
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível no ambiente")
+def test_mcp_diagnostica_evidencia_faltante_e_audita_sem_texto_do_chat(tmp_path: Path) -> None:
+    sem_impactos = {"mutates": False, "scope_verified": True, "high_confidence": True}
+    replies, stderr = _mcp(tmp_path, [
+        ("assess_execution_profile", {"trace": "qa-omitido", "evidence": sem_impactos}),
+        ("assess_execution_profile", {"trace": "qa", "evidence": LEITURA_VERIFICADA}),
+        ("assess_execution_profile", {"trace": "vago", "evidence": {"mutates": True, "scope_verified": False}}),
+    ])
+    omitido, completo, vago = map(_tool_result, replies)
+    assert not stderr
+    assert (omitido["execution_profile"], omitido["reason_codes"], omitido["missing_evidence"]) == (
+        "STRICT", ["INSUFFICIENT_EVIDENCE"], ["impacts"],
+    )
+    assert omitido["evidence_received"] == sem_impactos
+    assert (completo["execution_profile"], completo["missing_evidence"]) == ("FAST", [])
+    assert vago["missing_evidence"] == ["high_confidence", "impacts"]
+    assert vago["unverified_evidence"] == ["scope_verified"]
+    assert completo["unverified_evidence"] == []
+
+    linhas = (tmp_path.parent / f"{tmp_path.name}-audit" / "profile-assessments.jsonl").read_text(
+        encoding="utf-8"
+    ).splitlines()
+    registros = [json.loads(linha) for linha in linhas]
+    assert [r["trace"] for r in registros] == ["qa-omitido", "qa", "vago"]
+    assert registros[0]["evidence_received"] == sem_impactos
+    assert {"ts", "execution_profile", "missing_evidence", "change"} <= registros[0].keys()
+    assert {r["tool"] for r in registros} == {"assess_execution_profile"}
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível no ambiente")
+def test_mcp_esquema_descreve_campos_centrais_obrigatorios(tmp_path: Path) -> None:
+    import sys
+
+    entrada = "".join(json.dumps({"jsonrpc": "2.0", **m}) + "\n" for m in [
+        {"id": 1, "method": "initialize", "params": {"protocolVersion": "2025-03-26"}},
+        {"id": 2, "method": "tools/list"},
+    ])
+    proc = subprocess.run(
+        [NODE_EXECUTABLE, str(HOOK_SCRIPT.with_name("receipt_mcp.js"))], cwd=tmp_path, input=entrada,
+        text=True, encoding="utf-8", capture_output=True, timeout=30, check=True,
+        env=os.environ | {"DAC_PYTHON": sys.executable},
+    )
+    ferramentas = json.loads(proc.stdout.splitlines()[1])["result"]["tools"]
+    campos = ferramentas[0]["inputSchema"]["properties"]["evidence"]["properties"]
+    for campo in ("mutates", "scope_verified", "high_confidence", "impacts"):
+        assert campos[campo]["description"].startswith("Obrigatório.")
+    assert "Não exige ler o arquivo" in campos["scope_verified"]["description"]
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível no ambiente")
+def test_mcp_sem_python_nunca_reduz_perfil(tmp_path: Path) -> None:
+    replies, _ = _mcp(
+        tmp_path,
+        [("assess_execution_profile", {"trace": "qa", "evidence": LEITURA_VERIFICADA})],
+        python=str(tmp_path / "python-inexistente.exe"),
+    )
+    resultado = _tool_result(replies[0])
+    assert (resultado["execution_profile"], resultado["risk_level"], resultado["reason_codes"]) == (
+        "STRICT", "UNKNOWN", ["CLASSIFIER_UNAVAILABLE"],
+    )
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível no ambiente")
+def test_mcp_local_valida_recibo_consultivo_contra_perfil_registrado(tmp_path: Path) -> None:
+    text = f"""```yaml
+receipt:
+  workflow_trace_id: wf-a
+  receipt_id: rcpt-001
+  n: 1
+  agent: "@tech-solution-architect"
+  banner_ref: tech-solution-architect
+  handoff_seq: 1
+  artefato: N/A
+  plan_ref: N/A
+  gate_resolucao: none
+  verdict_from_agent: PASS
+  status: done
+  step_delta:
+    mode: readonly_analysis
+    files_modified: []
+    files_created: []
+    notes_for_next_step: "{NOTA_FAST} linha 30 lida"
+    plan_conformance: {{within_allowed_files: true, out_of_scope_files: []}}
+```"""
+    nota = f"{NOTA_FAST} linha 30 lida"
+    args = {"trace": "wf-a", "n": 1, "agent": "@tech-solution-architect", "handoff_seq": 1}
+    observado = """```yaml
+receipt:
+  mode: readonly_analysis
+  workflow_trace_id: wf-qa-policy-decide-operation-001
+  source: tools/headless-governance-runner/src/governance_runner/policy.py:30
+  confidence: alta
+step_delta:
+  files_changed: []
+  findings:
+    - "Primeira recusa em decide_operation: linha 30 (adapter_available falso)."
+```"""
+    despacho = {
+        "trace": "wf-qa-policy-decide-operation-001",
+        "n": 1,
+        "agent": "@deep-search",
+        "handoff_seq": 1,
+    }
+    skill = (
+        REPO_ROOT / ".github" / "skills" / "handoff-governance" / "references" / "perfis-execucao-ide.md"
+    ).read_text(encoding="utf-8")
+    molde = skill.split("## Molde de recibo para Q&A localizado\n", 1)[1]
+    bloco = molde.split("```yaml\n", 1)[1].split("```", 1)[0]
+    for campo, valor in {
+        "trace": despacho["trace"],
+        "n": despacho["n"],
+        "agent_com_arroba": despacho["agent"],
+        "handoff_seq": despacho["handoff_seq"],
+        "profile_note": NOTA_FAST,
+    }.items():
+        bloco = bloco.replace(f"<{campo}>", str(valor))
+    task = f"```yaml\n{bloco}```"
+    for campo, valor in {
+        "id_emitido_pelo_delegado": "rcpt-deep-search-teste",
+        "valor_exato_do_banner_do_delegado": "deep-search",
+        "veredito_real_do_delegado": "Análise concluída",
+        "done | failed | blocked": "done",
+        "observações do delegado": "linha 30 lida",
+    }.items():
+        bloco = bloco.replace(f"<{campo}>", valor)
+    assert "<" not in bloco
+    preenchido = (
+        "Agente Ativo: deep-search\n"
+        "A primeira recusa é `not adapter_available` (linha 30).\n\n"
+        f"```yaml\n{bloco}```"
+    )
+    sem_cerca = text.removeprefix("```yaml\n").removesuffix("```")
+    intellij = """Na **linha 30** de `policy.py`, a primeira recusa ocorre.
+
+receipt:
+  agent: "@tech-solution-architect"
+  workflow_trace_id: wf-a
+  handoff_seq: 1
+  status: completed
+  mode: readonly_analysis
+step_delta:
+  files_modified: []
+  plan_conformance: { within_allowed_files: true, out_of_scope_files: [] }
+"""
+    escape = "Avaliação do perfil indisponível: consulta pontual de leitura — fluxo conservador mantido"
+    validar = "validate_advisory_receipt"
+    calls = [
+        (validar, args | {"text": text}),  # antes da avaliação do trace
+        ("assess_execution_profile", {"trace": "wf-a", "evidence": LEITURA_VERIFICADA}),
+        ("assess_execution_profile", {"trace": despacho["trace"], "evidence": LEITURA_VERIFICADA}),
+    ]
+    cases = [
+        ({"text": text}, "allowed"),
+        ({"text": "Resposta.\n\n" + sem_cerca + "\nFim."}, "allowed"),
+        ({"text": text.replace(nota, NOTA_FAST)}, "allowed"),
+        ({"text": text.replace(nota, escape)}, "receipt_profile_mismatch"),
+        ({"text": text.replace(nota, NOTA_FAST.replace("FAST", "STANDARD"))}, "receipt_profile_mismatch"),
+        ({"text": text.replace(nota, NOTA_FAST + "X")}, "receipt_profile_mismatch"),
+        ({"text": text.replace(nota, "Linha 30 lida")}, "receipt_profile_mismatch"),
+        ({"text": intellij}, "receipt_not_advisory"),
+        ({"text": text + "\n" + sem_cerca}, "receipt_invalid"),
+        (despacho | {"text": observado}, "receipt_not_advisory"),
+        (despacho | {"text": task}, "receipt_invalid"),
+        (despacho | {"text": preenchido}, "allowed"),
+        ({"text": text.replace("n: 1", "step: 1")}, "receipt_invalid"),
+        ({"text": text, "n": 2}, "receipt_dispatch_mismatch"),
+        ({"text": text, "trace": "wf-b"}, "receipt_dispatch_mismatch"),
+        ({"text": "sem recibo"}, "receipt_required"),
+        ({"text": text.replace("plan_ref: N/A", "plan_ref: caminho.md")}, "receipt_not_advisory"),
+        ({"text": text.replace("files_modified: []", "files_modified: [a.md]")}, "receipt_not_advisory"),
+        ({"text": text, "cwd": str(tmp_path)}, None),
+        ({"text": "a" * 32769}, None),
+    ]
+    calls.extend((validar, args | extra) for extra, _ in cases)
+    replies, stderr = _mcp(tmp_path, calls)
+    assert not stderr and not list(tmp_path.iterdir())
+    assert _tool_result(replies[0]) == {"canAdvance": False, "reasonCode": "profile_not_assessed"}
+    trilha = (tmp_path.parent / f"{tmp_path.name}-audit" / "profile-assessments.jsonl").read_text(encoding="utf-8")
+    vereditos = [json.loads(linha) for linha in trilha.splitlines() if '"validate_advisory_receipt"' in linha]
+    assert vereditos and all("text" not in v and {"canAdvance", "reasonCode", "trace", "n"} <= v.keys() for v in vereditos)
+    for reply, (_, reason) in zip(replies[3:], cases, strict=True):
+        verdict = _tool_result(reply)
+        expected = None if reason is None else {"canAdvance": reason == "allowed", "reasonCode": reason}
+        assert verdict == expected
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível no ambiente")
+@pytest.mark.parametrize("text_field", ["response", "last_assistant_message"])
+@pytest.mark.parametrize("canonical", [True, False])
+@pytest.mark.parametrize("via_powershell", [False, True])
+def test_subagent_stop_valida_recibo_advisory_do_intellij(
+    tmp_path: Path, text_field: str, canonical: bool, via_powershell: bool
+) -> None:
+    if via_powershell and not POWERSHELL_EXECUTABLE:
+        pytest.skip("Windows PowerShell não disponível")
+    repo = _init_temp_git_repo(tmp_path)
+    if canonical:
+        receipt = """receipt:
+  receipt_id: rcpt-001
+  n: 1
+  agent: "@tech-solution-architect"
+  banner_ref: tech-solution-architect
+  handoff_seq: 1
+  artefato: N/A
+  plan_ref: N/A
+  gate_resolucao: none
+  verdict_from_agent: PASS
+  status: done
+  step_delta:
+    mode: readonly_analysis
+    files_modified: []
+    files_created: []
+    plan_conformance: {within_allowed_files: true, out_of_scope_files: []}
+    notes_for_next_step: "FAST / LOW / CONFIRMED"
+"""
+    else:
+        receipt = """receipt:
+  workflow_trace_id: wf-capacity-test-execution-profile-001
+  workflow_id: WORKFLOW-TECHNICAL-ANALYSIS
+  agent: tech-solution-architect
+  mode: readonly_analysis
+  status: done
+  tool_calls: 1
+  exit_code: 0
+step_delta:
+  files_changed: []
+  plan_conformance: {within_allowed_files: true, out_of_scope_files: []}
+"""
+    event = "subagentStop" if text_field == "response" else "SubagentStop"
+    payload = {
+        "cwd": str(repo),
+        "hook_event_name": event,
+        text_field: f"Agente Ativo: tech-solution-architect\n```yaml\n{receipt}```",
+    }
+    if via_powershell:
+        script = repo / "tools/hooks/validate_step_receipt.js"
+        script.parent.mkdir(parents=True)
+        shutil.copyfile(HOOK_SCRIPT, script)
+        subprocess.run(["git", "add", "."], cwd=repo, check=True)
+        subprocess.run(["git", "commit", "-qm", "test: instalar hook"], cwd=repo, check=True)
+        proc = subprocess.run(
+            _powershell_hook(HOOKS_CONFIG, event),
+            cwd=repo.parent,
+            input=json.dumps(payload),
+            text=True,
+            capture_output=True,
+            timeout=10,
+        )
+        assert not proc.stderr
+        code, out = proc.returncode, json.loads(proc.stdout)
+    else:
+        code, out = _run_hook(repo, payload)
+    assert (code, out["decision"], out["reason_code"]) == (
+        (0, "approve", "allowed") if canonical else (2, "block", "receipt_invalid")
+    )
+    if not canonical:
+        assert "'receipt.n'" in out["reason"]
+        assert "'receipt.step_delta'" in out["reason"]
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível no ambiente")
+@pytest.mark.parametrize(
+    ("result_payload", "expected"),
+    [
+        ({"toolResult": {"textResultForLlm": "resposta-nao-persistir"}}, "text_present"),
+        ({"tool_result": {"text_result_for_llm": "resposta-nao-persistir"}}, "text_present"),
+        ({"toolResult": {"resultType": "success"}}, "text_missing"),
+        ({}, "result_missing"),
+    ],
+)
+def test_post_tool_use_registra_disponibilidade_sem_salvar_resposta(
+    tmp_path: Path, result_payload: dict, expected: str
+) -> None:
+    assert NODE_EXECUTABLE is not None
+    hook = tmp_path / "hooks" / "record-subagent.js"
+    hook.parent.mkdir()
+    shutil.copyfile(REPO_ROOT / "tools/context-insight-visualizer/hooks/record-subagent.js", hook)
+    proc = subprocess.run(
+        [NODE_EXECUTABLE, str(hook)],
+        input=json.dumps({"toolName": "run_subagent", **result_payload}),
+        text=True,
+        capture_output=True,
+        timeout=10,
+        check=True,
+    )
+    assert proc.stdout == ""
+    log = (tmp_path / "logs" / "subagent-telemetry.jsonl").read_text(encoding="utf-8")
+    assert json.loads(log)["resultTransport"] == expected
+    assert "resposta-nao-persistir" not in log
+
+
+@pytest.mark.skipif(
+    not (NODE_AVAILABLE and POWERSHELL_EXECUTABLE), reason="Requer Node e Windows PowerShell"
+)
+@pytest.mark.parametrize("event", ["postToolUse", "PostToolUse"])
+def test_post_tool_use_windows_resolve_raiz_do_payload(tmp_path: Path, event: str) -> None:
+    relative = Path("tools/context-insight-visualizer/hooks/record-subagent.js")
+    hook = tmp_path / relative
+    hook.parent.mkdir(parents=True)
+    shutil.copyfile(REPO_ROOT / relative, hook)
+    proc = subprocess.run(
+        _powershell_hook(HOOKS_CONFIG.with_name("subagent-telemetry.json"), event),
+        cwd=tmp_path.parent,
+        input=json.dumps({
+            "cwd": str(tmp_path),
+            "toolName": "run_subagent",
+            "toolResult": {"textResultForLlm": "resposta-nao-persistir"},
+        }),
+        text=True,
+        capture_output=True,
+        timeout=10,
+        check=True,
+    )
+    assert not proc.stdout and not proc.stderr
+    log = (hook.parent.parent / "logs/subagent-telemetry.jsonl").read_text(encoding="utf-8")
+    assert json.loads(log)["resultTransport"] == "text_present"
+    assert "resposta-nao-persistir" not in log
 
 
 @pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível no ambiente")
@@ -640,3 +1135,169 @@ def test_stop_observes_windows_short_checkout_path(tmp_path: Path) -> None:
     (repo / SCOPED_FILE).write_text("class UnreceiptedChange {}\n", encoding="utf-8")
     code, out = _run_hook(repo, payload)
     assert (code, out["decision"], out["git_observation"]) == (2, "block", "changed")
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível no ambiente")
+def test_mcp_caso_d_impacto_sem_escopo_e_strict_provisorio(tmp_path: Path) -> None:
+    caso_d = {"mutates": True, "scope_verified": False, "high_confidence": False,
+              "impacts": ["SECURITY", "SENSITIVE_DATA"]}
+    (reply,), stderr = _mcp(tmp_path, [("assess_execution_profile", {"trace": "wf-d", "evidence": caso_d})])
+    r = _tool_result(reply)
+    assert not stderr
+    assert (r["execution_profile"], r["risk_level"], r["assessment_status"]) == ("STRICT", "HIGH", "PROVISIONAL")
+    assert "UNVERIFIED_EVIDENCE" in r["reason_codes"]
+    assert (r["missing_evidence"], r["unverified_evidence"]) == ([], ["scope_verified", "high_confidence"])
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível no ambiente")
+def test_mcp_gera_trace_unico_quando_omitido_e_reavalia_pelo_devolvido(tmp_path: Path) -> None:
+    import re
+
+    evidencia = {"mutates": True, "scope_verified": True, "high_confidence": True, "impacts": ["SECURITY"]}
+    replies, stderr = _mcp(tmp_path, [
+        ("assess_execution_profile", {"evidence": evidencia}),
+        ("assess_execution_profile", {"evidence": evidencia}),
+    ])
+    a, b = map(_tool_result, replies)
+    assert not stderr
+    assert re.fullmatch(r"wf-\d{8}-\d{6}-[0-9a-f]{6}", a["trace"]), a["trace"]
+    assert a["trace"] != b["trace"] and a["change"] == b["change"] == "initial"
+    (c,), _ = _mcp(tmp_path, [("assess_execution_profile", {"trace": "wf-x", "evidence": evidencia})])
+    assert _tool_result(c)["trace"] == "wf-x"
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível no ambiente")
+def test_mcp_devolve_pipeline_do_molde_filtrado_pelo_perfil(tmp_path: Path) -> None:
+    base = {"mutates": True, "scope_verified": True, "high_confidence": True}
+    wf = "WORKFLOW-REFACTORING"
+    replies, stderr = _mcp(tmp_path, [
+        ("assess_execution_profile", {"evidence": base | {"impacts": ["SECURITY"]}, "workflow": wf}),
+        ("assess_execution_profile", {"evidence": base | {"impacts": []}, "workflow": wf}),
+        ("assess_execution_profile", {"evidence": base | {"impacts": []}, "workflow": "WORKFLOW-INEXISTENTE"}),
+        ("assess_execution_profile", {"evidence": base | {"impacts": []}}),
+    ])
+    strict, standard, sem_molde, sem_workflow = map(_tool_result, replies)
+    assert not stderr
+    agentes = [e["agent"] for e in strict["pipeline"]["etapas"]]
+    assert agentes == [
+        "@business-rules-extractor", "@codegraph-engine", "@refactor-planner", "@security-reviewer",
+        "@docs-engineer", "@plan-critic", "@test-engineer", "@developer",
+        "@business-rules-extractor", "@code-review", "@security-reviewer",
+    ]
+    gates = [e["n"] for e in strict["pipeline"]["etapas"] if e["gate"] == "human_explicit"]
+    assert gates == [7] and strict["pipeline"]["ordem_execucao"] == list(range(1, 12))
+    assert "@security-reviewer" not in [e["agent"] for e in standard["pipeline"]["etapas"]]
+    assert sem_molde["pipeline"] is None and sem_molde["pipeline_error"] == "workflow_sem_molde"
+    assert "WORKFLOW-TECHNICAL-ANALYSIS" in sem_molde["workflows_com_molde"] and "pipeline" not in sem_workflow
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível no ambiente")
+def test_mcp_devolve_molde_consultivo_com_alternativas(tmp_path: Path) -> None:
+    base = {"mutates": False, "scope_verified": True, "high_confidence": True, "impacts": []}
+    (fast,), stderr = _mcp(tmp_path, [
+        ("assess_execution_profile", {"evidence": base, "workflow": "WORKFLOW-TECHNICAL-ANALYSIS"}),
+    ])
+    resultado = _tool_result(fast)
+    assert not stderr and resultado["execution_profile"] == "FAST", resultado
+    etapas = resultado["pipeline"]["etapas"]
+    assert [e["agent"] for e in etapas] == ["@tech-solution-architect"], etapas
+    assert etapas[0]["gate"] == "none" and "@performance-agent" in etapas[0]["alternativas"]
+
+
+PROJETOS_LOCAIS = r"""projetos:
+  - id: "app-a"
+    name: "App A"
+    tipo: "frontend"
+    path_externo: "E:\\repos\\app-a"
+    extends:
+      - "base"
+    descricao: "Front A"
+    adapter_local: ".github/instructions/local/app-a.instructions.md"
+  - id: "gov"
+    name: "Gov"
+    path_externo: "E:\\repos\\gov"
+environment:
+  os: "windows"
+"""
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível no ambiente")
+def test_mcp_resolve_projeto_alvo_do_registro_local(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    registro = tmp_path.parent / f"{tmp_path.name}-projects.yaml"
+    registro.write_text(PROJETOS_LOCAIS, encoding="utf-8")
+    monkeypatch.setenv("DAC_PROJECTS_FILE", str(registro))
+    replies, _ = _mcp(tmp_path, [
+        ("resolve_target_project", {}),
+        ("resolve_target_project", {"id": "app-a"}),
+        ("resolve_target_project", {"id": "gov"}),
+        ("resolve_target_project", {"id": "nao-registrado"}),
+        ("resolve_target_project", {"id": "ID INVALIDO"}),
+    ])
+    lista, app, gov, fora, invalido = map(_tool_result, replies)
+    assert [p["id"] for p in lista["projects"]] == ["app-a", "gov"]
+    assert "environment" not in json.dumps(lista) and "windows" not in json.dumps(lista)
+    assert app["projeto_alvo"] == {
+        "id": "app-a", "root_path": "E:\\repos\\app-a",
+        "adapter_ref": str(Path(__file__).resolve().parents[2] / ".github/instructions/local/app-a.instructions.md"),
+    }
+    assert gov["projeto_alvo"]["adapter_ref"] is None
+    assert fora["registered"] is False and fora["projeto_alvo"] is None
+    assert invalido is None
+    monkeypatch.setenv("DAC_PROJECTS_FILE", str(tmp_path / "ausente.yaml"))
+    (ausente,), _ = _mcp(tmp_path, [("resolve_target_project", {})])
+    assert _tool_result(ausente)["reasonCode"] == "projects_file_unavailable"
+
+
+def _recibo_etapa(status: str, notas: str, n: int = 1) -> str:
+    return f"""Agente Ativo: business-rules-extractor
+
+```yaml
+receipt:
+  receipt_id: rcpt-s-1
+  n: {n}
+  agent: "@business-rules-extractor"
+  banner_ref: business-rules-extractor
+  handoff_seq: 1
+  artefato: N/A
+  plan_ref: N/A
+  gate_resolucao: none
+  verdict_from_agent: extração
+  status: {status}
+  step_delta:
+    mode: readonly_analysis
+    files_modified: []
+    files_created: []
+    notes_for_next_step: "{notas}"
+    plan_conformance: {{within_allowed_files: true, out_of_scope_files: []}}
+```"""
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível no ambiente")
+def test_mcp_valida_recibo_de_etapa_e_devolve_status_do_tracking(tmp_path: Path) -> None:
+    despacho = {"trace": "wf-s", "n": 1, "agent": "@business-rules-extractor", "handoff_seq": 1}
+    ad_hoc = "agent: business-rules-extractor\nstep: 1\nstatus: blocked\nalvo_divergente: true\n"
+    calls = [
+        ("validate_step_receipt", despacho | {"text": _recibo_etapa("done", NOTA_FAST)}),
+        ("assess_execution_profile", {"trace": "wf-s", "evidence": LEITURA_VERIFICADA}),
+        ("validate_step_receipt", despacho | {"text": _recibo_etapa("blocked", f"{NOTA_FAST} alvo_divergente: auth fora do alvo")}),
+        ("validate_step_receipt", despacho | {"text": ad_hoc}),
+        ("validate_step_receipt", despacho | {"text": _recibo_etapa("done", "PROVISIONAL. regras extraídas")}),
+        ("validate_step_receipt", despacho | {"text": _recibo_etapa("done", f"{NOTA_FAST} 8 regras")}),
+        ("validate_step_receipt", despacho | {"text": _recibo_etapa("done", NOTA_FAST, n=2)}),
+        ("validate_step_receipt", despacho | {"text": _recibo_etapa("blocked", NOTA_FAST)}),
+        ("validate_step_receipt", despacho | {"text": _recibo_etapa("parcial", NOTA_FAST)}),
+        ("validate_step_receipt", despacho | {"text": _recibo_etapa("blocked", f"{NOTA_FAST} Bloqueado: sem botão salvar")}),
+    ]
+    replies, _ = _mcp(tmp_path, calls)
+    sem_perfil, _, bloqueado, improvisado, nota_errada, ok, outra_etapa, sem_motivo, parcial, motivo_livre = map(_tool_result, replies)
+    assert sem_perfil["reasonCode"] == "profile_not_assessed" and sem_perfil["tracking_status"] == "failed"
+    assert bloqueado == {"canAdvance": False, "tracking_status": "blocked", "reasonCode": "receipt_not_done",
+                         "motivo": "alvo_divergente: auth fora do alvo"}
+    assert improvisado["reasonCode"] == "receipt_required" and improvisado["tracking_status"] == "failed"
+    assert nota_errada["reasonCode"] == "receipt_profile_mismatch"
+    assert ok == {"canAdvance": True, "tracking_status": "done", "reasonCode": "allowed"}
+    assert outra_etapa["reasonCode"] == "receipt_dispatch_mismatch"
+    assert sem_motivo["invalid_fields"] == ["motivo"]
+    assert motivo_livre["invalid_fields"] == ["motivo"] and motivo_livre["tracking_status"] == "failed"
+    assert "alvo_divergente" in motivo_livre["motivos_blocked"]
+    assert parcial["invalid_fields"] == ["status"]

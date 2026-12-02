@@ -29,6 +29,9 @@ EXPECTED_TOOLS = frozenset(
         "context-mode/ctx_search",
         "context-mode/ctx_resume",
         "context-mode/ctx_stats",
+        "governance-receipt/assess_execution_profile",
+        "governance-receipt/validate_advisory_receipt",
+        "governance-receipt/validate_step_receipt",
     }
 )
 DIRECT_EDIT_TOOLS = frozenset(
@@ -175,3 +178,89 @@ def test_s11_perfil_do_agent_root(agent_root_parts) -> None:
     h2 = [linha for linha in linhas if linha.startswith("## ")]
     for secao in ("ESCOPO", "Protocolo", "Formato de Saída", "Checklist"):
         assert any(secao in linha for linha in h2), f"H2 contendo '{secao}' ausente. H2 encontrados: {h2}"
+
+
+def test_s12_reconferencia_de_perfil_restrita_a_fast_mutativo(agent_root_parts) -> None:
+    """S12) A raiz só reconfere o perfil quando FAST e mutates: true (§ 4.4 item 3)."""
+    _, corpo = agent_root_parts
+    linha = next(l for l in corpo.splitlines() if "**Perfil (§4.4):**" in l)
+    assert "`FAST`" in linha and "`risk_evidence.mutates: true`" in linha, linha
+    assert "perfil_inconsistente" in linha
+    item3 = next(l for l in _read(INVARIANTES_FILE).splitlines() if l.startswith("3. **Verificação (raiz"))
+    assert "condicional" in item3 and "mutates: true`" in item3, item3
+    assert "validate_advisory_receipt" in item3, "Q&A consultivo coberto pelo validador de recibo"
+
+
+def test_s13_pipeline_uma_etapa_um_agent_do_catalogo_e_alvo_antes_da_emissao() -> None:
+    """S13) Caso D: sem etapa multi-agent, sem pseudo-agent 'raiz', alvo perguntado e trace sem data inventada."""
+    texto = _read(INVARIANTES_FILE)
+    item6 = next(l for l in texto.splitlines() if l.startswith("6. **Pipeline por molde:**"))
+    assert "pipeline-templates.json" in item6 and "**sem editar**" in item6, item6
+    assert "alternativas" in item6 and "human_explicit" in item6 and "Golden Master" in item6, item6
+    assert "nunca compõe" in item6 and "pipeline_error" in item6 and "workflows_com_molde" in item6, item6
+    item7 = next(l for l in texto.splitlines() if l.startswith("7. **Alvo antes da avaliação:**"))
+    assert "**antes** de `assess_execution_profile`" in item7 and "(Recomendado)" in item7, item7
+    assert "R-006" in item7 and "Delegado" in item7, item7
+    item8 = next(l for l in texto.splitlines() if l.startswith("8. **Trace:**"))
+    assert "omite `trace`" in item8 and "nunca inventa trace" in item8, item8
+    assert "unverified_evidence" in texto and "PROVISIONAL" in texto
+    router = _read(AGENTS_DIR / "agent-router.agent.md")
+    assert "Pipeline sem molde" not in router and "pipeline_error" in router
+    assert 'agent: "@<um slug do catálogo>"' in router
+    assert "sem `trace` (use o `trace` devolvido" in router and "trace gerado pelo MCP" in router
+    assert "copie `ordem_execucao` e `etapas` sem editar" in router and "só com `Confiança: alta`" in router
+    assert "nunca repita perguntas da triagem" in _read(AGENT_ROOT_FILE)
+    assert "`alternativas`" in router and "Etapa 5: `<Nome" not in router
+
+
+def test_s14_status_fechado_e_alvo_divergente_volta_ao_router() -> None:
+    """S14) Caso D: sem 'done parcial'; alvo divergente devolve ao router sem perguntas do raiz."""
+    texto = _read(INVARIANTES_FILE)
+    assert "**Status fechado:**" in texto and "alvo_divergente" in texto and 'Não existe "done parcial"' in texto
+    item7 = next(l for l in texto.splitlines() if l.startswith("7. **Alvo antes da avaliação:**"))
+    assert "resolve_target_project" in item7 and "texto livre" in item7 and "adapter_ref" in item7, item7
+    assert "validate_step_receipt" in texto and "tracking_status" in texto
+    item9 = next(l for l in texto.splitlines() if l.startswith("9. **Bloqueio e deriva:**"))
+    assert "deriva_de_intencao" in item9 and "sem formular perguntas" in item9, item9
+    root = _read(AGENT_ROOT_FILE)
+    assert "alvo_divergente" in root and "sem perguntas ou opções próprias" in root
+    router = _read(AGENTS_DIR / "agent-router.agent.md")
+    assert "por `alvo_divergente`" in router and "resolve_target_project" in router
+    assert "nunca sugira agents fora de `ordem_execucao`" in router
+    assert "validate_step_receipt" in root and "Handoff: agent-root →" in root
+    extractor = _read(AGENTS_DIR / "business-rules-extractor.agent.md")
+    assert "o despacho já autoriza criar o documento" in extractor and "`done` só com o documento gravado" in extractor
+
+
+def test_s15_especialistas_sem_secao_quando_delegar() -> None:
+    """S15) Delegação plana (R-068): só o router decide destinos; especialistas não têm 'Quando Delegar'."""
+    com_secao = [
+        p.name for p in AGENTS_DIR.glob("*.agent.md")
+        if p.name != "agent-router.agent.md" and "Quando Delegar" in _read(p)
+    ]
+    assert com_secao == [], com_secao
+
+
+def test_s16_plano_precede_primeira_etapa_mutante() -> None:
+    """S16) Caso D: o gate do plano é ancorado na 1ª etapa mutante, nunca num número fixo."""
+    router = _read(AGENTS_DIR / "agent-router.agent.md")
+    assert "precede a **1ª etapa mutante**" in router
+    assert "nunca um número de etapa fixo" in router and "sem bloco `gates:`" in router
+
+
+def test_s17_pergunta_de_alvo_pede_so_o_projeto() -> None:
+    """S17) Caso B: a triagem não pede caminho nem sugere agent fora do pipeline."""
+    router = _read(AGENTS_DIR / "agent-router.agent.md")
+    assert "pergunte só o projeto, nunca caminho, print ou agent" in router
+    item7 = next(l for l in _read(INVARIANTES_FILE).splitlines() if l.startswith("7. **Alvo antes da avaliação"))
+    assert "a pergunta pede só o projeto" in item7 and "adapter_ref` absoluto" in item7
+
+
+def test_s18_alvo_perguntado_antes_do_assess_em_todo_caminho() -> None:
+    """S18) Caso C: feature aberta (R-041) não pula a pergunta de alvo nem a joga para lacunas."""
+    router = _read(AGENTS_DIR / "agent-router.agent.md")
+    assert "ANTES de qualquer assess, em todo caminho (inclusive R-041)" in router
+    assert router.index("[PASSO 4 — R-006]") < router.index("[PASSO 5 — R-041]")
+    assert "nunca o projeto-alvo" in router
+    item7 = next(l for l in _read(INVARIANTES_FILE).splitlines() if l.startswith("7. **Alvo antes da avaliação"))
+    assert "em todo caminho" in item7 and "nunca vai para \"Lacunas para handoff\"" in item7

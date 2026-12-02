@@ -86,12 +86,9 @@ def test_skeptical_evaluators_isolate_from_stack_specialists(evaluator_file: str
     )
     content = agent_path.read_text(encoding="utf-8")
 
-    match = re.search(r"##\s+Quando Delegar\s*\n([\s\S]*?)(?:\n<execution_protocol>|\n##|\Z)", content)
-    assert match, remediation(
-        f"Seção 'Quando Delegar' não encontrada em {evaluator_file}",
-        fix_hint=f"Adicionar seção '## Quando Delegar' no arquivo {evaluator_file}."
-    )
-    delegation_text = match.group(1)
+    # Sem seção de delegação (R-068): o arquivo inteiro não pode citar especialista de stack.
+    assert "Quando Delegar" not in content
+    delegation_text = content
 
     nominal_stack_pattern = re.compile(
         r"@(?:[a-z0-9-]+)-(?:developer|code-generator)\b",

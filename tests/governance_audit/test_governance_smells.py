@@ -90,13 +90,12 @@ def test_smell_2_2_all_agents_have_mandatory_frontmatter():
         # Os papéis genéricos de entrega são folhas do workflow.
         tools = fm.get("tools", [])
         assert isinstance(tools, list) and tools, f"[{rel_path}] tools deve declarar as capacidades do papel"
-        if fm["name"] in {"arch-advisor", "developer", "test-engineer"}:
-            assert "run_subagent" not in tools, f"[{rel_path}] a delegação pertence ao orquestrador"
-            continue
-        assert "run_subagent" in tools, remediation(
-            f"[{rel_path}] Tool mandatória 'run_subagent' (R-042) ausente em tools:",
-            fix_hint=f"Adicione 'run_subagent' à lista 'tools:' do frontmatter de {rel_path} (R-042).",
-        )
+        # Delegação plana (R-068): só o router e o raiz delegam via run_subagent.
+        if fm["name"] not in {"agent-router", "agent-root"}:
+            assert "run_subagent" not in tools, remediation(
+                f"[{rel_path}] a delegação pertence ao orquestrador (R-068)",
+                fix_hint=f"Remova 'run_subagent' de tools: em {rel_path}; declare o retorno na resposta.",
+            )
 
 
 def test_smell_2_2_all_agents_have_active_agent_banner():

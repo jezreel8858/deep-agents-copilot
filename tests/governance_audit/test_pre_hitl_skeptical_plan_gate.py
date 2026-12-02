@@ -126,7 +126,7 @@ def test_plan_critic_agent_exists_and_is_read_only():
     assert fm["name"] == "plan-critic"
     tools = set(fm["tools"])
     assert not (tools & FORBIDDEN_TOOLS), f"tools mutativas/terminal proibidas: {tools & FORBIDDEN_TOOLS}"
-    assert {"run_subagent", "context-mode/ctx_batch", "ask_questions"} <= tools
+    assert {"context-mode/ctx_batch", "ask_questions"} <= tools and "run_subagent" not in tools
 
 
 @pytest.mark.parametrize("token", [

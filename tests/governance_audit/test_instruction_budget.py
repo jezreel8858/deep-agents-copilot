@@ -44,6 +44,8 @@ def test_execution_protocol_fragment_compact_and_well_formed() -> None:
     for marker in (
             "<!-- BEGIN:CORE -->",
             "<!-- END:CORE -->",
+            "<!-- BEGIN:CLAUSE_RECEIPT -->",
+            "<!-- END:CLAUSE_RECEIPT -->",
             "<!-- BEGIN:CLAUSE_MUTATION -->",
             "<!-- END:CLAUSE_MUTATION -->",
             "<!-- BEGIN:CLAUSE_HANDOFF -->",
@@ -90,3 +92,43 @@ def test_skill_files_respect_progressive_disclosure_budget(skill_file: Path) -> 
     assert lines <= MAX_SKILL_LINES, (
         f"{skill_file.relative_to(REPO_ROOT)} excedeu o teto de SKILL.md ({lines} > {MAX_SKILL_LINES} linhas)"
     )
+
+
+RECEIPT_CLAUSE = "**Recibo de Etapa (R-068):**"
+PROMPTS_DIR = REPO_ROOT / ".github" / "prompts"
+
+
+def test_fragmento_sem_blocos_mortos_e_recibo_sem_formato_duplicado() -> None:
+    """O formato do recibo vive no molde e no schema; o fragmento só manda preencher o molde."""
+    content = PROTOCOL_FRAGMENT.read_text(encoding="utf-8")
+    for morto in ("<!-- BEGIN:STANDARD -->", "<!-- BEGIN:CLAUSE_READONLY -->", "Recibo Estruturado de Etapa"):
+        assert morto not in content, f"Bloco legado no fragmento: {morto}"
+    assert content.count("receipt_id") == 0, "Campos do recibo devem ficar só no molde/schema"
+
+
+def _frontmatter(path: Path) -> dict:
+    import yaml
+
+    text = path.read_text(encoding="utf-8").replace("\r\n", "\n")
+    return yaml.safe_load(text.split("---", 2)[1]) or {}
+
+
+def test_clausula_de_recibo_so_em_artefatos_de_pipeline() -> None:
+    """Router, raiz e prompts utility não carregam a cláusula; especialistas com protocolo carregam."""
+    erros: list[str] = []
+    for agent_file in sorted(AGENTS_DIR.glob("*.agent.md")):
+        content = agent_file.read_text(encoding="utf-8")
+        tem = RECEIPT_CLAUSE in content
+        isento = agent_file.name in {"agent-router.agent.md", "agent-root.agent.md"}
+        if isento and tem:
+            erros.append(f"{agent_file.name}: isento com cláusula")
+        if not isento and "<execution_protocol>" in content and not tem:
+            erros.append(f"{agent_file.name}: sem cláusula de recibo")
+    for prompt in sorted(PROMPTS_DIR.glob("*.prompt.md")):
+        content = prompt.read_text(encoding="utf-8")
+        if "<execution_protocol>" not in content:
+            continue
+        utility = prompt.name == "agent-router.prompt.md" or _frontmatter(prompt).get("router_bypass") == "utility"
+        if utility == (RECEIPT_CLAUSE in content):
+            erros.append(f"{prompt.name}: utility={utility} e cláusula={not utility}")
+    assert not erros, "\n".join(erros)
