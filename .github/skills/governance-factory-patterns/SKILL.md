@@ -58,7 +58,7 @@ Solicitação (create / update / review de agent | skill | prompt | stack)
   - `Analítico/Read-Only/Advisor`: diagnóstico e blueprint acionável sem mutar arquivos e sem terceirizar edição manual ao usuário (`R-057`/`R-058`).
   - `Executor/Developer/Test-Engineer`: mutação em lote (`Plan-Then-Batch` / `R-059`), validação `get_errors` (`R-051`) e teto `≤ 5` turnos (`R-060`).
 - **Frontmatter YAML obrigatório**: `name`, `description` (3ª pessoa, `≤ 400` chars), `model` (conforme matriz §9 e `R-021`), `tools` (menor privilégio + `run_subagent`, estritamente em sintaxe inline `tools: ['...']` — proibido formato de lista YAML multilinha `tools:\n  - ...`), `skills`.
-- **Seções canônicas obrigatórias**: `Perfil`, `ESCOPO E NÃO-ESCOPO`, `Diretrizes`, `Quando Delegar`, `Checklist`, `Formato de Saída`, `Anti-padrões`, `Combina Com`, `Retorno ao Router (R-042)` e `<execution_protocol>` (`R-059`/`R-060`).
+- **Seções canônicas obrigatórias**: `Perfil`, `ESCOPO E NÃO-ESCOPO`, `Diretrizes`, `Checklist`, `Formato de Saída`, `Anti-padrões`, `Combina Com`, `Retorno ao Router (R-042)` e `<execution_protocol>` (`R-059`/`R-060`).
 
 ### 3.2) `type: prompt` (`.github/prompts/templates/prompt-template.md`)
 - **Frontmatter YAML obrigatório**: `name`, `description`, `agent`, `model`, `tools` (estritamente inline `tools: ['...']`, proibido `tools:\n  - ...`), `argument-hint`.

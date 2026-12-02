@@ -4532,43 +4532,6 @@ documentacao_workflows:
           prefixo: '`@'
           sufixo: '`'
         status: ✅
-  - id: router-ordem-testes
-    arquivo: .github/agents/agent-router.agent.md
-    tipo: linhas
-    linhas:
-    - partes:
-      - '- Em `WORKFLOW-FEATURE-DEVELOPMENT`, derive a ordem de testes a partir do contexto confirmado do módulo. Para `ordem_testes:
-        test-last`, emita `ordem_execucao` com a etapa '
-      - estado:
-          workflow: WORKFLOW-FEATURE-DEVELOPMENT
-          etapa: 7
-        campo: etapa
-      - ' (`'
-      - estado:
-          workflow: WORKFLOW-FEATURE-DEVELOPMENT
-          etapa: 7
-        campo: agent
-      - '`) antes da '
-      - estado:
-          workflow: WORKFLOW-FEATURE-DEVELOPMENT
-          etapa: 6
-        campo: etapa
-      - ' (`'
-      - estado:
-          workflow: WORKFLOW-FEATURE-DEVELOPMENT
-          etapa: 6
-        campo: agent
-      - '`) após o plano aprovado. No fluxo TDD, preserve as etapas '
-      - estado:
-          workflow: WORKFLOW-FEATURE-DEVELOPMENT
-          etapa: 6
-        campo: etapa
-      - ' e '
-      - estado:
-          workflow: WORKFLOW-FEATURE-DEVELOPMENT
-          etapa: 7
-        campo: etapa
-      - ' nessa ordem. Em entrega multi-módulo, explicite a estratégia de cada módulo no plano antes do despacho.'
   - id: router-revisores-r064
     arquivo: .github/agents/agent-router.agent.md
     tipo: linhas

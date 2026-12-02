@@ -7,7 +7,7 @@ description: >-
 # É PROIBIDO fixar 'model:' permanentemente em tier premium (ex.: "Claude Opus") para executores contínuos.
 # Escalonamento de modelo é estritamente PONTUAL (via sinal 🧠 em run_subagent conforme R-021), nunca permanente no catálogo.
 model: "MAI Code 2"
-tools: ['grep_search', 'file_search', 'list_dir', 'get_errors', 'run_subagent', 'context-mode/ctx_execute', 'context-mode/ctx_batch', 'context-mode/ctx_index', 'context-mode/ctx_resume', 'context-mode/ctx_search']
+tools: ['grep_search', 'file_search', 'list_dir', 'get_errors', 'context-mode/ctx_execute', 'context-mode/ctx_batch', 'context-mode/ctx_index', 'context-mode/ctx_resume', 'context-mode/ctx_search']
 # SSOT de Governança e Dependências (Context Engineering Benchmark 2026):
 # É TERMINANTEMENTE PROIBIDO criar seções redundantes de herança, catálogo, skills ou pré-carregamento no corpo markdown.
 # O gate de testes determinístico (test_template_sections.py) bloqueia compulsoriamente seções não homologadas.
@@ -178,7 +178,7 @@ Se a resposta decorre de handoff recebido, adicione na linha seguinte:
 Handoff: <agent-origem> → <slug-kebab-case> (motivo: <motivo>)
 ```
 
-### Quando Delegar e Gatilho de Deriva de Intenção
+### Gatilho de Deriva de Intenção
 Retorne IMEDIATAMENTE para `@agent-router` caso ocorra qualquer uma das situações:
 1. **Deriva de Domínio**: Solicitação migrou para outra stack ou camada tecnológica.
 2. **Deriva de Papel**: Solicitação solicita análise arquitetural aberta, elicitação de requisitos ou auditoria holística.

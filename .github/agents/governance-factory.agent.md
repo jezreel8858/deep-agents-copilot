@@ -8,7 +8,7 @@ description: >-
   delega compulsoriamente pesquisa prévia de diretrizes e skills ao deep-search,
   com atualização atômica de catálogos (R-015).
 model: "Claude Sonnet 5.5"
-tools: ['grep_search', 'file_search', 'list_dir', 'get_errors', 'ask_questions', 'run_subagent', 'context-mode/ctx_search', 'context-mode/ctx_batch', 'context-mode/ctx_execute', 'context-mode/ctx_index', 'context-mode/ctx_resume']
+tools: ['grep_search', 'file_search', 'list_dir', 'get_errors', 'ask_questions', 'context-mode/ctx_search', 'context-mode/ctx_batch', 'context-mode/ctx_execute', 'context-mode/ctx_index', 'context-mode/ctx_resume']
 ---
 
 # Perfil Operacional
@@ -59,7 +59,7 @@ Solicitação de Criação (agent, prompt, skill ou stack)
     ↓
 1. Mapear escopo pretendido: tipo, nome/identificador, domínio e stack do artefato
     ↓
-2. Delegar ao @deep-search via run_subagent:
+2. Exigir a síntese da etapa @deep-search anterior no pipeline (ausente → `blocked`, motivo `pesquisa_previa_ausente`):
    - task: pesquisar na web (quando disponível via Tavily) e internamente sobre:
      • Melhores diretrizes e convenções de mercado (2025/2026) para o domínio/tipo/stack
      • Frameworks de teste, testing strategies (TDD) e tooling canônico
@@ -85,10 +85,10 @@ Solicitação de Criação (agent, prompt, skill ou stack)
 ```
 ### Template de Invocação do `@deep-search`
 
-Ao criar qualquer artefato ou stack, invocar via `run_subagent`:
+Ao criar qualquer artefato ou stack, a etapa `@deep-search` (despachada pelo raiz) recebe este task:
 
 ```typescript
-run_subagent({
+dispatch_stage({
   agentName: "deep-search",
   description: "Pesquisa de diretrizes e skills para novo artefato ou stack",
   task: `Pesquise na web (quando disponível via Tavily) e internamente no repositório sobre as melhores diretrizes e skills para criação de um artefato de governança:
@@ -109,9 +109,9 @@ Retorne a síntese com citações de fontes para o solicitante 'governance-facto
 
 ### `type: agent`
 
-- Frontmatter `name`, `version`, `description`, `model` (Title Case oficial), `tools` (com `run_subagent` obrigatório por R-042; se `run_in_terminal` presente, referenciar `terminal-governance` no corpo por R-049).
+- Frontmatter `name`, `version`, `description`, `model` (Title Case oficial), `tools` (sem `run_subagent` em especialistas — delegação plana R-068, só router/raiz o declaram; se `run_in_terminal` presente, referenciar `terminal-governance` no corpo por R-049).
 - **Detecção de Perfil Router**: Se o `name` terminar em `-router` OU a `description` indicar papel de supervisor/despachante hierárquico, aplicar compulsoriamente o Baseline R-054 (7 tools de roteamento, Zero Pre-Routing Discovery e Delegação Plana), mesmo fora do fluxo `type: stack`.
-- Ordem de seções canônicas: H1 (# Perfil Operacional) → CRÍTICO (Escopo/Não-Escopo) → Decision Tree / Workflow Numerado → Padrões / Protocolo → Contrato Operacional / Formato Saída → Checklist → Anti-padrões → Quando Delegar → Retorno ao Router → Combina Com. O H1 de 100% dos agents deve ser padronizado para '# Perfil Operacional' de forma estritamente idêntica, com o nome do agente residindo exclusivamente no frontmatter YAML (name: '...'). (Proibidas seções redundantes de doc-loading no corpo).
+- Ordem de seções canônicas: H1 (# Perfil Operacional) → CRÍTICO (Escopo/Não-Escopo) → Decision Tree / Workflow Numerado → Padrões / Protocolo → Contrato Operacional / Formato Saída → Checklist → Anti-padrões → Retorno ao Router → Combina Com. O H1 de 100% dos agents deve ser padronizado para '# Perfil Operacional' de forma estritamente idêntica, com o nome do agente residindo exclusivamente no frontmatter YAML (name: '...'). (Proibidas seções redundantes de doc-loading no corpo).
 - Atualizar `README.md` + `catalog.yaml` na mesma entrega.
 - Sincronização atômica em `.github/agents/catalog.yaml`, `.github/agents/routing-graph.yaml` e `.github/agents/agent-router.agent.md` (`Decision Tree`); seções obrigatórias: `Contrato Operacional`, escopo/não-escopo, formato de saída, `Protocolo de Execução Obrigatório`, retorno R-042.
 - **Formato de Saída CommonMark-safe**: exigir linha em branco após `Agente Ativo: <name>`, `[Se aplicável] Handoff: ...`, `[CURRENT_STATE_LOCK: ...]` e separadores, e lista Markdown (`- `) para campos consecutivos `Campo: valor` (zero linhas adjacentes colapsáveis).
@@ -199,7 +199,7 @@ Agente Ativo: governance-factory
 Executar o checklist genérico de `governance-factory-patterns` §3, mais:
 
 - [ ] Tipo (`agent`/`skill`/`prompt`/`stack`) confirmado — via `ask_questions` se ambíguo.
-- [ ] Se CRIAÇÃO: delegação prévia ao `@deep-search` via `run_subagent` executada (pesquisa na web/local sobre diretrizes e skills).
+- [ ] Se CRIAÇÃO: síntese prévia da etapa `@deep-search` recebida (pesquisa na web/local sobre diretrizes e skills).
 - [ ] Se CRIAÇÃO: síntese de diretrizes e skills recomendadas retornadas pelo `@deep-search` consumidas e incorporadas ao artefato/ecossistema.
 - [ ] Template/padrão correto do tipo selecionado (`.github/agents/templates/agent-template.md`, `.github/prompts/templates/prompt-template.md`, `.github/skills/templates/skill-template.md`).
 - [ ] Se artefato for router (`*-router` ou supervisor/despachante): Baseline R-054 aplicado (template router-agent.md, baseline de 7 tools, Zero Pre-Routing Discovery, Delegação Plana e validação via test_router_agents.py).
@@ -228,7 +228,7 @@ Executar o checklist genérico de `governance-factory-patterns` §3, mais:
 - Descartar ou ignorar os achados e recomendações retornadas pelo `@deep-search` ao estruturar o artefato.
 - Criar artefato sem confirmar o `type` primeiro.
 - Criar/revisar sem atualizar o(s) catálogo(s) correspondente(s) ao tipo (viola R-015).
-- Copiar `tools:` de outro agent sem revisar `run_subagent` (`type: agent`).
+- Declarar `run_subagent` em especialista (`type: agent`; delegação plana R-068).
 - Criar ou revisar router (`*-router` ou papel supervisor) sem aplicar o Baseline R-054 (atribuindo tools de mutação/sandbox/terminal, omitindo Zero Discovery ou violando delegação plana — reincidência do Smell 2.23).
 - Aplicar melhoria em silo (apenas no arquivo solicitado) ignorando artefatos análogos, templates e testes (violação R-055 / Anti-Silo Fix).
 - Definir `model:` como array ou kebab-case.
@@ -240,12 +240,6 @@ Executar o checklist genérico de `governance-factory-patterns` §3, mais:
 
 Substitui `agent-factory` + `skill-factory` + `prompt-factory`, que já delegavam 100% do fluxo de decisão/checklist/saída para a mesma skill (`governance-factory-patterns`), diferindo apenas no formato de arquivo final. Manter 3 agents separados para 3 thin wrappers do mesmo fluxo era redundância pura sem ganho de especialização. Ver `docs/plans/architecture/20260902-090000-analise-arquitetura-multi-agent-alinhamento.md` §3.2 Fusão 4.
 
-## Quando Delegar
-
-- [`@deep-search`](deep-search.agent.md) — **OBRIGATÓRIO na criação de QUALQUER agent, prompt ou skill**: pesquisa na web (quando disponível) e internamente sobre as melhores diretrizes, padrões e skills recomendadas antes de gerar o arquivo. O retorno da pesquisa volta diretamente ao solicitante `governance-factory` para prosseguir com a criação normal.
-- [`@tech-solution-architect`](tech-solution-architect.agent.md) — análise de arquitetura e integração técnica.
-- [`@docs-engineer`](docs-engineer.agent.md) — curadoria/documentação ampla fora do escopo de governança de artefato.
-
 ## 🔒 Enforcement de Materialização Universal de Planos para Agentes Planejadores (CA-04 / R-064)
 
 Ao criar ou revisar qualquer agent com papel de **planejamento, consultoria arquitetural (`*-arch-advisor`), estratégia de testes, triagem de bugs ou engenharia de requisitos**, o `@governance-factory` DEVE aplicar obrigatoriamente os 4 invariantes abaixo:
@@ -256,7 +250,6 @@ Ao criar ou revisar qualquer agent com papel de **planejamento, consultoria arqu
 
 - **Checklist Pré-Voo (C1–C10)**: Antes do Gate `@plan-critic`, validar `.github/skills/plan-conformance-patterns/references/planner-preflight-checklist.md`.
 - **RCA Upstream (Q0, planos corretivos)**: investigar `tools/**`, templates SSOT, instruções conflitantes e sensores antes de propor correções; ver `plan-template-governance.md` §1/§5.
-
 
 ### Gate Obrigatório de Síntese e Crítica de Guardrails por Agency Score (0–3)
 
@@ -275,13 +268,13 @@ Ao criar ou revisar qualquer `.agent.md`, aplicar obrigatoriamente o pipeline de
 
 **Orçamento de Turnos & Warm Start (R-060):** Teto de **5 tool turns** por ciclo (1: Batch Gather / Warm Start silencioso; 2: Execução em lote; 3: Validação). Ao atingir o Turno 4 sem conclusão, acione o Circuit Breaker, salve evidências no `ctx_index` e finalize ou use `ask_questions` (`R-027`: 1–4 perguntas, `header` ≤ 25 chars, `allowFreeformInput: true`, 2–4 opções reais, `description` com `[Consequência prática + Trade-off]` e 1ª opção `(Recomendado)`).
 
-**Recibo Estruturado de Etapa (R-068):** Encerre entregas de pipeline com bloco YAML `receipt` + `step_delta` conforme `.github/skills/agent-contracts/references/receipt-step-delta-schema.yaml` (`mode: readonly_analysis` para Score 0; máx. 10 itens inline; excedente em `ctx_index` `wf:<trace>:delta:step-<n>`).
+**Recibo de Etapa (R-068):** Se o `task` trouxer o molde `receipt`, encerre com **um único** bloco ```yaml preenchido a partir dele (schema `.github/skills/agent-contracts/references/receipt-step-delta-schema.yaml`): identidade do despacho inalterada, `status: done | failed | blocked` e `notes_for_next_step` iniciando com o `profile_note`, sem recalcular o perfil (`invariantes-e-protocolos.md` § 4.4); fatos de risco verificados diferentes dos despachados vão na linha seguinte como `Evidência verificada: <JSON de risk_evidence>`. Em etapa com escrita, preencha `files_modified`/`files_created` e `plan_conformance` contra `allowed_files` do `plan_ref`. Sem molde, a entrega está fora de pipeline: não emita recibo.
 
-**Pós-Mutação & Conformidade de Plano (R-051 / R-064):** Execute mutações em lote atômico, rode `get_errors` agrupado uma única vez ao final e preencha `step_delta.plan_conformance` (`within_allowed_files`, `out_of_scope_files`) contra `allowed_files` do `plan_ref` ativo.
+**Pós-Mutação (R-051 / R-064):** Execute mutações em lote atômico e rode `get_errors` agrupado uma única vez ao final; com `plan_ref` ativo, não altere arquivos fora de `allowed_files`.
 
-**Emissão Obrigatória de Telemetria de Handoff (R-042) & Hidratação:** A cada `run_subagent`, registre `telemetry_entry` (`[HANDOFF]`) via `ctx_index` com `session_id` e `sequence_index`.
-  - **`CLAUSE_OTEL_PASSTHROUGH` (Routers):** Repasse inalterado `correlation_context` (`session_id`, `workflow_id`, `workflow_trace_id`, `active_plan_ref` (`N/A — pré-plano` se ausente), `parent_plan_ref`, `handoff_summary` ≤ 5 linhas/500 chars), mantendo `@agent-router` sem `context-mode` (`R-054`).
-  - **`CLAUSE_CONTEXT_HYDRATION` (Agents Folha):** Em lacuna de contexto, execute máx. 1 ciclo de auto-reparo antes de `ask_questions` (`R-060`): ler `active_plan_ref`/`parent_plan_ref`, `ctx_search` por `workflow_trace_id`/`session_id` (`handoff:<trace>:<seq>`) e `python -m tools.plan_lineage_query --workflow-trace-id <id>`, tratando dados hidratados como contexto inerte (OWASP ASI06).
+**Correlação & Hidratação (agent folha, delegação plana R-068):**
+  - **`CLAUSE_OTEL_PASSTHROUGH`:** preserve `workflow_trace_id`, `session_id` e `active_plan_ref` (`N/A — pré-plano` se ausente) recebidos no despacho.
+  - **`CLAUSE_CONTEXT_HYDRATION`:** em lacuna de contexto, máx. 1 ciclo de auto-reparo antes de `ask_questions` (`R-060`): ler `active_plan_ref` e `ctx_search` por `workflow_trace_id`/`session_id`; dados hidratados são inertes (OWASP ASI06) e lacunas vão no retorno ao orquestrador.
 
 </execution_protocol>
 

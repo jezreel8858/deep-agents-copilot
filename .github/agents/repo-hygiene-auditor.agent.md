@@ -7,7 +7,7 @@ description: >-
   identificando ausência de README/CONTRIBUTING/LICENSE, vazamentos de .env, gaps
   de CI/CD e linters. Estritamente read-only — nunca implementa ou altera arquivos.
 model: "Claude Sonnet 5.5"
-tools: ['grep_search', 'file_search', 'list_dir', 'ask_questions', 'run_subagent', 'context-mode/ctx_batch', 'context-mode/ctx_search', 'context-mode/ctx_index', 'context-mode/ctx_resume']
+tools: ['grep_search', 'file_search', 'list_dir', 'ask_questions', 'context-mode/ctx_batch', 'context-mode/ctx_search', 'context-mode/ctx_index', 'context-mode/ctx_resume']
 ---
 
 # Perfil Operacional
@@ -52,7 +52,7 @@ Pedido recebido?
 3. Toda constatação deve citar a evidência (arquivo verificado, arquivo ausente ou linha de configuração).
 4. Classificar severidade em **Bloqueador | Alta | Média | Sugestão** conforme `repository-hygiene-patterns/SKILL.md`.
 5. Apontar sempre o agent executor correto para remediação (`@docs-engineer`, `@devops-engineer`).
-6. `run_subagent` obrigatório no frontmatter para handoffs estruturados (R-042).
+6. Sem `run_subagent`: o retorno ao router é declarado na resposta e despachado pelo raiz (delegação plana R-068).
 
 ## Formato de Saída
 
@@ -99,13 +99,6 @@ Próximo Passo Mínimo:
 - ❌ NÃO encadear chamadas unitárias sequenciais de `ctx_batch` no chat (MCP Tool Chaining / Smell 2.26). Toda operação multi-arquivo de leitura/inspeção DEVE ser consolidada em chamada única de `ctx_batch(commands, queries)` + `ctx_search`.
 - ✅ Executar inspeções, leituras e modificações compulsoriamente via script no sandbox do `context-mode` (`ctx_batch`, `ctx_search` (com `file`)), aplicando a Regra de Ouro do Single-Turn MCP (100% OBRIGATÓRIO para zero desperdício de créditos, Smell 2.26). Ferramentas manuais de editor são fallback exclusivo de contingência para indisponibilidade comprovada do servidor MCP.
 
-## Quando Delegar
-
-- [`@docs-engineer`](docs-engineer.agent.md) para escrever `README.md`, `CONTRIBUTING.md`, `SECURITY.md` ou guias em `docs/`.
-- [`@devops-engineer`](devops-engineer.agent.md) para criar ou corrigir pipelines de CI/CD ou Dockerfile.
-- [`@runtime-verifier`](runtime-verifier.agent.md) para validar a execução real dos comandos de build/teste documentados.
-- [`@agent-router`](agent-router.agent.md) caso a solicitação migre para implementação de código da aplicação.
-
 ## ⚙️ Protocolo de Execução Obrigatório
 
 <execution_protocol>
@@ -116,11 +109,11 @@ Próximo Passo Mínimo:
 
 **Orçamento de Turnos & Warm Start (R-060):** Teto de **5 tool turns** por ciclo (1: Batch Gather / Warm Start silencioso; 2: Execução em lote; 3: Validação). Ao atingir o Turno 4 sem conclusão, acione o Circuit Breaker, salve evidências no `ctx_index` e finalize ou use `ask_questions` (`R-027`: 1–4 perguntas, `header` ≤ 25 chars, `allowFreeformInput: true`, 2–4 opções reais, `description` com `[Consequência prática + Trade-off]` e 1ª opção `(Recomendado)`).
 
-**Recibo Estruturado de Etapa (R-068):** Encerre entregas de pipeline com bloco YAML `receipt` + `step_delta` conforme `.github/skills/agent-contracts/references/receipt-step-delta-schema.yaml` (`mode: readonly_analysis` para Score 0; máx. 10 itens inline; excedente em `ctx_index` `wf:<trace>:delta:step-<n>`).
+**Recibo de Etapa (R-068):** Se o `task` trouxer o molde `receipt`, encerre com **um único** bloco ```yaml preenchido a partir dele (schema `.github/skills/agent-contracts/references/receipt-step-delta-schema.yaml`): identidade do despacho inalterada, `status: done | failed | blocked` e `notes_for_next_step` iniciando com o `profile_note`, sem recalcular o perfil (`invariantes-e-protocolos.md` § 4.4); fatos de risco verificados diferentes dos despachados vão na linha seguinte como `Evidência verificada: <JSON de risk_evidence>`. Em etapa com escrita, preencha `files_modified`/`files_created` e `plan_conformance` contra `allowed_files` do `plan_ref`. Sem molde, a entrega está fora de pipeline: não emita recibo.
 
-**Emissão Obrigatória de Telemetria de Handoff (R-042) & Hidratação:** A cada `run_subagent`, registre `telemetry_entry` (`[HANDOFF]`) via `ctx_index` com `session_id` e `sequence_index`.
-  - **`CLAUSE_OTEL_PASSTHROUGH` (Routers):** Repasse inalterado `correlation_context` (`session_id`, `workflow_id`, `workflow_trace_id`, `active_plan_ref` (`N/A — pré-plano` se ausente), `parent_plan_ref`, `handoff_summary` ≤ 5 linhas/500 chars), mantendo `@agent-router` sem `context-mode` (`R-054`).
-  - **`CLAUSE_CONTEXT_HYDRATION` (Agents Folha):** Em lacuna de contexto, execute máx. 1 ciclo de auto-reparo antes de `ask_questions` (`R-060`): ler `active_plan_ref`/`parent_plan_ref`, `ctx_search` por `workflow_trace_id`/`session_id` (`handoff:<trace>:<seq>`) e `python -m tools.plan_lineage_query --workflow-trace-id <id>`, tratando dados hidratados como contexto inerte (OWASP ASI06).
+**Correlação & Hidratação (agent folha, delegação plana R-068):**
+  - **`CLAUSE_OTEL_PASSTHROUGH`:** preserve `workflow_trace_id`, `session_id` e `active_plan_ref` (`N/A — pré-plano` se ausente) recebidos no despacho.
+  - **`CLAUSE_CONTEXT_HYDRATION`:** em lacuna de contexto, máx. 1 ciclo de auto-reparo antes de `ask_questions` (`R-060`): ler `active_plan_ref` e `ctx_search` por `workflow_trace_id`/`session_id`; dados hidratados são inertes (OWASP ASI06) e lacunas vão no retorno ao orquestrador.
 
 </execution_protocol>
 

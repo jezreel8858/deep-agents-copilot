@@ -44,7 +44,7 @@ Padroniza a auditoria estática e semântica do ecossistema de governança (`.gi
 Instruções técnicas repetidas em múltiplos agents sem extração para `SKILL.md` compartilhada (`R-003`).
 
 ### 2.2 — Gap de Perfil (Agent Incompleto)
-Ausência de seções obrigatórias do template SSOT (`ESCOPO E NÃO-ESCOPO`, `Quando Delegar`, `Formato de Saída`, `Checklist`, `Retorno ao Router`, `Combina Com`, `<execution_protocol>`).
+Ausência de seções obrigatórias do template SSOT (`ESCOPO E NÃO-ESCOPO`, `Formato de Saída`, `Checklist`, `Retorno ao Router`, `Combina Com`, `<execution_protocol>`).
 
 ### 2.3 — Gap de Diretriz (Regra Não Referenciada ou Sem Enforcement)
 Regra normativa declarada em `CLAUDE.md` sem enforcement correspondente em template, skill ou teste em `tests/governance_audit/`.

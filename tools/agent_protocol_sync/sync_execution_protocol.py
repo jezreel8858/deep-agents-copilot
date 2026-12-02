@@ -134,7 +134,7 @@ def insert_execution_protocol_block(text: str, full_block: str) -> str:
 def load_canonical_fragments() -> dict[str, str]:
     text = FRAGMENT_PATH.read_text(encoding="utf-8")
     fragments: dict[str, str] = {}
-    sections = ("CORE", "CLAUSE_MUTATION", "CLAUSE_HANDOFF")
+    sections = ("CORE", "CLAUSE_RECEIPT", "CLAUSE_MUTATION", "CLAUSE_HANDOFF", "CLAUSE_LEAF")
     for sec in sections:
         pattern = re.compile(
             rf"<!-- BEGIN:{sec} -->\s*\n([\s\S]*?)\n<!-- END:{sec} -->"
@@ -177,6 +177,20 @@ def resolve_consolidate_clause(path: Path, tools: list[str], text: str | None = 
     return CLAUSE_SEARCH_ONLY
 
 
+# Artefatos que nunca sao etapa de pipeline: o router emite o pipeline, a raiz consome
+# recibos e prompts utility rodam fora de pipeline (R-068).
+RECEIPT_EXEMPT_ARTIFACTS: frozenset[str] = frozenset({"agent-router", "agent-root"})
+
+
+def emits_step_receipt(path: Path) -> bool:
+    artifact_id = path.name.replace(".agent.md", "").replace(".prompt.md", "")
+    if artifact_id in RECEIPT_EXEMPT_ARTIFACTS:
+        return False
+    if path.name.endswith(".prompt.md"):
+        return extract_frontmatter_dict(path).get("router_bypass") != "utility"
+    return True
+
+
 def build_execution_protocol_block(path: Path, fragments: dict[str, str], text: str | None = None) -> str:
     tools = extract_tools(path)
     content = text if text is not None else path.read_text(encoding="utf-8")
@@ -192,11 +206,17 @@ def build_execution_protocol_block(path: Path, fragments: dict[str, str], text: 
 
     items = [core_text]
 
+    if emits_step_receipt(path):
+        items.append(fragments["CLAUSE_RECEIPT"])
+
     if has_mutation:
         items.append(fragments["CLAUSE_MUTATION"])
 
     if has_subagent:
         items.append(fragments["CLAUSE_HANDOFF"])
+    elif path.name.endswith(".agent.md"):
+        # Folha sem run_subagent (delegação plana R-068): só correlação e hidratação.
+        items.append(fragments["CLAUSE_LEAF"])
 
 
     body = "\n\n".join(items).strip()

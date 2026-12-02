@@ -88,6 +88,8 @@ Vide [`.github/agents/agent-router.agent.md`](agents/agent-router.agent.md) § *
   4. `run_subagent` da etapa com `correlation_context`.
   5. Recibo (§4.2) copiado do retorno; sem retorno → `failed`.
   6. Avançar `etapa_atual` só com recibo `done`.
+
+- [Perfis na IDE](skills/handoff-governance/SKILL.md#perfis-de-execução-na-ide): calculados pelo router (§4.4).
 - **Parar**: gate pendente · `failed`/`blocked` · deriva → `@agent-router` (R-042) · tudo `done`/`skipped_by_router` → handback (R-052).
 - **Proibido**: pular/reordenar/fundir etapas; `done` sem recibo; executar o trabalho da etapa; editar o pipeline.
 - Detalhe (lazy): `invariantes-e-protocolos.md` §4.1–4.2.

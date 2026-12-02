@@ -1,0 +1,131 @@
+---
+title: Perfis de execução na IDE
+parent: handoff-governance
+---
+
+# Perfis de execução na IDE
+
+Procedimento comum de despacho e retorno referenciado por `handoff-governance`
+(§ Perfis de execução na IDE) e pelo protocolo sincronizado dos agents. A norma
+(avaliação, efeito no pipeline, verificação e reavaliação) está em
+`.github/agents/workflows/invariantes-e-protocolos.md` § 4.4.
+
+## Quem calcula o perfil
+
+O perfil é calculado **uma vez por trace** pela política compartilhada
+(`tools/headless-governance-runner/src/governance_runner/execution_profile.py`),
+executada pela ferramenta MCP local `governance-receipt/assess_execution_profile`
+(`tools/hooks/receipt_mcp.js`). O `@agent-router` chama a ferramenta antes de
+emitir o pipeline; o `agent-root` chama de novo com a mesma evidência só para
+conferir `FAST` em workflow mutativo e, depois, para reavaliar. **Especialistas
+não executam o classificador**, não usam terminal para isso e não inferem perfil de Fast-Path,
+score de roteamento ou texto do usuário.
+
+## Despacho (`task` efetivo)
+
+O `agent-root` inclui no argumento `task` da chamada real de delegação, além do
+escopo do router: o `profile_note` exato retornado pela ferramenta
+(`Perfil: <perfil> | Risco: <nível> | Status: <status>`) e, em Q&A localizado,
+o molde de recibo abaixo. Um resumo no chat ou a sugestão do router não substitui
+esse argumento.
+
+## Profundidade por perfil (delegado)
+
+- **FAST confirmado:** encerre quando a evidência direta responder à pergunta ou
+  cobrir a alteração delimitada; sem coleta complementar nem sub-rotina analítica
+  cuja condição do workflow não esteja satisfeita.
+- **STANDARD:** análise e verificações canônicas da etapa.
+- **STRICT:** acrescente a análise pertinente aos impactos (`reason_codes`) e
+  pare antes de efeitos não cobertos por plano aprovado.
+
+Nenhum perfil autoriza escrita, dispensa controles R-064 ou altera etapas. Se a
+análise revelar fatos de risco diferentes dos despachados (escopo maior, impacto
+novo, elegibilidade light/docs verificada), registre-os em
+`Evidência verificada: <JSON>` na linha seguinte ao `profile_note`, usando só os
+campos `mutates`, `scope_verified`, `high_confidence`, `impacts`,
+`light_eligible`, `docs_exemption_verified`, `conflicting` e `scope_drift`.
+Omita o que não verificou; `impacts: []` significa ausência **avaliada**.
+
+## Molde de recibo para Q&A localizado
+
+Inclua no `task` como **molde, não como recibo**. A raiz substitui `<trace>`,
+`<n>`, `<agent_com_arroba>`, `<handoff_seq>` e `<profile_note>` pelos valores do
+despacho ativo (`n` e `handoff_seq` são inteiros). Só o delegado preenche o
+restante. Peça **um único** bloco YAML `receipt`, sem marcadores pendentes, sem
+`step` e sem `step_delta` na raiz do YAML.
+
+```yaml
+receipt:
+  workflow_trace_id: "<trace>"
+  receipt_id: "<id_emitido_pelo_delegado>"
+  n: <n>
+  agent: "<agent_com_arroba>"
+  banner_ref: "<valor_exato_do_banner_do_delegado>"
+  handoff_seq: <handoff_seq>
+  artefato: N/A
+  plan_ref: N/A
+  gate_resolucao: none
+  verdict_from_agent: "<veredito_real_do_delegado>"
+  status: "<done | failed | blocked>"
+  step_delta:
+    mode: readonly_analysis
+    files_modified: []
+    files_created: []
+    plan_conformance:
+      within_allowed_files: true
+      out_of_scope_files: []
+    notes_for_next_step: "<profile_note> <observações do delegado>"
+```
+
+Os valores fixos valem só para Q&A sem plano, gate ou escrita. O delegado emite
+`done` apenas se concluiu a análise.
+
+## Molde de recibo para etapa com plano, gate ou escrita
+
+A raiz inclui um dos dois moldes em **todo** despacho de pipeline: é a única
+fonte de formato para o delegado, cuja instrução sincronizada só manda preenchê-lo.
+Sem molde, o delegado não emite recibo e a etapa fica `failed` (§4.2). Além dos
+campos do molde anterior, a raiz substitui `<plan_ref>` e `<gate_resolucao>` pelos
+valores do despacho (`N/A` / `none` quando ausentes).
+
+```yaml
+receipt:
+  workflow_trace_id: "<trace>"
+  receipt_id: "<id_emitido_pelo_delegado>"
+  n: <n>
+  agent: "<agent_com_arroba>"
+  banner_ref: "<valor_exato_do_banner_do_delegado>"
+  handoff_seq: <handoff_seq>
+  artefato: "<artefato_principal_ou_N/A>"
+  plan_ref: "<plan_ref>"
+  gate_resolucao: "<gate_resolucao>"
+  verdict_from_agent: "<veredito_real_do_delegado>"
+  status: "<done | failed | blocked>"
+  step_delta:
+    mode: "<mutation | readonly_analysis>"
+    files_modified: []   # itens {path, summary}; máx. 10 inline
+    files_created: []    # idem
+    plan_conformance:
+      within_allowed_files: <true | false>
+      out_of_scope_files: []
+    notes_for_next_step: "<profile_note> <observações do delegado>"
+```
+
+## Validação do retorno
+
+Em Q&A consultivo, a raiz passa o retorno original, sem reescrita e com as cercas
+Markdown, em `text` para `governance-receipt/validate_advisory_receipt`, com `trace`,
+`n`, `agent` e `handoff_seq` do despacho ativo, nunca do recibo. A ferramenta
+exige forma canônica e que `notes_for_next_step` comece com o `profile_note`
+registrado para o trace (`profile_not_assessed` sem avaliação;
+`receipt_profile_mismatch` se divergir). Sem `canAdvance: true`, mostre o
+`reasonCode`, siga §4.2 dos invariantes e não declare `done`.
+
+## Limites
+
+A ferramenta executa a política e registra o perfil em memória do processo MCP;
+não verifica efeitos físicos, não substitui R-064 e não impõe a chamada ao runtime
+da IDE. Fatos de evidência são declarados pelo router e pelos delegados a partir do
+pedido e da análise; a política é determinística sobre esses fatos. Python 3.11+
+deve estar no `PATH` (ou em `DAC_PYTHON`); se faltar, a ferramenta responde
+`STRICT`/`UNKNOWN`/`PROVISIONAL` com `CLASSIFIER_UNAVAILABLE`, nunca um perfil menor.

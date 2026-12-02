@@ -20,7 +20,7 @@ model: "Gemini 4 Hydrogen"
 # (INSPECT / COMPONENT / FULL: <stack>-developer e <stack>-test-engineer)
 # via link inline no corpo. Esta herança é
 # (detalhada em docs/plans/architecture/20260830-090000-agent-profiles-taxonomy.md — Addendum).
-tools: ['grep_search', 'file_search', 'list_dir', 'get_errors', 'run_subagent', 'context-mode/ctx_execute', 'context-mode/ctx_batch', 'context-mode/ctx_index', 'context-mode/ctx_resume', 'context-mode/ctx_search']
+tools: ['grep_search', 'file_search', 'list_dir', 'get_errors', 'context-mode/ctx_execute', 'context-mode/ctx_batch', 'context-mode/ctx_index', 'context-mode/ctx_resume', 'context-mode/ctx_search']
 # SSOT de Governança e Dependências (Context Engineering Benchmark 2026):
 # É TERMINANTEMENTE PROIBIDO criar seções redundantes de herança, catálogo, skills ou pré-carregamento no corpo markdown.
 # O gate de testes determinístico (test_template_sections.py) bloqueia compulsoriamente seções não homologadas.
@@ -69,7 +69,7 @@ Ao receber uma solicitação, execute ordenadamente os seguintes passos:
 - Receba o contexto, parâmetros e requisitos da tarefa.
 - Valide se todos os dados necessários estão disponíveis para execução.
 
-### 2. Checagem de Escopo, Quando Delegar e Deriva de Intenção (R-042)
+### 2. Checagem de Escopo e Deriva de Intenção (R-042)
 - Avalie se a solicitação colide com o **Não-Escopo**.
 - Caso detecte desvio, acione imediatamente o Retorno ao Router com handoff estruturado.
 

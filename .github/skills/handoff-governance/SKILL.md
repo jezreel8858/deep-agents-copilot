@@ -36,6 +36,12 @@ Agent NÃO DEVE delegar quando:
 ```
 
 ## 2) Payload Mínimo de Handoff
+
+### Perfis de execução na IDE
+Procedimento obrigatório: [references/perfis-execucao-ide.md](references/perfis-execucao-ide.md); norma em `invariantes-e-protocolos.md` § 4.4. O router calcula o perfil com `governance-receipt/assess_execution_profile` antes do pipeline e a raiz reavalia com a mesma ferramenta; a raiz só reconfere antes do 1º despacho quando o perfil é `FAST` em workflow mutativo. A raiz põe no `task` efetivo o `profile_note` e, em todo despacho, o molde de recibo; valida o retorno original com `governance-receipt/validate_step_receipt` (Q&A consultivo: `validate_advisory_receipt`), grava o `tracking_status` devolvido e, sem `canAdvance: true`, não avança nem declara `done`. O especialista não executa classificador: inicia `notes_for_next_step` com o `profile_note` do despacho e registra `Evidência verificada` quando os fatos divergirem. Perfil em texto não autoriza redução, escrita ou dispensa de controles.
+
+### Estrutura do payload
+
 ```yaml
 # Todo handoff deve incluir:
 handoff_payload:

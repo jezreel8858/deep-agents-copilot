@@ -1,5 +1,10 @@
 {
   "servers": {
+    "governance-receipt": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["{WORKSPACE_ROOT}/tools/hooks/receipt_mcp.js"]
+    },
     "codegraph": {
       "type": "stdio",
       "command": "cmd.exe",

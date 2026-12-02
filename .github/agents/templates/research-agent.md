@@ -7,7 +7,7 @@ description: >-
 # É PROIBIDO fixar 'model:' permanentemente em tier premium ("Claude Opus") exceto sob justificativa arquitetural
 # excepcional formalizada via 'model_exception_reason:'. Todo escalonamento analítico deve ser PONTUAL via sinal 🧠 em run_subagent (R-021).
 model: "Claude Sonnet 5.5"
-tools: ['grep_search', 'file_search', 'list_dir', 'run_subagent', 'context-mode/ctx_batch', 'context-mode/ctx_execute', 'context-mode/ctx_index', 'context-mode/ctx_resume', 'context-mode/ctx_search']
+tools: ['grep_search', 'file_search', 'list_dir', 'context-mode/ctx_batch', 'context-mode/ctx_execute', 'context-mode/ctx_index', 'context-mode/ctx_resume', 'context-mode/ctx_search']
 # SSOT de Governança e Dependências (Context Engineering Benchmark 2026):
 # É TERMINANTEMENTE PROIBIDO criar seções redundantes de herança, catálogo, skills ou pré-carregamento no corpo markdown.
 # O gate de testes determinístico (test_template_sections.py) bloqueia compulsoriamente seções não homologadas.
@@ -208,7 +208,7 @@ Se a resposta decorre de handoff recebido, adicione na linha seguinte:
 Handoff: <agent-origem> → <slug-kebab-case> (motivo: <motivo>)
 ```
 
-### Quando Delegar e Gatilho de Deriva de Intenção
+### Gatilho de Deriva de Intenção
 Retorne IMEDIATAMENTE para `@agent-router` caso o usuário solicite:
 - Implementar código, escrever testes ou aplicar refatorações diretamente.
 - Mutação de artefatos de governança ou arquivos de build.

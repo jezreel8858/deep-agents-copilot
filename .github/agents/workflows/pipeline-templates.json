@@ -1,0 +1,484 @@
+{
+  "$comment": "Moldes de pipeline por workflow (§ 4.3 item 6). O MCP governance-receipt compõe o pipeline a partir do perfil; o router copia sem editar. min_profile: inclui a partir do perfil; impacts: inclui se algum impacto declarado; mutates: a 1ª etapa mutativa recebe gate human_explicit; alternativas: únicos slugs que podem substituir o agent da etapa conforme o tema do pedido; consultivo: workflow sem etapa mutativa.",
+  "version": 2,
+  "workflows": {
+    "WORKFLOW-BUG-FIX": {
+      "stages": [
+        {
+          "nome": "triagem_rca",
+          "agent": "@bug-triage"
+        },
+        {
+          "nome": "plano_materializacao",
+          "agent": "@docs-engineer"
+        },
+        {
+          "nome": "revisao_plano",
+          "agent": "@plan-critic"
+        },
+        {
+          "nome": "red_test_caracterizacao",
+          "agent": "@test-engineer",
+          "mutates": true
+        },
+        {
+          "nome": "migracao_schema",
+          "agent": "@database-specialist",
+          "mutates": true,
+          "impacts": [
+            "SCHEMA_MIGRATION",
+            "DATA_INTEGRITY"
+          ]
+        },
+        {
+          "nome": "correcao_minima",
+          "agent": "@developer",
+          "mutates": true
+        },
+        {
+          "nome": "validacao_green",
+          "agent": "@runtime-verifier"
+        },
+        {
+          "nome": "revisao_codigo",
+          "agent": "@code-review"
+        },
+        {
+          "nome": "revisao_seguranca",
+          "agent": "@security-reviewer",
+          "min_profile": "STRICT"
+        }
+      ]
+    },
+    "WORKFLOW-REFACTORING": {
+      "stages": [
+        {
+          "nome": "ground_truth_rules_extraction",
+          "agent": "@business-rules-extractor"
+        },
+        {
+          "nome": "dependency_blast_radius",
+          "agent": "@codegraph-engine"
+        },
+        {
+          "nome": "refactor_plan",
+          "agent": "@refactor-planner"
+        },
+        {
+          "nome": "security_checkpoint",
+          "agent": "@security-reviewer",
+          "impacts": [
+            "SECURITY",
+            "SENSITIVE_DATA"
+          ]
+        },
+        {
+          "nome": "plan_materialization",
+          "agent": "@docs-engineer"
+        },
+        {
+          "nome": "plan_review",
+          "agent": "@plan-critic"
+        },
+        {
+          "nome": "characterization_tests",
+          "agent": "@test-engineer",
+          "mutates": true,
+          "condicao": "Golden Master se a cobertura atual for insuficiente; senão done registrando a cobertura existente"
+        },
+        {
+          "nome": "schema_expand_contract",
+          "agent": "@database-specialist",
+          "mutates": true,
+          "impacts": [
+            "SCHEMA_MIGRATION",
+            "DATA_INTEGRITY"
+          ]
+        },
+        {
+          "nome": "refactor_execution",
+          "agent": "@developer",
+          "mutates": true
+        },
+        {
+          "nome": "ground_truth_validation",
+          "agent": "@business-rules-extractor"
+        },
+        {
+          "nome": "code_review",
+          "agent": "@code-review"
+        },
+        {
+          "nome": "security_review",
+          "agent": "@security-reviewer",
+          "min_profile": "STRICT"
+        }
+      ]
+    },
+    "WORKFLOW-TECHNICAL-ANALYSIS": {
+      "consultivo": true,
+      "stages": [
+        {
+          "nome": "mapeamento_estrutural",
+          "agent": "@codegraph-engine",
+          "min_profile": "STANDARD"
+        },
+        {
+          "nome": "parecer_tecnico",
+          "agent": "@tech-solution-architect",
+          "alternativas": [
+            "@arch-advisor",
+            "@security-reviewer",
+            "@performance-agent",
+            "@codegraph-engine",
+            "@ddd-bounded-context-mapper",
+            "@adr-sentinel",
+            "@compliance-guardrails",
+            "@devops-engineer",
+            "@code-review",
+            "@deep-search"
+          ]
+        },
+        {
+          "nome": "analise_seguranca",
+          "agent": "@security-reviewer",
+          "impacts": [
+            "SECURITY",
+            "SENSITIVE_DATA"
+          ]
+        }
+      ]
+    },
+    "WORKFLOW-FEATURE-DEVELOPMENT": {
+      "stages": [
+        {
+          "nome": "estruturacao_prompt",
+          "agent": "@prompt-structuring",
+          "min_profile": "STANDARD",
+          "condicao": "Se o pedido for ambíguo ou de alto nível; senão done registrando que não se aplica"
+        },
+        {
+          "nome": "elicitacao_requisitos",
+          "agent": "@requirements-analyst",
+          "alternativas": [
+            "@feature-planner"
+          ]
+        },
+        {
+          "nome": "blueprint_tecnico",
+          "agent": "@tech-solution-architect",
+          "min_profile": "STANDARD"
+        },
+        {
+          "nome": "estrategia_testes",
+          "agent": "@test-strategy",
+          "min_profile": "STANDARD"
+        },
+        {
+          "nome": "checkpoint_seguranca",
+          "agent": "@security-reviewer",
+          "impacts": [
+            "SECURITY",
+            "SENSITIVE_DATA"
+          ]
+        },
+        {
+          "nome": "plano_implementacao",
+          "agent": "@arch-advisor"
+        },
+        {
+          "nome": "plano_materializacao",
+          "agent": "@docs-engineer"
+        },
+        {
+          "nome": "revisao_plano",
+          "agent": "@plan-critic"
+        },
+        {
+          "nome": "testes_red",
+          "agent": "@test-engineer",
+          "mutates": true,
+          "condicao": "TDD: testes falhando antes da implementação; test-last (ordem_testes do módulo): done registrando o modo"
+        },
+        {
+          "nome": "migracao_schema",
+          "agent": "@database-specialist",
+          "mutates": true,
+          "impacts": [
+            "SCHEMA_MIGRATION",
+            "DATA_INTEGRITY"
+          ]
+        },
+        {
+          "nome": "implementacao",
+          "agent": "@developer",
+          "mutates": true
+        },
+        {
+          "nome": "testes_pos_implementacao",
+          "agent": "@test-engineer",
+          "mutates": true,
+          "condicao": "test-last: autoria dos testes; TDD: done registrando a cobertura entregue em testes_red"
+        },
+        {
+          "nome": "validacao_runtime",
+          "agent": "@runtime-verifier"
+        },
+        {
+          "nome": "revisao_codigo",
+          "agent": "@code-review"
+        },
+        {
+          "nome": "revisao_seguranca",
+          "agent": "@security-reviewer",
+          "min_profile": "STRICT"
+        },
+        {
+          "nome": "preparacao_pr",
+          "agent": "@pr-gatekeeper",
+          "min_profile": "STANDARD"
+        }
+      ]
+    },
+    "WORKFLOW-GOVERNANCE-MAINTENANCE": {
+      "stages": [
+        {
+          "nome": "diagnostico_readonly",
+          "agent": "@agent-auditor",
+          "alternativas": [
+            "@repo-hygiene-auditor"
+          ]
+        },
+        {
+          "nome": "plano_materializacao",
+          "agent": "@docs-engineer"
+        },
+        {
+          "nome": "revisao_plano",
+          "agent": "@plan-critic"
+        },
+        {
+          "nome": "execucao_governada",
+          "agent": "@governance-maintainer",
+          "mutates": true
+        },
+        {
+          "nome": "quality_gate_governanca",
+          "agent": "@agent-auditor"
+        }
+      ]
+    },
+    "WORKFLOW-DEPENDENCY-VULNERABILITY-REMEDIATION": {
+      "stages": [
+        {
+          "nome": "triagem_vulnerabilidade",
+          "agent": "@security-reviewer"
+        },
+        {
+          "nome": "blast_radius_dependencia",
+          "agent": "@codegraph-engine"
+        },
+        {
+          "nome": "plano_implementacao",
+          "agent": "@arch-advisor"
+        },
+        {
+          "nome": "plano_materializacao",
+          "agent": "@docs-engineer"
+        },
+        {
+          "nome": "revisao_plano",
+          "agent": "@plan-critic"
+        },
+        {
+          "nome": "bump_manifesto",
+          "agent": "@developer",
+          "mutates": true
+        },
+        {
+          "nome": "adaptacao_breaking_changes",
+          "agent": "@developer",
+          "mutates": true,
+          "condicao": "Se o bump quebrar APIs consumidas; senão done registrando compilação limpa"
+        },
+        {
+          "nome": "validacao_regressao",
+          "agent": "@runtime-verifier"
+        },
+        {
+          "nome": "revisao_codigo",
+          "agent": "@code-review"
+        },
+        {
+          "nome": "gate_sca",
+          "agent": "@security-reviewer"
+        }
+      ]
+    },
+    "WORKFLOW-FRAMEWORK-MIGRATION": {
+      "stages": [
+        {
+          "nome": "avaliacao_compatibilidade",
+          "agent": "@tech-solution-architect"
+        },
+        {
+          "nome": "inventario_dependencias",
+          "agent": "@codegraph-engine"
+        },
+        {
+          "nome": "extracao_regras",
+          "agent": "@business-rules-extractor"
+        },
+        {
+          "nome": "blueprint_migracao",
+          "agent": "@arch-advisor"
+        },
+        {
+          "nome": "plano_materializacao",
+          "agent": "@docs-engineer"
+        },
+        {
+          "nome": "revisao_plano",
+          "agent": "@plan-critic"
+        },
+        {
+          "nome": "testes_caracterizacao",
+          "agent": "@test-engineer",
+          "mutates": true,
+          "condicao": "Golden Master se a cobertura atual for insuficiente; senão done registrando a cobertura existente"
+        },
+        {
+          "nome": "migracao_schema",
+          "agent": "@database-specialist",
+          "mutates": true,
+          "impacts": [
+            "SCHEMA_MIGRATION",
+            "DATA_INTEGRITY"
+          ]
+        },
+        {
+          "nome": "reescrita_codemod",
+          "agent": "@developer",
+          "mutates": true
+        },
+        {
+          "nome": "testes_paridade",
+          "agent": "@test-engineer",
+          "mutates": true
+        },
+        {
+          "nome": "validacao_regras",
+          "agent": "@business-rules-extractor"
+        },
+        {
+          "nome": "validacao_runtime",
+          "agent": "@runtime-verifier"
+        },
+        {
+          "nome": "revisao_codigo",
+          "agent": "@code-review"
+        },
+        {
+          "nome": "revisao_seguranca",
+          "agent": "@security-reviewer",
+          "min_profile": "STRICT"
+        }
+      ]
+    },
+    "WORKFLOW-RELEASE-READINESS": {
+      "stages": [
+        {
+          "nome": "compatibilidade_contratos",
+          "agent": "@tech-solution-architect"
+        },
+        {
+          "nome": "preflight_banco",
+          "agent": "@database-specialist",
+          "impacts": [
+            "SCHEMA_MIGRATION",
+            "DATA_INTEGRITY"
+          ]
+        },
+        {
+          "nome": "varredura_seguranca",
+          "agent": "@security-reviewer"
+        },
+        {
+          "nome": "higiene_repositorio",
+          "agent": "@repo-hygiene-auditor",
+          "min_profile": "STANDARD"
+        },
+        {
+          "nome": "changelog_semver",
+          "agent": "@pr-gatekeeper"
+        },
+        {
+          "nome": "documentacao_release",
+          "agent": "@docs-engineer",
+          "mutates": true,
+          "condicao": "Se changelog ou notas de release precisarem de escrita; senão done registrando que já estão atualizados"
+        },
+        {
+          "nome": "veredito_release",
+          "agent": "@code-review"
+        }
+      ]
+    },
+    "WORKFLOW-PROMPT-SYNTHESIS": {
+      "consultivo": true,
+      "stages": [
+        {
+          "nome": "elicitacao",
+          "agent": "@prompt-structuring",
+          "alternativas": [
+            "@requirements-analyst"
+          ]
+        },
+        {
+          "nome": "grounding_codebase",
+          "agent": "@codegraph-engine",
+          "min_profile": "STANDARD"
+        },
+        {
+          "nome": "pesquisa_contexto",
+          "agent": "@deep-search",
+          "min_profile": "STANDARD"
+        },
+        {
+          "nome": "sintese_prompt",
+          "agent": "@prompt-structuring"
+        }
+      ]
+    },
+    "WORKFLOW-UI-LAYOUT": {
+      "stages": [
+        {
+          "nome": "plano_ui",
+          "agent": "@arch-advisor"
+        },
+        {
+          "nome": "plano_materializacao",
+          "agent": "@docs-engineer"
+        },
+        {
+          "nome": "revisao_plano",
+          "agent": "@plan-critic"
+        },
+        {
+          "nome": "setup_auth",
+          "agent": "@test-engineer",
+          "mutates": true
+        },
+        {
+          "nome": "loop_vfl",
+          "agent": "@developer",
+          "mutates": true
+        },
+        {
+          "nome": "revisao_codigo",
+          "agent": "@code-review"
+        }
+      ]
+    }
+  }
+}

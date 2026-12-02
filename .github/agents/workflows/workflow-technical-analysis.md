@@ -9,6 +9,13 @@
 - **Gatilhos de Fast-Path**: `"analisar"`, `"diagnosticar"`, `"como funciona"`, `"mapear arquitetura"`, `"verificar segurança"`, `"avaliar performance"`, `"conformidade adr"`, `"bounded context"`, `"analisar tela"`, `"analisar fluxo"`, `"identificar melhorias"`.
 - **Política R-041**: **Bypass Total** de `@prompt-structuring`. Direcionamento imediato ao especialista analítico.
 
+**Consulta localizada (Q&A puro):** para explicar um símbolo identificado, sem alteração,
+plano, diagnóstico transversal ou decisão humana, o router emite `ordem_execucao: [1]`
+em modo `advisory_readonly`. A etapa sem gate reúne leitura delimitada, resposta com
+evidência e recibo do mesmo especialista; não emitir etapa separada de síntese. Os estados
+analíticos abaixo não são delegações distintas nesse caso. Não abrir sub-rotina nem pedir
+decisão sobre implementação não solicitada. O perfil (`FAST` quando a leitura é verificada e delimitada) é calculado pelo router antes da emissão ([§ 4.4](invariantes-e-protocolos.md)) e segue o [handoff comum](../../skills/handoff-governance/SKILL.md#perfis-de-execução-na-ide) na mesma etapa.
+
 <!-- workflow-sync:begin workflow-technical-analysis-mermaid -->
 ```mermaid
 flowchart TD
