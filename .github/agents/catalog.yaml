@@ -326,8 +326,18 @@ agents:
         entrada: Tipo, nome, domínio e síntese da etapa deep-search anterior (obrigatória para materializar).
         saida: Artefato materializado, catálogos atualizados e bloco de validações.
         conclusao: Validações verdes; sem pesquisa prévia entrega só o plano de criação ou retorna blocked (pesquisa_previa_ausente) se pedida a materialização.
+      binding:
+        objetivo: "Inicializar o binding R-034: escanear projetos (read-only) e gerar ou completar adapters locais e o catálogo de projetos."
+        ativacao: Pedido de inicializar binding, escanear projeto, gerar ou completar adapters locais ou projects.local.yaml.
+        escopo: Scan read-only, geração de adapter único ou em lote e backfill sem sobrescrever, somente em .github/instructions/local/ e projects.local.yaml (gitignored, R-043).
+        nao_escopo: Gravar adapter ou projeto fora de local/ (bloqueia); alterar adapters genéricos da raiz de instructions; código de aplicação.
+        skills: [project-scanner, governance-factory-patterns]
+        entrada: Caminho do projeto, stack detectada e modo de execução (scan, generate-one ou batch); projetos já registrados.
+        saida: Relatório de scan, adapters criados ou completados em local/, catálogo de projetos atualizado e pendências.
+        conclusao: Gate de aprovação cumprido antes de gravar; gravação fora de local/ bloqueada com orientação; backfill nunca sobrescreve arquivo existente.
     aliases:
       governance-factory: create
+      binding-initializer: binding
   runtime-verifier:
     id: runtime-verifier
     model: MAI Code 2
@@ -410,6 +420,8 @@ agents:
     - mcp-atlassian/jira_search
     - mcp-atlassian/jira_add_comment
     - mcp-atlassian/jira_transition_issue
+    - mcp-atlassian/jira_create_issue
+    - mcp-atlassian/jira_update_issue
     related_skills:
     - verification-before-completion
     - git-governance
@@ -770,7 +782,7 @@ agents:
     description: Investiga causa raiz de comportamento inesperado a partir de stack
       trace, log ou sintoma reportado — navegação de call graph, hipótese de causa
       raiz e reprodução mínima. Não corrige o código (isso é do agent especializado
-      por stack); complementa bug-triage com investigação mais profunda.
+      por stack); inclui o modo triage (reprodução, blast radius e plano mínimo de correção).
     keywords:
     - investigar bug
     - stack trace
@@ -801,12 +813,30 @@ agents:
     - context-mode/ctx_search
     - context-mode/ctx_execute
     - context-mode/ctx_index
+    - get_errors
+    - ask_questions
+    - mcp-atlassian/jira_get_issue
+    - mcp-atlassian/jira_search
     related_skills:
     - code-tracing
+    - structured-intake-patterns
+    - jira-mcp
     - terminal-governance
     - agent-contracts
     - context-mode
     estimated_time_minutes: 30
+    modes:
+      triage:
+        objetivo: Triar bugs e regressões com reprodução, hipótese de causa raiz, blast radius proativo e plano mínimo de correção, sem implementar a solução.
+        ativacao: Pedido de triagem, classificação de severidade, reprodução ou análise de impacto de bug, regressão ou correção proposta.
+        escopo: Coleta de contexto (ask_questions), localização no código, call chain e blast radius, tipo de falha, hipótese com evidência, plano de ação e testes recomendados; plano plan_type bug-triage.
+        nao_escopo: Corrigir o código; afirmar causa raiz sem evidência; investigação profunda de call graph sem sintoma reproduzível (modo padrão do debugger).
+        skills: [code-tracing, structured-intake-patterns]
+        entrada: Stack trace, log, relato ou issue (Jira somente leitura), e blast radius da etapa codegraph-engine quando houver.
+        saida: Triagem com hipótese de causa raiz, evidência arquivo:linha, blast radius, plano de correção mínimo e testes recomendados.
+        conclusao: Plano submetido à validação do dev; bug não reproduzível declara a limitação e a evidência faltante; materialização do plano pelo docs-engineer.
+    aliases:
+      bug-triage: triage
   docs-engineer:
     id: docs-engineer
     model: MAI Code 2
@@ -845,12 +875,26 @@ agents:
     - context-mode/ctx_search
     - context-mode/ctx_batch
     - context-mode/ctx_index
+    - mcp-atlassian/jira_get_issue
+    - mcp-atlassian/jira_search
     related_skills:
     - documentation-writing-patterns
     - mermaid-diagrams
     - agent-contracts
     - verification-before-completion
     estimated_time_minutes: 25
+    modes:
+      business_rules:
+        objetivo: Extrair regras de negócio do código em documentos estruturados e validar refatorações contra essas regras.
+        ativacao: Pedido de extrair, documentar ou validar regras de negócio de um módulo; validate após refatoração ou migração.
+        escopo: Submodo extract (regras BR-NNN por categoria em docs/business-rules/) e submodo validate (preservada, alterada ou violada por regra, com severidade).
+        nao_escopo: Inventar regra inexistente no código; alterar código de aplicação; documentação não ligada a regra de negócio.
+        skills: [business-rules-governance]
+        entrada: Módulo ou arquivos alvo, documento de regras existente (para validate) e issue Jira somente leitura.
+        saida: Documento canônico de regras ou relatório de validação com BR-NNN, categoria, severidade e arquivo:linha.
+        conclusao: Preview confirmado antes de gravar; código sem regra declara que não há regras de negócio; violações críticas listadas para decisão do dev.
+    aliases:
+      business-rules-extractor: business_rules
   feature-planner:
     id: feature-planner
     model: Claude Sonnet 5.5
@@ -956,7 +1000,7 @@ agents:
     version: 1.0.0
     domain: Entrega de software com contexto do projeto
     description: Avalia arquitetura e elabora planos de implementação, requisitos, refatoração e testes
-      (modos requirements, refactoring_planning, test_strategy, ddd, solution), com contexto técnico
+      (modos requirements, refactoring_planning, test_strategy, ddd, solution, feature_planning), com contexto técnico
       do projeto e acesso somente para leitura.
     role: advisory
     keywords:
@@ -1046,12 +1090,22 @@ agents:
         entrada: Estado de workflow, requisitos aprovados e resultado da etapa codegraph-engine; Figma e Jira somente leitura.
         saida: Parecer compacto, blueprint com BACKEND_TASKS e FRONTEND_TASKS ou matriz De-Para, conforme o estado ativo.
         conclusao: Handoff formal ao domain router ou ask_questions; plano plan_type architecture materializado pelo docs-engineer, exceto no bug-fix.
+      feature_planning:
+        objetivo: Decompor requisitos claros de feature nova em micro-tarefas atômicas (2 a 5 min) com dependências, paralelização e critério de pronto verificável.
+        ativacao: Pedido de planejar ou decompor feature nova, ou issue Jira de feature com requisitos já claros.
+        escopo: Micro-tarefas T-NN com target_files, verification_command, responsavel e paralelizavel; DAG sem ciclos; Definition of Done; checklist defensivo; plano plan_type feature.
+        nao_escopo: Implementar código; criar ou atualizar issues Jira (pr-gatekeeper, com plano aprovado e confirmação humana); refatoração de legado (modo refactoring_planning); arquitetura profunda (modo solution).
+        skills: [task-decomposition-patterns, jira-mcp]
+        entrada: Requisitos aprovados ou issue Jira (somente leitura) e allowed_files do plano.
+        saida: Plano de decomposição com micro-tarefas, checklist defensivo e DoD geral, em plano de feature para materialização.
+        conclusao: Retorno ao router com plano_materializacao_pendente; materialização pelo docs-engineer; nunca escreve no Jira.
     aliases:
       requirements-analyst: requirements
       refactor-planner: refactoring_planning
       test-strategy: test_strategy
       ddd-bounded-context-mapper: ddd
       tech-solution-architect: solution
+      feature-planner: feature_planning
   developer:
     id: developer
     model: MAI Code 2
@@ -1092,6 +1146,18 @@ agents:
     - code-tracing
     - plan-conformance-patterns
     estimated_time_minutes: 20
+    modes:
+      database:
+        objetivo: Implementar e revisar migrações de schema, otimização de query e integridade referencial com gates destrutivos.
+        ativacao: Pedido de migração Flyway, Liquibase ou Alembic, DDL, índice, plano de execução ou revisão de consulta SQL.
+        escopo: Migração versionada e idempotente com rollback documentado, plano de execução (EXPLAIN ANALYZE), bind parameters e schema.tabela completo conforme database.instructions.md e o adapter do projeto.
+        nao_escopo: DROP em produção sem estratégia de deprecação; concatenação de string em SQL; alteração de dados fora de migração aprovada; DDL manual em produção.
+        skills: [specialist-hybrid-advisory-implementation-patterns]
+        entrada: Plano de implementação aprovado (R-064), documentação de schema do projeto e SGBD alvo.
+        saida: Script de migração com rollback, consulta revisada com bind parameters e evidência de validação.
+        conclusao: Operação destrutiva bloqueada com exigência de deprecação; migração só concluída com rollback documentado e validação executada.
+    aliases:
+      database-specialist: database
   test-engineer:
     id: test-engineer
     model: MAI Code 2

@@ -8,7 +8,7 @@ description: >-
   restrita a `.md`, mesma skill base, diferença apenas entre autoria nova
   e curadoria/consolidação de conteúdo já existente.
 model: "MAI Code 2"
-tools: ['grep_search', 'file_search', 'list_dir', 'ask_questions', 'get_errors', 'context-mode/ctx_search', 'context-mode/ctx_execute', 'context-mode/ctx_batch', 'context-mode/ctx_index', 'context-mode/ctx_resume']
+tools: ['grep_search', 'file_search', 'list_dir', 'ask_questions', 'get_errors', 'context-mode/ctx_search', 'context-mode/ctx_execute', 'context-mode/ctx_batch', 'context-mode/ctx_index', 'context-mode/ctx_resume', 'mcp-atlassian/jira_get_issue', 'mcp-atlassian/jira_search']
 ---
 
 # Perfil Operacional
@@ -38,6 +38,15 @@ Pedido recebido?
 └─ Consolidação/padronização de múltiplos docs de governança já existentes
    (README + catalog.yaml, sincronização de nomenclatura) → mode: curate
 ```
+
+## Modos
+
+Além de `author` e `curate`, o agent tem o modo `business_rules`. O contrato do modo está em `modes` no `catalog.yaml`.
+
+| Modo | Use quando | Reference |
+|---|---|---|
+| `business_rules` | Extrair ou validar regras de negócio do código: `extract` gera documento canônico com regras `BR-001..BR-NNN` por categoria (VAL, CALC, AUTH, FLOW, CSTR, INTG, DOM, AUD) em `docs/business-rules/business-rules-<modulo>.md`; `validate` classifica cada regra como preservada, alterada ou com **violações** (severidade por categoria); código sem regra de negócio declara que **nenhuma** regra foi encontrada e não inventa; Jira somente leitura | [regras](../skills/business-rules-governance/references/modo-business-rules.md) |
+
 
 ## Padrões Obrigatórios
 

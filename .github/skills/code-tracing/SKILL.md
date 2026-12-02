@@ -240,3 +240,7 @@ Após o rastreio, classificar a confiança da hipótese de causa raiz:
 ## Checklist de Conformidade
 
 - [ ] Diretrizes, contratos e restrições de escopo de `code-tracing` verificados e atendidos.
+
+## Referências de modos
+
+- [modo-triage.md](references/modo-triage.md) — Contrato detalhado do modo `triage` do debugger: coleta de contexto, hipótese de causa raiz, blast radius e plano mínimo de correção.

@@ -155,3 +155,7 @@ O workflow e o plano determinam a sequência. Use RED/GREEN quando a etapa espec
 - `.github/skills/agent-contracts/SKILL.md` §8 — Camada 2 de Formato de Saída por perfil ("Especialista de Recomendação").
 - `.github/skills/confidence-fallback-policy/SKILL.md` — escala de confiança usada no bloco Advisory.
 - `references/plan-template-implementation.md` — template de plano `implementation` (R-064).
+
+## Referências de modos
+
+- [modo-database.md](references/modo-database.md) — Contrato detalhado do modo `database` do developer: migrações versionadas e idempotentes, rollback, otimização de query e gates destrutivos.

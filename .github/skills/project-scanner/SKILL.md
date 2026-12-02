@@ -160,3 +160,6 @@ Quando `binding-initializer` é disparado:
 - `binding-initializer.agent.md` — P6 coleta projeto_path
 - `.github/projects.local.yaml` — overlay local de binding com `path` do projeto (R-043)
 
+## Referências de modos
+
+- [modo-binding.md](references/modo-binding.md) — Contrato detalhado do modo `binding` do governance-maintainer: scan read-only, geração de adapters em `local/`, backfill e confinamento R-043.

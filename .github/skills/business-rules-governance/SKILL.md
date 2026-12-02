@@ -226,3 +226,7 @@ Para que a documentação seja consumida eficientemente pelo Copilot:
 ## Checklist de Conformidade
 
 - [ ] Diretrizes, contratos e restrições de escopo de `business-rules-governance` verificados e atendidos.
+
+## Referências de modos
+
+- [modo-business-rules.md](references/modo-business-rules.md) — Contrato detalhado do modo `business_rules` do docs-engineer: submodos extract e validate, categorias, severidades e formatos de saída.

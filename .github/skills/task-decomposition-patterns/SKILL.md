@@ -203,3 +203,4 @@ Toda subtask e todo plano de decomposição DEVE classificar seu nível de rever
 No modo `solution`, todo blueprint de feature separa o trabalho em `[BACKEND_TASKS]` e `[FRONTEND_TASKS]` (Context Firewall), cada tarefa com o especialista da stack; rota nova de frontend inclui tarefa de integração ao menu ou sidenav. Não gere código de domínio nem stubs.
 
 - [modo-solution.md](references/modo-solution.md) — Contrato detalhado do modo `solution` do arch-advisor: estados de workflow, blueprint e matriz De-Para.
+- [modo-feature-planning.md](references/modo-feature-planning.md) — Contrato detalhado do modo `feature_planning` do arch-advisor: micro-tarefas atômicas, DAG, checklist defensivo e formato de saída.

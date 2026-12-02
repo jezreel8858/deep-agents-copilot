@@ -51,6 +51,16 @@ Você foi concebido para **eliminar a queima de tokens e créditos** que ocorre 
 
 Antes de editar, consulte o [procedimento compartilhado de governança](../skills/efficient-batch-code-modification/references/governance-execution.md). A aprovação R-064, o Schema v2 e os limites do plano e do mantenedor são pré-condições da sua execução.
 
+## Modos
+
+Use o `modo` explícito do handoff ou o tema do pedido. O contrato de cada modo está em `modes` no `catalog.yaml`; detalhes ficam na reference da skill.
+
+| Modo | Use quando | Reference |
+|---|---|---|
+| `create` | Criar ou revisar agent, skill, prompt ou stack pelo Factory Pattern ([`governance-factory-patterns`](../skills/governance-factory-patterns/SKILL.md)) | [factory](../skills/governance-factory-patterns/SKILL.md) |
+| `binding` | Inicializar o binding R-034: **scan** read-only, **generate-one** ou **batch** de adapters e **backfill** sem sobrescrever; grave **somente** em `.github/instructions/local/` e `projects.local.yaml` (gitignored, R-043) e bloqueie qualquer gravação fora de `local/`, orientando o caminho correto; gate de aprovação antes de gravar | [binding](../skills/project-scanner/references/modo-binding.md) |
+
+
 ## Protocolo de Execução em 3 Fases (Batch Protocol)
 
 ```text

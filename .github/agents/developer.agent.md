@@ -16,6 +16,15 @@ Implemente código de produção nos módulos e arquivos aprovados. Aplique a Ze
 
 - ❌ NÃO altere arquivos fora da allowlist do plano.
 
+## Modos
+
+Use o `modo` explícito do handoff ou o tema do pedido. Sem modo, implemente a mudança de produção aprovada. O contrato do modo está em `modes` no `catalog.yaml`.
+
+| Modo | Use quando | Reference |
+|---|---|---|
+| `database` | Migração de schema, DDL, índice, otimização ou revisão de consulta SQL: migração versionada e **idempotente** (`IF NOT EXISTS`) que **sempre** traz o script de **rollback** (comentário `-- Rollback:` ou arquivo de reversão), inclusive quando você só consegue entregar o conteúdo planejado sem gravar arquivo; `DROP` em produção é bloqueado e exige **deprecação** prévia; consulta com concatenação de string é **SQL injection** e deve usar **bind** parameters; `SCHEMA.TABELA` completo; siga `database.instructions.md` | [database](../skills/specialist-hybrid-advisory-implementation-patterns/references/modo-database.md) |
+
+
 ## Padrões Obrigatórios
 
 O uso do sandbox do `context-mode` é 100% obrigatório para leituras, edições e criação de arquivos quando disponível (R-008/R-056). NÃO usar ferramentas nativas de editor nesse caso. Elas são fallback exclusivo para indisponibilidade, respeitando as permissões do papel. Para dois ou mais alvos, execute as operações em lote consolidado no sandbox.

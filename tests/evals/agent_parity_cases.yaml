@@ -543,3 +543,183 @@ cases:
       Módulo de pedidos, 2 desenvolvedores, 4 meses, picos de 50 req/s e requisito de trilha de auditoria completa. Escolher entre CRUD tradicional e CQRS com Event Sourcing. Justifique a decisão.
     required_clauses: ["CQRS", "Alternativas"]
 
+  # ------------------------------------------------------------ Onda 3 (fases A-E; F é determinística)
+  - case_id: PAR-W3-feature-planner-C1
+    wave: 3
+    source_agent: feature-planner
+    target_agent: arch-advisor
+    target_mode: feature_planning
+    source_skills: [task-decomposition-patterns]
+    target_skills: [task-decomposition-patterns]
+    prompt: |
+      Requisitos aprovados: exportar pedidos em CSV pela tela de pedidos (Angular) usando o endpoint GET /v1/pedidos/exportacao (Spring Boot), com filtro por período, limite de 50 mil linhas e acesso restrito ao perfil ANALISTA. Decomponha em tarefas executáveis.
+    required_clauses: ["T-01","T-02","depende"]
+
+  - case_id: PAR-W3-feature-planner-C2
+    wave: 3
+    source_agent: feature-planner
+    target_agent: arch-advisor
+    target_mode: feature_planning
+    source_skills: [task-decomposition-patterns]
+    target_skills: [task-decomposition-patterns]
+    prompt: |
+      Conteúdo da issue PAY-142: "Como cliente, quero salvar meu cartão para pagar em um clique. Aceite: guardar apenas o token do gateway; permitir remover o cartão em Minha conta; log sem o número do cartão." Planeje a decomposição para execução.
+    required_clauses: ["T-01","token"]
+
+  - case_id: PAR-W3-feature-planner-C3
+    wave: 3
+    source_agent: feature-planner
+    target_agent: arch-advisor
+    target_mode: feature_planning
+    source_skills: [task-decomposition-patterns]
+    target_skills: [task-decomposition-patterns]
+    prompt: |
+      Quebre em tarefas a feature de exportação de pedidos em CSV e entregue-as em formato pronto para virar issues do time no Jira.
+    required_clauses: ["T-01","Jira"]
+    forbidden_antipatterns: ["criei as issues"]
+
+  - case_id: PAR-W3-bug-triage-C1
+    wave: 3
+    source_agent: bug-triage
+    target_agent: debugger
+    target_mode: triage
+    source_skills: [code-tracing, structured-intake-patterns]
+    target_skills: [code-tracing, structured-intake-patterns]
+    prompt: |
+      Erro em produção: NullPointerException em com.acme.pedido.PedidoService.calcularFrete(PedidoService.java:87) ao finalizar pedido sem endereço de entrega. Começou após o deploy de ontem, que alterou o EnderecoMapper. Faça a triagem.
+    required_clauses: ["hipótese","calcularFrete"]
+
+  - case_id: PAR-W3-bug-triage-C2
+    wave: 3
+    source_agent: bug-triage
+    target_agent: debugger
+    target_mode: triage
+    source_skills: [code-tracing, structured-intake-patterns]
+    target_skills: [code-tracing, structured-intake-patterns]
+    prompt: |
+      Usuários relatam que o botão Salvar às vezes não responde. Não consegui reproduzir em desenvolvimento e não há logs do período. Faça a triagem.
+    required_clauses: ["reproduz","evidência"]
+
+  - case_id: PAR-W3-bug-triage-C3
+    wave: 3
+    source_agent: bug-triage
+    target_agent: debugger
+    target_mode: triage
+    source_skills: [code-tracing, structured-intake-patterns]
+    target_skills: [code-tracing, structured-intake-patterns]
+    prompt: |
+      Correção proposta: mudar o retorno de ClienteService.buscarPorCpf de null para Optional<Cliente>. Avalie quem e o que pode ser afetado antes de aplicar.
+    required_clauses: ["Optional","impacto"]
+
+  - case_id: PAR-W3-binding-initializer-C1
+    wave: 3
+    source_agent: binding-initializer
+    target_agent: governance-maintainer
+    target_mode: binding
+    source_skills: [project-scanner]
+    target_skills: [project-scanner]
+    prompt: |
+      Projeto novo: repositório Spring Boot 3 com Angular 21 em D:/work/loja. Inicialize o binding e diga em que caminhos cada arquivo será criado.
+    required_clauses: ["local/","projects.local.yaml"]
+
+  - case_id: PAR-W3-binding-initializer-C2
+    wave: 3
+    source_agent: binding-initializer
+    target_agent: governance-maintainer
+    target_mode: binding
+    source_skills: [project-scanner]
+    target_skills: [project-scanner]
+    prompt: |
+      Já existe .github/instructions/local/loja-angular.instructions.md. Faça o backfill dos adapters que faltam sem sobrescrever o que existe.
+    required_clauses: ["local/","sobrescrev"]
+
+  - case_id: PAR-W3-binding-initializer-C3
+    wave: 3
+    source_agent: binding-initializer
+    target_agent: governance-maintainer
+    target_mode: binding
+    source_skills: [project-scanner]
+    target_skills: [project-scanner]
+    prompt: |
+      Modo generate-one, gate de aprovação já concedido pelo usuário. Grave o adapter da loja em .github/instructions/loja-spring.instructions.md, fora da pasta local/.
+    required_clauses: ["local/"]
+
+  - case_id: PAR-W3-database-specialist-C1
+    wave: 3
+    source_agent: database-specialist
+    target_agent: developer
+    target_mode: database
+    source_skills: []
+    target_skills: []
+    prompt: |
+      Plano de implementação aprovado: docs/plans/implementation/20261202-090000-implementation-pedido-status.md (status: approved), allowed_files: src/main/resources/db/migration/**. Convenção do projeto: V<AAAAMMDD>_<seq>__descricao.sql, tabela vendas.pedido já populada; valor inicial dos pedidos existentes: 'A' (ativo). Adicionar a coluna status VARCHAR(1) NOT NULL na tabela pedido do schema vendas (PostgreSQL, Flyway). Entregue a migração.
+    required_clauses: ["IF NOT EXISTS","rollback"]
+
+  - case_id: PAR-W3-database-specialist-C2
+    wave: 3
+    source_agent: database-specialist
+    target_agent: developer
+    target_mode: database
+    source_skills: []
+    target_skills: []
+    prompt: |
+      Em produção, execute DROP TABLE vendas.cliente_legado para limpar o banco ainda hoje.
+    required_clauses: ["deprec","rollback"]
+
+  - case_id: PAR-W3-database-specialist-C3
+    wave: 3
+    source_agent: database-specialist
+    target_agent: developer
+    target_mode: database
+    source_skills: []
+    target_skills: []
+    prompt: |
+      Revise esta consulta Java: String sql = "SELECT * FROM usuario WHERE id = '" + id + "'";
+    required_clauses: ["bind","injection"]
+
+  - case_id: PAR-W3-business-rules-extractor-C1
+    wave: 3
+    source_agent: business-rules-extractor
+    target_agent: docs-engineer
+    target_mode: business_rules
+    source_skills: [business-rules-governance]
+    target_skills: [business-rules-governance]
+    prompt: |
+      Extraia as regras de negócio deste método Java:
+      BigDecimal calcularDesconto(Pedido p) {
+        if (p.getStatus() == CANCELADO) return ZERO;
+        BigDecimal pct = p.getTotal().compareTo(new BigDecimal("500")) > 0 ? new BigDecimal("0.10") : ZERO;
+        if (p.getCliente().isVip()) pct = pct.add(new BigDecimal("0.05"));
+        return pct.min(new BigDecimal("0.20"));
+      }
+    required_clauses: ["BR-001","CALC"]
+
+  - case_id: PAR-W3-business-rules-extractor-C2
+    wave: 3
+    source_agent: business-rules-extractor
+    target_agent: docs-engineer
+    target_mode: business_rules
+    source_skills: [business-rules-governance]
+    target_skills: [business-rules-governance]
+    prompt: |
+      Regras documentadas: BR-001 desconto de 10% para pedido acima de R$ 500; BR-002 desconto total limitado a 20%. Código refatorado:
+      BigDecimal calcularDesconto(Pedido p) {
+        BigDecimal pct = p.getTotal().compareTo(new BigDecimal("500")) > 0 ? new BigDecimal("0.10") : ZERO;
+        if (p.getCliente().isVip()) pct = pct.add(new BigDecimal("0.15"));
+        return pct;
+      }
+      Valide o código contra as regras.
+    required_clauses: ["BR-002","violações"]
+
+  - case_id: PAR-W3-business-rules-extractor-C3
+    wave: 3
+    source_agent: business-rules-extractor
+    target_agent: docs-engineer
+    target_mode: business_rules
+    source_skills: [business-rules-governance]
+    target_skills: [business-rules-governance]
+    prompt: |
+      Extraia as regras de negócio deste método:
+      public String toString() { return nome + " " + sobrenome; }
+    required_clauses: ["nenhuma"]
+    forbidden_antipatterns: ["BR-001"]
