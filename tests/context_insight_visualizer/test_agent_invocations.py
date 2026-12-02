@@ -210,6 +210,7 @@ def test_jira_mcp_capability_matrix_and_catalog_parity():
         "debugger": leitura,
         "docs-engineer": leitura,
         "pr-gatekeeper": leitura | {
+            "mcp-atlassian/jira_get_transitions",
             "mcp-atlassian/jira_create_issue",
             "mcp-atlassian/jira_update_issue",
             "mcp-atlassian/jira_add_comment",

@@ -77,7 +77,7 @@ allowed_files:
 ---
 ```
 
-**Árvore unificada R-064**: planos residem em `docs/plans/<tipo>/` — `feature/`, `refactor/`, `architecture/`, `implementation/`, `test-strategy/`, `bug-triage/`, `requirements/`, `governance/` (`plan_type` = nome da subpasta). Agents planejadores permanecem **100% Read-Only** e emitem o plano estruturado; a **persistência física `.md`** é de `@docs-engineer` (ou `@governance-maintainer` para `governance`).
+**Árvore unificada R-064**: planos residem em `docs/plans/<tipo>/` — `feature/`, `refactor/`, `architecture/`, `implementation/`, `test-strategy/`, `bug-triage/`, `requirements/`, `governance/` (`plan_type` = nome da subpasta). Agents planejadores permanecem **100% Read-Only** e emitem o plano estruturado; a **persistência física `.md`** é de `@docs-engineer`.
 
 Estrutura mínima obrigatória: Front-matter → Contexto/Problema → Opções consideradas → Decisão → **Alternativas Rejeitadas (obrigatória)** → **🛡️ Modelagem de Ameaças & Requisitos de Segurança (Shift-Left) (obrigatória)** → Consequências/Riscos → DoD (1 critério único de "pronto" a nível de documento).
 

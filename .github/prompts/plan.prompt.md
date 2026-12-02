@@ -190,7 +190,7 @@ Após aprovação do outline, escreva o plano com:
 
 - Todo plano gerado deve ser estruturado conforme a árvore canônica `docs/plans/<tipo>/` (`feature/`, `refactor/`, `architecture/`, `implementation/`, `test-strategy/`, `bug-triage/`, `requirements/`, `governance/`) documentada em `docs/plans/README.md`.
 - O plano deve incluir o frontmatter YAML comum R-064 (`.github/skills/plan-conformance-patterns/references/plan-frontmatter-r064.md`) com `status`, `approved`, `author`, `plan_type`, `created_at`, `allowed_files` e `related-planning-doc`.
-- Agentes planejadores, `*-arch-advisor`, analistas de requisitos e agentes de triagem operam em perfil **100% Read-Only (R-025)**: a persistência física do arquivo `.md` em `docs/plans/<tipo>/` ocorre via handoff para `@docs-engineer` (ou `@governance-maintainer` em governança) antes do Gate de Aprovação Humana R-064 (`ask_questions`).
+- Agentes planejadores, `*-arch-advisor`, analistas de requisitos e agentes de triagem operam em perfil **100% Read-Only (R-025)**: a persistência física do arquivo `.md` em `docs/plans/<tipo>/` ocorre via handoff para `@docs-engineer` antes do Gate de Aprovação Humana R-064 (`ask_questions`).
 
 ---
 

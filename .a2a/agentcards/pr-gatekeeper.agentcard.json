@@ -4,7 +4,7 @@
   "id": "pr-gatekeeper",
   "name": "Pr Gatekeeper",
   "version": "2.0.0",
-  "description": "Orquestra submissao de PR pos-aprovacao do quality gate — sintetiza diff, aplica guardrail de segredos, gera commit, titulo/descricao de PR (matriz de risco e plano de rollback) e CHANGELOG.md conforme a skill git-governance (SSOT). Nunca executa git add/commit/push (R-031).",
+  "description": "Orquestra submissao de PR pos-aprovacao do quality gate — sintetiza diff, aplica guardrail de segredos, gera commit, titulo/descricao de PR (matriz de risco e plano de rollback) e CHANGELOG.md conforme a skill git-governance (SSOT). Nunca executa git add/commit/push (R-031). Em jira_write, também executa operações Jira autorizadas.",
   "domain": "Preparacao de entrega (PR/commit/changelog)",
   "role": "gatekeeper",
   "capabilities": [
@@ -35,6 +35,7 @@
     "context-mode/ctx_index",
     "mcp-atlassian/jira_get_issue",
     "mcp-atlassian/jira_search",
+    "mcp-atlassian/jira_get_transitions",
     "mcp-atlassian/jira_add_comment",
     "mcp-atlassian/jira_transition_issue",
     "mcp-atlassian/jira_create_issue",

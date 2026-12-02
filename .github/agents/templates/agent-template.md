@@ -135,7 +135,7 @@ Agente Ativo: <slug-kebab-case>
   1. Operar em perfil **100% Read-Only** (sem `create_file` ou `replace_string_in_file` em `tools:`).
   2. Estruturar planos seguindo o template especializado na skill de domínio (`references/plan-template-<tipo>.md`) e o frontmatter YAML comum R-064 (`status`, `approved`, `author`, `plan_type`, `created_at`, `allowed_files`, `related-planning-doc`).
   3. Apontar para a subpasta canônica alvo em `docs/plans/<tipo>/` (`feature/`, `refactor/`, `architecture/`, `implementation/`, `test-strategy/`, `bug-triage/`, `requirements/`, `governance/`).
-  4. Acionar handoff para `@docs-engineer` (ou `@governance-maintainer` em governança) materializar fisicamente o arquivo `.md` em `docs/plans/<tipo>/` antes do Gate de Aprovação Humana R-064.
+  4. Acionar handoff para `@docs-engineer` materializar fisicamente o arquivo `.md` em `docs/plans/<tipo>/` antes do Gate de Aprovação Humana R-064.
 
 - **Clarificação e UX do `ask_questions` (R-027 / CA-03..CA-05)**: Em ambiguidades ou checkpoints HITL, usar `ask_questions` com 1–4 perguntas/chamada, `header` ≤ 25 chars, `allowFreeformInput: true`, 2–4 opções reais sem espantalhos (Anti-Strawman), `description` obrigatório (`[Consequência prática / O que faz] + [Trade-off principal ou quando escolher]`) e 1ª opção `(Recomendado)` quando houver melhor prática técnica (exceção: decisão puramente de negócio) — SSOT: `structured-intake-patterns`.
 

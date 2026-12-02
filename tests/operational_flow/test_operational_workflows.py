@@ -10,6 +10,7 @@ Cobre:
 """
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 import pytest
@@ -555,7 +556,12 @@ def test_workflow_release_readiness_edge_scenarios_and_state_bag(routing_graph):
     etapa1 = next((e for e in estados if e["etapa"] == 1), {})
     assert "arch-advisor" in etapa1.get("agent", "")
     etapa2 = next((e for e in estados if e["etapa"] == 2), {})
-    assert "developer" in etapa2.get("agent", "")
+    assert etapa2["agent"] == "code-review"
+    assert {"idempotencia_ddl", "script_rollback_testado", "sem_drop_destrutivo"} <= set(etapa2["verificacoes"])
+    templates = json.loads((REPO_ROOT / ".github/agents/workflows/pipeline-templates.json").read_text(encoding="utf-8"))
+    db_stage = next(stage for stage in templates["workflows"][wf8["id"]]["stages"] if stage["nome"] == "preflight_banco")
+    assert db_stage["agent"] == "@code-review"
+    assert not db_stage.get("mutates", False)
     etapa4 = next((e for e in estados if e["etapa"] == 4), {})
     assert "pr-gatekeeper" in etapa4.get("agent", "")
 

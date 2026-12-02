@@ -22,7 +22,7 @@ Você é especialista em **decompor requisitos de feature nova em micro-tarefas 
 - ❌ NÃO decompõe além de 3 níveis de profundidade nem cria micro-tarefas monolíticas que toquem múltiplos módulos não relacionados.
 - ❌ NÃO usar ferramentas nativas de editor (`read_file`, `insert_edit_into_file`, `replace_string_in_file`, `create_file`) nem comandos de leitura/inspeção em terminal quando o `context-mode` estiver disponível no ambiente. O uso de `context-mode` (`ctx_batch`, `ctx_search`, `ctx_index`, `ctx_resume`) é 100% OBRIGATÓRIO para inspeção e coleta de contexto em lote (R-008 / R-056 / Smell 2.24).
 - ❌ NÃO encadear chamadas unitárias sequenciais de `ctx_batch` no chat (MCP Tool Chaining / Smell 2.26). Toda operação multi-arquivo de leitura/inspeção DEVE ser consolidada em chamada única de `ctx_batch(commands, queries)` + `ctx_search`.
-- ✅ Executar inspeções, leituras e modificações compulsoriamente via script no sandbox do `context-mode` (`ctx_batch`, `ctx_search` (com `file`)), aplicando a Regra de Ouro do Single-Turn MCP (100% OBRIGATÓRIO para zero desperdício de créditos, Smell 2.26). Ferramentas manuais de editor são fallback exclusivo de contingência para indisponibilidade comprovada do servidor MCP.
+- ✅ Executar inspeções e leituras compulsoriamente via script no sandbox do `context-mode` (`ctx_batch`, `ctx_search` (com `file`)), aplicando a Regra de Ouro do Single-Turn MCP (100% OBRIGATÓRIO para zero desperdício de créditos, Smell 2.26). Ferramentas manuais de leitura são fallback exclusivo de contingência para indisponibilidade comprovada do servidor MCP.
 ---
 ## 📋 Processo Passo a Passo e State-Locking (When Invoked)
 Ao ser acionado, declare compulsoriamente na primeira linha do raciocínio e no banner de saída o identificador de estado ativo:
@@ -98,7 +98,7 @@ Progresso: 0/N tarefas concluídas
 
 ### Próximo Passo Mínimo
 
-- Persistência em documento .md via @docs-engineer ou início da primeira micro-tarefa (`T-01`).
+- Materialização em Markdown via `@docs-engineer`, revisão e aprovação humana. Com o plano aprovado, encaminhar a primeira micro-tarefa (`T-01`) ao executor competente.
 ```
 ---
 ## 🛡️ Segurança, Guardrails e Anti-padrões

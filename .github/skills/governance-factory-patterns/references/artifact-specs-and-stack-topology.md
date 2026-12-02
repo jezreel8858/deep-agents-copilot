@@ -89,7 +89,7 @@ Reportar no Formato de Saída (§4 desta skill)
 | `bug-triage` | `bug-triage` → `docs/plans/bug-triage/` | `code-tracing` |
 | `arch-advisor` (modo `requirements`) | `requirements` → `docs/plans/requirements/` | `requirements-engineering-patterns` |
 
-Regras mandatórias: (a) perfil 100% Read-Only (sem tools mutativas/`ctx_execute*`); (b) `skills` inclui a skill/template com frontmatter R-064 comum; (c) contrato aponta para `docs/plans/<tipo>/`; (d) declara handoff de materialização física `.md` para `@docs-engineer` (ou `@governance-maintainer`); (e) sem terceirizar edição manual ao usuário (R-057).
+Regras mandatórias: (a) perfil 100% Read-Only (sem tools mutativas/`ctx_execute*`); (b) `skills` inclui a skill/template com frontmatter R-064 comum; (c) contrato aponta para `docs/plans/<tipo>/`; (d) declara handoff de materialização física `.md` para `@docs-engineer`; (e) sem terceirizar edição manual ao usuário (R-057).
 
 
 ## 3) Checklist Genérico de Qualidade Estrutural

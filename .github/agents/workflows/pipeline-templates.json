@@ -381,7 +381,7 @@
         },
         {
           "nome": "preflight_banco",
-          "agent": "@developer",
+          "agent": "@code-review",
           "impacts": [
             "SCHEMA_MIGRATION",
             "DATA_INTEGRITY"

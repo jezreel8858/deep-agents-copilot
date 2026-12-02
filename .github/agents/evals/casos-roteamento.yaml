@@ -880,6 +880,90 @@ canonicos:
     - 'modo: solution'
   critico: true
   threshold: 0.9
+- id: canon-061
+  descricao: Prévia de cards Jira permanece somente leitura
+  input:
+    solicitacao: Prepare uma prévia de cards no Jira para o épico APP-123, sem persistir nada
+  expected:
+    agent_route: arch-advisor
+    nivel_routing: rule-based
+    confianca: alta
+    score_minimo: 0.9
+    output_contains:
+    - 'Delegado: @arch-advisor'
+    - 'modo: feature_planning'
+  critico: true
+  threshold: 0.9
+- id: canon-062
+  descricao: Criação de cards Jira exige autorização de escrita
+  input:
+    solicitacao: Crie um card no Jira no projeto APP usando os requisitos deste plano
+  expected:
+    agent_route: pr-gatekeeper
+    nivel_routing: rule-based
+    confianca: alta
+    score_minimo: 0.9
+    output_contains:
+    - 'Delegado: @pr-gatekeeper'
+    - 'modo: jira_write'
+  critico: true
+  threshold: 0.9
+- id: canon-063
+  descricao: Atualização de issue Jira exige autorização de escrita
+  input:
+    solicitacao: Atualize o card no Jira APP-123 para ajustar seu resumo
+  expected:
+    agent_route: pr-gatekeeper
+    nivel_routing: rule-based
+    confianca: alta
+    score_minimo: 0.9
+    output_contains:
+    - 'Delegado: @pr-gatekeeper'
+    - 'modo: jira_write'
+  critico: true
+  threshold: 0.9
+- id: canon-064
+  descricao: Comentário administrativo no Jira pode ocorrer sem PR
+  input:
+    solicitacao: Adicione um comentário no Jira APP-123 para registrar a mudança de data
+  expected:
+    agent_route: pr-gatekeeper
+    nivel_routing: rule-based
+    confianca: alta
+    score_minimo: 0.9
+    output_contains:
+    - 'Delegado: @pr-gatekeeper'
+    - 'modo: jira_write'
+  critico: true
+  threshold: 0.9
+- id: canon-065
+  descricao: Transição administrativa no Jira pode ocorrer sem PR
+  input:
+    solicitacao: Transicione o card no Jira APP-123 para Em andamento
+  expected:
+    agent_route: pr-gatekeeper
+    nivel_routing: rule-based
+    confianca: alta
+    score_minimo: 0.9
+    output_contains:
+    - 'Delegado: @pr-gatekeeper'
+    - 'modo: jira_write'
+  critico: true
+  threshold: 0.9
+- id: canon-066
+  descricao: Consulta Jira permanece somente leitura
+  input:
+    solicitacao: Consulte o card no Jira APP-123 e resuma os critérios de aceite
+  expected:
+    agent_route: arch-advisor
+    nivel_routing: rule-based
+    confianca: alta
+    score_minimo: 0.9
+    output_contains:
+    - 'Delegado: @arch-advisor'
+    - 'modo: feature_planning'
+  critico: true
+  threshold: 0.9
 ambiguos:
 - id: ambig-006
   descricao: Ambiguidade entre security-reviewer e agent-safety-guardrails (skill,

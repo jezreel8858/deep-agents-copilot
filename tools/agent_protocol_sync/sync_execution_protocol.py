@@ -192,13 +192,17 @@ def build_execution_protocol_block(path: Path, fragments: dict[str, str], text: 
     content = text if text is not None else path.read_text(encoding="utf-8")
 
     clause = resolve_consolidate_clause(path, tools, content)
-    # Perfis COMPUTE_READONLY (Agency Score 0) usam ctx_execute apenas para leitura:
-    # a clausula de mutacao nao pode ser injetada neles (R-055 Q0 — origem do drift A01).
     is_readonly_compute = clause == CLAUSE_BATCH_OR_EXEC_READONLY
-    has_mutation = (
-            any(t in tools for t in ["replace_string_in_file", "create_file", "insert_edit_into_file", "get_errors"])
-            or ("context-mode/ctx_execute" in tools and not is_readonly_compute)
+    # O docs-engineer tem autorização de escrita como materializador R-064,
+    # embora a cláusula de computação também proteja seu modo business_rules.
+    is_plan_materializer = path.name == "docs-engineer.agent.md"
+    has_file_write = any(
+        tool in tools for tool in ("replace_string_in_file", "create_file", "insert_edit_into_file")
     )
+    can_write_in_sandbox = "context-mode/ctx_execute" in tools and (
+        not is_readonly_compute or is_plan_materializer
+    )
+    has_mutation = has_file_write or can_write_in_sandbox
     has_subagent = "run_subagent" in tools
 
     core_text = fragments["CORE"].replace(CLAUSE_BATCH_OR_EXEC, clause)

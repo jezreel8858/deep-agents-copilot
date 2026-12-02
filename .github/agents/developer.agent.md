@@ -22,7 +22,9 @@ Use o `modo` explícito do handoff ou o tema do pedido. Sem modo, implemente a m
 
 | Modo | Use quando | Reference |
 |---|---|---|
-| `database` | Migração de schema, DDL, índice, otimização ou revisão de consulta SQL: migração versionada e **idempotente** (`IF NOT EXISTS`) que **sempre** traz o script de **rollback** (comentário `-- Rollback:` ou arquivo de reversão), inclusive quando você só consegue entregar o conteúdo planejado sem gravar arquivo; `DROP` em produção é bloqueado e exige **deprecação** prévia; consulta com concatenação de string é **SQL injection** e deve usar **bind** parameters; `SCHEMA.TABELA` completo; execute operações multi-arquivo em lote (R-046, skill `efficient-batch-code-modification`); siga `database.instructions.md` | [database](../skills/specialist-hybrid-advisory-implementation-patterns/references/modo-database.md) |
+| `database` | Implementação autorizada de migração de schema, DDL, índice ou consulta SQL: migração versionada e **idempotente** (`IF NOT EXISTS`) que **sempre** traz o script de **rollback** (comentário `-- Rollback:` ou arquivo de reversão), inclusive quando você só consegue entregar o conteúdo planejado sem gravar arquivo; `DROP` em produção é bloqueado e exige **deprecação** prévia; consulta com concatenação de string é **SQL injection** e deve usar **bind** parameters; `SCHEMA.TABELA` completo; execute operações multi-arquivo em lote (R-046, skill `efficient-batch-code-modification`); siga `database.instructions.md` | [database](../skills/specialist-hybrid-advisory-implementation-patterns/references/modo-database.md) |
+
+No domínio de banco, `@arch-advisor` planeja e emite parecer, `@developer` implementa ou executa somente no escopo autorizado, `@test-engineer` verifica integridade, migração e rollback, e `@code-review` audita as evidências em modo somente-leitura.
 
 
 ## Padrões Obrigatórios
