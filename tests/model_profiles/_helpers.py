@@ -141,9 +141,9 @@ def prompt_text(name: str, model: str, *, eol: str = "\n") -> bytes:
 def build_targets() -> dict[str, tuple[str, bytes]]:
     return {
         ".github/agents/agent-router.agent.md": ("agent-router", agent_text("agent-router", SONNET)),
-        ".github/agents/tech-solution-architect.agent.md": (
-            "tech-solution-architect",
-            agent_text("tech-solution-architect", OPUS,
+        ".github/agents/premium-architect.agent.md": (
+            "premium-architect",
+            agent_text("premium-architect", OPUS,
                        exception="R-021: raciocinio critico avancado")),
         ".github/agents/python-developer.agent.md": (
             "python-developer", agent_text("python-developer", SONNET, eol="\r\n")),
@@ -158,7 +158,7 @@ def build_targets() -> dict[str, tuple[str, bytes]]:
 # mudancas esperadas ao aplicar `economico` (relpath -> (original, variante))
 ECON_CHANGES = {
     ".github/agents/agent-router.agent.md": (SONNET, HAIKU),
-    ".github/agents/tech-solution-architect.agent.md": (OPUS, SONNET),
+    ".github/agents/premium-architect.agent.md": (OPUS, SONNET),
     ".github/agents/python-developer.agent.md": (SONNET, HAIKU),
     ".github/prompts/plan.prompt.md": (SONNET, HAIKU),
 }
@@ -167,7 +167,7 @@ ECON_UNCHANGED = [
     ".github/prompts/commit.prompt.md",
 ]
 BALANCEADO_CHANGES = {
-    ".github/agents/tech-solution-architect.agent.md": (OPUS, SONNET),
+    ".github/agents/premium-architect.agent.md": (OPUS, SONNET),
 }
 
 
@@ -203,7 +203,7 @@ def profiles_dict() -> dict:
     return {
         "schema_version": 1,
         "tier_map": {
-            "premium": ["tech-solution-architect"],
+            "premium": ["premium-architect"],
             "orchestration": ["agent-router"],
             "standard": ["python-developer", "prompt:plan"],
             "light": ["docs-engineer", "prompt:commit"],
@@ -222,9 +222,9 @@ def profiles_dict() -> dict:
 
 
 def graph_dict() -> dict:
-    nodes = ["agent-router", "tech-solution-architect", "python-developer",
+    nodes = ["agent-router", "premium-architect", "python-developer",
              "docs-engineer", "prompt-structuring"]
-    edges = [("agent-router", "python-developer"), ("agent-router", "tech-solution-architect"),
+    edges = [("agent-router", "python-developer"), ("agent-router", "premium-architect"),
              ("agent-router", "prompt-structuring")]
     return {"version": "1.0", "nos": [{"id": n, "tipo": "downstream"} for n in nodes],
             "arestas": [{"de": a, "para": b, "prioridade": 1} for a, b in edges]}

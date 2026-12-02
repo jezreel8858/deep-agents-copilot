@@ -18,23 +18,17 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 AGENTS_DIR = REPO_ROOT / ".github" / "agents"
 
 PLAN_AUTHOR_AGENTS = [
-    "tech-solution-architect",
-    "requirements-analyst",
     "business-rules-extractor",
-    "refactor-planner",
     "feature-planner",
     "arch-advisor",
 ]
 
 IMPLEMENTATION_AGENTS = [
-    "refactor-planner",
     "feature-planner",
     "arch-advisor",
 ]
 
 PLANNING_AGENTS = [
-    "tech-solution-architect",
-    "requirements-analyst",
     "business-rules-extractor",
 ]
 
@@ -99,7 +93,7 @@ def test_no_implementation_agent_references_obsolete_checklist_notation(agent_na
     path = _find_agent_file(agent_name)
     content = path.read_text(encoding="utf-8")
 
-    # Regex negativo para notação legada do refactor-planner: [ ] Nó N
+    # Regex negativo para notação legada do arch-advisor (modo refactoring_planning): [ ] Nó N
     assert not re.search(r"\[\s*\]\s+Nó\s+\d", content), (
         f"Agente '{agent_name}' ainda contém referência à notação legada '[ ] Nó N'."
     )

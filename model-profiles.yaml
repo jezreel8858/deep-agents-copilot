@@ -2,7 +2,6 @@ schema_version: 1
 
 tier_map:
   premium:
-    - tech-solution-architect
     - debugger
   orchestration:
     - agent-root
@@ -17,14 +16,10 @@ tier_map:
     - business-rules-extractor
     - code-review
     - database-specialist
-    - ddd-bounded-context-mapper
     - deep-search
     - feature-planner
     - plan-critic
-    - refactor-planner
-    - requirements-analyst
     - security-reviewer
-    - test-strategy
     - templates/research-agent
     - prompt:connect-integration-graphs
     - prompt:deep-search

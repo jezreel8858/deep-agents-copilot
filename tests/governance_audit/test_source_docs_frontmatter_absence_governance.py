@@ -49,7 +49,7 @@ _PD_SKILL_TARGETS: tuple[tuple[str, str], ...] = (
     ("business-rules-governance", "business-rules-extractor"),
     ("project-context-builder", "binding-initializer"),
     ("prompt-engineering-patterns", "governance-maintainer"),
-    ("documentation-writing-patterns", "tech-solution-architect"),
+    ("documentation-writing-patterns", "arch-advisor"),
 )
 
 _EXPECTED_ABSENT_PD_REFS: tuple[str, ...] = tuple(

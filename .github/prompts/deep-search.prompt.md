@@ -21,7 +21,7 @@ Atalho manual on-demand para o agent [`@deep-search`](../agents/deep-search.agen
 > **Arquivo Ativo**: `${file}`
 > **Workspace**: `${workspaceFolder}`
 >
-> **NÃO implementa código, não sugere refatoração, não faz análise crítica de impacto/integração** (isso é `@tech-solution-architect`) — apenas pesquisa, decompõe e sintetiza com evidência rastreável.
+> **NÃO implementa código, não sugere refatoração, não faz análise crítica de impacto/integração** (isso é `@arch-advisor` (modo `solution`)) — apenas pesquisa, decompõe e sintetiza com evidência rastreável.
 >
 > A lógica completa (Decision Tree, Padrões Obrigatórios, budget Tavily, Formato de Saída, checklist) vive em `deep-search.agent.md` + `tavily/SKILL.md` — este prompt apenas dispara o fluxo manualmente, sem duplicar a regra (R-003).
 
@@ -94,7 +94,7 @@ Seguir exatamente o "Formato de Saída" do agent `@deep-search` (Rota, Motivo, C
 - ❌ **NUNCA** implementar, corrigir ou refatorar código de aplicação
 - ❌ **NUNCA** exceder o budget de 3 chamadas Tavily sem justificativa explícita no Formato de Saída
 - ❌ **NUNCA** sintetizar conclusão sem citação de fonte rastreável (arquivo/caminho ou título+URL+ano)
-- ❌ **NUNCA** fundir este papel com análise crítica de impacto/integração (escopo de `@tech-solution-architect`)
+- ❌ **NUNCA** fundir este papel com análise crítica de impacto/integração (escopo de `@arch-advisor` (modo `solution`))
 - ✅ **APENAS** pesquisar, decompor consultas, coletar evidências e sintetizar com fonte
 - ✅ Pesquisa composta → decompor e paralelizar obrigatoriamente via `run_subagent`
 

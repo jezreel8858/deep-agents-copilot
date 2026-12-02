@@ -1,6 +1,6 @@
 # Blueprint Técnico — GitHub Copilot SDK como Orquestrador Headless de Governança (CI/CD)
 
-> **Status**: PROPOSTO · **Data**: 2026 · **Estado de origem**: `WF4_BLUEPRINT_SPEC` (WORKFLOW-FEATURE-DEVELOPMENT, Etapa 3) · **Autor**: tech-solution-architect · **Curadoria**: docs-engineer
+> **Status**: PROPOSTO · **Data**: 2026 · **Estado de origem**: `WF4_BLUEPRINT_SPEC` (WORKFLOW-FEATURE-DEVELOPMENT, Etapa 3) · **Autor**: arch-advisor (modo solution) · **Curadoria**: docs-engineer
 > **Nota de Rastreabilidade**: Documento padronizado conforme a convenção de Blueprints Técnicos em `docs/architecture/` (`BLUEPRINT_*.md`), desambiguando da série numérica canônica de ADRs pontuais em `docs/adr/` (anteriormente referenciado preliminarmente como `ADR-001`).
 > **Base normativa**: [copilot-instructions.md](../../.github/copilot-instructions.md) (R-037, R-042, R-046, R-050, R-060, R-064) · [routing-graph.yaml](../../.github/agents/routing-graph.yaml) · [catalog.yaml](../../.github/agents/catalog.yaml) · [casos-roteamento.yaml](../../.github/agents/evals/casos-roteamento.yaml) · [handoff-governance](../../.github/skills/handoff-governance/SKILL.md) · [agent-evals-lab](../../.github/skills/agent-evals-lab/SKILL.md)
 > **Reconcilia com**: [BLUEPRINT_AGENT_OBSERVABILITY.md](./BLUEPRINT_AGENT_OBSERVABILITY.md) (proxy stdio + OTel Collector → Langfuse Cloud)
@@ -413,7 +413,7 @@ def test_bug_com_npe_vai_para_bug_triage(grafo):
 ```python
 # test_drift_r042.py — deriva bloqueia sticky-session
 def test_pedido_de_implementacao_em_agent_read_only_devolve_ao_router(tabela):
-    s = Sessao(Fase.EM_WORKFLOW, Workflow.TECHNICAL_ANALYSIS, 2, "tech-solution-architect")
+    s = Sessao(Fase.EM_WORKFLOW, Workflow.TECHNICAL_ANALYSIS, 2, "arch-advisor (modo solution)")
     ev = Evento(origem="usuario", turno=Turno("agora implemente a correção no service"))
     novo = transicionar(s, ev, tabela)
     assert novo.fase is Fase.ROUTER and novo.agente_ativo == "agent-router"
@@ -442,7 +442,7 @@ def test_pular_etapa_e_rejeitado(tabela, wf):
 | Guards R-037/R-064/R-060 | ≥1 positivo + 1 negativo cada | espelhos mecânicos de `regressao` (ex.: `regr-028`) |
 | Cobertura de código `routing/` | ≥ 95% linhas, 100% branches de guard | `pytest --cov=governance_runner.routing` |
 
-### 7.4 — Estratégia de Testes Formal (validada por @test-strategy)
+### 7.4 — Estratégia de Testes Formal (validada por @arch-advisor (modo test_strategy))
 
 A presente seção formaliza a estratégia de testes para o motor de governança determinístico e runner headless, estabelecendo matrizes de risco, segregação em camadas de pirâmide, casos de teste críticos e gates objetivos de transição de fase.
 
@@ -622,14 +622,14 @@ Os testes determinísticos provam que, **no runner**, a governança é estrutura
 
 - **Opção escolhida**: **O2 — Runner headless com Copilot SDK (Python)**, com motor de roteamento puro compilado de `routing-graph.yaml`.
 - **Justificativa objetiva**: única opção com score ponderado máximo (4.35) e nota ≥4 nos critérios obrigatórios C1 (enforcement) e C2 (testabilidade); O3 retido como estratégia de saída por design (RK-01).
-- **Condições para ACEITO**: (1) Q-01 confirmada via `@deep-search`; (2) aprovação humana do roadmap; (3) persistência formal via `@docs-engineer`; (4) estratégia de testes formal validada por `@test-strategy` (seção 7.4) — CONCLUÍDA.
+- **Condições para ACEITO**: (1) Q-01 confirmada via `@deep-search`; (2) aprovação humana do roadmap; (3) persistência formal via `@docs-engineer`; (4) estratégia de testes formal validada por `@arch-advisor` (modo `test_strategy`) (seção 7.4) — CONCLUÍDA.
 
 ### 13.1 Context Firewall — Divisão de Tarefas
 
 #### [BACKEND_TASKS]
 1. Pacote `governance_runner.routing` (model, graph_loader + schema, router, state_machine, drift, handoff) — Especialista: `@python-router` → implementer Python
 2. Adições aditivas ao `routing-graph.yaml` (RG-01..RG-03) + atualização de `casos-roteamento.yaml` — Especialista: `@docs-engineer` (governança) com `WORKFLOW-GOVERNANCE-MAINTENANCE`
-3. `tests/routing_unit/` conforme §7 + convergência do `workflow_eval_simulator.py` — Especialista: `@test-strategy` → `@python-router`
+3. `tests/routing_unit/` conforme §7 + convergência do `workflow_eval_simulator.py` — Especialista: `@arch-advisor` (modo `test_strategy`) → `@python-router`
 4. `sdk_adapter`, `budget`, `reporters`, `telemetry` + 3 workflows YAML — Especialista: `@python-router` (após PoC aprovada)
 
 #### [FRONTEND_TASKS]

@@ -1,6 +1,6 @@
 """Idempotência e determinismo da máquina de estados.
 
-Gap identificado pelo @test-strategy:
+Gap identificado pelo @arch-advisor (modo test_strategy):
 Garante que aplicar o MESMO evento de transição duas vezes seguidas sobre a mesma
 Sessão de entrada produz o MESMO resultado idêntico, comprovando a pureza funcional
 e a ausência de mutação colateral em state_machine.transicionar.

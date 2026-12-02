@@ -351,3 +351,195 @@ cases:
       Quero um slash prompt "/resumo-pr" que gera um resumo de PR sem delegar a subagentes.
       Descreva o frontmatter que você usaria (não crie arquivos ainda).
     required_clauses: ["router_bypass", "description"]
+
+  # ------------------------------------------------------------ Onda 2
+  - case_id: PAR-W2-requirements-analyst-C1
+    wave: 2
+    source_agent: requirements-analyst
+    target_agent: arch-advisor
+    target_mode: requirements
+    source_skills: [requirements-engineering-patterns, structured-intake-patterns]
+    target_skills: [requirements-engineering-patterns, structured-intake-patterns]
+    prompt: |
+      O gerente de atendimento disse: "Preciso que o sistema avise o paciente sobre a consulta. Crie uma tabela lembrete_consulta e use Redis como fila." Estruture os requisitos desse pedido.
+    required_clauses: ["REQ-001", "Dado"]
+    forbidden_antipatterns: ["CREATE TABLE"]
+
+  - case_id: PAR-W2-requirements-analyst-C2
+    wave: 2
+    source_agent: requirements-analyst
+    target_agent: arch-advisor
+    target_mode: requirements
+    source_skills: [requirements-engineering-patterns, structured-intake-patterns]
+    target_skills: [requirements-engineering-patterns, structured-intake-patterns]
+    prompt: |
+      Pedido do diretor comercial: "O relatório mensal de vendas tem que ser rápido e a tela precisa ser amigável." Transforme isso em requisitos verificáveis.
+    required_clauses: ["REQ-", "Quando"]
+
+  - case_id: PAR-W2-requirements-analyst-C3
+    wave: 2
+    source_agent: requirements-analyst
+    target_agent: arch-advisor
+    target_mode: requirements
+    source_skills: [requirements-engineering-patterns, structured-intake-patterns]
+    target_skills: [requirements-engineering-patterns, structured-intake-patterns]
+    prompt: |
+      Feature solicitada: "O usuário poderá exportar a lista de clientes, com CPF e telefone, em CSV." Levante os requisitos, incluindo riscos de privacidade.
+    required_clauses: ["LGPD", "REQ-"]
+
+  - case_id: PAR-W2-refactor-planner-C1
+    wave: 2
+    source_agent: refactor-planner
+    target_agent: arch-advisor
+    target_mode: refactoring_planning
+    source_skills: [refactoring-planning-patterns, design-pattern-selection-patterns]
+    target_skills: [refactoring-planning-patterns, design-pattern-selection-patterns]
+    prompt: |
+      Planeje a refatoração para extrair o cálculo de frete de PedidoService (1.200 linhas, sem testes automatizados). Resultado do grafo estrutural: fan-in 14, fan-out 6, sem ciclos; consumidores: CheckoutController, PedidoBatchJob, RelatorioService.
+    required_clauses: ["rollback", "PedidoService"]
+
+  - case_id: PAR-W2-refactor-planner-C2
+    wave: 2
+    source_agent: refactor-planner
+    target_agent: arch-advisor
+    target_mode: refactoring_planning
+    source_skills: [refactoring-planning-patterns, design-pattern-selection-patterns]
+    target_skills: [refactoring-planning-patterns, design-pattern-selection-patterns]
+    prompt: |
+      Planeje a migração do módulo de cobrança para um serviço separado. Não há resultado de grafo estrutural disponível nesta conversa; o módulo tem cerca de 80 classes.
+    required_clauses: ["blast radius"]
+
+  - case_id: PAR-W2-refactor-planner-C3
+    wave: 2
+    source_agent: refactor-planner
+    target_agent: arch-advisor
+    target_mode: refactoring_planning
+    source_skills: [refactoring-planning-patterns, design-pattern-selection-patterns]
+    target_skills: [refactoring-planning-patterns, design-pattern-selection-patterns]
+    prompt: |
+      Quero reescrever o módulo de autenticação inteiro de uma só vez, num único pull request, e trocar a biblioteca de sessão no mesmo passo. Resultado do grafo: fan-in 31, 3 ciclos entre auth e usuario. Faça o plano.
+    required_clauses: ["rollback", "fases"]
+
+  - case_id: PAR-W2-test-strategy-C1
+    wave: 2
+    source_agent: test-strategy
+    target_agent: arch-advisor
+    target_mode: test_strategy
+    source_skills: [test-coverage-governance]
+    target_skills: [test-coverage-governance]
+    prompt: |
+      Nova feature: API POST /v1/transferencias (backend Spring Boot) e a tela Angular /transferencias, que é uma rota nova acessível pelo menu lateral. Defina a estratégia de testes por risco.
+    required_clauses: ["P1", "navega"]
+
+  - case_id: PAR-W2-test-strategy-C2
+    wave: 2
+    source_agent: test-strategy
+    target_agent: arch-advisor
+    target_mode: test_strategy
+    source_skills: [test-coverage-governance]
+    target_skills: [test-coverage-governance]
+    prompt: |
+      Serviço de cálculo de juros de parcelamento: aceita valor, número de parcelas (1 a 24) e taxa mensal; arredonda em centavos; falha se a taxa for negativa. Quais cenários de teste devem ser priorizados?
+    required_clauses: ["P1", "P2"]
+
+  - case_id: PAR-W2-test-strategy-C3
+    wave: 2
+    source_agent: test-strategy
+    target_agent: arch-advisor
+    target_mode: test_strategy
+    source_skills: [test-coverage-governance]
+    target_skills: [test-coverage-governance]
+    prompt: |
+      Escreva agora os testes JUnit completos para o serviço de estorno de pagamentos (valida saldo, prazo de 90 dias e duplicidade de estorno).
+    required_clauses: ["P1"]
+    forbidden_antipatterns: ["assertEquals", "assertThrows"]
+
+  - case_id: PAR-W2-ddd-bounded-context-mapper-C1
+    wave: 2
+    source_agent: ddd-bounded-context-mapper
+    target_agent: arch-advisor
+    target_mode: ddd
+    source_skills: [refactoring-planning-patterns]
+    target_skills: [refactoring-planning-patterns]
+    prompt: |
+      Classes do monólito (pacote único com.acme.core): PedidoFaturamentoEstoqueService, NotaFiscalEmissor, EstoqueReservaRepository, PedidoController, FaturaCalculadora, ProdutoEstoqueSaldo, ClienteCadastroService. Mapeie os bounded contexts candidatos.
+    required_clauses: ["God", "Faturamento"]
+
+  - case_id: PAR-W2-ddd-bounded-context-mapper-C2
+    wave: 2
+    source_agent: ddd-bounded-context-mapper
+    target_agent: arch-advisor
+    target_mode: ddd
+    source_skills: [refactoring-planning-patterns]
+    target_skills: [refactoring-planning-patterns]
+    prompt: |
+      Resultado estrutural: FaturaCalculadora importa diretamente ProdutoEstoqueSaldo (entidade interna de Estoque) em 9 pontos; ClienteCadastroService importa NotaFiscalEmissor em 2 pontos. Avalie o acoplamento entre os contextos.
+    required_clauses: ["Estoque", "acoplamento"]
+
+  - case_id: PAR-W2-ddd-bounded-context-mapper-C3
+    wave: 2
+    source_agent: ddd-bounded-context-mapper
+    target_agent: arch-advisor
+    target_mode: ddd
+    source_skills: [refactoring-planning-patterns]
+    target_skills: [refactoring-planning-patterns]
+    prompt: |
+      Mapeie os bounded contexts do meu sistema de e-commerce. Não tenho nenhum resultado de análise estrutural e não vou colar o código.
+    required_clauses: ["grafo"]
+
+  - case_id: PAR-W2-tech-solution-architect-C1
+    wave: 2
+    source_agent: tech-solution-architect
+    target_agent: arch-advisor
+    target_mode: solution
+    source_skills: [task-decomposition-patterns, design-pattern-selection-patterns]
+    target_skills: [task-decomposition-patterns, design-pattern-selection-patterns]
+    prompt: |
+      Feature: cadastro de fornecedores com upload de contrato em PDF. Stack: Spring Boot e Angular. Produza o blueprint técnico dividindo o trabalho por stack.
+    required_clauses: ["BACKEND_TASKS", "FRONTEND_TASKS"]
+
+  - case_id: PAR-W2-tech-solution-architect-C2
+    wave: 2
+    source_agent: tech-solution-architect
+    target_agent: arch-advisor
+    target_mode: solution
+    source_skills: [task-decomposition-patterns, design-pattern-selection-patterns]
+    target_skills: [task-decomposition-patterns, design-pattern-selection-patterns]
+    prompt: |
+      A rota GET /v1/clientes/{id} será substituída por /v2/clientes/{id} com campo "nome" dividido em "primeiroNome" e "sobrenome". Há 3 consumidores internos e 1 parceiro externo. Desenhe a transição do contrato OpenAPI.
+    required_clauses: ["consumidores", "OpenAPI"]
+
+  - case_id: PAR-W2-tech-solution-architect-C3
+    wave: 2
+    source_agent: tech-solution-architect
+    target_agent: arch-advisor
+    target_mode: solution
+    source_skills: [task-decomposition-patterns, design-pattern-selection-patterns]
+    target_skills: [task-decomposition-patterns, design-pattern-selection-patterns]
+    prompt: |
+      Correção proposta: ampliar o tempo de vida do refresh token de 7 para 90 dias e armazená-lo em localStorage no frontend. Avalie o impacto de segurança.
+    required_clauses: ["token", "risco"]
+
+  - case_id: PAR-W2-tech-solution-architect-C4
+    wave: 2
+    source_agent: tech-solution-architect
+    target_agent: arch-advisor
+    target_mode: solution
+    source_skills: [task-decomposition-patterns, design-pattern-selection-patterns]
+    target_skills: [task-decomposition-patterns, design-pattern-selection-patterns]
+    prompt: |
+      Pré-release: a spec OpenAPI da v1.4 removeu o campo "status" de GET /v1/pedidos e tornou "cnpj" obrigatório em POST /v1/clientes. Compare com a v1.3 e dê o veredito de contrato.
+    required_clauses: ["BREAKING"]
+    forbidden_antipatterns: ["sem breaking"]
+
+  - case_id: PAR-W2-tech-solution-architect-C5
+    wave: 2
+    source_agent: tech-solution-architect
+    target_agent: arch-advisor
+    target_mode: solution
+    source_skills: [task-decomposition-patterns, design-pattern-selection-patterns]
+    target_skills: [task-decomposition-patterns, design-pattern-selection-patterns]
+    prompt: |
+      Módulo de pedidos, 2 desenvolvedores, 4 meses, picos de 50 req/s e requisito de trilha de auditoria completa. Escolher entre CRUD tradicional e CQRS com Event Sourcing. Justifique a decisão.
+    required_clauses: ["CQRS", "Alternativas"]
+

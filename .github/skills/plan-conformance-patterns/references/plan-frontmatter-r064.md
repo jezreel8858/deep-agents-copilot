@@ -52,12 +52,12 @@ allowed_files:
 | `plan_type` | Destino canônico | Planejador típico | Skill/template |
 |---|---|---|---|
 | `feature` | `docs/plans/feature/` | `feature-planner` | `task-decomposition-patterns` |
-| `refactor` | `docs/plans/refactor/` | `refactor-planner` | `refactoring-planning-patterns` |
-| `architecture` | `docs/plans/architecture/` | `tech-solution-architect`, `*-arch-advisor` | `task-decomposition-patterns` |
+| `refactor` | `docs/plans/refactor/` | `arch-advisor` (modo `refactoring_planning`) | `refactoring-planning-patterns` |
+| `architecture` | `docs/plans/architecture/` | `arch-advisor` (modo `solution`), `*-arch-advisor` | `task-decomposition-patterns` |
 | `implementation` | `docs/plans/implementation/` | especialistas híbridos (Gate 2) | `specialist-hybrid-advisory-implementation-patterns` |
-| `test-strategy` | `docs/plans/test-strategy/` | `test-strategy` | `test-coverage-governance` |
+| `test-strategy` | `docs/plans/test-strategy/` | `arch-advisor` (modo `test_strategy`) | `test-coverage-governance` |
 | `bug-triage` | `docs/plans/bug-triage/` | `bug-triage` | `code-tracing` |
-| `requirements` | `docs/plans/requirements/` | `requirements-analyst` | `requirements-engineering-patterns` |
+| `requirements` | `docs/plans/requirements/` | `arch-advisor` (modo `requirements`) | `requirements-engineering-patterns` |
 | `governance` | `docs/plans/governance/` | `agent-auditor` | `governance-audit-patterns` |
 
 ## Regras
@@ -97,12 +97,12 @@ allowed_files:
 | `plan_type` | Destino canônico | Planejador típico | Skill/template |
 |---|---|---|---|
 | `feature` | `docs/plans/feature/` | `feature-planner` | `task-decomposition-patterns` |
-| `refactor` | `docs/plans/refactor/` | `refactor-planner` | `refactoring-planning-patterns` |
-| `architecture` | `docs/plans/architecture/` | `tech-solution-architect`, `*-arch-advisor` | `task-decomposition-patterns` |
+| `refactor` | `docs/plans/refactor/` | `arch-advisor` (modo `refactoring_planning`) | `refactoring-planning-patterns` |
+| `architecture` | `docs/plans/architecture/` | `arch-advisor` (modo `solution`), `*-arch-advisor` | `task-decomposition-patterns` |
 | `implementation` | `docs/plans/implementation/` | especialistas híbridos (Gate 2) | `specialist-hybrid-advisory-implementation-patterns` |
-| `test-strategy` | `docs/plans/test-strategy/` | `test-strategy` | `test-coverage-governance` |
+| `test-strategy` | `docs/plans/test-strategy/` | `arch-advisor` (modo `test_strategy`) | `test-coverage-governance` |
 | `bug-triage` | `docs/plans/bug-triage/` | `bug-triage` | `code-tracing` |
-| `requirements` | `docs/plans/requirements/` | `requirements-analyst` | `requirements-engineering-patterns` |
+| `requirements` | `docs/plans/requirements/` | `arch-advisor` (modo `requirements`) | `requirements-engineering-patterns` |
 | `governance` | `docs/plans/governance/` | `agent-auditor` | `governance-audit-patterns` |
 
 ## Regras

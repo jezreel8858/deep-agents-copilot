@@ -44,10 +44,6 @@ EMISSORES_D01A_RELATIVOS: tuple[str, ...] = (
     ".github/agents/arch-advisor.agent.md",
     ".github/agents/bug-triage.agent.md",
     ".github/agents/feature-planner.agent.md",
-    ".github/agents/refactor-planner.agent.md",
-    ".github/agents/requirements-analyst.agent.md",
-    ".github/agents/tech-solution-architect.agent.md",
-    ".github/agents/test-strategy.agent.md",
 )
 
 TEMPLATES_ATOMICOS_RELATIVOS: tuple[str, ...] = (

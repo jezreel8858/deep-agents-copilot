@@ -80,14 +80,10 @@ def test_canonical_analytical_agents_declare_anti_manual_user_delegation():
     key_analytical_agents = [
         "agent-auditor.agent.md",
         "code-review.agent.md",
-        "requirements-analyst.agent.md",
-        "test-strategy.agent.md",
         "bug-triage.agent.md",
-        "refactor-planner.agent.md",
         "runtime-verifier.agent.md",
         "deep-search.agent.md",
-        "tech-solution-architect.agent.md",
-        "ddd-bounded-context-mapper.agent.md"
+        "arch-advisor.agent.md",
     ]
     for agent_file in key_analytical_agents:
         p = AGENTS_DIR / agent_file

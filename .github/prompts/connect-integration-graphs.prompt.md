@@ -44,7 +44,7 @@ Invocação via comando slash `/connect-integration-graphs` (argumento: `[reposi
 - ✅ O uso de `context-mode` (`ctx_batch`, `ctx_execute`, `ctx_search`) é **100% OBRIGATÓRIO** quando disponível; ferramentas nativas são **fallback exclusivo** de indisponibilidade (`R-056`).
 - ✅ **APENAS** mapear fronteiras de integração multi-repo (`manifesto.boundaries`) em `.codegraphrc.json`, consultando contratos/endpoints/grafo existentes e propondo/aplicando as fronteiras que fecham gaps reais.
 - ✅ **SEMPRE** preservar isolamento local e respeitar o grafo construído pelo `@codegraph-engine`.
-- ✅ **SEMPRE** delegar levantamento de contrato/integração a `@tech-solution-architect` e consulta/validação de grafo a `@codegraph-engine` via `run_subagent` — nunca duplicar a lógica desses agents aqui (R-003).
+- ✅ **SEMPRE** delegar levantamento de contrato/integração a `@arch-advisor` (modo `solution`) e consulta/validação de grafo a `@codegraph-engine` via `run_subagent` — nunca duplicar a lógica desses agents aqui (R-003).
 - ❌ **NÃO** implementar ou corrigir código nem alterar endpoints em serviços da aplicação nos projetos analisados.
 - ❌ **NÃO** escrever em `.github/instructions/README.md` nem em `catalog.yaml` (compartilhados, R-043) — projetos vivem em `projects.local.yaml`; leitura apenas.
 - ❌ **NÃO** reconstruir grafo do zero se já existir cache válido — sempre checar `code-graph:*` antes via `@codegraph-engine` (RNF-002).
@@ -79,7 +79,7 @@ Invocação via comando slash `/connect-integration-graphs` (argumento: `[reposi
 
 ```
 run_subagent(
-  agentName: "tech-solution-architect",
+  agentName: "arch-advisor (modo solution)",
   description: "Levantar integrações expostas/consumidas do projeto <nome>",
   task: "Analisar contratos de integração (OpenAPI/AsyncAPI/gRPC/GraphQL, HTTP clients, filas)
          do projeto <nome> (path_externo em projects.local.yaml). Retornar lista estruturada:
@@ -182,7 +182,7 @@ Resultado final: <N> gaps fechados / <N> gaps remanescentes (com próximo passo 
 ## ✅ Checklist Antes de Apresentar
 
 - [ ] Todos os projetos registrados (merge `catalog.yaml` + `projects.local.yaml`) foram considerados no levantamento — ou apenas o subconjunto explicitamente informado no argumento.
-- [ ] Levantamento de integração delegado a `@tech-solution-architect` com evidência (arquivo:linha) por conclusão.
+- [ ] Levantamento de integração delegado a `@arch-advisor` (modo `solution`) com evidência (arquivo:linha) por conclusão.
 - [ ] Varredura de grafo restrita apenas aos arquivos/símbolos do fluxo de integração (nunca full-scan) e delegada a `@codegraph-engine`.
 - [ ] Cache `code-graph:*` reaproveitado quando válido (sem reconstrução redundante — RNF-002).
 - [ ] Gaps de fronteira (`manifesto.boundaries`) apresentados via `ask_questions` antes de qualquer escrita em `.codegraphrc.json`.
@@ -203,14 +203,14 @@ Resultado final: <N> gaps fechados / <N> gaps remanescentes (com próximo passo 
 ```
 
 - `/add-project-context` → pré-requisito: os projetos precisam estar registrados em `projects.local.yaml` antes desta varredura; a FASE 4.1 daquele prompt já cobre a pergunta de integração no momento do registro de **um** projeto novo — este prompt audita/fecha o que ficou pendente para **todo** o conjunto já registrado.
-- `@tech-solution-architect` → consumido via `run_subagent` para o levantamento de contratos/integrações (FASE 1).
+- `@arch-advisor` (modo `solution`) → consumido via `run_subagent` para o levantamento de contratos/integrações (FASE 1).
 - `@codegraph-engine` → consumido via `run_subagent` para consulta e validação restrita do grafo já existente (FASE 2/3).
 - `/validate` → depois de fechar as pontes, validar a conformidade estrutural do ecossistema como um todo.
 
 ---
 
 > **Notas de manutenção**: este prompt não introduz lógica nova de análise de contrato nem de
-> motor de grafo — apenas orquestra `@tech-solution-architect` e `@codegraph-engine`, já
+> motor de grafo — apenas orquestra `@arch-advisor` (modo `solution`) e `@codegraph-engine`, já
 > especializados nesses dois domínios, evitando duplicação (R-003). Projetos sem `path_externo`
 > acessível no momento da execução são reportados como gap remanescente, nunca ignorados
 > silenciosamente.

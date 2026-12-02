@@ -148,6 +148,8 @@ class No:
     id: str
     tipo: TipoNo
     descricao: str = ""
+    # Workflow usado quando o nó é escolhido como fallback fora de domínio.
+    workflow_fallback: Workflow | None = None
 
 
 @dataclass(frozen=True)

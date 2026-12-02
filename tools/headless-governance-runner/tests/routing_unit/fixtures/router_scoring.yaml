@@ -18,7 +18,7 @@ nos:
   - id: deep-search
     tipo: fallback
     descricao: "Fallback primário"
-  - id: tech-solution-architect
+  - id: arquiteto-fallback
     tipo: fallback
     descricao: "Fallback secundário"
 
@@ -73,7 +73,7 @@ arestas:
     condicoes:
       sinal: "Duvida tecnica geral, pesquisa interna/externa"
   - de: agent-router
-    para: tech-solution-architect
+    para: arquiteto-fallback
     prioridade: 8
     threshold_score: 0.70
     nivel_routing: semantic

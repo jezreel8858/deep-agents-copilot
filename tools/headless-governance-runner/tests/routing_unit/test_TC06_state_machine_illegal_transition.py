@@ -103,13 +103,13 @@ class TestTC06StateMachineIllegalTransition:
             fase=Fase.EM_WORKFLOW,
             workflow=Workflow.FEATURE_DEVELOPMENT,
             etapa=2,
-            agente_ativo="requirements-analyst",
+            agente_ativo="arch-advisor",
         )
         evento = Evento(
             origem="usuario",
             tipo=TipoEvento.AVANCO_ETAPA,
             etapa_solicitada=3,
-            agente_solicitado="tech-solution-architect",
+            agente_solicitado="arch-advisor",
             aprovacao_concedida=False,  # Sem concessão de aprovação
         )
 
@@ -126,13 +126,13 @@ class TestTC06StateMachineIllegalTransition:
             fase=Fase.EM_WORKFLOW,
             workflow=Workflow.FEATURE_DEVELOPMENT,
             etapa=2,
-            agente_ativo="requirements-analyst",
+            agente_ativo="arch-advisor",
         )
         evento = Evento(
             origem="usuario",
             tipo=TipoEvento.AVANCO_ETAPA,
             etapa_solicitada=3,
-            agente_solicitado="tech-solution-architect",
+            agente_solicitado="arch-advisor",
             aprovacao_concedida=True,
         )
 
@@ -141,7 +141,7 @@ class TestTC06StateMachineIllegalTransition:
 
         # Assert
         assert nova.etapa == 3
-        assert nova.agente_ativo == "tech-solution-architect"
+        assert nova.agente_ativo == "arch-advisor"
         assert "3" in nova.aprovacoes
 
     def test_deve_bloquear_troca_de_workflow_fora_da_fase_router(

@@ -219,6 +219,10 @@ def _workflow_para_agente(
     if not elegiveis:
         return None, "sem_workflow_elegivel"
     if solicitacao_normalizada is None:
+        no = next((n for n in grafo.nos_por_id if n.id == escolhido), None)
+        preferido = no.workflow_fallback if no is not None else None
+        if preferido is not None and any(spec.id is preferido for spec in elegiveis):
+            return preferido, "fallback_fora_de_dominio"
         return elegiveis[0].id, "fallback_fora_de_dominio"
     if len(elegiveis) == 1:
         return elegiveis[0].id, "unico_workflow_elegivel"

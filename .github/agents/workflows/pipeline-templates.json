@@ -62,7 +62,7 @@
         },
         {
           "nome": "refactor_plan",
-          "agent": "@refactor-planner"
+          "agent": "@arch-advisor"
         },
         {
           "nome": "security_checkpoint",
@@ -125,13 +125,11 @@
         },
         {
           "nome": "parecer_tecnico",
-          "agent": "@tech-solution-architect",
+          "agent": "@arch-advisor",
           "alternativas": [
-            "@arch-advisor",
             "@security-reviewer",
             "@code-review",
             "@codegraph-engine",
-            "@ddd-bounded-context-mapper",
             "@deep-search"
           ]
         },
@@ -155,19 +153,19 @@
         },
         {
           "nome": "elicitacao_requisitos",
-          "agent": "@requirements-analyst",
+          "agent": "@arch-advisor",
           "alternativas": [
             "@feature-planner"
           ]
         },
         {
           "nome": "blueprint_tecnico",
-          "agent": "@tech-solution-architect",
+          "agent": "@arch-advisor",
           "min_profile": "STANDARD"
         },
         {
           "nome": "estrategia_testes",
-          "agent": "@test-strategy",
+          "agent": "@arch-advisor",
           "min_profile": "STANDARD"
         },
         {
@@ -312,7 +310,7 @@
       "stages": [
         {
           "nome": "avaliacao_compatibilidade",
-          "agent": "@tech-solution-architect"
+          "agent": "@arch-advisor"
         },
         {
           "nome": "inventario_dependencias",
@@ -382,7 +380,7 @@
       "stages": [
         {
           "nome": "compatibilidade_contratos",
-          "agent": "@tech-solution-architect"
+          "agent": "@arch-advisor"
         },
         {
           "nome": "preflight_banco",
@@ -424,7 +422,7 @@
           "nome": "elicitacao",
           "agent": "@prompt-structuring",
           "alternativas": [
-            "@requirements-analyst"
+            "@arch-advisor"
           ]
         },
         {

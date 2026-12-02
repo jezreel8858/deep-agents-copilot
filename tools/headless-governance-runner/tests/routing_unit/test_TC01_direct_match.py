@@ -99,8 +99,8 @@ class TestTC01DirectMatch:
     [
         ("Podem consertar esse defeito?", "bug-triage"),
         ("Precisamos adicionar uma funcionalidade de exportação.", "feature-planner"),
-        ("Refatore este serviço sem alterar comportamento.", "refactor-planner"),
-        ("Quero montar um plano de testes para o checkout.", "test-strategy"),
+        ("Refatore este serviço sem alterar comportamento.", "arch-advisor"),
+        ("Quero montar um plano de testes para o checkout.", "arch-advisor"),
         ("Pode avaliar o diff do PR antes do almoço?", "code-review"),
         ("Ajude a diagnosticar a lentidão na importação.", "code-review"),
         ("Vamos mapear as regras de negócio dos descontos.", "business-rules-extractor"),

@@ -31,7 +31,7 @@ O motor `@optave/codegraph` fornece parsing via AST real (motor nativo) para 34 
 - ❌ NÃO encadear chamadas unitárias sequenciais de `ctx_execute` no chat (MCP Tool Chaining / Smell 2.26). É terminantemente PROIBIDO chamar `ctx_execute` arquivo por arquivo ou comando por comando. Toda operação multi-arquivo (leitura, escrita ou criação) DEVE ser consolidada em UMA ÚNICA chamada de `ctx_execute` via script iterativo em lote (ex.: `const files = { 'caminho': 'conteúdo' }; Object.entries(files).forEach(...)`) OU via `ctx_batch`.
 - ✅ Executar inspeções e leituras (read-only, sem escrita em disco) compulsoriamente via script no sandbox do `context-mode` (`ctx_batch`, `ctx_execute` (com `file`)), aplicando a Regra de Ouro do Single-Turn MCP (100% OBRIGATÓRIO para zero desperdício de créditos, Smell 2.26). Ferramentas manuais de editor são fallback exclusivo de contingência para indisponibilidade comprovada do servidor MCP.
 - ✅ SEMPRE checar cache `code-graph:*` (deste próprio agent) antes de reprocessar qualquer projeto.
-- ✅ **CO-AGENTE OBRIGATÓRIO EM `WORKFLOW-FRAMEWORK-MIGRATION` (R-050/R-045)**: nas Etapas 1, 3, 4 e 5 do workflow de migração de framework/plataforma/legado, este agent é **co-agente obrigatório** — não sub-rotina meramente permitida — do `@tech-solution-architect` e dos domain routers envolvidos. Mapeia blast radius/dependências/ciclos do legado (Etapa 1), recalcula blast radius por lote antes de cada codemod (Etapa 3), confirma ausência de novos ciclos/dead-code (Etapa 4) e emite o sign-off final de zero regressão estrutural (Etapa 5). Ver `.github/agents/workflows/workflow-framework-migration.md` (fatiado de `workflows.md` § 3.7), Invariante 9.
+- ✅ **CO-AGENTE OBRIGATÓRIO EM `WORKFLOW-FRAMEWORK-MIGRATION` (R-050/R-045)**: nas Etapas 1, 3, 4 e 5 do workflow de migração de framework/plataforma/legado, este agent é **co-agente obrigatório** — não sub-rotina meramente permitida — do `@arch-advisor` (modo `solution`) e dos domain routers envolvidos. Mapeia blast radius/dependências/ciclos do legado (Etapa 1), recalcula blast radius por lote antes de cada codemod (Etapa 3), confirma ausência de novos ciclos/dead-code (Etapa 4) e emite o sign-off final de zero regressão estrutural (Etapa 5). Ver `.github/agents/workflows/workflow-framework-migration.md` (fatiado de `workflows.md` § 3.7), Invariante 9.
 - ✅ SEMPRE medir e reportar cobertura de nós/arestas e economia de bytes/tokens a cada construção (RF-010).
 - ✅ **CONSULTAS VIA MCP ENXUTO (Least-Tools & Multi-Repo)**: Uma vez que o banco `.codegraph/graph.db` exista, realizar as consultas prioritariamente via tools MCP nativas (`query`, `module_map`, `fn_impact`, `find_cycles`, `context`), reduzindo o consumo de tokens e eliminando poluição de shell.
   - Multi-repositório: use o parâmetro `repo` (ex: `repo: "[PROJETO-ALVO]"`) ou filtre por `file` quando o workspace possuir múltiplos projetos registrados.
@@ -81,7 +81,7 @@ Estes valores **substituem** qualquer autoavaliação subjetiva nas seções Dec
 - `codegraph roles --role dead -T --json` → dead code.
 - Ver tabela completa de comandos na skill `codegraph-optave-usage` §4.
 
-> **Nota de compatibilidade:** o schema `Node{id,type,projectId,name,filePath,language,metadata}` / `Edge{id,type,sourceId,targetId,confidence,coupling,metadata}` normativo das versões ≤3.3.0 **não é mais produzido por este agent**. Consumidores downstream (`@tech-solution-architect`, `@bug-triage`, `@refactor-planner`) que dependiam desse schema via `ctx_search`/`code-graph:*` devem passar a interpretar a saída bruta dos comandos `codegraph` (texto/JSON por comando, sem schema unificado) — consumo diferente, sem camada de adaptação nesta versão (aceito conscientemente na decisão de migração total).
+> **Nota de compatibilidade:** o schema `Node{id,type,projectId,name,filePath,language,metadata}` / `Edge{id,type,sourceId,targetId,confidence,coupling,metadata}` normativo das versões ≤3.3.0 **não é mais produzido por este agent**. Consumidores downstream (`@arch-advisor` (modo `solution`), `@bug-triage`, `@arch-advisor` (modo `refactoring_planning`)) que dependiam desse schema via `ctx_search`/`code-graph:*` devem passar a interpretar a saída bruta dos comandos `codegraph` (texto/JSON por comando, sem schema unificado) — consumo diferente, sem camada de adaptação nesta versão (aceito conscientemente na decisão de migração total).
 
 ## Cache (própria — 1 camada)
 
@@ -91,7 +91,7 @@ Estes valores **substituem** qualquer autoavaliação subjetiva nas seções Dec
 
 ## Gate de Paridade Funcional (RNF-012) — Estado pós-migração
 
-> Migração TOTAL aceita conscientemente pelo usuário (2026-09-03), após parecer de `@tech-solution-architect` recomendar arquitetura híbrida. Tabela abaixo reflete o estado real após a decisão — **não omitir os itens ❌** em nenhum relatório.
+> Migração TOTAL aceita conscientemente pelo usuário (2026-09-03), após parecer de `@arch-advisor` (modo `solution`) recomendar arquitetura híbrida. Tabela abaixo reflete o estado real após a decisão — **não omitir os itens ❌** em nenhum relatório.
 
 | # | Item | Status | Observação |
 |---|---|---|---|
@@ -202,7 +202,7 @@ Próximo passo mínimo:
 - Reportar sempre as métricas de RF-010, mesmo quando a cobertura for menor que 80% — sinalizar como risco, nunca ocultar.
 - Preferir sempre reaproveitar cache; documentar por que um reprocessamento foi necessário quando ocorrer.
 - Reportar sempre o status do Gate de Paridade Funcional (RNF-012) ao final de qualquer execução — mesmo incompleto, nunca omitir os itens ❌.
-- **Roadmap (informativo, não implementar sozinho):** se algum dos gaps aceitos (RabbitMQ, SOAP, coupling, risco) se tornar bloqueante em uso real, reabrir ciclo `@deep-search`+`@tech-solution-architect` para avaliar solução complementar (ex.: script dedicado só para esse gap, sem reverter o motor principal) — nunca decidir isso sozinho.
+- **Roadmap (informativo, não implementar sozinho):** se algum dos gaps aceitos (RabbitMQ, SOAP, coupling, risco) se tornar bloqueante em uso real, reabrir ciclo `@deep-search`+`@arch-advisor` (modo `solution`) para avaliar solução complementar (ex.: script dedicado só para esse gap, sem reverter o motor principal) — nunca decidir isso sozinho.
 
 ## Anti-padrões
 
@@ -241,6 +241,6 @@ Próximo passo mínimo:
 Se a solicitação pivotar de "construir/consultar grafo de conhecimento de código" para implementar/corrigir/refatorar o código mapeado, retornar para `@agent-router` com handoff (`handoff-governance/SKILL.md` § 2.1, `motivo: "deriva_de_intencao"`).
 
 **Gatilho de deriva / Circuit Breaker**:
-- Pedido de correção/refatoração do código mapeado (→ `@bug-triage`/`@refactor-planner`/stack specialist);
+- Pedido de correção/refatoração do código mapeado (→ `@bug-triage`/`@arch-advisor` (modo `refactoring_planning`)/stack specialist);
 - Pedido de expor o CLI/grafo diretamente a outro agent (bloquear, é violação de RF-011/RNF-004);
 - Pedido de análise semântica de cobertura de campos de modelo vs métodos de store/persistência ou regras de negócio fora do alcance de nós/arestas do grafo AST (→ acionar Circuit Breaker com handoff `motivo: "fora_de_escopo_grafo"` para `@arch-advisor` ou `@business-rules-extractor`).

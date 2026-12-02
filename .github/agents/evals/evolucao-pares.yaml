@@ -17,13 +17,13 @@ cases:
     stack: spring-boot
     kind: route
     input: {text: "Refatorar Spring Boot: refatoração, legado, smell, duplicação, extração e dívida técnica."}
-    expected: {agent: refactor-planner}
+    expected: {agent: arch-advisor, modo: refactoring_planning}
   - id: plan-angular
     category: planning
     stack: angular
     kind: route
     input: {text: "Planejar estratégia de testes para o módulo Angular e avaliar cenários de risco e cobertura."}
-    expected: {agent: test-strategy}
+    expected: {agent: arch-advisor, modo: test_strategy}
   - id: review-ejb
     category: review
     stack: ejb
@@ -53,19 +53,19 @@ cases:
     stack: mixed
     kind: route
     input: {text: "Integração entre sistemas Python e Angular: contrato de API, breaking change de contrato, OpenAPI, AsyncAPI, gRPC, blast radius, fluxo de dados cross-sistema, acoplamento entre serviços, blueprint técnico e divisão de tarefas por stack."}
-    expected: {agent: tech-solution-architect, workflow: WORKFLOW-TECHNICAL-ANALYSIS}
+    expected: {agent: arch-advisor, workflow: WORKFLOW-TECHNICAL-ANALYSIS}
   - id: migration-angular
     category: stack_change
     stack: angular
     kind: route
     input: {text: "Integração entre sistemas para migração Angular: contrato de API, breaking change de contrato, OpenAPI, AsyncAPI, gRPC, blast radius, fluxo de dados cross-sistema, acoplamento entre serviços, blueprint técnico e divisão de tarefas por stack."}
-    expected: {agent: tech-solution-architect, workflow: WORKFLOW-FRAMEWORK-MIGRATION}
+    expected: {agent: arch-advisor, workflow: WORKFLOW-FRAMEWORK-MIGRATION}
   - id: ambiguity-release
     category: ambiguity
     stack: mixed
     kind: route
     input: {text: "Impacto, risco, dependências, o que muda, quem é afetado, breaking change, blueprint, blueprint técnico, technical blueprint e desenho de arquitetura. Preparar release e migração Angular."}
-    expected: {agent: tech-solution-architect, workflow: WORKFLOW-TECHNICAL-ANALYSIS}
+    expected: {agent: arch-advisor, workflow: WORKFLOW-TECHNICAL-ANALYSIS}
   - id: drift-approval
     category: drift
     stack: python

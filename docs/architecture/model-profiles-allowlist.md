@@ -65,7 +65,7 @@ O mapeamento de agentes e prompts para tiers de custo (`tier_map` em `model-prof
 
 | Tier | Finalidade / Escopo | Modelo no Perfil `default` |
 |---|---|---|
-| `premium` | Raciocínio profundo, arquitetura e debug complexo (`tech-solution-architect`, `debugger`) | `Claude Opus 5.5` |
+| `premium` | Raciocínio profundo, arquitetura e debug complexo (`arch-advisor` (modo `solution`), `debugger`) | `Claude Opus 5.5` |
 | `orchestration` | Roteamento transversal, orquestração e implementação (`*-router`, `prompt:implement`) | `Claude Sonnet 5.5` |
 | `standard` | Planejamento, especialistas de domínio e pesquisa profunda | `Claude Sonnet 5.5` |
 | `execution` | Implementação, testes, documentação e operação | `MAI Code 2` |

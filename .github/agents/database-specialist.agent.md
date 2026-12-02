@@ -150,7 +150,7 @@ Próximo passo mínimo:
 
 Se a solicitação pivotar de "migração/query" para "alterar lógica de aplicação", retornar para `@agent-router` com handoff (`handoff-governance/SKILL.md` § 2.1, `motivo: "deriva_de_intencao"`).
 
-**Gatilho de deriva:** pedido de alteração de service/controller; pedido de análise cross-sistema mais ampla (→ `@tech-solution-architect`).
+**Gatilho de deriva:** pedido de alteração de service/controller; pedido de análise cross-sistema mais ampla (→ `@arch-advisor` (modo `solution`)).
 
 ## 🔗 Combina Com
 

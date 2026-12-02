@@ -94,7 +94,7 @@ A estrutura documental e operacional do `deep-agents-copilot` mapeia diretamente
 
 ### 3.2 ISO/IEC 42001 (Sistema de Gestão de Inteligência Artificial — AIMS)
 - **Ciclo PDCA Documentado**:
-  - *Plan*: Elicitação de requisitos (`requirements-analyst`) e Technical Blueprints (`tech-solution-architect`).
+  - *Plan*: Elicitação de requisitos (`arch-advisor` (modo `requirements`)) e Technical Blueprints (`arch-advisor` (modo `solution`)).
   - *Do*: Execução em micro-lotes via context-mode pelos especialistas de domínio sob TDD ou Test-Last.
   - *Check*: Dual-Verification Gates, auditoria de smells, varredura de segurança OWASP (`security-reviewer`).
   - *Act*: Retorno compulsório ao `@agent-router` (R-052), mitigação em lote via `@governance-maintainer` e atualização de templates canônicos (R-055).

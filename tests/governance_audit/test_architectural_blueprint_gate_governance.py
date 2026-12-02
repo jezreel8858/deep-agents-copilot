@@ -68,8 +68,8 @@ def test_agent_router_declares_r058_and_gap_dumping_prohibition():
     assert "Smell 2.27" in content or "Lacunas para handoff" in content, (
         "agent-router.agent.md DEVE proibir despejo de lacunas de arquitetura no handoff para implementadores"
     )
-    assert "tech-solution-architect" in content, (
-        "agent-router.agent.md DEVE orientar despacho para tech-solution-architect em features complexas"
+    assert "arch-advisor" in content, (
+        "agent-router.agent.md DEVE orientar despacho para arch-advisor em features complexas"
     )
 
 
@@ -78,7 +78,7 @@ def test_router_template_declares_r058_and_blueprint_gate():
     assert ROUTER_TEMPLATE_PATH.exists(), "templates/router-agent.md não encontrado"
     content = ROUTER_TEMPLATE_PATH.read_text(encoding="utf-8")
     assert "R-058" in content, "templates/router-agent.md DEVE referenciar a regra R-058"
-    assert "Smell 2.27" in content or "tech-solution-architect" in content, (
+    assert "Smell 2.27" in content or "arch-advisor" in content, (
         "templates/router-agent.md DEVE incorporar a restrição de blueprint prévio"
     )
 
@@ -107,8 +107,8 @@ def test_routing_graph_enforces_r058_on_feature_development():
 
     etapa3 = next((e for e in wf4.get("estados", []) if e.get("etapa") == 3), None)
     assert etapa3 is not None, "Estado 3 deve existir no WORKFLOW-FEATURE-DEVELOPMENT"
-    assert "tech-solution-architect" in etapa3.get("agent", ""), (
-        "Estado 3 de WORKFLOW-FEATURE-DEVELOPMENT deve pertencer a tech-solution-architect"
+    assert "arch-advisor" in etapa3.get("agent", ""), (
+        "Estado 3 de WORKFLOW-FEATURE-DEVELOPMENT deve pertencer a arch-advisor"
     )
     assert etapa3.get("proibir_bypass_direto_para_implementador") is True, (
         "Estado 3 deve declarar proibir_bypass_direto_para_implementador: true"

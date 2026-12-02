@@ -1,6 +1,6 @@
 ---
-status: DRAFT
-approved: false
+status: IN_PROGRESS
+approved: true
 author: '@copilot'
 plan_type: governance
 created_at: '2026-12-02'
@@ -318,3 +318,53 @@ Sem git destrutivo. Cada agent é uma unidade reversível:
 
 ## Parecer do Revisor Cético Pré-HITL (R-064)
 _Pendente: `@plan-critic` não executado (subagentes vetados pelo usuário nesta sessão). Gate HITL do usuário é obrigatório antes de executar._
+
+## Execução (2026-12-02)
+
+Aprovação humana: concedida pelo usuário. Onda 1 commitada em `develop` (`158e303`), que é o commit-base da paridade pós-remoção desta onda.
+
+### 4.1 T-01, T-03 e T-04 (concluídas)
+
+- T-01: 17 casos `wave: 2` em `tests/evals/agent_parity_cases.yaml` (3 por agent; 5 para o tech-solution-architect). Teste `test_onda_2_cobre_todos_os_agents_com_destino_do_plano`.
+- T-03: modos `requirements`, `refactoring_planning`, `test_strategy`, `ddd` e `solution` em `catalog.yaml` (8 campos, aliases dos 5 nomes) e seção "Modos" no `arch-advisor.agent.md`. Ferramentas somente leitura adicionadas: `ask_questions`, Figma (`get_file_nodes`, `get_styles`, `get_component_sets`) e Jira (`jira_get_issue`, `jira_search`). `ctx_execute` não migrou.
+- Conteúdo operacional (estados, formatos de saída, template R-064) migrado para references das skills, vinculadas em cada `SKILL.md`: `modo-requirements.md`, `modo-refactoring-planning.md`, `modo-ddd.md`, `modo-test-strategy.md`, `modo-solution.md`.
+- Verificação: governance_audit + casos de paridade 1211 passed; única falha é a pré-existente `test_export_bundle`. Syncs com drift 0 após regenerar agentcards.
+
+### 4.2 Paridade D4 (T-07/T-08)
+
+Relatórios em `.cache/agent_parity/`: `onda2-paridade` (17 casos), `onda2-rerun`, `onda2-rerun2`, `onda2-rerun3`.
+
+| Agent | Resultado | Decisão |
+|---|---|---|
+| requirements-analyst | 3/3 PASS | removido |
+| refactor-planner | 3/3 PASS (C3 0.50/0.50, empate) | removido |
+| ddd-bounded-context-mapper | 3/3 PASS | removido |
+| test-strategy | C2 PASS; C1 FAIL→PASS e C3 FAIL→PASS após ajuste do modo (priorização P1/P2/P3) | removido |
+| tech-solution-architect | 5/5 PASS 1.00/1.00 com o texto final do modo `solution` (C1 em `onda2-rerun4`; C2–C5 em `onda2-rerun5`; Opus → Sonnet, `--baseline-ref 158e303`). Execuções anteriores: C1 FAIL antes do ajuste e 2× ERROR `adapter_unavailable` sem resposta | D1 atingido → T-08 |
+
+### 4.3 T-05/T-06 e remoção (4 agents)
+
+- Consumidores migrados: catálogo, routing-graph, pipeline-templates (sem campo novo: o modo é inferido pelo nome da etapa), workflows, skills, prompts, docs, README, testes, runner (TC01/TC05/TC06, fixture de ciclo com nó neutro), gateway, `protocol_roles.json`, `sync_execution_protocol.py`, `extractor.py`.
+- Contagens de perfil atualizadas: Score 0 = 5, Score 3 = 15, COMPUTE_READONLY = 4, GATHER_ONLY = 18.
+- Sensor de órfãos: `test-strategy` também é tipo de plano; o sensor passou a ignorar uso como pasta/`plan_type`/taxonomia e continua estrito para `@test-strategy`.
+- Removidos: 4 `.agent.md` e 4 agentcards (cópia em `.cache/onda2-bak/`). Total de agents: 23.
+
+### 4.4 Verificação
+
+| Comando | Resultado |
+|---|---|
+| `pytest tests` (Tier 1) | 1629 passed, 6 xfailed, 1 failed pré-existente (`test_export_bundle`) |
+| sensor de órfãos | 10 passed, 1 xfailed (tech-solution-architect, mantido) |
+| runner `tests` | 645 passed |
+| gateway `tests` em worktree limpo + patch | 480 passed, 1 failed pré-existente (`test_telemetry`, falha também no commit-base) |
+| gateway no workspace | falhas extras por `.env` local (governance root `/governance`) e SDK real; não reproduzem em worktree limpo |
+| `governance_sync --check`, `agent_protocol_sync --check`, agentcards | drift 0 |
+
+### T-08 (concluída): tech-solution-architect → arch-advisor:solution
+
+- D1 atingido: 5/5 PASS 1.00/1.00 no Sonnet (`onda2-rerun4` C1; `onda2-rerun5` C2–C5; `--baseline-ref 158e303`).
+- Consumidores migrados (119 arquivos; lista em `.cache/onda2_tsa_migrate.log`, backup em `.cache/onda2-bak/`). Agent e agentcard removidos; alias `tech-solution-architect: solution` mantido.
+- Fallback fora de domínio (decisão humana: manter comportamento): o nó `arch-advisor` vira `tipo: fallback` com `workflow_fallback: WORKFLOW-TECHNICAL-ANALYSIS`. Runner: campo novo em `No`, validação no loader (só em nó fallback, workflow existente e que aceite o nó na etapa 1) e preferência no `_workflow_para_agente` sem solicitação. Testes: `tests/routing_unit/test_workflow_fallback.py` (6).
+- Efeito colateral aceito: sem gatilho, a ordem declarada para o arch-advisor agora resolve `WORKFLOW-REFACTORING` (primeiro workflow que o aceita na etapa 1); testes de ordem declarada atualizados.
+- Ajustes de contrato: `ALLOWED_PREMIUM_AGENTS` = {debugger}; COMPUTE_READONLY = 3 agents (docs e sync); matriz de Agency Score 3 = 14; `arch-advisor` ganhou a cláusula R-057; `test_plan_lineage_query_cli.py` excluído do sensor de órfãos (lê autores reais de `docs/plans`).
+- Verificação: runner 651 passed; gateway em worktree limpo 480 passed + 1 falha pré-existente (`test_telemetry`); Tier 1 1625 passed, 5 xfailed, 1 falha pré-existente (`test_export_bundle`); sensor de órfãos estrito para os 5 removidos; syncs e agentcards com drift 0. Total de agents: 22.

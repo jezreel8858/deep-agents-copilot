@@ -43,7 +43,7 @@ def test_load_known_agents_contains_canonical():
     assert "codegraph-engine" in agents
     assert "prompt-structuring" in agents
     assert "deep-search" in agents
-    assert "test-strategy" in agents
+    assert "arch-advisor" in agents
     assert "code-review" in agents
     assert "code-style-enforcer" not in agents
 
@@ -205,11 +205,10 @@ def test_jira_mcp_capability_matrix_and_catalog_parity():
     cat_agents = catalog.get("agents", {})
 
     expected_jira_agents = {
-        "requirements-analyst": {"mcp-atlassian/jira_get_issue", "mcp-atlassian/jira_search"},
+        "arch-advisor": {"mcp-atlassian/jira_get_issue", "mcp-atlassian/jira_search"},
         "bug-triage": {"mcp-atlassian/jira_get_issue", "mcp-atlassian/jira_search"},
         "business-rules-extractor": {"mcp-atlassian/jira_get_issue", "mcp-atlassian/jira_search"},
-        "tech-solution-architect": {"mcp-atlassian/jira_get_issue", "mcp-atlassian/jira_search"},
-        "refactor-planner": {"mcp-atlassian/jira_get_issue", "mcp-atlassian/jira_search"},
+        "arch-advisor": {"mcp-atlassian/jira_get_issue", "mcp-atlassian/jira_search"},
         "feature-planner": {
             "mcp-atlassian/jira_get_issue",
             "mcp-atlassian/jira_search",
@@ -256,7 +255,7 @@ def test_jira_mcp_capability_matrix_and_catalog_parity():
 def test_p01_arch_advisors_and_planners_post_plan_materialization_contract() -> None:
     """
     Garante por descoberta dinamica que todos os agentes *-arch-advisor,
-    tech-solution-architect e os 5 planejadores transversais Score 0 contem
+    arch-advisor e os 5 planejadores transversais Score 0 contem
     referencia explicita a @docs-engineer, @plan-critic e plano_materializacao_pendente,
     alem da isencao do Modo Consultivo Q&A Puro nos consultores de arquitetura.
     """
@@ -268,13 +267,10 @@ def test_p01_arch_advisors_and_planners_post_plan_materialization_contract() -> 
     assert "arch-advisor" in advisor_ids
     arch_advisors = [agents_dir / f"{aid}.agent.md" for aid in advisor_ids]
 
-    tech_arch = agents_dir / "tech-solution-architect.agent.md"
+    tech_arch = agents_dir / "arch-advisor.agent.md"
     transversal_planners = [
         agents_dir / "feature-planner.agent.md",
-        agents_dir / "refactor-planner.agent.md",
-        agents_dir / "test-strategy.agent.md",
         agents_dir / "bug-triage.agent.md",
-        agents_dir / "requirements-analyst.agent.md",
     ]
 
     for advisor_path in [*arch_advisors, tech_arch]:

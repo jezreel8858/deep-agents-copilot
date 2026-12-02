@@ -24,11 +24,9 @@ agents:
     - .github/agents/catalog.yaml
     related_agents:
     - bug-triage
-    - test-strategy
-    - refactor-planner
+    - arch-advisor
     - deep-search
     - docs-engineer
-    - tech-solution-architect
     tools:
     - read_file
     - file_search
@@ -127,10 +125,8 @@ agents:
     - .github/agents/catalog.yaml
     related_agents:
     - agent-router
-    - tech-solution-architect
-    - test-strategy
+    - arch-advisor
     - codegraph-engine
-    - refactor-planner
     tools:
     - grep_search
     - file_search
@@ -157,103 +153,6 @@ agents:
     - agent-evals-lab
     - jira-mcp
     estimated_time_minutes: 25
-  test-strategy:
-    id: test-strategy
-    model: Claude Sonnet 5.5
-    priority: 3
-    domain: Estrategia de testes
-    description: Planejar cobertura, cenarios e criterios de aceitacao por risco
-    keywords:
-    - testes
-    - cobertura
-    - criterios
-    - estrategia
-    prerequisite_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/README.md
-    - .github/agents/catalog.yaml
-    related_agents:
-    - agent-router
-    - test-engineer
-    - tech-solution-architect
-    - docs-engineer
-    tools:
-    - grep_search
-    - file_search
-    - list_dir
-    - get_errors
-    - run_subagent
-    - context-mode/ctx_execute
-    - context-mode/ctx_index
-    - context-mode/ctx_search
-    - context-mode/ctx_batch
-    - context-mode/ctx_execute
-    related_skills:
-    - context-mode
-    - agent-contracts
-    - agent-evals-lab
-    - confidence-fallback-policy
-    - test-coverage-governance
-    - test-implementation-backend
-    - test-implementation-frontend
-    estimated_time_minutes: 25
-  refactor-planner:
-    id: refactor-planner
-    model: Claude Sonnet 5.5
-    priority: 4
-    version: 2.0.0
-    domain: Planejamento e decomposição macro de refatoração
-    description: Planejar e decompor refatorações estruturais em DAG de etapas atômicas
-      (Mikado, Branch by Abstraction, Strangler Fig) com safety net e rollback multicamada
-    keywords:
-    - refactor
-    - planejamento
-    - rollback
-    - riscos
-    - decomposição
-    - mikado
-    - strangler fig
-    prerequisite_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/README.md
-    - .github/agents/catalog.yaml
-    related_agents:
-    - agent-router
-    - tech-solution-architect
-    - database-specialist
-    - codegraph-engine
-    - test-strategy
-    tools:
-    - grep_search
-    - file_search
-    - list_dir
-    - ask_questions
-    - run_subagent
-    - context-mode/ctx_index
-    - context-mode/ctx_search
-    - context-mode/ctx_index
-    - context-mode/ctx_batch
-    - context-mode/ctx_stats
-    - context-mode/ctx_doctor
-    - context-mode/ctx_upgrade
-    - context-mode/ctx_purge
-    - context-mode/ctx_insight
-    - context-mode/ctx_execute
-    - context-mode/ctx_execute
-    - mcp-atlassian/jira_get_issue
-    - mcp-atlassian/jira_search
-    related_skills:
-    - refactoring-planning-patterns
-    - context-mode
-    - agent-contracts
-    - confidence-fallback-policy
-    - code-tracing
-    - business-rules-governance
-    - integration-contract-analysis
-    - structured-intake-patterns
-    estimated_time_minutes: 30
   deep-search:
     id: deep-search
     model: Claude Sonnet 5.5
@@ -281,7 +180,7 @@ agents:
     - .github/skills/prompt-engineering-patterns/SKILL.md
     related_agents:
     - agent-router
-    - tech-solution-architect
+    - arch-advisor
     - governance-maintainer
     tools:
     - grep_search
@@ -309,82 +208,6 @@ agents:
     - handoff-governance
     - confidence-fallback-policy
     estimated_time_minutes: 25
-  tech-solution-architect:
-    id: tech-solution-architect
-    model: Claude Opus 5.5
-    priority: 8
-    version: 2.2.0
-    domain: Arquitetura técnica, blueprint, contratos de integração e divisão por stack
-    description: 'Arquiteto de solução técnica: viabilidade, blueprint técnico, contratos
-      de API (OpenAPI/AsyncAPI/gRPC), modelo de dados e divisão macro do trabalho em
-      seções isoladas ([BACKEND_TASKS], [FRONTEND_TASKS]) com metodologia B1/B2/B3.'
-    keywords:
-    - blueprint técnico
-    - tech solution architect
-    - desenho de arquitetura
-    - contrato de api
-    - divisão de tarefas por stack
-    - analise tecnica
-    - impacto
-    - fluxo ponta a ponta
-    - ecossistema
-    - integracao cross-sistema
-    - contrato
-    - breaking change
-    - openapi
-    - asyncapi
-    - grpc
-    - dependencias cross-sistema
-    - blast radius
-    - fluxo de dados
-    - acoplamento
-    prerequisite_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/README.md
-    - .github/skills/README.md
-    related_agents:
-    - codegraph-engine
-    - database-specialist
-    - test-strategy
-    - feature-planner
-    tools:
-    - grep_search
-    - file_search
-    - list_dir
-    - ask_questions
-    - run_subagent
-    - context-mode/ctx_index
-    - context-mode/ctx_search
-    - context-mode/ctx_index
-    - context-mode/ctx_batch
-    - context-mode/ctx_execute
-    - context-mode/ctx_stats
-    - context-mode/ctx_doctor
-    - context-mode/ctx_upgrade
-    - context-mode/ctx_purge
-    - context-mode/ctx_insight
-    - figma/get_file_nodes
-    - figma/export_image
-    - figma/get_styles
-    - figma/get_component_sets
-    - figma/get_comments
-    - mcp-atlassian/jira_get_issue
-    - mcp-atlassian/jira_search
-    related_skills:
-    - context-mode
-    - agent-contracts
-    - handoff-governance
-    - agent-evals-lab
-    - agent-observability-otel
-    - integration-contract-analysis
-    - task-decomposition-patterns
-    - mermaid-diagrams
-    - code-tracing
-    - structured-intake-patterns
-    - figma-mcp
-    - figma-design-to-code-patterns
-    estimated_time_minutes: 45
   agent-auditor:
     id: agent-auditor
     model: Claude Sonnet 5.5
@@ -413,7 +236,7 @@ agents:
     - agent-router
     - governance-maintainer
     - docs-engineer
-    - tech-solution-architect
+    - arch-advisor
     tools:
     - grep_search
     - file_search
@@ -527,7 +350,7 @@ agents:
     - .github/agents/README.md
     related_agents:
     - agent-router
-    - test-strategy
+    - arch-advisor
     - code-review
     tools:
     - list_dir
@@ -592,7 +415,6 @@ agents:
     - git-governance
     - agent-contracts
     - terminal-governance
-    - git-governance
     - embedded-runtime-governance
     - jira-mcp
     - jira-writing-patterns
@@ -621,7 +443,7 @@ agents:
     related_agents:
     - agent-router
     - spring-boot-engineer
-    - tech-solution-architect
+    - arch-advisor
     tools:
     - grep_search
     - file_search
@@ -640,54 +462,6 @@ agents:
     - efficient-batch-code-modification
     - terminal-governance
     estimated_time_minutes: 35
-  ddd-bounded-context-mapper:
-    id: ddd-bounded-context-mapper
-    model: Claude Sonnet 5.5
-    priority: 4.8
-    version: 1.0.0
-    domain: Mapeamento semantico de Bounded Contexts (DDD), dominios de negocio e
-      God Classes
-    description: Analisa nomenclatura, pacotes e agrupamentos semanticos do codigo-fonte
-      para mapear Bounded Contexts (DDD) por dominio de negocio, revelando fronteiras
-      invadidas, God Classes e candidatos a segregacao de modulos/microservicos. Complementa
-      o mapeamento estrutural deterministico do codegraph-engine com analise semantica
-      de dominio. Estritamente read-only.
-    keywords:
-    - bounded context
-    - ddd
-    - dominio de negocio
-    - fronteira de dominio
-    - god class
-    - segregacao de microservico
-    - acoplamento de dominio
-    prerequisite_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/README.md
-    - .github/agents/catalog.yaml
-    related_agents:
-    - agent-router
-    - codegraph-engine
-    - tech-solution-architect
-    - refactor-planner
-    - business-rules-extractor
-    tools:
-    - grep_search
-    - file_search
-    - list_dir
-    - ask_questions
-    - run_subagent
-    - context-mode/ctx_search
-    - context-mode/ctx_index
-    - context-mode/ctx_execute
-    - context-mode/ctx_batch
-    - context-mode/ctx_execute
-    related_skills:
-    - context-mode
-    - agent-contracts
-    - handoff-governance
-    - refactoring-planning-patterns
-    estimated_time_minutes: 25
   plan-critic:
     id: plan-critic
     model: GPT-6.1 Terra
@@ -802,11 +576,9 @@ agents:
     - .github/agents/catalog.yaml
     related_agents:
     - agent-router
-    - refactor-planner
-    - tech-solution-architect
+    - arch-advisor
     - docs-engineer
     - bug-triage
-    - test-strategy
     tools:
     - grep_search
     - file_search
@@ -848,9 +620,8 @@ agents:
     - .github/skills/codegraph-optave-usage/SKILL.md
     related_agents:
     - agent-router
-    - tech-solution-architect
+    - arch-advisor
     - code-summarizer
-    - refactor-planner
     - bug-triage
     - debugger
     - code-review
@@ -910,9 +681,7 @@ agents:
     - .github/agents/catalog.yaml
     related_agents:
     - bug-triage
-    - tech-solution-architect
-    - test-strategy
-    - refactor-planner
+    - arch-advisor
     tools:
     - list_dir
     - grep_search
@@ -1091,7 +860,7 @@ agents:
     description: Decompõe requisitos de feature nova (não refatoração) em subtasks executáveis
       com dependências mapeadas, paralelização e critério de pronto objetivo. Nunca
       implementa código; retorna plano estruturado para delegação a agents especializados.
-      Distinto de refactor-planner (foco em risco/rollback de código existente).
+      Distinto de arch-advisor (modo refactoring_planning) (foco em risco/rollback de código existente).
     keywords:
     - decompor tarefa
     - planejar feature
@@ -1106,9 +875,7 @@ agents:
     - .github/skills/task-decomposition-patterns/SKILL.md
     related_agents:
     - agent-router
-    - requirements-analyst
-    - refactor-planner
-    - tech-solution-architect
+    - arch-advisor
     - docs-engineer
     tools:
     - grep_search
@@ -1133,66 +900,6 @@ agents:
     - jira-mcp
     - jira-writing-patterns
     estimated_time_minutes: 20
-  requirements-analyst:
-    id: requirements-analyst
-    model: Claude Sonnet 5.5
-    priority: 4.8
-    version: 2.1.0
-    domain: Elicitacao e estruturacao de requisitos (prospectivo, pre-tecnico)
-    description: Especialista em elicitação, refinamento e estruturação de requisitos
-      de negócio e técnicos a partir de pedidos ambíguos. Converte intenção em especificações
-      precisas com critérios de aceitação e regras de negócio antes do planejamento
-      técnico, materializando-as em docs/plans/requirements/<AAAAMMDD-HHMMSS>-<modulo>.md como ground truth.
-    keywords:
-    - levantar requisitos
-    - requisito ambiguo
-    - elicitacao de requisitos
-    - user story
-    - criterio de aceite
-    - requisito funcional
-    - requisito nao funcional
-    prerequisite_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/README.md
-    - .github/agents/catalog.yaml
-    related_agents:
-    - tech-solution-architect
-    - refactor-planner
-    - business-rules-extractor
-    - test-strategy
-    - bug-triage
-    - test-strategy
-    tools:
-    - grep_search
-    - file_search
-    - list_dir
-    - get_errors
-    - ask_questions
-    - run_subagent
-    - context-mode/ctx_index
-    - context-mode/ctx_search
-    - context-mode/ctx_batch
-    - figma/get_file_nodes
-    - figma/export_image
-    - figma/get_styles
-    - figma/get_component_sets
-    - figma/get_comments
-    - mcp-atlassian/jira_get_issue
-    - mcp-atlassian/jira_search
-    related_skills:
-    - requirements-engineering-patterns
-    - structured-intake-patterns
-    - documentation-writing-patterns
-    - agent-contracts
-    - context-mode
-    - efficient-batch-code-modification
-    - structured-intake-patterns
-    - jira-mcp
-    - jira-writing-patterns
-    - figma-mcp
-    - figma-design-to-code-patterns
-    estimated_time_minutes: 25
   security-reviewer:
     id: security-reviewer
     model: Grok 4.7
@@ -1248,8 +955,9 @@ agents:
     priority: 8.0
     version: 1.0.0
     domain: Entrega de software com contexto do projeto
-    description: Avalia arquitetura e elabora planos de implementação e testes, com
-      contexto técnico do projeto e acesso somente para leitura.
+    description: Avalia arquitetura e elabora planos de implementação, requisitos, refatoração e testes
+      (modos requirements, refactoring_planning, test_strategy, ddd, solution), com contexto técnico
+      do projeto e acesso somente para leitura.
     role: advisory
     keywords:
     - arquitetura técnica
@@ -1262,10 +970,18 @@ agents:
     - agent-router
     - developer
     - test-engineer
+    - codegraph-engine
+    - docs-engineer
     tools:
     - file_search
     - grep_search
     - list_dir
+    - ask_questions
+    - figma/get_file_nodes
+    - figma/get_styles
+    - figma/get_component_sets
+    - mcp-atlassian/jira_get_issue
+    - mcp-atlassian/jira_search
     - context-mode/ctx_search
     - context-mode/ctx_batch
     - context-mode/ctx_index
@@ -1276,7 +992,66 @@ agents:
     - specialist-hybrid-advisory-implementation-patterns
     - design-pattern-selection-patterns
     - integration-contract-analysis
+    - requirements-engineering-patterns
+    - refactoring-planning-patterns
+    - test-coverage-governance
+    - task-decomposition-patterns
+    - structured-intake-patterns
+    - figma-mcp
+    - jira-mcp
     estimated_time_minutes: 20
+    modes:
+      requirements:
+        objetivo: Elicitar e estruturar requisitos de negócio (EARS, Gherkin, FURPS+) antes de qualquer decisão técnica.
+        ativacao: Pedido de negócio ambíguo, incompleto ou com solução técnica prematura; pedido explícito de especificar requisitos.
+        escopo: Requisitos funcionais e não funcionais com ID rastreável, critérios de aceite, ameaças shift-left e plano plan_type requirements.
+        nao_escopo: Arquitetura, stack, contratos de API, código e testes; extração de regras de código existente (business-rules-extractor).
+        skills: [requirements-engineering-patterns, structured-intake-patterns]
+        entrada: Pedido do stakeholder (citação literal) e contexto do projeto; Figma e Jira somente leitura.
+        saida: Requisitos REQ-NNN com Gherkin, FURPS+, ameaças e lacunas, em plano de requisitos para materialização.
+        conclusao: Ambiguidade resolvida via ask_questions; handoff para os modos solution ou test_strategy; materialização pelo docs-engineer.
+      refactoring_planning:
+        objetivo: Planejar refatoração estrutural em DAG de etapas atômicas, reversíveis e com safety net.
+        ativacao: Pedido de refatorar, desacoplar, pagar dívida técnica ou migrar estrutura sem mudar comportamento.
+        escopo: DAG com 1 a 3 arquivos por nó, padrão de migração (Mikado, Strangler Fig, Branch by Abstraction, Expand and Contract), blast radius, rollback multicamada e testes de caracterização.
+        nao_escopo: Executar a refatoração; mapear dependências por varredura manual (vem da etapa codegraph-engine); decidir contratos de API.
+        skills: [refactoring-planning-patterns, design-pattern-selection-patterns]
+        entrada: Alvo da refatoração e resultado da etapa codegraph-engine (blast radius, ciclos, fan-in e fan-out).
+        saida: Plano em fases com DAG, safety net, mini-ADR do seam, checklist defensivo e matriz de risco.
+        conclusao: Plano submetido à aprovação humana; sem blast radius no despacho retorna blocked com motivo blast_radius_ausente.
+      test_strategy:
+        objetivo: Definir estratégia de testes por risco, escopo e cobertura sem implementar testes.
+        ativacao: Pedido de estratégia, matriz de riscos, cenários ou critérios de aceite de testes antes da autoria.
+        escopo: Matriz P1/P2/P3 por backend e frontend, casos de borda, particionamento de equivalência e cenário de navegabilidade para rota nova.
+        nao_escopo: Escrever testes executáveis; plano de refatoração ou de feature; cenários sem vínculo com risco real.
+        skills: [test-coverage-governance]
+        entrada: Escopo do código ou da feature e fluxo de uso (gateway cross-cutting ou consulta de domínio).
+        saida: Resumo da estratégia, matrizes de cenários com prioridade e risco, critérios de aceite e guardrails.
+        conclusao: Despacho aos test-engineers da stack; plano plan_type test-strategy materializado pelo docs-engineer quando solicitado.
+      ddd:
+        objetivo: Mapear bounded contexts candidatos por nomenclatura de domínio e revelar God Classes e invasões de fronteira.
+        ativacao: Pedido de bounded contexts, DDD reverso, candidatos a segregação de módulo ou microsserviço.
+        escopo: Agrupamento semântico sobre o mapa estrutural recebido, mapa de calor de acoplamento e achados com arquivo:linha.
+        nao_escopo: Parsing de AST ou grafo próprio; decidir arquitetura final de microsserviços; implementar segregação.
+        skills: [refactoring-planning-patterns]
+        entrada: Resultado da etapa codegraph-engine (module_map, imports, ciclos); sem ele declare a lacuna.
+        saida: Tabela de contextos candidatos com evidência de nomenclatura, mapa de calor de acoplamento e achados críticos.
+        conclusao: Handoff para os modos refactoring_planning ou solution; ask_questions se o escopo for ambíguo.
+      solution:
+        objetivo: Avaliar viabilidade e produzir blueprint técnico, contratos de integração e divisão de tarefas por stack.
+        ativacao: Pedido de blueprint, contrato OpenAPI, AsyncAPI ou gRPC, modelo de dados, análise técnica, migração de stack ou gate de contrato e segurança.
+        escopo: Estados de workflow com state lock (checkpoint de segurança, depreciação de contrato, análise técnica, blueprint, migração 5D, auditoria de contrato de release), Context Firewall e mini-ADR.
+        nao_escopo: Código de aplicação ou stubs; comandos de terminal ou grafo; pesquisa externa direta (vem da etapa deep-search).
+        skills: [task-decomposition-patterns, design-pattern-selection-patterns]
+        entrada: Estado de workflow, requisitos aprovados e resultado da etapa codegraph-engine; Figma e Jira somente leitura.
+        saida: Parecer compacto, blueprint com BACKEND_TASKS e FRONTEND_TASKS ou matriz De-Para, conforme o estado ativo.
+        conclusao: Handoff formal ao domain router ou ask_questions; plano plan_type architecture materializado pelo docs-engineer, exceto no bug-fix.
+    aliases:
+      requirements-analyst: requirements
+      refactor-planner: refactoring_planning
+      test-strategy: test_strategy
+      ddd-bounded-context-mapper: ddd
+      tech-solution-architect: solution
   developer:
     id: developer
     model: MAI Code 2

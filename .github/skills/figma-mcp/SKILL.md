@@ -117,7 +117,7 @@ ctx_search(queries: ["layoutMode itemSpacing", "fills strokes styles"], source: 
 | Perfil | Agents | Tools `figma/*` no Frontmatter / Uso |
 |---|---|---|
 | Executors Frontend | `angular-developer`, `react-developer` | `figma/get_file_nodes`, `figma/export_image`, `figma/get_styles`, `figma/get_component_sets`, `figma/get_comments` |
-| Advisors / Arquitetura / Requisitos (Read-Only) | `angular-arch-advisor`, `react-arch-advisor`, `requirements-analyst`, `tech-solution-architect` | `figma/get_file_nodes`, `figma/export_image`, `figma/get_styles`, `figma/get_component_sets`, `figma/get_comments` (e suporte documental a `get_file_versions`, `get_team_projects`, `get_project_files`) |
+| Advisors / Arquitetura / Requisitos (Read-Only) | `angular-arch-advisor`, `react-arch-advisor`, `arch-advisor` (modo `requirements`), `arch-advisor` (modo `solution`) | `figma/get_file_nodes`, `figma/export_image`, `figma/get_styles`, `figma/get_component_sets`, `figma/get_comments` (e suporte documental a `get_file_versions`, `get_team_projects`, `get_project_files`) |
 | Restritas / Proibidas sem filtro ou HITL | Todos os perfis | `figma/get_file` (proibido sem filtro em `context-mode`) e `figma/create_comment` (mutação desabilitada em fluxo read-only/dev) |
 
 ## 6) Referências e Documentação Conexa

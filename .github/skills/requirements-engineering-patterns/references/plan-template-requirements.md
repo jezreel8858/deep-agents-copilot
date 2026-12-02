@@ -8,7 +8,7 @@
 ---
 status: DRAFT
 approved: false
-author: "@requirements-analyst"
+author: "@arch-advisor (modo requirements)"
 plan_type: "requirements"
 created_at: "AAAA-MM-DD"
 related-planning-doc: "N/A"
@@ -28,7 +28,7 @@ critic_findings_summary:
   minors: 0
   nits: 0
   last_verdict: null
-  author_ref: "@requirements-analyst"
+  author_ref: "@arch-advisor (modo requirements)"
 allowed_files:
   - "caminho/ou/glob/**"
 ---

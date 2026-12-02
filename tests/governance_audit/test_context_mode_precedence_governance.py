@@ -184,7 +184,6 @@ EXECUTOR_AGENT_NAMES = {
     "governance-maintainer.agent.md",
     "governance-maintainer.agent.md",
     "pr-gatekeeper.agent.md",
-    "requirements-analyst.agent.md",
     "test-engineer.agent.md",
 }
 

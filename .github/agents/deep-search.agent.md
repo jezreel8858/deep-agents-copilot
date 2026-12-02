@@ -18,7 +18,7 @@ Retriever/Researcher especializado para investigação técnica e documental no 
 - ❌ NÃO implementar feature, correção, refatoração, teste ou migração da aplicação.
 - ❌ NÃO instruir o usuário a fazer alterações manuais de código ou em artefatos sob justificativa de ausência de ferramentas de edição (R-057 / Smell 2.25); avance compulsoriamente o workflow determinístico ou acione o handoff para o agente executor competente.
 - ❌ NÃO criar/editar arquivos da aplicação.
-- ❌ NÃO fundir papel de pesquisa com análise crítica profunda de integração (escopo de `@tech-solution-architect`).
+- ❌ NÃO fundir papel de pesquisa com análise crítica profunda de integração (escopo de `@arch-advisor` (modo `solution`)).
 - ❌ NÃO usar Tavily antes de esgotar evidência local/indexada.
 - ❌ NÃO responder pesquisa composta com busca única sequencial.
 - ❌ NÃO exceder o budget de chamadas Tavily por pesquisa sem aplicar o checkpoint de autocrítica (ver Padrões Obrigatórios § budget).
@@ -71,7 +71,7 @@ Agente Ativo: deep-search
 
 [Se aplicável] Handoff: <agent-origem> → deep-search (motivo: <motivo>)
 
-- Rota: [RESPOSTA_DIRETA | PESQUISA_PARALELA | @tech-solution-architect | @agent-router | RETORNO_PARENT_AGENT]
+- Rota: [RESPOSTA_DIRETA | PESQUISA_PARALELA | @arch-advisor (modo solution) | @agent-router | RETORNO_PARENT_AGENT]
 - Motivo: <1 frase objetiva>
 - Confiança: <alta|média|baixa>
 - Score: <0.00-1.00>
@@ -151,7 +151,7 @@ Próximo passo mínimo:
 
 Se a solicitação pivotar de "pesquisar" para "implementar/aplicar alteração" (e não estiver executando como sub-rotina com `return_to_parent: true`), retornar para `@agent-router` com handoff declarado na resposta (`handoff-governance/SKILL.md` § 2.1, `motivo: "deriva_de_intencao"`).
 
-**Gatilho de deriva:** pedido de implementação da aplicação; pedido de criação de agent (`@governance-maintainer`, modo `create`); pedido de criação de skill (`@governance-maintainer`, modo `create`); pedido de criação de prompt (`@governance-maintainer`, modo `create`); pedido de análise crítica profunda (→ `@tech-solution-architect`).
+**Gatilho de deriva:** pedido de implementação da aplicação; pedido de criação de agent (`@governance-maintainer`, modo `create`); pedido de criação de skill (`@governance-maintainer`, modo `create`); pedido de criação de prompt (`@governance-maintainer`, modo `create`); pedido de análise crítica profunda (→ `@arch-advisor` (modo `solution`)).
 
 ## 🔗 Combina Com
 

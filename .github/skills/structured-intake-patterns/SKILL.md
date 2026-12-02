@@ -25,7 +25,7 @@ tools: ['ask_questions']
 
 ## 0) Problema Resolvido
 
-Vários agents deste catálogo (`bug-triage`, `test-engineer`, `business-rules-extractor`, `requirements-analyst`) precisam coletar contexto mínimo **antes** de agir, sob a regra R-027 (Clarificação Obrigatória — proibido inferir/deduzir intenção). Sem um padrão único, cada agent reimplementa do zero: (a) quantas perguntas fazer, (b) quando parar de perguntar, (c) como consolidar as respostas antes de prosseguir. Esta skill consolida o padrão em 1 lugar.
+Vários agents deste catálogo (`bug-triage`, `test-engineer`, `business-rules-extractor`, `arch-advisor` (modo `requirements`)) precisam coletar contexto mínimo **antes** de agir, sob a regra R-027 (Clarificação Obrigatória — proibido inferir/deduzir intenção). Sem um padrão único, cada agent reimplementa do zero: (a) quantas perguntas fazer, (b) quando parar de perguntar, (c) como consolidar as respostas antes de prosseguir. Esta skill consolida o padrão em 1 lugar.
 
 ## 1) Estrutura Canônica de Bloco de Intake
 
@@ -103,7 +103,7 @@ Inspirada no modelo de governança de `mattpocock/skills/triage`, a triagem form
 
 ### Regras de Automação e Governança de Labels
 1. **SSOT da Triagem**: Apenas um label de estado (`needs-*` ou `ready-*`) deve estar ativo por vez no artefato.
-2. **Portão de Entrada do Agente**: Agentes executores (`refactor-planner`, `backend-developer`, `test-engineer`, etc.) DEVEM recusar execução imediata se a issue estiver com label `needs-triage` ou `needs-info`.
+2. **Portão de Entrada do Agente**: Agentes executores (`arch-advisor` (modo `refactoring_planning`), `backend-developer`, `test-engineer`, etc.) DEVEM recusar execução imediata se a issue estiver com label `needs-triage` ou `needs-info`.
 3. **Escalonamento Transparente**: Se durante a execução um agente detectar complexidade imprevista que rompe o contrato inicial, ele deve transicionar o estado de `ready-for-agent` para `ready-for-human` e suspender a automação.
 
 ## 3) Template de Consolidação
@@ -160,7 +160,7 @@ Quando não há relatório/fonte externa disponível (ex.: `test-engineer` sem r
 - `bug-triage` — substitui bloco próprio "Pré-Checklist de Triagem" (P1-P8) por referência + especialização de domínio (sintomas, ambiente, reprodutibilidade).
 - `test-engineer` — substitui "Protocolo de Detecção de Contexto" (P1-P3) por referência + especialização (relatório de falhas vs. coleta ativa).
 - `business-rules-extractor` — substitui "Protocolo de Coleta de Contexto" (P1-P4) por referência + especialização (modo Extract vs. Validate).
-- `requirements-analyst` — referencia como base do próprio processo de `ask_questions` para elicitação de requisitos.
+- `arch-advisor` (modo `requirements`) — referencia como base do próprio processo de `ask_questions` para elicitação de requisitos.
 
 ## 9) Referências
 

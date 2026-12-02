@@ -248,7 +248,7 @@ def eh_intake_ou_saudacao_router(mensagem: str) -> bool:
 # Bug real de produção (2026-10-01): mensagens sem NENHUM sinal técnico (ex.:
 # pedidos abertos como "faca uma analise") são classificadas `NivelRouting.OUT_OF_DOMAIN`
 # por `governance.rotear` (nenhuma keyword casa). O fallback cego de `_escolher_fallback`
-# escolhia diretamente um especialista caro -- `tech-solution-architect`.
+# escolhia diretamente um especialista caro -- `arch-advisor`.
 # `.github/copilot-instructions.md` (R-041) determina o destino correto para
 # pedido ambíguo/não-estruturado MID-WORKFLOW (drift detectado a partir de um
 # especialista, origem != agent-router): `@prompt-structuring` (etapa 1 de

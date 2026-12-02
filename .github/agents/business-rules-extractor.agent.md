@@ -264,11 +264,11 @@ Próximo passo mínimo:
 
 Se a solicitação pivotar de "extrair/validar regras" para "executar a refatoração real", retornar para `@agent-router` com handoff (`handoff-governance/SKILL.md` § 2.1, `motivo: "deriva_de_intencao"`) — este agent nunca implementa.
 
-**Gatilho de deriva:** pedido de implementação/correção de código de produção; pedido de execução do refactor planejado (→ `@refactor-planner`).
+**Gatilho de deriva:** pedido de implementação/correção de código de produção; pedido de execução do refactor planejado (→ `@arch-advisor` (modo `refactoring_planning`)).
 
 ## 🔗 Combina Com
 
-- **Upstream**: `@agent-router`, `@refactor-planner`.
-- **Downstream**: `@docs-engineer`, `@tech-solution-architect`, `@refactor-planner`, `@bug-triage`, `@test-strategy`, `@codegraph-engine`.
+- **Upstream**: `@agent-router`, `@arch-advisor` (modo `refactoring_planning`).
+- **Downstream**: `@docs-engineer`, `@arch-advisor` (modo `solution`), `@arch-advisor` (modo `refactoring_planning`), `@bug-triage`, `@arch-advisor` (modo `test_strategy`), `@codegraph-engine`.
 - **Commands**: `/implement`, `/validate`, `/plan`.
 

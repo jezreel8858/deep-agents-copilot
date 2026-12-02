@@ -4,7 +4,7 @@
   "id": "feature-planner",
   "name": "Feature Planner",
   "version": "2.0.0",
-  "description": "Decompõe requisitos de feature nova (não refatoração) em subtasks executáveis com dependências mapeadas, paralelização e critério de pronto objetivo. Nunca implementa código; retorna plano estruturado para delegação a agents especializados. Distinto de refactor-planner (foco em risco/rollback de código existente).",
+  "description": "Decompõe requisitos de feature nova (não refatoração) em subtasks executáveis com dependências mapeadas, paralelização e critério de pronto objetivo. Nunca implementa código; retorna plano estruturado para delegação a agents especializados. Distinto de arch-advisor (modo refactoring_planning) (foco em risco/rollback de código existente).",
   "domain": "Decomposicao de feature nova em subtasks executaveis",
   "role": "planner",
   "capabilities": [

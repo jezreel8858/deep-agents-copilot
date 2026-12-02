@@ -233,3 +233,27 @@ def test_read_scope_checks_the_physical_file_when_the_requested_name_is_a_link(
 
     both_in_scope = construir_permission_handler_read_only(("alias.py", "target.py"))
     assert both_in_scope(LEITURA, {"path": "alias.py", "resolved_path": str(target)}).permitido
+
+
+def test_deve_usar_timeout_do_ambiente_quando_variavel_valida(monkeypatch: pytest.MonkeyPatch) -> None:
+    from governance_runner.runner import sdk_adapter
+
+    monkeypatch.setenv("GOVERNANCE_RUNNER_SDK_TIMEOUT_S", "300")
+    assert sdk_adapter._timeout_sessao_segundos() == 300.0
+
+
+@pytest.mark.parametrize("valor", ["", "abc", "0", "-5"])
+def test_deve_usar_timeout_padrao_quando_variavel_invalida(monkeypatch: pytest.MonkeyPatch, valor: str) -> None:
+    from governance_runner.runner import sdk_adapter
+
+    monkeypatch.setenv("GOVERNANCE_RUNNER_SDK_TIMEOUT_S", valor)
+    assert sdk_adapter._timeout_sessao_segundos() == sdk_adapter._TIMEOUT_SESSAO_PADRAO_SEGUNDOS
+
+
+def test_deve_preservar_causa_quando_adapter_indisponivel() -> None:
+    from governance_runner.runner.sdk_adapter import SDKAdapterUnavailableError
+
+    exc = SDKAdapterUnavailableError("RuntimeError: Sessao do Copilot SDK nao concluiu em 120.0s")
+    assert str(exc).startswith("adapter_unavailable")
+    assert "nao concluiu" in str(exc)
+    assert str(SDKAdapterUnavailableError()) == "adapter_unavailable"

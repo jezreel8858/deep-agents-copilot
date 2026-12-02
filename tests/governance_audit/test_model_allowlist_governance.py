@@ -212,7 +212,7 @@ def test_default_execution_cost_and_cross_provider_review():
     for role in ("developer", "test-engineer", "docs-engineer", "governance-maintainer"):
         assert model_for(role) == executor
 
-    planners = ("arch-advisor", "feature-planner", "refactor-planner", "tech-solution-architect", "test-strategy")
+    planners = ("arch-advisor", "feature-planner", "arch-advisor")
     for role in planners:
         planner = model_for(role)
         assert planner["provider"] == "anthropic"

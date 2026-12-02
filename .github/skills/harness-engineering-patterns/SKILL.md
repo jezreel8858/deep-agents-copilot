@@ -135,7 +135,7 @@ Seguir o Diagnóstico Harness-vs-Modelo (§ 2.1): confirmar tools/permissões/in
 | `@agent-router` | Diagnóstico rápido de deriva/degradação antes de re-rotear | Suspeita de comportamento anômalo de agent ativo |
 | `@agent-auditor` | Auditoria de minimalismo/bloat em agents/skills/instructions | `WORKFLOW-GOVERNANCE-MAINTENANCE` |
 | `@governance-maintainer` | Poda cirúrgica de instrução redundante identificada | Execução da remediação aprovada |
-| `@tech-solution-architect` | Decisão sobre uso de modo de execução autônoma (§ 2.4) | Blueprint de tarefas longas homogêneas |
+| `@arch-advisor` (modo `solution`) | Decisão sobre uso de modo de execução autônoma (§ 2.4) | Blueprint de tarefas longas homogêneas |
 | `agent-evals-lab` (skill) | Separar métricas de "qualidade do harness" vs "qualidade do modelo" | Desenho de suíte de evals |
 
 ---

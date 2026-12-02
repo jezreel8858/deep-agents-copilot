@@ -663,7 +663,7 @@ def architect_client(fake_settings, session_store):
         ("Preciso implementar a alteração agora", "WORKFLOW-PROMPT-SYNTHESIS",
          "prompt-structuring", {}, 1),
         ("continue", "WORKFLOW-TECHNICAL-ANALYSIS",
-         "tech-solution-architect", {"1": True}, 0),
+         "arch-advisor", {"1": True}, 0),
     ],
 )
 def test_arquitetura_e_retriagem_pelo_gateway(
@@ -673,7 +673,7 @@ def test_arquitetura_e_retriagem_pelo_gateway(
     session_store.create_session(session_id)
     session_store.atualizar_estado_governanca(
         session_id, "em_workflow", "WORKFLOW-TECHNICAL-ANALYSIS", 1,
-        "tech-solution-architect", {"1": True},
+        "arch-advisor", {"1": True},
     )
     with patch.object(governance, "rotear", wraps=governance.rotear) as route, patch.object(
         routes_module, "_real_or_stub_completion", new=AsyncMock(return_value=_stub_completion())
@@ -700,7 +700,7 @@ def test_deriva_nao_herda_aprovacao_que_o_destino_exige(
     session_store.create_session(session_id)
     session_store.atualizar_estado_governanca(
         session_id, "em_workflow", "WORKFLOW-TECHNICAL-ANALYSIS", 1,
-        "tech-solution-architect", {"1": True},
+        "arch-advisor", {"1": True},
     )
     table = architect_client.app.state.tabela_transicao
     stage = (governance.Workflow.PROMPT_SYNTHESIS, 1)
@@ -718,7 +718,7 @@ def test_deriva_nao_herda_aprovacao_que_o_destino_exige(
     dispatch.assert_not_awaited()
     record = session_store.get_session(session_id)
     assert (record.workflow, record.agente_ativo, record.aprovacoes) == (
-        "WORKFLOW-TECHNICAL-ANALYSIS", "tech-solution-architect", {"1": True},
+        "WORKFLOW-TECHNICAL-ANALYSIS", "arch-advisor", {"1": True},
     )
 
 

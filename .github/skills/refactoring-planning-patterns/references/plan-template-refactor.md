@@ -8,7 +8,7 @@
 ---
 status: DRAFT
 approved: false
-author: "@refactor-planner"
+author: "@arch-advisor (modo refactoring_planning)"
 plan_type: "refactor"
 created_at: "AAAA-MM-DD"
 related-planning-doc: "docs/plans/architecture/<arquivo>.md | N/A"
@@ -28,7 +28,7 @@ critic_findings_summary:
   minors: 0
   nits: 0
   last_verdict: null
-  author_ref: "@refactor-planner"
+  author_ref: "@arch-advisor (modo refactoring_planning)"
 allowed_files:
   - "caminho/ou/glob/**"
 ---

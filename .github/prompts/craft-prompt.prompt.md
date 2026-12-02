@@ -42,7 +42,7 @@ Este prompt utiliza as variáveis de contexto nativas do VS Code / JetBrains Cop
 - ✅ O uso de `context-mode` (`ctx_batch`, `ctx_execute`, `ctx_search`) é **100% OBRIGATÓRIO** quando disponível; ferramentas nativas são **fallback exclusivo** de indisponibilidade (`R-056`).
 - ✅ **APENAS** refinar requisitos, minerar contexto determinístico no codebase e sintetizar o prompt canônico final em bloco de código Markdown (`.md`).
 - ✅ **SEMPRE** tratar o prompt sintetizado como de **consumo exclusivo downstream** por outros agents e workflows em uma nova sessão limpa, nunca como resposta ou solução final direta ao usuário.
-- ✅ **SEMPRE** avaliar a natureza da solicitação no Passo 1: se envolver nova feature, regras de negócio ou demanda aberta, assumir compulsoriamente a postura de `@requirements-analyst` e disparar `ask_questions` para validar decisões e regras de domínio com o usuário antes de avançar (R-027 / Invariante 19).
+- ✅ **SEMPRE** avaliar a natureza da solicitação no Passo 1: se envolver nova feature, regras de negócio ou demanda aberta, assumir compulsoriamente a postura de `@arch-advisor` (modo `requirements`) e disparar `ask_questions` para validar decisões e regras de domínio com o usuário antes de avançar (R-027 / Invariante 19).
 - ✅ **SEMPRE** invocar compulsoriamente o subagente `@codegraph-engine` via `run_subagent` no Passo 2 para grounding determinístico de arquivos e dependências (R-045 / Invariante 18).
 - ✅ **SEMPRE** garantir **Visibilidade Progressiva (Anti-Blackbox Execution)**: detalhar obrigatoriamente no chat os achados e decisões de cada uma das 5 etapas antes de emitir o prompt final.
 - ✅ **SEMPRE** operar no **Problem Space** durante o refino, formalizando Critérios de Aceitação (DoD) e Não-Escopo antes da síntese.
@@ -64,10 +64,10 @@ Este prompt utiliza as variáveis de contexto nativas do VS Code / JetBrains Cop
 
 O processamento segue rigorosamente as 5 etapas do **`WORKFLOW-PROMPT-SYNTHESIS`**, com **visibilidade total em cada etapa**:
 
-### Passo 1 — Elicitação & Intake com Usuário (`@requirements-analyst` / `@prompt-structuring`)
+### Passo 1 — Elicitação & Intake com Usuário (`@arch-advisor` (modo `requirements`) / `@prompt-structuring`)
 - Analise a solicitação inicial do usuário (`${selection}`, `${file}` ou texto fornecido).
 - **Via Funcional (Feature / Regras de Negócio / Demanda Aberta)**:
-  - Assuma compulsoriamente a postura investigativa de `@requirements-analyst`.
+  - Assuma compulsoriamente a postura investigativa de `@arch-advisor` (modo `requirements`).
   - Aplique *Five Whys* caso a solicitação venha com solução técnica prematura (*solution-jumping*).
   - Isole as ambiguidades fundamentais de negócio e formule de 5 a 10 rodadas estruturadas de desambiguação via `ask_questions` com opções claras + campo livre (padrão `structured-intake-patterns` e Invariante 19).
   - 🛑 **PARADA OBRIGATÓRIA**: Aguarde a resposta do usuário em cada rodada antes de avançar! É terminantemente proibido avançar para o Passo 2 ou alucinar regras de negócio sem confirmação do solicitante (R-027 / Invariante 19). Caso atinja a 10ª rodada com pontos ainda em aberto, aplique a cláusula de teto: declare as lacunas residuais formalmente na seção de restrições e prossiga.
@@ -136,7 +136,7 @@ O processamento segue rigorosamente as 5 etapas do **`WORKFLOW-PROMPT-SYNTHESIS`
 
 ```markdown
 ### 🗺️ Pipeline de Execução: WORKFLOW-PROMPT-SYNTHESIS (5 etapas)
-- [✅] Etapa 1: Elicitação de Requisitos e Problem Space (@requirements-analyst / ask_questions)
+- [✅] Etapa 1: Elicitação de Requisitos e Problem Space (@arch-advisor (modo requirements) / ask_questions)
 - [✅] Etapa 2: Mineração de Contexto e Grounding (@codegraph-engine)
 - [✅] Etapa 3: Mapeamento de Restrições e Não-Escopo (@prompt-structuring)
 - [✅] Etapa 4: Síntese Estruturada e Otimização para Caching (@prompt-structuring)

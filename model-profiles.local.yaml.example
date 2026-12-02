@@ -17,6 +17,6 @@ profiles:
     tiers:
       execution: MAI Code 2 Flash
     agents:
-      tech-solution-architect: Claude Opus 5.5
+      debugger: Claude Opus 5.5
     prompts:
       prompt:commit: Gemini 4 Hydrogen

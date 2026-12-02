@@ -137,12 +137,12 @@ class TestTC05StateMachineValidTransitions:
         s2 = transicionar(s1, ev_2, tabela_real)
         assert s2.etapa == 2
 
-        # 3. Etapa 3 (refactor-planner)
+        # 3. Etapa 3 (arch-advisor, modo refactoring_planning)
         ev_3 = Evento(
             origem="usuario",
             tipo=TipoEvento.AVANCO_ETAPA,
             etapa_solicitada=3,
-            agente_solicitado="refactor-planner",
+            agente_solicitado="arch-advisor",
         )
         s3 = transicionar(s2, ev_3, tabela_real)
         assert s3.etapa == 3
@@ -198,7 +198,7 @@ class TestTC05StateMachineValidTransitions:
             origem="usuario",
             tipo=TipoEvento.DECISAO_ROTEAMENTO,
             workflow_solicitado=Workflow.RELEASE_READINESS,
-            agente_solicitado="tech-solution-architect",
+            agente_solicitado="arch-advisor",
         )
         s1 = transicionar(sessao_0, ev_1, tabela_real)
         assert s1.workflow is Workflow.RELEASE_READINESS

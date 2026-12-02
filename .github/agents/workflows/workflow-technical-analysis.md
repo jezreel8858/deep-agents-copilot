@@ -21,12 +21,12 @@ decisão sobre implementação não solicitada. O perfil (`FAST` quando a leitur
 flowchart TD
     Start(["⚡ Fast-Path Análise Técnica"]) --> RouterSelect["<b>1. Triagem & Despacho Analítico</b><br/>Agente: @agent-router<br/>Ação: Seleciona especialista de domínio ou stack"]
     RouterSelect --> CatGlobal{"Categoria de Análise"}
-    CatGlobal -- "Arquitetura Global / Domínio" --> A1["@codegraph-engine / @ddd-bounded-context-mapper / @code-review (modo adr)"]
+    CatGlobal -- "Arquitetura Global / Domínio" --> A1["@codegraph-engine / @arch-advisor (modo ddd) / @code-review (modo adr)"]
     CatGlobal -- "Segurança & Compliance" --> A2["@security-reviewer / @code-review (modo compliance)"]
     CatGlobal -- "Performance & Otimização" --> A3["@code-review (modo performance) / @arch-advisor"]
     CatGlobal -- "Arquitetura de Tela / Frontend" --> A4["@agent-router → @arch-advisor (Read-Only)"]
     CatGlobal -- "Arquitetura de Serviço / Backend" --> A5["@agent-router / @agent-router / @agent-router / @agent-router / @agent-router / @agent-router (Advisors)"]
-    CatGlobal -- "Solução Cross-Stack / Contratos" --> A6["@tech-solution-architect"]
+    CatGlobal -- "Solução Cross-Stack / Contratos" --> A6["@arch-advisor (modo solution)"]
     CatGlobal -- "Infraestrutura / DevOps / CI-CD" --> A7["@code-review (modo devops) (Read-Only)"]
     CatGlobal -- "Múltiplas Dimensões Independentes [P]" --> FanOut["<b>1d. Fan-out Multidimensional</b><br/>Fan-out/Fan-in (handoff-governance § 5.1)<br/>Ação: Dispara N especialistas em paralelo"]
     FanOut --> Collect["<b>2. Coleta Determinística Read-Only</b><br/>Agente: Especialista Ativo<br/>Ação: Inspeção via AST/Grafo/context-mode sem mutação"]
@@ -63,11 +63,11 @@ flowchart TD
 1. **Estado 1 — Despacho para Especialista Analítico**:
    <!-- workflow-sync:end workflow-technical-analysis-estado-1 -->
    O router direciona sem desvios para o agente cujo domínio ou stack cobre a pergunta:
-   - *Arquitetura Estrutural & Grafo*: `@codegraph-engine` (dependências/ciclos), `@ddd-bounded-context-mapper` (domínios/God Classes), `@code-review` (modo `adr`) (conformidade arquitetural).
+   - *Arquitetura Estrutural & Grafo*: `@codegraph-engine` (dependências/ciclos), `@arch-advisor` (modo `ddd`) (domínios/God Classes), `@code-review` (modo `adr`) (conformidade arquitetural).
    - *Segurança & Governança*: `@security-reviewer` (OWASP/CVE/secrets), `@code-review` (modo `compliance`) (LGPD/SOC 2).
    - *Engenharia de Performance*: `@code-review` (modo `performance`) (CWV/N+1/profiling), `@arch-advisor` (planos de execução SQL Oracle/Informix).
    - *Arquitetura de Telas & Fluxos por Stack*: `@arch-advisor` (reatividade de estado, memory leaks, detecção de mudança, SSR), `@arch-advisor` (concorrência, camada de persistência, clean architecture), `@arch-advisor` (reatividade não-bloqueante, backpressure, event-loop), `@arch-advisor` (transações distribuídas, Stateless pools).
-   - *Viabilidade Técnica & Contratos*: `@tech-solution-architect` (Technical Blueprint, OpenAPI, modelo de dados).
+   - *Viabilidade Técnica & Contratos*: `@arch-advisor` (modo `solution`) (Technical Blueprint, OpenAPI, modelo de dados).
    - *Infraestrutura & DevOps*: `@code-review` (modo `devops`) (Dockerfile, Kubernetes, pipelines CI/CD, Infrastructure-as-Code — read-only).
    - *Sub-rotina 1d (Fan-out Multidimensional)*: Se a solicitação abranger **2+ categorias independentes simultâneas** (ex.: "avalie segurança E performance deste módulo"), marcada `[P]` por R-018, o `@agent-router` aplica o padrão **Fan-out/Fan-in (Orchestrator-Workers)** já definido em `handoff-governance/SKILL.md` § 5.1: dispara os N especialistas em paralelo (cada um estritamente read-only, sem efeito colateral, portanto seguro paralelizar) e agrega os achados em UM relatório único no Estado 3 (fan-in obrigatório — nunca fragmentar em múltiplas respostas sem síntese).
 <!-- workflow-sync:begin workflow-technical-analysis-estado-2 -->
@@ -109,4 +109,4 @@ workflow_state:
 
 > Antes de cada envio ao `@plan-critic`, aplicar o [portão de frontmatter R-064](invariantes-e-protocolos.md#107-quality-gate-universal-de-revisão-cética-pré-hitl-plan-critic--adr-0014) (§ 10.7).
 
-> **Diretórios Canônicos de Persistência R-064 (`docs/plans/<tipo>/`)**: Gate 1 (`plan_type: architecture`) em `docs/plans/architecture/` (e `docs/plans/requirements/` para requisitos, `docs/plans/architecture/` para arquitetura, `docs/plans/test-strategy/` para estratégia de testes); Gate 2 (`plan_type: implementation`) em `docs/plans/implementation/`. Agentes planejadores/advisors permanecem 100% Read-Only (com `author` preservando o autor intelectual real do plano e proibição de `@tech-solution-architect` materializar docs no `WORKFLOW-BUG-FIX`), delegando a escrita física do `.md` a `@docs-engineer` / `@governance-maintainer` antes da aprovação humana (`status: APPROVED`, `approved: true`, `allowed_files`).
+> **Diretórios Canônicos de Persistência R-064 (`docs/plans/<tipo>/`)**: Gate 1 (`plan_type: architecture`) em `docs/plans/architecture/` (e `docs/plans/requirements/` para requisitos, `docs/plans/architecture/` para arquitetura, `docs/plans/test-strategy/` para estratégia de testes); Gate 2 (`plan_type: implementation`) em `docs/plans/implementation/`. Agentes planejadores/advisors permanecem 100% Read-Only (com `author` preservando o autor intelectual real do plano e proibição de `@arch-advisor` (modo `solution`) materializar docs no `WORKFLOW-BUG-FIX`), delegando a escrita física do `.md` a `@docs-engineer` / `@governance-maintainer` antes da aprovação humana (`status: APPROVED`, `approved: true`, `allowed_files`).

@@ -1,6 +1,6 @@
 # Technical Blueprint: Gateway Local OpenAI ⇄ Copilot SDK (opt-in, por desenvolvedor)
 
-> **Status**: PROPOSTO · **Data**: 2026-09-29 · **Estado de origem**: `WF4_BLUEPRINT_SPEC` (WORKFLOW-FEATURE-DEVELOPMENT, Etapa 3) · **Autor**: `tech-solution-architect`
+> **Status**: PROPOSTO · **Data**: 2026-09-29 · **Estado de origem**: `WF4_BLUEPRINT_SPEC` (WORKFLOW-FEATURE-DEVELOPMENT, Etapa 3) · **Autor**: `arch-advisor` (modo `solution`)
 > **Reconcilia com**: [`BLUEPRINT_COPILOT_SDK_HEADLESS_RUNNER.md`](./BLUEPRINT_COPILOT_SDK_HEADLESS_RUNNER.md) (reaproveita `governance_runner.routing`, `runner.budget`, `runner.sdk_adapter` como dependência instalada, sem cópia de código)
 > **Não-escopo confirmado**: Cline está fora do escopo desta proposta (descartado explicitamente pelo usuário).
 > **Destino sugerido de código**: `deploy/local-chat-gateway/` (novo)
@@ -239,7 +239,7 @@ Sem novo pipeline — spans OTLP (`gen_ai.*` + `dac.session_id`, `dac.agent`, `d
 7. **Resolver R-043** — `projects.local.yaml` → `/workspace`, incl. caminhos Windows.
 8. **`deploy/local-chat-gateway/`** — Dockerfile multi-stage não-root, docker-compose com profiles, healthchecks, `.env.example`, `.gitignore`. Seguir `devops.instructions.md`.
 9. **Telemetria OTLP opcional** — atributos `dac.*`, reusando `otel-collector-config.yaml`.
-10. **Estratégia de testes** — pirâmide + casos críticos RT-02/03/05/06. Responsável: `@test-strategy`.
+10. **Estratégia de testes** — pirâmide + casos críticos RT-02/03/05/06. Responsável: `@arch-advisor` (modo `test_strategy`).
 11. **README e ADR** — `deploy/local-chat-gateway/README.md` + ADR MADR. Responsável: `@docs-engineer`.
 
 ### [FRONTEND_TASKS]

@@ -83,11 +83,11 @@ Reportar no Formato de Saída (§4 desta skill)
 | Perfil | `plan_type` / destino | Skill com template |
 |---|---|---|
 | `feature-planner` | `feature` → `docs/plans/feature/` | `task-decomposition-patterns` |
-| `tech-solution-architect`, `*-arch-advisor` | `architecture` → `docs/plans/architecture/` | `task-decomposition-patterns` |
-| `refactor-planner` | `refactor` → `docs/plans/refactor/` | `refactoring-planning-patterns` |
-| `test-strategy` | `test-strategy` → `docs/plans/test-strategy/` | `test-coverage-governance` |
+| `arch-advisor` (modo `solution`), `*-arch-advisor` | `architecture` → `docs/plans/architecture/` | `task-decomposition-patterns` |
+| `arch-advisor` (modo `refactoring_planning`) | `refactor` → `docs/plans/refactor/` | `refactoring-planning-patterns` |
+| `arch-advisor` (modo `test_strategy`) | `test-strategy` → `docs/plans/test-strategy/` | `test-coverage-governance` |
 | `bug-triage` | `bug-triage` → `docs/plans/bug-triage/` | `code-tracing` |
-| `requirements-analyst` | `requirements` → `docs/plans/requirements/` | `requirements-engineering-patterns` |
+| `arch-advisor` (modo `requirements`) | `requirements` → `docs/plans/requirements/` | `requirements-engineering-patterns` |
 
 Regras mandatórias: (a) perfil 100% Read-Only (sem tools mutativas/`ctx_execute*`); (b) `skills` inclui a skill/template com frontmatter R-064 comum; (c) contrato aponta para `docs/plans/<tipo>/`; (d) declara handoff de materialização física `.md` para `@docs-engineer` (ou `@governance-maintainer`); (e) sem terceirizar edição manual ao usuário (R-057).
 
@@ -107,7 +107,7 @@ Regras mandatórias: (a) perfil 100% Read-Only (sem tools mutativas/`ctx_execute
 - [ ] Se `skill`: `tier`, `category`, `triggers` em PT-BR presentes.
 - [ ] Se `prompt`: nomenclatura `.prompt.md`, frontmatter mínimo (`description`, `model` quando aplicável), separação de responsabilidade clara com `.instructions.md` (não duplicar regra já coberta por adapter).
 - [ ] Se `stack`: diretório isolado criado em `.github/agents/<camada>/<stack>/` contendo `<stack>-catalog.yaml`, `<stack>-router.agent.md` e pacote canônico de especialistas (.agent.md) — ver §11.
-- [ ] Se `stack`: `<stack>-router.agent.md` implementa R-042, banner de visibilidade de fluxo, e consulta ao `@test-strategy` (Fluxo 2 TDD).
+- [ ] Se `stack`: `<stack>-router.agent.md` implementa R-042, banner de visibilidade de fluxo, e consulta ao `@arch-advisor` (modo `test_strategy`) (Fluxo 2 TDD).
 - [ ] [se stack]: sincronização atômica em 4 arquivos globais (`catalog.yaml` [apenas o router], `routing-graph.yaml`, `agent-router.agent.md`, `README.md`).
 - [ ] [se revisão / R-055]: Portão de Reúso Sistêmico avaliado (Q1: peers análogos, Q2: template correspondente, Q3: teste determinístico).
 - [ ] Se `agent`/`prompt`/`stack`: `model:` é string única (nunca array), Title Case oficial (nunca kebab-case), e validado via `get_errors` sem `Unknown model` (§9).
@@ -265,8 +265,8 @@ A governança do repositório adota dois paradigmas fundamentais para a atribui�
 | Paradigma | Perfil / Casos de Uso | Modelo |
 |---|---|---|
 | **Prompt Procedural** (SLM / Alta Velocidade) | Execuções determinísticas, diretas e algorítmicas, sem planejamento abstrato ou análise deliberativa aberta (scanners, templates, geradores, roteadores de stack, implementadores TDD, fixers, test-writers, enforcers). **Escolha padrão em toda a base.** | **`"Gemini 4 Hydrogen"`** |
-| **Prompt Decompositivo / Raciocínio Guiado** (Pensamento Profundo) | Análises deliberativas, orquestração central, exploração de múltiplos caminhos de decisão, trade-offs e avaliação crítica de riscos antes da resposta final (`agent-router`, `refactor-planner`, `requirements-analyst`, `deep-search`, especialistas advisor de arquitetura). | **`"Claude Sonnet 5.5"`** |
-| **Raciocínio Crítico Avançado / Diagnóstico Profundo** (High-Complexity Thinking) | Arquitetura técnica complexa, Technical Blueprint formal, análise de causa raiz profunda e investigação minuciosa de bugs críticos (`tech-solution-architect`, `debugger`). | **`"Claude Opus 5.5"`** |
+| **Prompt Decompositivo / Raciocínio Guiado** (Pensamento Profundo) | Análises deliberativas, orquestração central, exploração de múltiplos caminhos de decisão, trade-offs e avaliação crítica de riscos antes da resposta final (`agent-router`, `arch-advisor` (modo `refactoring_planning`), `arch-advisor` (modo `requirements`), `deep-search`, especialistas advisor de arquitetura). | **`"Claude Sonnet 5.5"`** |
+| **Raciocínio Crítico Avançado / Diagnóstico Profundo** (High-Complexity Thinking) | Arquitetura técnica complexa, Technical Blueprint formal, análise de causa raiz profunda e investigação minuciosa de bugs críticos (`arch-advisor` (modo `solution`), `debugger`). | **`"Claude Opus 5.5"`** |
 
 **Regra de ouro (redução de créditos):** nunca escalar para `"Claude Sonnet 5.5"` sem justificativa objetiva de raciocínio profundo, orquestração ou arquitetura complexa — um agent operacional ou procedural em Sonnet é desperdício de créditos sem ganho de qualidade.
 

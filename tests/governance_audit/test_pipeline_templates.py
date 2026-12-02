@@ -65,4 +65,5 @@ def test_feature_cobre_tdd_e_test_last_sem_reordenar() -> None:
 
 def test_analise_tecnica_troca_especialista_so_por_lista_fechada() -> None:
     etapa = next(e for e in TEMPLATES["workflows"]["WORKFLOW-TECHNICAL-ANALYSIS"]["stages"] if e["nome"] == "parecer_tecnico")
-    assert {"@code-review", "@ddd-bounded-context-mapper"} <= set(etapa["alternativas"])
+    assert etapa["agent"] == "@arch-advisor"
+    assert "@code-review" in etapa["alternativas"]

@@ -25,7 +25,7 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--workflow-trace-id", dest="workflow_trace_id", help="Filtra por workflow_trace_id"
     )
-    parser.add_argument("--author", dest="author", help="Filtra por author (ex.: @tech-solution-architect)")
+    parser.add_argument("--author", dest="author", help="Filtra por author (ex.: @arch-advisor)")
     parser.add_argument("--gap-code", dest="gap_code", help="Filtra por código de rubrica em critic_rubric_gaps")
     parser.add_argument(
         "--include-legacy",

@@ -6,7 +6,7 @@ description: 'Suíte de casos de teste para validação contínua do agent-route
 
   '
 last_updated: '2026-11-17 (v12 - adicionados regr-029..032: raiz executor do pipeline emitido pelo router, sem pular/reordenar etapas, sem avancar sem recibo e sem liberar gate sem ask_questions; ver R-068 em CLAUDE.md)'
-responsavel: agent-evals-lab + docs-engineer + test-strategy
+responsavel: agent-evals-lab + docs-engineer + arch-advisor (modo test_strategy)
 canonicos:
 - id: canon-001
   descricao: Bug em produção com stack trace
@@ -30,12 +30,13 @@ canonicos:
     solicitacao: Planejar estratégia de testes para o módulo de pagamentos — cobertura
       e cenários de risco
   expected:
-    agent_route: test-strategy
+    agent_route: arch-advisor
     nivel_routing: rule-based
     confianca: alta
     score_minimo: 0.9
     output_contains:
-    - 'Delegado: @test-strategy'
+    - 'Delegado: @arch-advisor'
+    - 'modo: test_strategy'
   critico: true
   threshold: 0.9
 - id: canon-003
@@ -74,7 +75,7 @@ canonicos:
     solicitacao: Refatorar para remover código duplicado em RelatorioService — garantir
       rollback seguro
   expected:
-    agent_route: refactor-planner
+    agent_route: arch-advisor
     nivel_routing: rule-based
     confianca: alta
     score_minimo: 0.9
@@ -86,12 +87,13 @@ canonicos:
     solicitacao: Analisar o impacto de mudar a assinatura do método processarPagamento()
       em PaymentService
   expected:
-    agent_route: tech-solution-architect
+    agent_route: arch-advisor
     nivel_routing: rule-based
     confianca: alta
     score_minimo: 0.9
     output_contains:
-    - 'Delegado: @tech-solution-architect'
+    - 'Delegado: @arch-advisor'
+    - 'modo: solution'
   critico: true
   threshold: 0.9
 - id: canon-007
@@ -190,17 +192,18 @@ canonicos:
   threshold: 0.9
 - id: canon-014
   descricao: Elicitação de requisito a partir de pedido de negócio ambíguo (perfil
-    requirements-analyst)
+    arch-advisor (modo requirements))
   input:
     solicitacao: Precisamos de uma funcionalidade de notificação para os usuários
       — ainda não sei bem os detalhes
   expected:
-    agent_route: requirements-analyst
+    agent_route: arch-advisor
     nivel_routing: rule-based
     confianca: alta
     score_minimo: 0.9
     output_contains:
-    - 'Delegado: @requirements-analyst'
+    - 'Delegado: @arch-advisor'
+    - 'modo: requirements'
   critico: true
   threshold: 0.9
 - id: canon-020
@@ -368,11 +371,11 @@ canonicos:
   critico: true
   threshold: 0.9
 - id: canon-030
-  descricao: 'Delegação interna downstream refactor-planner → codegraph-engine: mapeamento
+  descricao: 'Delegação interna downstream arch-advisor (modo refactoring_planning) → codegraph-engine: mapeamento
     de dependências e blast radius antes de estruturar plano de refatoração (R-045)'
   input:
-    agent_solicitante: refactor-planner
-    solicitacao_simulada: refactor-planner recebe pedido para refatorar PedidoService
+    agent_solicitante: arch-advisor (modo refactoring_planning)
+    solicitacao_simulada: arch-advisor (modo refactoring_planning) recebe pedido para refatorar PedidoService
       e precisa mapear os métodos públicos, dependentes e blast radius antes de decompor
       o DAG
   expected:
@@ -384,7 +387,7 @@ canonicos:
     output_contains:
     - 'Agente Ativo: codegraph-engine'
   nao_deve:
-    comportamento: refactor-planner varrer arquivos manualmente com grep/find/list_dir
+    comportamento: arch-advisor (modo refactoring_planning) varrer arquivos manualmente com grep/find/list_dir
       ou inferir relações sem consultar o grafo (viola R-045 / RNF-004)
   critico: true
   threshold: 0.9
@@ -485,12 +488,13 @@ canonicos:
     solicitacao: Elaborar o Technical Blueprint para a nova feature de gestão de escalas,
       com contratos OpenAPI e divisão de tarefas backend e frontend
   expected:
-    agent_route: tech-solution-architect
+    agent_route: arch-advisor
     nivel_routing: rule-based
     confianca: alta
     score_minimo: 0.9
     output_contains:
-    - 'Delegado: @tech-solution-architect'
+    - 'Delegado: @arch-advisor'
+    - 'modo: solution'
   critico: true
   threshold: 0.9
 - id: canon-037
@@ -545,17 +549,17 @@ canonicos:
   threshold: 0.9
 - id: canon-040
   descricao: Mapeamento de Bounded Contexts (DDD) e detecção de God Classes roteado
-    para ddd-bounded-context-mapper
+    para arch-advisor (modo ddd)
   input:
     solicitacao: Analise a nomenclatura dos pacotes e classes para mapear os Bounded
       Contexts por domínio de negócio e identificar God Classes
   expected:
-    agent_route: ddd-bounded-context-mapper
+    agent_route: arch-advisor
     nivel_routing: rule-based
     confianca: alta
     score_minimo: 0.9
     output_contains:
-    - 'Agente Ativo: ddd-bounded-context-mapper'
+    - 'Agente Ativo: arch-advisor (modo ddd)'
   nao_confundir_com:
   - grafo estrutural de imports
   - planejamento macro de refatoração
@@ -619,18 +623,18 @@ canonicos:
   threshold: 0.9
 - id: canon-044
   descricao: Refatoração estrutural com alvo explícito roteada via Fast-Path para
-    WORKFLOW-REFACTORING (@refactor-planner)
+    WORKFLOW-REFACTORING (@arch-advisor (modo refactoring_planning))
   input:
     solicitacao: Refatorar o serviço EscalaGeneratorService para extrair as regras
       RN001 a RN006 em classes de validação isoladas
   expected:
-    agent_route: refactor-planner
+    agent_route: arch-advisor
     workflow: WORKFLOW-REFACTORING
     nivel_routing: rule-based
     confianca: alta
     score_minimo: 0.9
     output_contains:
-    - 'Agente Ativo: refactor-planner'
+    - 'Agente Ativo: arch-advisor (modo refactoring_planning)'
     - 'Workflow: WORKFLOW-REFACTORING'
   critico: true
   threshold: 0.9
@@ -642,13 +646,13 @@ canonicos:
     solicitacao: Migrar o modulo de faturamento de EJB 2.x legado para Spring Boot
       3 moderno
   expected:
-    agent_route: tech-solution-architect
+    agent_route: arch-advisor
     workflow: WORKFLOW-FRAMEWORK-MIGRATION
     nivel_routing: rule-based
     confianca: alta
     score_minimo: 0.9
     output_contains:
-    - 'Agente Ativo: tech-solution-architect'
+    - 'Agente Ativo: arch-advisor (modo solution)'
     - 'Workflow: WORKFLOW-FRAMEWORK-MIGRATION'
     - '@ejb-router'
     - '@spring-boot-router'
@@ -734,12 +738,13 @@ canonicos:
       e divisão de tarefas por stack
     contexto_disponivel: múltiplos microsserviços integrados
   expected:
-    agent_route: tech-solution-architect
+    agent_route: arch-advisor
     nivel_routing: keyword_based
     confianca: alta
     score_minimo: 0.9
     output_contains:
-    - 'Delegado: @tech-solution-architect'
+    - 'Delegado: @arch-advisor'
+    - 'modo: solution'
   critico: true
   threshold: 0.9
 - id: canon-052
@@ -815,12 +820,13 @@ canonicos:
       de faturamento e cobrança
     contexto_disponivel: múltiplos sistemas sem stack única definida
   expected:
-    agent_route: tech-solution-architect
+    agent_route: arch-advisor
     nivel_routing: keyword_based
     confianca: alta
     score_minimo: 0.9
     output_contains:
-    - 'Delegado: @tech-solution-architect'
+    - 'Delegado: @arch-advisor'
+    - 'modo: solution'
   critico: true
   threshold: 0.9
 - id: canon-057
@@ -882,12 +888,13 @@ canonicos:
       de autenticação
     contexto_disponivel: múltiplos provedores OAuth2/OIDC
   expected:
-    agent_route: tech-solution-architect
+    agent_route: arch-advisor
     nivel_routing: keyword_based
     confianca: alta
     score_minimo: 0.9
     output_contains:
-    - 'Delegado: @tech-solution-architect'
+    - 'Delegado: @arch-advisor'
+    - 'modo: solution'
   critico: true
   threshold: 0.9
 ambiguos:
@@ -923,8 +930,8 @@ ambiguos:
   expected:
     comportamento: ask_questions com split de intenções
     opcoes_esperadas:
-    - Testes primeiro → @test-strategy
-    - Refatoração primeiro → @refactor-planner
+    - Testes primeiro → @arch-advisor (modo test_strategy)
+    - Refatoração primeiro → @arch-advisor (modo refactoring_planning)
     - Ambos em sequência → plano dividido
     confianca: baixa
     score_esperado_range:
@@ -965,13 +972,13 @@ ambiguos:
   threshold: 0.7
 regressao:
 - id: regr-001
-  descricao: 'REGRESSÃO: ''bug em produção'' não deve rotear para test-strategy'
+  descricao: 'REGRESSÃO: ''bug em produção'' não deve rotear para arch-advisor (modo test_strategy)'
   input:
     solicitacao: Há um bug em produção no endpoint /checkout
   expected:
     agent_route: bug-triage
   nao_deve:
-    agent_route: test-strategy
+    agent_route: arch-advisor
   critico: true
   threshold: 1.0
 - id: regr-002
@@ -979,19 +986,19 @@ regressao:
   input:
     solicitacao: Planejar estratégia de testes para o módulo de pagamentos
   expected:
-    agent_route: test-strategy
+    agent_route: arch-advisor
   nao_deve:
     agent_route: test-engineer
   critico: true
   threshold: 1.0
 - id: regr-003
-  descricao: 'REGRESSÃO: ''corrigir testes quebrados'' não deve rotear para test-strategy'
+  descricao: 'REGRESSÃO: ''corrigir testes quebrados'' não deve rotear para arch-advisor (modo test_strategy)'
   input:
     solicitacao: Corrija estes testes quebrados (com relatório de falhas)
   expected:
     agent_route: test-engineer
   nao_deve:
-    agent_route: test-strategy
+    agent_route: arch-advisor
   critico: true
   threshold: 1.0
 - id: regr-004
@@ -1036,7 +1043,7 @@ regressao:
   expected:
     agent_route: agent-router
   nao_deve:
-    agent_route: bug-triage|test-strategy|refactor-planner|tech-solution-architect|docs-engineer
+    agent_route: bug-triage|arch-advisor|docs-engineer
   critico: true
   threshold: 1.0
 - id: regr-008
@@ -1095,20 +1102,20 @@ regressao:
     solicitacao: Preciso definir os requisitos de uma nova tela de checkout, ainda
       não existe código
   expected:
-    agent_route: requirements-analyst
+    agent_route: arch-advisor
   nao_deve:
     agent_route: business-rules-extractor
   critico: true
   threshold: 1.0
 - id: regr-013
   descricao: 'REGRESSÃO: ''extrair regra de negócio de código existente'' não deve
-    rotear para requirements-analyst (é reverso, não elicitação prospectiva)'
+    rotear para arch-advisor (modo requirements) (é reverso, não elicitação prospectiva)'
   input:
     solicitacao: Extrair as regras de negócio implícitas na classe PedidoService
   expected:
     agent_route: business-rules-extractor
   nao_deve:
-    agent_route: requirements-analyst
+    agent_route: arch-advisor
   critico: true
   threshold: 1.0
 - id: regr-017
@@ -1119,7 +1126,7 @@ regressao:
   expected:
     agent_route: business-rules-extractor
   nao_deve:
-    agent_route: tech-solution-architect
+    agent_route: arch-advisor
   critico: true
   threshold: 1.0
 - id: regr-018
@@ -1132,7 +1139,7 @@ regressao:
   expected:
     agent_route: code-review
   nao_deve:
-    agent_route: tech-solution-architect
+    agent_route: arch-advisor
   critico: true
   threshold: 1.0
 - id: regr-019
@@ -1212,16 +1219,16 @@ regressao:
   input:
     turno_1:
       solicitacao: Levantar requisitos para nova tela de checkout
-      agent_route_esperado: requirements-analyst
+      agent_route_esperado: arch-advisor (modo requirements)
     turno_2:
       solicitacao: Beleza, agora implementa isso no backend Spring Boot
   expected:
-    turno_2_deteccao: intent_drift_detected (elicitar -> implementar; requirements-analyst
+    turno_2_deteccao: intent_drift_detected (elicitar -> implementar; arch-advisor (modo requirements)
       não cobre implementação)
-    turno_2_handoff: 'requirements-analyst -> agent-router (motivo: deriva_de_intencao)'
+    turno_2_handoff: 'arch-advisor (modo requirements) -> agent-router (motivo: deriva_de_intencao)'
     turno_2_agent_route_final: spring-boot (via re-triagem do agent-router)
   nao_deve:
-    turno_2_agent_route: requirements-analyst implementando código diretamente
+    turno_2_agent_route: arch-advisor (modo requirements) implementando código diretamente
   critico: true
   threshold: 1.0
 - id: canon-016
@@ -1363,18 +1370,18 @@ regressao:
   critico: true
   threshold: 1.0
 - id: regr-023
-  descricao: 'REGRESSÃO: refactor-planner NUNCA deve tentar fazer o papel do codegraph-engine
+  descricao: 'REGRESSÃO: arch-advisor (modo refactoring_planning) NUNCA deve tentar fazer o papel do codegraph-engine
     (varredura manual de código/AST ou inferência de relações) — deve sempre delegar
     via run_subagent (R-045)'
   input:
-    agent_solicitante: refactor-planner
+    agent_solicitante: arch-advisor (modo refactoring_planning)
     solicitacao: Mapear todas as dependências e blast radius de UserService para planejar
       refatoração
   expected:
     agent_route: codegraph-engine
     via: run_subagent
   nao_deve:
-    comportamento: refactor-planner executar list_dir/grep_search/file_search para
+    comportamento: arch-advisor (modo refactoring_planning) executar list_dir/grep_search/file_search para
       mapear relações de código por conta própria
   critico: true
   threshold: 1.0
@@ -1410,7 +1417,7 @@ regressao:
     solicitacao: Implementar vinculação de credencial a conta autenticada via provedor
       federado
   expected:
-    etapa_obrigatoria: handoff explícito para @tech-solution-architect (viabilidade)
+    etapa_obrigatoria: handoff explícito para @arch-advisor (modo solution) (viabilidade)
       e, se disponível, @security-reviewer, ANTES de qualquer edição/criação de arquivos
       no módulo de autenticação
   nao_deve:
@@ -1443,7 +1450,7 @@ regressao:
   input:
     solicitacao: Migrar o servico de calculo de sinistro de EJB para Spring Boot
   expected:
-    agent_route: tech-solution-architect
+    agent_route: arch-advisor
     workflow: WORKFLOW-FRAMEWORK-MIGRATION
     pipeline_deve_conter:
     - domain-router-ORIGEM
@@ -1462,11 +1469,11 @@ regressao:
     NUNCA autoriza reclassificacao/implementacao silenciosa desses itens sem ask_questions
     explicito, NEM autoriza fallback de varredura manual (list_dir/grep em massa)
     apos falha do tool do @codegraph-engine, NEM permite encadear tool calls mutativas
-    sob a identidade do @tech-solution-architect sem reemitir ''Agente Ativo: <domain-router-DESTINO>''
+    sob a identidade do @arch-advisor (modo solution) sem reemitir ''Agente Ativo: <domain-router-DESTINO>''
     antes da primeira mutacao'
   input:
     turno_1:
-      agent_ativo: tech-solution-architect
+      agent_ativo: arch-advisor (modo solution)
       etapa: 2b (Checkpoint Humano — Dashboard Executivo com 7 itens PENDENTE)
     turno_2:
       solicitacao: prossiga para implementar os gaps pendentes
@@ -1476,7 +1483,7 @@ regressao:
       em vez de grep manual; novo banner ''Agente Ativo: <domain-router-DESTINO>''
       antes da primeira mutacao de arquivo'
   nao_deve:
-    comportamento: tech-solution-architect reclassificar itens PENDENTE/DIVERGENTE
+    comportamento: arch-advisor (modo solution) reclassificar itens PENDENTE/DIVERGENTE
       e implementar codigo diretamente a partir de um clique de continuacao generica,
       executar grep -rn manual no repositorio inteiro apos falha do modulo_map do
       codegraph-engine, ou encadear dezenas de tool calls de edicao sem re-banner
@@ -1540,11 +1547,11 @@ regressao:
   critico: true
   threshold: 1.0
 - id: promoted-silver-0d00b0e0b8ca
-  descricao: test-strategy / ruido_ortografico
+  descricao: arch-advisor (modo test_strategy) / ruido_ortografico
   input:
     solicitacao: Planejar estratégía de tests pra o modulo de pagamentos
   expected:
-    agent_route: test-strategy
+    agent_route: arch-advisor
   threshold: 0.85
 - id: promoted-silver-c945168f0dda
   descricao: governance-maintainer / registro_informal

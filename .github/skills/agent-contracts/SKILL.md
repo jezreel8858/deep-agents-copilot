@@ -42,7 +42,7 @@ Em fluxos multi-agent com handoff (R-042 — Anti Sticky-Session), o usuário pe
 ```markdown
 Agente Ativo: test-engineer
 
-Handoff: test-strategy → test-engineer (motivo: estratégia mapeada — pronto para implementar)
+Handoff: arch-advisor (modo test_strategy) → test-engineer (motivo: estratégia mapeada — pronto para implementar)
 
 Skills Carregadas: test-implementation-spring-boot, test-coverage-governance, context-mode
 
@@ -127,7 +127,7 @@ Antes de finalizar a implementação de um agent, verificar:
 ### Entrada
 - [ ] Campos obrigatórios declarados com tipo e exemplo
 - [ ] Campos opcionais com defaults documentados
-- [ ] Pré-requisitos explícitos (ex: "requer @test-strategy antes")
+- [ ] Pré-requisitos explícitos (ex: "requer @arch-advisor (modo test_strategy) antes")
 
 ### Saída
 - [ ] Formato de saída definido (markdown, yaml, json)
@@ -171,7 +171,7 @@ Quando um agent delega para outro (ou retorna ao `@agent-router`), o payload mí
 
 ```yaml
 handoff:
-  para: "@test-strategy"
+  para: "@arch-advisor (modo test_strategy)"
   motivo: "Escopo de testes não definido antes de implementar"
   contexto_preservado:
     - arquivos_identificados: ["src/service/UserService.java"]
@@ -225,7 +225,7 @@ Já normatizado por R-016/R-020 e pelas seções 1-4 desta skill: banner de iden
 | Perfil | Template | Agents exemplo | Racional (pesquisa) |
 |---|---|---|---|
 | Router/Triagem | Bloco de decisão compacto: Rota·Delegado·Motivo·Confiança·Score·Nível Routing·Entradas·Lacunas·Próximo Passo | `agent-router`, `prompt-structuring` | Orchestrator decide, não narra (Product School: planner→executor) |
-| Analista/Read-only | 5 seções: Abordagem·Componentes·Evidências·Riscos·Próximo Passo | `tech-solution-architect`, `bug-triage` | "Data/Insight Agent" exige leitura humana rica — tabelas/bullets |
+| Analista/Read-only | 5 seções: Abordagem·Componentes·Evidências·Riscos·Próximo Passo | `arch-advisor` (modo `solution`), `bug-triage` | "Data/Insight Agent" exige leitura humana rica — tabelas/bullets |
 | Analista / Híbrido Documental | 5 seções ou Documentação Gerada + Evidências rastreáveis | `business-rules-extractor` | Analisa código read-only e gera documentação estruturada em markdown (`docs/business-rules/`) |
 | Especialista de Recomendação | 5 seções + Trade-offs/Riscos explícitos (modo Advisory) | `angular-engineer`, `spring-boot-engineer`, `spring-reactive-engineer` | Mesma classe de Insight Agent, com recomendação técnica declarada |
 | Operacional/Executor | Resultado→Evidências→Validações→Próximo Passo (compacto, checklist) | `test-engineer`, `governance-maintainer`, `binding-initializer`, `docs-engineer` | "Specialist Skills" tem output estreito e determinístico |

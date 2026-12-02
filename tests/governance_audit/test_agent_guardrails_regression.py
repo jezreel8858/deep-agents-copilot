@@ -23,8 +23,6 @@ SCORE_0_AGENTS = {
     "feature-planner",
     "plan-critic",
     "prompt-structuring",
-    "requirements-analyst",
-    "test-strategy",
 }
 
 SCORE_1_AGENTS = {
@@ -43,16 +41,13 @@ SCORE_3_AGENTS = {
     "code-review",
     "codegraph-engine",
     "database-specialist",
-    "ddd-bounded-context-mapper",
     "debugger",
     "developer",
     "docs-engineer",
     "governance-maintainer",
     "pr-gatekeeper",
-    "refactor-planner",
     "runtime-verifier",
     "security-reviewer",
-    "tech-solution-architect",
     "test-engineer",
 }
 
@@ -196,17 +191,14 @@ def test_agency_score_matrix_and_cross_references_and_skill_line_budget():
 # --- P-01: Descoberta Dinamica e Shift-Left do Gate Pos-Plano (R-064 / R-065) ---
 TRANSVERSAL_PLANNER_AGENTS = [
     "feature-planner",
-    "refactor-planner",
-    "test-strategy",
     "bug-triage",
-    "requirements-analyst",
 ]
 
 
 def test_dynamic_discovery_arch_advisors_and_score0_planners_post_plan_gate(all_agents):
     """
     Substitui listas estaticas por descoberta dinamica via rglob('*arch-advisor.agent.md'):
-    valida que 100% dos arch-advisors (atuais e futuras stacks), tech-solution-architect
+    valida que 100% dos arch-advisors (atuais e futuras stacks), arch-advisor
     e os 5 planejadores transversais Score 0 declaram plano_materializacao_pendente,
     @docs-engineer como Agente Materializador Canonico Unico e @plan-critic (PASS / PASS_WITH_NITS),
     alem da isencao de Modo Consultivo Q&A Puro nos consultores de arquitetura.
@@ -214,7 +206,7 @@ def test_dynamic_discovery_arch_advisors_and_score0_planners_post_plan_gate(all_
     discovered_advisors = sorted(AGENTS_DIR.rglob("*arch-advisor.agent.md"))
     assert AGENTS_DIR / "arch-advisor.agent.md" in discovered_advisors
 
-    tech_arch_path = all_agents["tech-solution-architect"]
+    tech_arch_path = all_agents["arch-advisor"]
     violations = []
 
     for advisor_path in [*discovered_advisors, tech_arch_path]:

@@ -1,6 +1,6 @@
 {
   "protocol": "A2A/1.0.0",
-  "total_agentcards": 27,
+  "total_agentcards": 22,
   "agents": {
     "agent-auditor": {
       "name": "Agent Auditor",
@@ -62,12 +62,6 @@
       "domain": "Migracoes de schema, otimizacao de query e integridade referencial",
       "version": "1.0.0"
     },
-    "ddd-bounded-context-mapper": {
-      "name": "Ddd Bounded Context Mapper",
-      "role": "planner",
-      "domain": "Mapeamento semantico de Bounded Contexts (DDD), dominios de negocio e God Classes",
-      "version": "1.0.0"
-    },
     "debugger": {
       "name": "Debugger",
       "role": "specialist",
@@ -122,18 +116,6 @@
       "domain": "Refinamento estrutural de prompt (passo mandatorio)",
       "version": "2.0.0"
     },
-    "refactor-planner": {
-      "name": "Refactor Planner",
-      "role": "planner",
-      "domain": "Planejamento e decomposição macro de refatoração",
-      "version": "2.0.0"
-    },
-    "requirements-analyst": {
-      "name": "Requirements Analyst",
-      "role": "specialist",
-      "domain": "Elicitacao e estruturacao de requisitos (prospectivo, pre-tecnico)",
-      "version": "2.1.0"
-    },
     "runtime-verifier": {
       "name": "Runtime Verifier",
       "role": "gatekeeper",
@@ -146,22 +128,10 @@
       "domain": "Revisao especializada de seguranca de aplicacao (read-only)",
       "version": "1.0.0"
     },
-    "tech-solution-architect": {
-      "name": "Tech Solution Architect",
-      "role": "specialist",
-      "domain": "Arquitetura técnica, blueprint, contratos de integração e divisão por stack",
-      "version": "2.2.0"
-    },
     "test-engineer": {
       "name": "Test Engineer",
       "role": "tester",
       "domain": "Entrega de software com contexto do projeto",
-      "version": "1.0.0"
-    },
-    "test-strategy": {
-      "name": "Test Strategy",
-      "role": "tester",
-      "domain": "Estrategia de testes",
       "version": "1.0.0"
     }
   }

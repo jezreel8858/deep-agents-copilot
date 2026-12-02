@@ -94,7 +94,7 @@ Score: 0.55 (duas intenções)
 Fallback:
   → ask_questions:
     "Qual é a prioridade?"
-    A) Testes primeiro → @test-strategy → @test-engineer
+    A) Testes primeiro → @arch-advisor (modo test_strategy) → @test-engineer
     B) Documentação primeiro → @docs-engineer
     C) Ambos em sequência → plano dividido em fases
 ```

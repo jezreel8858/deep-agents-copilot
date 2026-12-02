@@ -23,7 +23,6 @@ AGENTS_DIR = REPO_ROOT / ".github" / "agents"
 
 # Agentes autorizados por governança a utilizar modelo premium (§9 governance-factory-patterns)
 ALLOWED_PREMIUM_AGENTS = {
-    "tech-solution-architect",
     "debugger",
 }
 

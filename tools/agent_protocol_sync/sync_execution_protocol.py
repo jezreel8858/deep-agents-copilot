@@ -31,11 +31,8 @@ CLAUSE_SEARCH_ONLY = CLAUSE_BATCH_OR_EXEC
 
 COMPUTE_READONLY_AGENTS: set[str] = {
     "agent-auditor",
-    "tech-solution-architect",
-    "refactor-planner",
     "business-rules-extractor",
     "codegraph-engine",
-    "ddd-bounded-context-mapper",
     "validate",
     "strategic-review",
 }

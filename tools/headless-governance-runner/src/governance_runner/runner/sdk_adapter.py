@@ -17,6 +17,7 @@ leitura de arquivos dentro do escopo do diff auditado e a tool customizada
 from __future__ import annotations
 
 import asyncio
+import os
 import importlib
 import inspect
 import json
@@ -55,7 +56,25 @@ __all__ = [
 # Timeout de segurança para uma sessão do Copilot SDK real (evita hang
 # indefinido em CI caso o evento `SessionIdleData` nunca seja emitido —
 # API confirmada via @deep-search, mas sem SLA documentado de latência).
-_TIMEOUT_SESSAO_SEGUNDOS = 120.0
+_TIMEOUT_SESSAO_PADRAO_SEGUNDOS = 120.0
+_ENV_TIMEOUT_SESSAO = "GOVERNANCE_RUNNER_SDK_TIMEOUT_S"
+
+
+def _timeout_sessao_segundos() -> float:
+    """Timeout da sessão SDK; `GOVERNANCE_RUNNER_SDK_TIMEOUT_S` sobrescreve o padrão.
+
+    Modelos de raciocínio longo (ex.: Opus em blueprint completo) podem passar de 120s.
+    Valor inválido ou não positivo cai no padrão.
+    """
+    bruto = os.environ.get(_ENV_TIMEOUT_SESSAO, "").strip()
+    try:
+        valor = float(bruto) if bruto else _TIMEOUT_SESSAO_PADRAO_SEGUNDOS
+    except ValueError:
+        return _TIMEOUT_SESSAO_PADRAO_SEGUNDOS
+    return valor if valor > 0 else _TIMEOUT_SESSAO_PADRAO_SEGUNDOS
+
+
+_TIMEOUT_SESSAO_SEGUNDOS = _TIMEOUT_SESSAO_PADRAO_SEGUNDOS
 
 # Marcadores textuais de falha de autenticação (401/403/token invalido).
 # Fallback pragmático: a API real ainda não expõe (confirmado via
@@ -95,9 +114,13 @@ _OPCOES_ISOLAMENTO_OBRIGATORIAS: tuple[str, ...] = ("available_tools",)
 class SDKAdapterUnavailableError(RuntimeError):
     """Uma sessão SDK não pôde confirmar a execução do adapter."""
 
-    def __init__(self) -> None:
+    def __init__(self, detalhe: str | None = None) -> None:
         self.decision = decide_operation(adapter_available=False)
-        super().__init__(self.decision.reason_code)
+        self.detalhe = detalhe
+        mensagem = self.decision.reason_code
+        if detalhe:
+            mensagem = f"{mensagem} ({detalhe[:300]})"
+        super().__init__(mensagem)
 
 
 # Nomes de tools categoricamente negados no permission handler read-only
@@ -350,7 +373,7 @@ class _ClienteSDKReal:
         except Exception as exc:  # noqa: BLE001 - reclassifica ou repropaga
             if _parece_erro_autenticacao(exc):
                 raise SDKAuthenticationError("authentication failed") from exc
-            raise SDKAdapterUnavailableError() from exc
+            raise SDKAdapterUnavailableError(f"{exc.__class__.__name__}: {exc}") from exc
 
     def avaliar(self, prompt: str, *, modelo: str | None = None) -> SDKResponse:
         return self.avaliar_com_instrucoes(prompt, modelo=modelo)
@@ -498,11 +521,12 @@ class _ClienteSDKReal:
                 session.on(on_event)
                 await session.send(_compor_prompt(request))
                 try:
-                    await asyncio.wait_for(concluido.wait(), timeout=_TIMEOUT_SESSAO_SEGUNDOS)
+                    timeout = _timeout_sessao_segundos()
+                    await asyncio.wait_for(concluido.wait(), timeout=timeout)
                 except asyncio.TimeoutError as exc:
                     await _abortar_silenciosamente(session)
                     raise RuntimeError(
-                        f"Sessao do Copilot SDK nao concluiu em {_TIMEOUT_SESSAO_SEGUNDOS}s "
+                        f"Sessao do Copilot SDK nao concluiu em {timeout}s "
                         "(timeout de seguranca — possivel travamento de rede/runtime)."
                     ) from exc
                 if contagem["limite_excedido"]:

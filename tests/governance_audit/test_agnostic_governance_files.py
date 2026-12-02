@@ -18,10 +18,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 # Arquivos que DEVEM ser 100% agnósticos de tecnologia, frameworks e anotações concretas
 AGNOSTIC_GOVERNANCE_FILES = [
     Path(".github/agents/workflows.md"),
-    Path(".github/agents/requirements-analyst.agent.md"),
     Path(".github/agents/business-rules-extractor.agent.md"),
-    Path(".github/agents/refactor-planner.agent.md"),
-    Path(".github/agents/test-strategy.agent.md"),
     Path(".github/agents/agent-auditor.agent.md"),    Path("docs/architecture/ARCHITECTURE_AND_GOVERNANCE_GUIDE.md"),
 ]
 

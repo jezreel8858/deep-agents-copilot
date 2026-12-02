@@ -8,7 +8,7 @@
 ---
 status: DRAFT
 approved: false
-author: "@feature-planner | @tech-solution-architect"
+author: "@feature-planner | @arch-advisor (modo solution)"
 plan_type: "feature | architecture"
 created_at: "AAAA-MM-DD"
 related-planning-doc: "docs/plans/requirements/<AAAAMMDD-HHMMSS>-<modulo>.md | N/A"
@@ -47,7 +47,7 @@ O materializador preenche os valores da sessão e do plano. Os vereditos `PASS`,
 | `plan_type` | Destino | Autor |
 |---|---|---|
 | `feature` | `docs/plans/feature/` | `@feature-planner` |
-| `architecture` | `docs/plans/architecture/` | `@tech-solution-architect`, `<stack>-arch-advisor` |
+| `architecture` | `docs/plans/architecture/` | `@arch-advisor` (modo `solution`), `<stack>-arch-advisor` |
 
 ## Estrutura do Corpo
 

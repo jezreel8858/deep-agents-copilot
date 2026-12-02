@@ -16,7 +16,7 @@ WORKFLOW_PROMPT_SYNTHESIS_FILE = REPO_ROOT / ".github" / "agents" / "workflows" 
 CRAFT_PROMPT_MD = REPO_ROOT / ".github" / "prompts" / "craft-prompt.prompt.md"
 PROMPT_STRUCTURING_AGENT = REPO_ROOT / ".github" / "agents" / "prompt-structuring.agent.md"
 PROMPT_SKILL = REPO_ROOT / ".github" / "skills" / "prompt-engineering-patterns" / "SKILL.md"
-REQUIREMENTS_ANALYST_AGENT = REPO_ROOT / ".github" / "agents" / "requirements-analyst.agent.md"
+REQUIREMENTS_ANALYST_AGENT = REPO_ROOT / ".github" / "skills" / "requirements-engineering-patterns" / "references" / "modo-requirements.md"
 TEMPLATE_CANONICAL = REPO_ROOT / "templates" / "prompt-synthesis-output.md"
 
 

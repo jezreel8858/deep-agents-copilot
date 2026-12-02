@@ -29,6 +29,14 @@ ONDA_1 = {
     "repo-hygiene-auditor": {"agent-auditor"},
     "governance-factory": {"governance-maintainer"},
 }
+# Onda 2 (plano 20261202-060200): tech-solution-architect exige 5 casos e paridade no Sonnet (D1).
+ONDA_2 = {
+    "requirements-analyst": {"arch-advisor"},
+    "refactor-planner": {"arch-advisor"},
+    "test-strategy": {"arch-advisor"},
+    "ddd-bounded-context-mapper": {"arch-advisor"},
+    "tech-solution-architect": {"arch-advisor"},
+}
 CATALOGO = RAIZ / ".github" / "agents" / "catalog.yaml"
 
 
@@ -50,6 +58,18 @@ def test_onda_1_cobre_todos_os_agents_com_destino_do_plano() -> None:
     for origem, destino in ONDA_1.items():
         assert por_agent[origem] == destino
         assert sum(1 for c in casos if c.source_agent == origem) >= MIN_CASOS_POR_AGENT
+
+
+def test_onda_2_cobre_todos_os_agents_com_destino_do_plano() -> None:
+    casos, _ = carregar_casos_paridade(CASOS, wave=2)
+    por_agent: dict[str, set[str]] = {}
+    for c in casos:
+        por_agent.setdefault(c.source_agent, set()).add(c.target_agent)
+    assert set(por_agent) == set(ONDA_2)
+    for origem, destino in ONDA_2.items():
+        assert por_agent[origem] == destino
+        minimo = 5 if origem == "tech-solution-architect" else MIN_CASOS_POR_AGENT
+        assert sum(1 for c in casos if c.source_agent == origem) >= minimo
 
 
 def test_deve_carregar_as_skills_do_modo_quando_caso_tem_target_mode() -> None:

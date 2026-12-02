@@ -64,9 +64,9 @@ Pedido recebido?
 |
 |- Achado exige aprofundamento fora do escopo de revisão?
 |  |- Bug confirmado com evidência forte -> handoff @bug-triage
-|  |- Impacto amplo/dependências cross-módulo -> handoff @tech-solution-architect (tier B1 para impacto local)
-|  |- Gap de cobertura de teste -> handoff @test-strategy
-|  |- Dívida técnica estrutural -> handoff @refactor-planner
+|  |- Impacto amplo/dependências cross-módulo -> handoff @arch-advisor (modo solution) (tier B1 para impacto local)
+|  |- Gap de cobertura de teste -> handoff @arch-advisor (modo test_strategy)
+|  |- Dívida técnica estrutural -> handoff @arch-advisor (modo refactoring_planning)
 |  \- Nenhum -> reportar diretamente
 |
 |- Diff de frontend com rota nova ou componente visual novo?

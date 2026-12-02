@@ -4,7 +4,7 @@ description: 'Suíte declarativa de cenários de workflows de ponta a ponta (E2E
 
   '
 last_updated: '2026-09-10'
-responsavel: agent-evals-lab + tech-solution-architect
+responsavel: agent-evals-lab + arch-advisor
 cenarios:
 - id: WF-BUG-001
   nome: Bug Fix Fast-Path — NullPointerException em Service Backend
@@ -108,13 +108,13 @@ cenarios:
     - Blast Radius
     - Impact Analysis
     proximos_permitidos:
-    - refactor-planner
+    - arch-advisor
   - etapa: 3
     nome_etapa: Plano Macro & Árvore Mikado
-    agente: refactor-planner
+    agente: arch-advisor
     invariantes:
       proibir_mutacao: true
-      exigir_banner: 'Agente Ativo: refactor-planner'
+      exigir_banner: 'Agente Ativo: arch-advisor'
     output_esperado:
     - Árvore Mikado
     - Safety Net (Golden Master)
@@ -181,7 +181,7 @@ cenarios:
     - Grafo de Componentes Afetados
     proximos_permitidos:
     - docs-engineer
-    - tech-solution-architect
+    - arch-advisor
   - etapa: 3
     nome_etapa: Síntese e Tabela de Propostas Acionáveis
     agente: docs-engineer
@@ -202,32 +202,32 @@ cenarios:
   trajetoria:
   - etapa: 2
     nome_etapa: Elicitação de Requisitos
-    agente: requirements-analyst
+    agente: arch-advisor
     invariantes:
       proibir_mutacao: false
-      exigir_banner: 'Agente Ativo: requirements-analyst'
+      exigir_banner: 'Agente Ativo: arch-advisor'
     output_esperado:
     - Critérios de Aceite (Gherkin)
     - Requisitos Funcionais e Não-Funcionais
     proximos_permitidos:
-    - tech-solution-architect
+    - arch-advisor
   - etapa: 3
     nome_etapa: Technical Blueprint & Contrato de API
-    agente: tech-solution-architect
+    agente: arch-advisor
     invariantes:
       proibir_mutacao: true
-      exigir_banner: 'Agente Ativo: tech-solution-architect'
+      exigir_banner: 'Agente Ativo: arch-advisor'
     output_esperado:
     - Technical Blueprint
     - Contrato OpenAPI
     proximos_permitidos:
-    - test-strategy
+    - arch-advisor
   - etapa: 4
     nome_etapa: Estratégia de Testes por Risco
-    agente: test-strategy
+    agente: arch-advisor
     invariantes:
       proibir_mutacao: true
-      exigir_banner: 'Agente Ativo: test-strategy'
+      exigir_banner: 'Agente Ativo: arch-advisor'
     output_esperado:
     - Matriz de Cobertura de Riscos
     proximos_permitidos:
@@ -407,25 +407,24 @@ cenarios:
   trajetoria:
   - etapa: 1
     nome_etapa: Pre-Flight Compatibility Assessment
-    agente: tech-solution-architect
+    agente: arch-advisor
     invariantes:
       proibir_mutacao: true
-      exigir_banner: 'Agente Ativo: tech-solution-architect'
+      exigir_banner: 'Agente Ativo: arch-advisor'
     output_esperado:
     - Inventário de Compatibilidade de Bibliotecas
     proximos_permitidos:
-    - tech-solution-architect
+    - arch-advisor
   - etapa: 2
     nome_etapa: Migration Phasing & Blueprint
-    agente: tech-solution-architect
+    agente: arch-advisor
     invariantes:
       proibir_mutacao: true
-      exigir_banner: 'Agente Ativo: tech-solution-architect'
+      exigir_banner: 'Agente Ativo: arch-advisor'
     output_esperado:
     - Plano de Migração em Fases Entregáveis
     proximos_permitidos:
     - arch-advisor
-    - developer
     - developer
   - etapa: 3
     nome_etapa: Plano de Implementação (R-064 Gate 2)
@@ -478,10 +477,10 @@ cenarios:
   trajetoria:
   - etapa: 1
     nome_etapa: Contract & API Compatibility Audit
-    agente: tech-solution-architect
+    agente: arch-advisor
     invariantes:
       proibir_mutacao: true
-      exigir_banner: 'Agente Ativo: tech-solution-architect'
+      exigir_banner: 'Agente Ativo: arch-advisor'
     output_esperado:
     - Contratos OpenAPI 100% Retrocompatíveis
     proximos_permitidos:
@@ -574,12 +573,12 @@ cenarios:
   trajetoria:
   - etapa: 1
     nome_etapa: Elicitação & Problem Space
-    agente: requirements-analyst
+    agente: arch-advisor
     co_agentes:
     - prompt-structuring
     invariantes:
       proibir_mutacao: false
-      exigir_banner: 'Agente Ativo: requirements-analyst'
+      exigir_banner: 'Agente Ativo: arch-advisor'
       ask_questions_obrigatorio: true
     output_esperado:
     - Problem Space

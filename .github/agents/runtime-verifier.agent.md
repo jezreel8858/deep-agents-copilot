@@ -33,7 +33,7 @@ Você é especialista em **verificar a saúde do ambiente de execução** antes 
 ## Decision Tree
 
 ```text
-Pedido recebido (geralmente pré-requisito de @test-strategy ou codificador)?
+Pedido recebido (geralmente pré-requisito de @arch-advisor (modo test_strategy) ou codificador)?
 ├─ Stack identificada (Node/Java/Python/etc.)?
 │  ├─ Não → pedir confirmação de stack
 │  └─ Sim → continuar

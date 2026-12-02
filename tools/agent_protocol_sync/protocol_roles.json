@@ -9,7 +9,6 @@
   "code-review": "STANDARD",
   "codegraph-engine": "CUSTOM",
   "database-specialist": "STANDARD",
-  "ddd-bounded-context-mapper": "STANDARD",
   "debugger": "STANDARD",
   "deep-search": "STANDARD",
   "developer": "STANDARD",
@@ -19,11 +18,7 @@
   "plan-critic": "STANDARD",
   "pr-gatekeeper": "STANDARD",
   "prompt-structuring": "STANDARD",
-  "refactor-planner": "STANDARD",
-  "requirements-analyst": "STANDARD",
   "runtime-verifier": "STANDARD",
   "security-reviewer": "STANDARD",
-  "tech-solution-architect": "STANDARD",
-  "test-engineer": "STANDARD",
-  "test-strategy": "STANDARD"
+  "test-engineer": "STANDARD"
 }

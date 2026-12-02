@@ -4,7 +4,7 @@ description: >-
   Executa revisão estratégica sob demanda do próprio framework de governança
   (deep-agents-copilot) via prompt chaining aprovado item a item (R-033):
   pesquisa de mercado (@deep-search) → diagnóstico read-only de smells
-  (@agent-auditor) → plano de simplificação sem execução (@refactor-planner) →
+  (@agent-auditor) → plano de simplificação sem execução (@arch-advisor (modo refactoring_planning)) →
   handoff condicional pós-aprovação humana (@governance-maintainer, incl. modo create). NÃO cria agent novo, NÃO fixa model premium
   permanente (R-021) e NÃO executa nenhuma mutação sem aprovação explícita.
 agent: 'agent'
@@ -38,7 +38,7 @@ Invocação via comando slash `/strategic-review` (argumento: `[tema-de-pesquisa
 - ❌ **NÃO cria nenhum agent novo.** A necessidade de um "arquiteto do
   projeto" persistente foi avaliada e rejeitada por `@agent-auditor` +
   `@deep-search` — é redundante com `deep-search` + `agent-auditor` +
-  `refactor-planner` + `governance-maintainer` (incl. modo `create`).
+  `arch-advisor` (modo `refactoring_planning`) + `governance-maintainer` (incl. modo `create`).
   Não reabrir essa discussão.
 - ❌ **NÃO fixa `model:` permanente em tier premium (Opus) em nenhum
   catálogo (R-021).** Este prompt roda em tier padrão (Sonnet); qualquer
@@ -116,7 +116,7 @@ Delegar via `run_subagent` **somente após o usuário confirmar prosseguir**:
 - **Saída esperada**: lista de smells/gaps priorizados com severidade e
   referência `arquivo:linha`. Nenhuma mutação é executada nesta etapa.
 
-### PASSO 3 — Plano de simplificação (`@refactor-planner`)
+### PASSO 3 — Plano de simplificação (`@arch-advisor` (modo `refactoring_planning`))
 
 Delegar via `run_subagent` **somente após o usuário confirmar prosseguir**:
 
@@ -148,7 +148,7 @@ Delegar via `run_subagent` **somente após o usuário confirmar prosseguir**:
 - Nota **R-033**: cada etapa é apresentada e validada com o usuário antes de
   avançar para a próxima — proibida execução em cadeia sem checkpoint.
 - Nota **R-055**: se o plano da etapa 3 apontar melhoria que se repete em
-  múltiplos artefatos análogos, o `@refactor-planner` deve avaliar e
+  múltiplos artefatos análogos, o `@arch-advisor` (modo `refactoring_planning`) deve avaliar e
   declarar propagação sistêmica (Q1/Q2/Q3), não correção isolada.
 - Este prompt não substitui `/plan`, `/implement` ou `/validate` — a
   etapa 4, quando aprovada, delega para os agents de execução, que seguem

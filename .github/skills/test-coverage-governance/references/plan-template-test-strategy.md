@@ -8,7 +8,7 @@
 ---
 status: DRAFT
 approved: false
-author: "@test-strategy"
+author: "@arch-advisor (modo test_strategy)"
 plan_type: "test-strategy"
 created_at: "AAAA-MM-DD"
 related-planning-doc: "docs/plans/feature/<arquivo>.md | N/A"
@@ -28,7 +28,7 @@ critic_findings_summary:
   minors: 0
   nits: 0
   last_verdict: null
-  author_ref: "@test-strategy"
+  author_ref: "@arch-advisor (modo test_strategy)"
 allowed_files:
   - "caminho/ou/glob/**"
 ---

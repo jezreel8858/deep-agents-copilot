@@ -90,8 +90,8 @@ def test_decisao_de_avanco_exige_recibo_valido_e_correlacionado(tmp_path: Path) 
     receipt = """receipt:
   receipt_id: rcpt-001
   n: 1
-  agent: "@tech-solution-architect"
-  banner_ref: tech-solution-architect
+  agent: "@arch-advisor"
+  banner_ref: arch-advisor
   handoff_seq: 1
   artefato: N/A
   plan_ref: N/A
@@ -109,7 +109,7 @@ def test_decisao_de_avanco_exige_recibo_valido_e_correlacionado(tmp_path: Path) 
         ("n: 1", 'n: "1"', "receipt_invalid"),
         ("n: 1", 'n: 2\n  "n": 1', "receipt_invalid"),
         ("n: 1", "step: 1", "receipt_invalid"),
-        ("@tech-solution-architect", "@developer", "receipt_dispatch_mismatch"),
+        ("@arch-advisor", "@developer", "receipt_dispatch_mismatch"),
         ("handoff_seq: 1", "handoff_seq: 2", "receipt_dispatch_mismatch"),
         ("status: done", "status: blocked", "receipt_not_done"),
         ("status: done", "status: failed", "receipt_not_done"),
@@ -132,7 +132,7 @@ def test_decisao_de_avanco_exige_recibo_valido_e_correlacionado(tmp_path: Path) 
     script = """
 const { validateDispatchReceipt } = require(process.argv[1]);
 const inputs = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
-const expected = { trace: 'wf-a', n: 1, agent: '@tech-solution-architect', handoff_seq: 1 };
+const expected = { trace: 'wf-a', n: 1, agent: '@arch-advisor', handoff_seq: 1 };
 console.log(JSON.stringify(inputs.map(input => validateDispatchReceipt({
   ...input, expected, cwd: process.cwd(),
 }))));
@@ -321,8 +321,8 @@ receipt:
   workflow_trace_id: wf-a
   receipt_id: rcpt-001
   n: 1
-  agent: "@tech-solution-architect"
-  banner_ref: tech-solution-architect
+  agent: "@arch-advisor"
+  banner_ref: arch-advisor
   handoff_seq: 1
   artefato: N/A
   plan_ref: N/A
@@ -337,7 +337,7 @@ receipt:
     plan_conformance: {{within_allowed_files: true, out_of_scope_files: []}}
 ```"""
     nota = f"{NOTA_FAST} linha 30 lida"
-    args = {"trace": "wf-a", "n": 1, "agent": "@tech-solution-architect", "handoff_seq": 1}
+    args = {"trace": "wf-a", "n": 1, "agent": "@arch-advisor", "handoff_seq": 1}
     observado = """```yaml
 receipt:
   mode: readonly_analysis
@@ -387,7 +387,7 @@ step_delta:
     intellij = """Na **linha 30** de `policy.py`, a primeira recusa ocorre.
 
 receipt:
-  agent: "@tech-solution-architect"
+  agent: "@arch-advisor"
   workflow_trace_id: wf-a
   handoff_seq: 1
   status: completed
@@ -452,8 +452,8 @@ def test_subagent_stop_valida_recibo_advisory_do_intellij(
         receipt = """receipt:
   receipt_id: rcpt-001
   n: 1
-  agent: "@tech-solution-architect"
-  banner_ref: tech-solution-architect
+  agent: "@arch-advisor"
+  banner_ref: arch-advisor
   handoff_seq: 1
   artefato: N/A
   plan_ref: N/A
@@ -471,7 +471,7 @@ def test_subagent_stop_valida_recibo_advisory_do_intellij(
         receipt = """receipt:
   workflow_trace_id: wf-capacity-test-execution-profile-001
   workflow_id: WORKFLOW-TECHNICAL-ANALYSIS
-  agent: tech-solution-architect
+  agent: arch-advisor
   mode: readonly_analysis
   status: done
   tool_calls: 1
@@ -484,7 +484,7 @@ step_delta:
     payload = {
         "cwd": str(repo),
         "hook_event_name": event,
-        text_field: f"Agente Ativo: tech-solution-architect\n```yaml\n{receipt}```",
+        text_field: f"Agente Ativo: arch-advisor\n```yaml\n{receipt}```",
     }
     if via_powershell:
         script = repo / "tools/hooks/validate_step_receipt.js"
@@ -1180,7 +1180,7 @@ def test_mcp_devolve_pipeline_do_molde_filtrado_pelo_perfil(tmp_path: Path) -> N
     assert not stderr
     agentes = [e["agent"] for e in strict["pipeline"]["etapas"]]
     assert agentes == [
-        "@business-rules-extractor", "@codegraph-engine", "@refactor-planner", "@security-reviewer",
+        "@business-rules-extractor", "@codegraph-engine", "@arch-advisor", "@security-reviewer",
         "@docs-engineer", "@plan-critic", "@test-engineer", "@developer",
         "@business-rules-extractor", "@code-review", "@security-reviewer",
     ]
@@ -1200,7 +1200,7 @@ def test_mcp_devolve_molde_consultivo_com_alternativas(tmp_path: Path) -> None:
     resultado = _tool_result(fast)
     assert not stderr and resultado["execution_profile"] == "FAST", resultado
     etapas = resultado["pipeline"]["etapas"]
-    assert [e["agent"] for e in etapas] == ["@tech-solution-architect"], etapas
+    assert [e["agent"] for e in etapas] == ["@arch-advisor"], etapas
     assert etapas[0]["gate"] == "none" and "@code-review" in etapas[0]["alternativas"]
 
 

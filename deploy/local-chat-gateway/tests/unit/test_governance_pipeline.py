@@ -153,12 +153,12 @@ def test_preparar_turno_out_of_domain_no_turno_inicial_permanece_no_router() -> 
         catalogo=MagicMock(name="catalogo"),
         etapas={
             (_WORKFLOW_FALLBACK_AMBIGUO, 1): EtapaSpec(
-                agent_permitidos=frozenset({"requirements-analyst", _AGENTE_FALLBACK_AMBIGUO})
+                agent_permitidos=frozenset({"arch-advisor", _AGENTE_FALLBACK_AMBIGUO})
             )
         },
     )
     decisao_rota = DecisaoRota(
-        escolhido="tech-solution-architect",
+        escolhido="arch-advisor",
         workflow=Workflow.TECHNICAL_ANALYSIS,
         nivel=NivelRouting.OUT_OF_DOMAIN,
         score=0.0,
@@ -209,12 +209,12 @@ def test_preparar_turno_out_of_domain_mid_workflow_preserva_fallback_prompt_stru
         catalogo=MagicMock(name="catalogo"),
         etapas={
             (_WORKFLOW_FALLBACK_AMBIGUO, 1): EtapaSpec(
-                agent_permitidos=frozenset({"requirements-analyst", _AGENTE_FALLBACK_AMBIGUO})
+                agent_permitidos=frozenset({"arch-advisor", _AGENTE_FALLBACK_AMBIGUO})
             )
         },
     )
     decisao_rota = DecisaoRota(
-        escolhido="tech-solution-architect",
+        escolhido="arch-advisor",
         workflow=Workflow.TECHNICAL_ANALYSIS,
         nivel=NivelRouting.OUT_OF_DOMAIN,
         score=0.0,
@@ -734,7 +734,7 @@ def test_preparar_turno_com_grafo_real_seleciona_release_por_gatilho() -> None:
 
     decisao = governance_pipeline.preparar_turno(sessao, pedido, grafo, tabela)
 
-    assert decisao.agente_escolhido == "tech-solution-architect"
+    assert decisao.agente_escolhido == "arch-advisor"
     assert decisao.workflow is Workflow.RELEASE_READINESS
     assert decisao.motivo_workflow == "gatilho_declarado"
 
@@ -784,7 +784,7 @@ def test_preparar_turno_consumes_intencao_e_preserva_deriva_no_grafo_real():
     assert (decision.agente_escolhido, decision.workflow) == ("bug-triage", Workflow.BUG_FIX)
     assert decision.score == 0.5
 
-    analysis = _sessao(workflow=Workflow.TECHNICAL_ANALYSIS, agente_ativo="tech-solution-architect")
+    analysis = _sessao(workflow=Workflow.TECHNICAL_ANALYSIS, agente_ativo="arch-advisor")
     generic = governance_pipeline.preparar_turno(
         analysis, "Preciso implementar a alteração agora", graph, table
     )
@@ -792,5 +792,5 @@ def test_preparar_turno_consumes_intencao_e_preserva_deriva_no_grafo_real():
     assert generic.agente_escolhido == "prompt-structuring"
 
     continued = governance_pipeline.preparar_turno(analysis, "continue", graph, table)
-    assert continued.agente_escolhido == "tech-solution-architect"
+    assert continued.agente_escolhido == "arch-advisor"
     assert not continued.roteou_novamente

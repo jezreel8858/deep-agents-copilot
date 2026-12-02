@@ -185,16 +185,16 @@ telemetry_entry:
 @agent-router (triagem)
        │
        ├──→ @bug-triage (bug reportado)
-       │         └──→ @tech-solution-architect (bug tem impacto sistêmico)
+       │         └──→ @arch-advisor (modo solution) (bug tem impacto sistêmico)
        │
-       ├──→ @test-strategy (planejar testes)
+       ├──→ @arch-advisor (modo test_strategy) (planejar testes)
        │         └──→ @test-engineer (executar suítes)
        │
-       ├──→ @refactor-planner (planejar refatoração)
-       │         └──→ @tech-solution-architect (análise de impacto necessária antes)
+       ├──→ @arch-advisor (modo refactoring_planning) (planejar refatoração)
+       │         └──→ @arch-advisor (modo solution) (análise de impacto necessária antes)
        │
        ├──→ @deep-search (pesquisa técnica interna/externa)
-       │         └──→ @tech-solution-architect (análise cross-projeto)
+       │         └──→ @arch-advisor (modo solution) (análise cross-projeto)
        │
        └──→ @docs-engineer (documentar resultado)
 ```
@@ -248,9 +248,9 @@ Nos pipelines coordenados em nível plano pelo `agent-root` (`R-068`), a continu
 ## 5) Critérios de Escalonamento
 | Situação | Escalonamento |
 |---|---|
-| Bug com impacto sistêmico desconhecido | `@bug-triage` → `@tech-solution-architect` |
-| Refatoração sem análise de dependências | `@refactor-planner` → `@tech-solution-architect` |
-| Implementação sem estratégia definida | `@test-engineer` → `@test-strategy` primeiro |
+| Bug com impacto sistêmico desconhecido | `@bug-triage` → `@arch-advisor` (modo `solution`) |
+| Refatoração sem análise de dependências | `@arch-advisor` (modo `refactoring_planning`) → `@arch-advisor` (modo `solution`) |
+| Implementação sem estratégia definida | `@test-engineer` → `@arch-advisor` (modo `test_strategy`) primeiro |
 | Dúvida técnica que precisa de pesquisa | Qualquer agent → `@deep-search` |
 | Documentação a atualizar após mudança | Qualquer agent → `@docs-engineer` |
 | **Mudança de fase na mesma conversa** (requisito→implementação, análise→código, revisão→correção) | Downstream atual **DEVE** retornar a `@agent-router` (R-042, re-triagem obrigatória) — **nunca prosseguir sozinho** |

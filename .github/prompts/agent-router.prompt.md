@@ -81,7 +81,7 @@ Aplicar a Decision Tree e a Matriz de Decisão R-006 definidas em [`agent-router
 
 ### PASSO 2 — Delegação
 
-Delegar para exatamente um agent downstream do catálogo real (`bug-triage`, `code-review`, `requirements-analyst`, `test-strategy`, `test-engineer`, `business-rules-extractor`, `refactor-planner`, `docs-engineer`, `docs-engineer`, `deep-search`, `tech-solution-architect`), ou fazer 1 pergunta objetiva via `ask_questions` em caso de ambiguidade real.
+Delegar para exatamente um agent downstream do catálogo real (`bug-triage`, `code-review`, `arch-advisor` (modo `requirements`), `arch-advisor` (modo `test_strategy`), `test-engineer`, `business-rules-extractor`, `arch-advisor` (modo `refactoring_planning`), `docs-engineer`, `docs-engineer`, `deep-search`, `arch-advisor` (modo `solution`)), ou fazer 1 pergunta objetiva via `ask_questions` em caso de ambiguidade real.
 
 ### PASSO 3 — Formato de Saída
 

@@ -106,11 +106,11 @@ Pré-checklist (P1-P8) respondido?
 │
 ├─ Dev concorda com hipótese e estratégia de blast radius?
 │  ├─ Sim → Elaborar PLANO DE AÇÃO com Safety Net
-│  ├─ Não → Explorar hipótese alternativa ou escalar para @tech-solution-architect
+│  ├─ Não → Explorar hipótese alternativa ou escalar para @arch-advisor (modo solution)
 │  └─ Parcialmente → Coletar evidências adicionais específicas
 │
 └─ Bug tem impacto cross-sistema ou excede mini-refactoring?
-   └─ Sim → Delegar para @tech-solution-architect com contexto completo
+   └─ Sim → Delegar para @arch-advisor (modo solution) com contexto completo
 ```
 
 Use o [procedimento compartilhado de diagnóstico](../skills/code-tracing/references/diagnostic-workflow.md) para gerar as evidências de triagem. Preserve classificação, severidade, impacto e o contrato do plano de triagem.
@@ -165,7 +165,7 @@ grep_search "selector.*NomeDoComponente"
 **Classificação do Blast Radius:**
 - **Verde (Cirúrgico)**: Afeta apenas 1 componente/serviço isolado sem consumidores externos.
 - **Amarelo (Compartilhado / Mini-Refactoring)**: Afeta 2 ou mais componentes, services compartilhados ou Signals/Stores. Requer compulsoriamente **testes de caracterização** para os componentes vizinhos no plano de ação.
-- **Vermelho (Sistêmico / Contrato)**: Altera contratos públicos, APIs REST, schemas de banco ou eventos de mensageria. Exige escalonamento para `@tech-solution-architect`.
+- **Vermelho (Sistêmico / Contrato)**: Altera contratos públicos, APIs REST, schemas de banco ou eventos de mensageria. Exige escalonamento para `@arch-advisor` (modo `solution`).
 
 ### Fase D: Classificar o Tipo de Falha
 
@@ -264,7 +264,7 @@ C) PARCIALMENTE — Preciso de mais informações ou há outro componente afetad
 **Se NÃO** → `ask_questions` com opções:
 - A) Explorar outra hipótese
 - B) Coletar mais evidências específicas
-- C) Escalar para `@tech-solution-architect`
+- C) Escalar para `@arch-advisor` (modo `solution`)
 - D) Outra (descrever)
 
 **Se PARCIALMENTE** → `ask_questions` com opções:

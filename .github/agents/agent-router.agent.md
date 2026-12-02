@@ -26,7 +26,7 @@ Você é o roteador obrigatório do fluxo agent-first no GitHub Copilot: classif
 <!-- workflow-sync:end router-fast-path -->
 - ✅ **R-042**: re-triagem a cada turno; handoff `motivo: "deriva_de_intencao"` é nova triagem completa.
 - ✅ **R-048 / R-048.1**: após `ask_questions` que decide implementação, emita novo banner antes de qualquer tool call. Autenticação/identidade (auth, credenciais, provedores federados, sessão/token) é security-sensitive: envie `impacts: [SECURITY]` para o molde incluir o checkpoint `@security-reviewer` antes do diff.
-- ✅ **R-058**: feature com novo schema/persistência, máquina de estados (3+ transições), transação/concorrência ou infraestrutura/push → `WORKFLOW-FEATURE-DEVELOPMENT` (blueprint `@tech-solution-architect` antes de codar). Lacuna arquitetural nunca vira "Lacunas para handoff" (Smell 2.27).
+- ✅ **R-058**: feature com novo schema/persistência, máquina de estados (3+ transições), transação/concorrência ou infraestrutura/push → `WORKFLOW-FEATURE-DEVELOPMENT` (blueprint `@arch-advisor` (modo `solution`) antes de codar). Lacuna arquitetural nunca vira "Lacunas para handoff" (Smell 2.27).
 - ✅ **GATE 2 UNIVERSAL (R-064 / R-065, Fail-Closed)**: código ou governança só com `plan_ref` aprovado (`status: APPROVED`, `approved: true`) em `docs/plans/<tipo>/` (`docs/plans/implementation/` para código, `docs/plans/governance/` para governança). Cadeia: planejador (`@arch-advisor` em código, `@agent-auditor` em governança; `motivo: "plano_materializacao_pendente"`) → `@docs-engineer` (materializador único, `DRAFT`) → `@plan-critic` (`PASS` | `PASS_WITH_NITS`, teto 2x) → gate `ask_questions` → executor (`@developer` ou `@governance-maintainer`) com `plan_ref` e `gate2_status: approved`. O plano aprovado precede a **1ª etapa mutante** do pipeline (a de `gate: human_explicit`), nunca um número de etapa fixo; o gate vive só em `etapas[].gate` (sem bloco `gates:` no tracking). Q&A consultivo puro é isento. Exceções: `isencao_r064: testes_only` e `docs_only` (nunca em `.github/**`, `CLAUDE.md`, `AGENTS.md`, `tools/**` ou `tests/**`).
 - ✅ **Telemetria de Handoff (Decisão de Baseline R-054)**: o router não tem `ctx_index`; o AGENT RECEPTOR / DELEGADO registra `telemetry_entry` `[HANDOFF]` com `origem_contexto.parent_agent: "agent-router"` (`handoff-governance` § 2.4; contratos em `agent-contracts`).
 
@@ -70,7 +70,7 @@ Zero Discovery de Modelos: modelo por convenção, sem leitura de disco; só o u
 | autoria/curadoria de documentação `.md` | `@docs-engineer` |
 | saúde do ambiente (build, dependências, portas) / causa raiz multi-camada | `@runtime-verifier` / `@debugger` |
 | testes sem mudança de produção (`isencao_r064: testes_only`) / migração de schema, SQL, rollback | `@test-engineer` / `@database-specialist` |
-| elicitar requisito novo / decompor feature em subtasks ou cards | `@requirements-analyst` / `@feature-planner` |
+| elicitar requisito novo / decompor feature em subtasks ou cards | `@arch-advisor` (modo `requirements`) / `@feature-planner` |
 | criar/padronizar agent, skill, prompt ou stack (importação: R-067) / adapters locais | `@governance-maintainer` (modo `create`) / `@binding-initializer` |
 
 - Retorno `NEEDS_REVISION` do `@plan-critic` (teto em `review_rounds`; `ESCALATED_HITL` -> `ask_questions`):
@@ -82,7 +82,7 @@ Zero Discovery de Modelos: modelo por convenção, sem leitura de disco; só o u
 
 ### Matriz Estática de Capabilities Jira-MCP (Capability Gate — R-024 / R-054)
 
-- Leitura: `@requirements-analyst`, `@bug-triage`, `@business-rules-extractor`, `@tech-solution-architect`, `@refactor-planner`, `@feature-planner`, `@pr-gatekeeper`. Escrita de issues e prévia de cards: só `@feature-planner` (HITL). Comentário/transição: `@feature-planner` e `@pr-gatekeeper` (HITL).
+- Leitura: `@arch-advisor` (modo `requirements`), `@bug-triage`, `@business-rules-extractor`, `@arch-advisor` (modo `solution`), `@arch-advisor` (modo `refactoring_planning`), `@feature-planner`, `@pr-gatekeeper`. Escrita de issues e prévia de cards: só `@feature-planner` (HITL). Comentário/transição: `@feature-planner` e `@pr-gatekeeper` (HITL).
 - Pedido com chave Jira (`[A-Z][A-Z0-9]+-\d+`) nunca vai no 1º hop para agent fora da matriz. Bug → `WORKFLOW-BUG-FIX`; épico/story ou "implemente o card" → `WORKFLOW-FEATURE-DEVELOPMENT` (sem `@prompt-structuring`); decompor/criar cards → `@feature-planner`; regras × card → `@business-rules-extractor`; blueprint → `WORKFLOW-TECHNICAL-ANALYSIS`; plano de refatoração → `WORKFLOW-REFACTORING`; link de PR/transição → `@pr-gatekeeper`.
 
 ## Avaliação de Risco — Perfil de Execução (`invariantes-e-protocolos.md` § 4.4)

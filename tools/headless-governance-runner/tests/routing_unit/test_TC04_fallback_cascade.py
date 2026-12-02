@@ -32,7 +32,7 @@ class TestTC04FallbackCascade:
         # Assert
         assert decisao.nivel is NivelRouting.OUT_OF_DOMAIN
         assert decisao.score == pytest.approx(0.0)
-        # deep-search (prioridade 9) vence tech-solution-architect (prioridade 8)
+        # deep-search (prioridade 9) vence arquiteto-fallback (prioridade 8)
         assert decisao.escolhido == "deep-search"
         assert decisao.workflow is None
 
@@ -53,7 +53,7 @@ class TestTC04FallbackCascade:
         self, grafo_reduzido: Grafo
     ) -> None:
         """Se o fallback primário não existir, o próximo nó fallback elegível é selecionado."""
-        # Arrange - grafo sem deep-search, mantendo tech-solution-architect
+        # Arrange - grafo sem deep-search, mantendo arquiteto-fallback
         grafo_sem_deep_search = dataclasses.replace(
             grafo_reduzido,
             nos_por_id=tuple(n for n in grafo_reduzido.nos_por_id if n.id != "deep-search"),
@@ -65,7 +65,7 @@ class TestTC04FallbackCascade:
 
         # Assert
         assert decisao.nivel is NivelRouting.OUT_OF_DOMAIN
-        assert decisao.escolhido == "tech-solution-architect"
+        assert decisao.escolhido == "arquiteto-fallback"
 
     def test_deve_lancar_roteamento_error_quando_grafo_nao_possuir_nenhum_fallback(
         self, grafo_reduzido: Grafo
@@ -76,7 +76,7 @@ class TestTC04FallbackCascade:
             grafo_reduzido,
             nos_por_id=tuple(
                 n for n in grafo_reduzido.nos_por_id
-                if n.id not in {"deep-search", "tech-solution-architect"}
+                if n.id not in {"deep-search", "arquiteto-fallback"}
             ),
         )
 
@@ -96,7 +96,7 @@ class TestTC04FallbackCascade:
 
         # Assert
         assert decisao.nivel is NivelRouting.OUT_OF_DOMAIN
-        assert decisao.escolhido in {"deep-search", "tech-solution-architect"}
+        assert decisao.escolhido in {"deep-search", "arch-advisor"}
 
 
 @pytest.mark.parametrize(

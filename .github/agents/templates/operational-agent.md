@@ -224,6 +224,6 @@ O retorno **DEVE** ser executado via tool `run_subagent` com `agentName: "agent-
 
 ## 🔗 Combina Com
 
-- **Upstream**: `@agent-router`, `@<stack>-router`, `@refactor-planner`.
+- **Upstream**: `@agent-router`, `@<stack>-router`, `@arch-advisor` (modo `refactoring_planning`).
 - **Downstream**: `@<stack>-test-engineer`, `@code-review`, `@git-commit`.
 - **Commands**: `/plan`, `/implement`, `/validate`.

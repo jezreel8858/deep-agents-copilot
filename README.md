@@ -203,11 +203,11 @@ flowchart TD
 
     subgraph FLAT["Execução Plana por Etapa (Flat Delegation — R-068)"]
         direction TB
-        S1["1️⃣ Planejamento & Arquitetura (Read-Only)\nrequirements-analyst · deep-search · feature-planner\ntech-solution-architect · business-rules-extractor\nrefactor-planner · ddd-bounded-context-mapper"]
+        S1["1️⃣ Planejamento & Arquitetura (Read-Only)\ndeep-search · feature-planner\ntech-solution-architect · business-rules-extractor\narch-advisor (modos requirements, refactoring_planning, ddd)"]
         CG["🕸️ @codegraph-engine (R-045)\nSub-rotina determinística de AST, ciclos e blast radius"]
         S2["2️⃣ Gate Documental & Crítica Pré-HITL (R-064/R-065)\n@docs-engineer (DRAFT) → @plan-critic (≤2x) → ask_questions (APPROVED)"]
         S3["3️⃣ Entrega por papel\narch-advisor · developer · test-engineer · database-specialist\nAdapters e skills selecionados pelo módulo"]
-        S4["4️⃣ Qualidade, Segurança, Ops & Governança (R-065)\nbug-triage · debugger · test-strategy · code-review\nsecurity-reviewer · runtime-verifier\ngovernance-maintainer · agent-auditor"]
+        S4["4️⃣ Qualidade, Segurança, Ops & Governança (R-065)\nbug-triage · debugger · arch-advisor (modo test_strategy) · code-review\nsecurity-reviewer · runtime-verifier\ngovernance-maintainer · agent-auditor"]
 
         S1 <-. "consulta estrutural" .-> CG
         S1 --> S2
@@ -263,10 +263,10 @@ Frameworks de referência (Claude Code/Agent SDK da Anthropic, Microsoft Agent F
 
 | Categoria de Mercado | Perfis Esperados | Cobertos Neste Projeto | Cobertura |
 |---|---|---|---|
-| 🎯 Planning & Analysis | Planner, PM/Analyst, Researcher, Plan Critic | `requirements-analyst`, `deep-search`, `feature-planner`, `plan-critic` | ✅ 100% |
-| 📐 Architecture & Design | Architect, Impact Analyzer, Rules Extractor, Refactor Planner, DDD, ADR | `tech-solution-architect`, `codegraph-engine`, `business-rules-extractor`, `refactor-planner`, `ddd-bounded-context-mapper` | ✅ 100% |
+| 🎯 Planning & Analysis | Planner, PM/Analyst, Researcher, Plan Critic | `arch-advisor` (modo `requirements`), `deep-search`, `feature-planner`, `plan-critic` | ✅ 100% |
+| 📐 Architecture & Design | Architect, Impact Analyzer, Rules Extractor, Refactor Planner, DDD, ADR | `arch-advisor` (modo `solution`), `codegraph-engine`, `business-rules-extractor`, `arch-advisor` (modo `refactoring_planning`), `arch-advisor` (modo `ddd`) | ✅ 100% |
 | 💻 Implementation | Planejamento técnico, implementação, testes e operações de banco | `arch-advisor`, `developer`, `test-engineer`, `database-specialist` |
-| ✅ Quality & Validation | Test Strategy/Impl, Reviewer, Security, Performance, QA, Runtime | `bug-triage`, `debugger`, `test-strategy`, `code-review`, `security-reviewer`, `runtime-verifier` | ✅ 100% |
+| ✅ Quality & Validation | Test Strategy/Impl, Reviewer, Security, Performance, QA, Runtime | `bug-triage`, `debugger`, `arch-advisor` (modo `test_strategy`), `code-review`, `security-reviewer`, `runtime-verifier` | ✅ 100% |
 | 📚 Documentation & Learning | Docs Engineer, Context Builder | `docs-engineer` | ✅ 100% |
 | 🔄 Governance & Orchestration | Router, Memory Manager, Guardrails, Factories, Gatekeeper, Maintainer | `agent-router`, `prompt-structuring`, `governance-maintainer`, `agent-auditor`, `binding-initializer`, `pr-gatekeeper` | ✅ 100% |
 
@@ -280,13 +280,13 @@ flowchart TB
         direction TB
         subgraph CAT1["🎯 PLANNING & ANALYSIS"]
             direction TB
-            A1[requirements-analyst] ~~~ A2[deep-search] ~~~ A3[feature-planner] ~~~ A4[plan-critic]
+            A1[arch-advisor (modo requirements)] ~~~ A2[deep-search] ~~~ A3[feature-planner] ~~~ A4[plan-critic]
         end
 
         subgraph CAT2["📐 ARCHITECTURE & DESIGN"]
             direction TB
-            B1[tech-solution-architect] ~~~ B2[codegraph-engine] ~~~ B3[business-rules-extractor]
-            B4[refactor-planner] ~~~ B5["ddd-bounded-context-mapper 🗺️"]
+            B1[arch-advisor (modo solution)] ~~~ B2[codegraph-engine] ~~~ B3[business-rules-extractor]
+            B4[arch-advisor (modo refactoring_planning)] ~~~ B5["arch-advisor (modo ddd) 🗺️"]
         end
 
         subgraph CAT3["💻 IMPLEMENTATION — Domain Routers & Specialists"]
@@ -301,7 +301,7 @@ flowchart TB
         direction TB
         subgraph CAT4["✅ QUALITY & VALIDATION"]
             direction TB
-            D1[bug-triage] ~~~ D2[debugger] ~~~ D3[test-strategy] ~~~ D4[code-review]
+            D1[bug-triage] ~~~ D2[debugger] ~~~ D3[arch-advisor (modo test_strategy)] ~~~ D4[code-review]
             D6["security-reviewer 🔒"] ~~~ D9["runtime-verifier 🩺"]
         end
 
@@ -400,10 +400,10 @@ flowchart TB
 - ✅ `agent-router` v1.5.0 — PASSO 0.3 de re-triagem por deriva de intenção (R-042), output com campo `Agente Ativo`, roteamento direto para todos os 37 agents downstream
 - ✅ `prompt-structuring` — passo mandatório pós-Health Check (R-041), loop de auto-refinamento (máx. 5 iterações)
 - ✅ 37 agents downstream especializados no catálogo raiz (mais 24 especialistas em 8 stacks), agrupados por função:
-  - **Planejamento/Análise:** `requirements-analyst`, `deep-search`, `feature-planner`, `plan-critic`
-  - **Arquitetura/Design:** `tech-solution-architect`, `codegraph-engine`, `business-rules-extractor`, `refactor-planner`, `ddd-bounded-context-mapper`
+  - **Planejamento/Análise:** `arch-advisor` (modo `requirements`), `deep-search`, `feature-planner`, `plan-critic`
+  - **Arquitetura/Design:** `arch-advisor` (modo `solution`), `codegraph-engine`, `business-rules-extractor`, `arch-advisor` (modo `refactoring_planning`), `arch-advisor` (modo `ddd`)
   - **Entrega por papel** • `arch-advisor`, `developer`, `test-engineer` e `database-specialist`
-  - **Qualidade/Validação:** `bug-triage`, `debugger`, `test-strategy`, `code-review`, `security-reviewer`, `runtime-verifier`
+  - **Qualidade/Validação:** `bug-triage`, `debugger`, `arch-advisor` (modo `test_strategy`), `code-review`, `security-reviewer`, `runtime-verifier`
   - **Documentação:** `docs-engineer` (modos `author`/`curate`)
   - **Governança de Agents/Skills/Prompts/Memória/Entrega:** `governance-maintainer`, `agent-auditor`, `binding-initializer`, `pr-gatekeeper`
 
@@ -413,10 +413,10 @@ flowchart TB
 - ✅ Tier 3 (Experimental — 1 Tier 3): `agent-memory-policy` — memória episódica/semântica/procedimental
 
 ### Consolidações e Gaps de Mercado Fechados (2026-09-02)
-- ✅ Fusões canônicas para redução de redundância semântica: `test-strategy` (estratégia e matriz de risco), `docs-engineer` (unifica author/curate) e `governance-maintainer` (absorve a fábrica de agent/skill/prompt no modo `create`).
+- ✅ Fusões canônicas para redução de redundância semântica: `arch-advisor` (modo `test_strategy`) (estratégia e matriz de risco), `docs-engineer` (unifica author/curate) e `governance-maintainer` (absorve a fábrica de agent/skill/prompt no modo `create`).
 - ✅ Novos perfis especializados enterprise integrados: `runtime-verifier` (read-only pre-flight), `pr-gatekeeper` (preparação de PR pós quality gate blindado contra quebra de fences de markdown) e `database-specialist` (migrações de schema e integridade).
-- ✅ Agents de maturidade enterprise e governança adicionados: `security-reviewer`, `feature-planner`, `plan-critic`, `debugger`, `refactor-planner`.
-- ✅ Governança sincronizada atomicamente (R-015/R-040): `catalog.yaml` (34 agentes na raiz), `README.md` (raiz e agents), `routing-graph.yaml` (27 nós) e `casos-roteamento.yaml`.
+- ✅ Agents de maturidade enterprise e governança adicionados: `security-reviewer`, `feature-planner`, `plan-critic`, `debugger`, `arch-advisor` (modo `refactoring_planning`).
+- ✅ Governança sincronizada atomicamente (R-015/R-040): `catalog.yaml` (34 agentes na raiz), `README.md` (raiz e agents), `routing-graph.yaml` (22 nós) e `casos-roteamento.yaml`.
 - ✅ Cobertura de perfis de mercado: **~95% dos 22 perfis consolidados**.
 
 ### Artefatos Estruturais de Orquestração

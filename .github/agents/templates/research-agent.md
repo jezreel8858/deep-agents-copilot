@@ -117,7 +117,7 @@ Agente Ativo: <slug-kebab-case>
 
 ### Rota Sugerida (Próximo Passo)
 
-- [SEM_SPAWN (concluído) | Handoff para `@tech-solution-architect` | `@refactor-planner` | `@agent-router`]
+- [SEM_SPAWN (concluído) | Handoff para `@arch-advisor` (modo `solution`) | `@arch-advisor` (modo `refactoring_planning`) | `@agent-router`]
 
 ### Recibo de Etapa (`receipt` + `step_delta` — R-068)
 
@@ -249,8 +249,8 @@ O retorno **DEVE** ser executado via tool `run_subagent` com `agentName: "agent-
 
 ## 🔗 Combina Com
 
-- **Upstream**: `@agent-router`, `@deep-search`, `@tech-solution-architect`.
-- **Downstream**: `@refactor-planner`, `@tech-solution-architect`, `@agent-router`.
+- **Upstream**: `@agent-router`, `@deep-search`, `@arch-advisor` (modo `solution`).
+- **Downstream**: `@arch-advisor` (modo `refactoring_planning`), `@arch-advisor` (modo `solution`), `@agent-router`.
 - **Commands**: `/plan`, `/deep-search`.
 
 - ✅ Calibrar guardrails proporcionalmente ao **Agency Score (0–3)** e cobertura **OWASP ASI01..ASI10:2026** conforme `.github/skills/agent-safety-guardrails/references/agency-score-matrix.md` (validado por `tests/governance_audit/test_agent_guardrails_regression.py`).

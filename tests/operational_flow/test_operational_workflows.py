@@ -40,14 +40,12 @@ LEGACY_DEPRECATED_AGENTS = {
 
 READONLY_ADVISORY_AGENTS = {
     "agent-auditor",
-    "ddd-bounded-context-mapper",
     "security-reviewer",
     "code-review",
     "runtime-verifier",
     # Ampliação carry-forward (auditoria Workflow 3 — 2026-09): especialistas read-only
     # despachados por WORKFLOW-TECHNICAL-ANALYSIS sem cobertura de teste equivalente.
     "codegraph-engine",
-    "tech-solution-architect",
     "arch-advisor",
     "arch-advisor",
     "arch-advisor",
@@ -183,9 +181,9 @@ def test_operational_golden_path_router_to_prompt_structuring(routing_graph):
 
 
 def test_operational_golden_path_refactor_requires_codegraph(all_existing_agents):
-    """Golden Path 2 (R-045): refactor-planner deve delegar compulsoriamente para codegraph-engine"""
-    planner_file = all_existing_agents.get("refactor-planner")
-    assert planner_file is not None
+    """Golden Path 2 (R-045): arch-advisor (modo refactoring_planning) deve delegar compulsoriamente para codegraph-engine"""
+    planner_file = REPO_ROOT / ".github" / "skills" / "refactoring-planning-patterns" / "references" / "modo-refactoring-planning.md"
+    assert planner_file.is_file()
     content = planner_file.read_text(encoding="utf-8")
     assert "codegraph-engine" in content
 
@@ -199,9 +197,9 @@ def test_operational_golden_path_governance_maintainer_create_requires_deep_sear
 
 
 def test_operational_golden_path_ddd_mapper_requires_codegraph(all_existing_agents):
-    """Golden Path 4: ddd-bounded-context-mapper deve consumir o mapa estrutural de codegraph-engine"""
-    ddd_file = all_existing_agents.get("ddd-bounded-context-mapper")
-    assert ddd_file is not None
+    """Golden Path 4: arch-advisor (modo ddd) deve consumir o mapa estrutural de codegraph-engine"""
+    ddd_file = REPO_ROOT / ".github" / "skills" / "refactoring-planning-patterns" / "references" / "modo-ddd.md"
+    assert ddd_file.is_file()
     content = ddd_file.read_text(encoding="utf-8")
     assert "codegraph-engine" in content
 
@@ -389,7 +387,7 @@ def test_workflow_refactoring_edge_scenarios_and_state_bag(routing_graph):
 
     estados = wf2.get("estados", [])
     assert any("golden master" in str(e.get("safety_net_gate", "")) for e in estados), "Workflow 2 deve ter safety_net_gate"
-    assert any("tech-solution-architect" in str(e.get("sub_rotinas_permitidas", [])) for e in estados), "Workflow 2 deve ter sub-rotina de contratos"
+    assert any("arch-advisor" in str(e.get("sub_rotinas_permitidas", [])) for e in estados), "Workflow 2 deve ter sub-rotina de contratos"
     assert any("database-specialist" in str(e.get("sub_rotinas_permitidas", [])) for e in estados), "Workflow 2 deve suportar database-specialist"
     assert any("mikado_method" in str(e.get("estrategia_decomposicao", "")) for e in estados), "Workflow 2 deve declarar mikado_method"
 
@@ -511,7 +509,7 @@ def test_workflow_framework_migration_edge_scenarios_and_state_bag(routing_graph
     assert wf7 is not None, "WORKFLOW-FRAMEWORK-MIGRATION deve existir no routing-graph.yaml"
     estados = wf7.get("estados", [])
     etapa1 = next((e for e in estados if e["etapa"] == 1), {})
-    assert "tech-solution-architect" in etapa1.get("agent", "")
+    assert "arch-advisor" in etapa1.get("agent", "")
     etapa2 = next((e for e in estados if e["etapa"] == 2), {})
     assert "aprovacao_fases_migracao" in str(etapa2.get("checkpoint_humano", ""))
 
@@ -556,7 +554,7 @@ def test_workflow_release_readiness_edge_scenarios_and_state_bag(routing_graph):
     assert wf8 is not None, "WORKFLOW-RELEASE-READINESS deve existir no routing-graph.yaml"
     estados = wf8.get("estados", [])
     etapa1 = next((e for e in estados if e["etapa"] == 1), {})
-    assert "tech-solution-architect" in etapa1.get("agent", "")
+    assert "arch-advisor" in etapa1.get("agent", "")
     etapa2 = next((e for e in estados if e["etapa"] == 2), {})
     assert "database-specialist" in etapa2.get("agent", "")
     etapa4 = next((e for e in estados if e["etapa"] == 4), {})
@@ -576,7 +574,7 @@ def test_workflow_prompt_synthesis_edge_scenarios_and_state_bag(routing_graph):
     assert wf9 is not None, "WORKFLOW-PROMPT-SYNTHESIS deve existir no routing-graph.yaml"
     estados = wf9.get("estados", [])
     etapa1 = next((e for e in estados if e["etapa"] == 1), {})
-    assert "requirements-analyst" in etapa1.get("agent", "") or "requirements-analyst" in str(etapa1.get("co_agentes", []))
+    assert "arch-advisor" in etapa1.get("agent", "") or "arch-advisor" in str(etapa1.get("co_agentes", []))
     assert "prompt-structuring" in etapa1.get("agent", "") or "prompt-structuring" in str(etapa1.get("co_agentes", []))
     etapa2 = next((e for e in estados if e["etapa"] == 2), {})
     assert "codegraph-engine" in etapa2.get("agent", "")

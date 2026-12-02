@@ -17,7 +17,7 @@ triggers:
 
 > **Nível 1 (Metadados)**: frontmatter. **Nível 2 (Corpo)**: este arquivo. Sem `scripts/`; redação/templates de cards vivem em `jira-writing-patterns`; consultar a Tools Reference oficial do vendor sob demanda via `@deep-search`.
 
-Formaliza o uso do servidor MCP externo `sooperset/mcp-atlassian` (padrão de mercado) pelos 7 agents oficiais (`@requirements-analyst`, `@bug-triage`, `@business-rules-extractor`, `@tech-solution-architect`, `@refactor-planner`, `@feature-planner` e `@pr-gatekeeper`), complementando `agent-safety-guardrails/SKILL.md` (OWASP ASI01) e `context-mode/SKILL.md` (R-008). Agnóstico de empresa (R-038): somente placeholders genéricos.
+Formaliza o uso do servidor MCP externo `sooperset/mcp-atlassian` (padrão de mercado) pelos 7 agents oficiais (`@arch-advisor` (modo `requirements`), `@bug-triage`, `@business-rules-extractor`, `@arch-advisor` (modo `solution`), `@arch-advisor` (modo `refactoring_planning`), `@feature-planner` e `@pr-gatekeeper`), complementando `agent-safety-guardrails/SKILL.md` (OWASP ASI01) e `context-mode/SKILL.md` (R-008). Agnóstico de empresa (R-038): somente placeholders genéricos.
 
 ## Quando NÃO Usar
 
@@ -74,7 +74,7 @@ Fixar versão (reprodutibilidade, como `playwright-mcp`). Última release observ
 
 | Perfil | Agents (7 Consumidores Oficiais) | `READ_ONLY_MODE` | `ENABLED_TOOLS` (allowlist) |
 |---|---|---|---|
-| **Analítico / Arquitetura / Read-only** | `@requirements-analyst`, `@bug-triage`, `@business-rules-extractor`, `@tech-solution-architect`, `@refactor-planner` | `true` | `jira_get_issue`, `jira_search` (`jira_get_project_issues`, `jira_get_transitions`; boards/sprints apenas com `jira_agile`) |
+| **Analítico / Arquitetura / Read-only** | `@arch-advisor` (modo `requirements`), `@bug-triage`, `@business-rules-extractor`, `@arch-advisor` (modo `solution`), `@arch-advisor` (modo `refactoring_planning`) | `true` | `jira_get_issue`, `jira_search` (`jira_get_project_issues`, `jira_get_transitions`; boards/sprints apenas com `jira_agile`) |
 | **Planejamento (Leitura + Escrita Completa c/ HITL + Prévia de Cards `.md`)** | `@feature-planner` | `false` (com HITL obrigatório) | `jira_get_issue`, `jira_search`, `jira_create_issue`, `jira_update_issue`, `jira_add_comment`, `jira_transition_issue` — **exclusivo para escrita de issues e prévia de cards `.md`, sempre com HITL prévio** |
 | **Gatekeeper de PR (Leitura + Comentário/Transição c/ HITL)** | `@pr-gatekeeper` | `false` (restrito a comentário/transição c/ HITL) | `jira_get_issue`, `jira_search`, `jira_add_comment`, `jira_transition_issue` — **sempre com HITL prévio** |
 
