@@ -36,6 +36,11 @@ try {
   const description = String(toolInput.description || '').slice(0, 200);
   const task = String(toolInput.task || '').slice(0, 300);
   const sessionId = String(payload.session_id || payload.sessionId || 'default');
+  const toolResult = payload.tool_result ?? payload.toolResult;
+  const resultText = toolResult?.text_result_for_llm ?? toolResult?.textResultForLlm;
+  const resultTransport = typeof resultText === 'string' && resultText.trim()
+    ? 'text_present'
+    : toolResult == null ? 'result_missing' : 'text_missing';
 
   let timestamp = new Date().toISOString();
   if (payload.timestamp) {
@@ -54,6 +59,7 @@ try {
     description,
     task,
     sessionId,
+    resultTransport,
   };
 
   // Garante que o diretório de logs exista

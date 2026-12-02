@@ -295,6 +295,12 @@ def export_bundle(
             raw_bytes = rewrite(raw_bytes, src_rel, dst_rel)
         _write_artifact(src_rel, dst_rel, kind, raw_bytes)
 
+    def _read_required(relative_path: str) -> bytes:
+        path = repo_root / relative_path
+        if not path.is_file() or path.is_symlink() or not path.resolve().is_relative_to(repo_root.resolve()):
+            raise ValueError(f"Artefato obrigatório ausente ou fora da raiz: {relative_path}")
+        return path.read_bytes()
+
     # Os procedimentos mantêm seus comandos na mesma posição em todos os hosts.
     for skill, tool in (
         ("governance-factory-patterns", "tools/project_adapter_materialization.py"),
@@ -302,10 +308,25 @@ def export_bundle(
     ):
         if skill not in resolved["skills"]:
             continue
-        path = repo_root / tool
-        if not path.is_file() or path.is_symlink() or not path.resolve().is_relative_to(repo_root.resolve()):
-            raise ValueError(f"Comando obrigatório ausente no bundle: {tool}")
-        _write_artifact(tool, tool, "skill_tool", path.read_bytes())
+        _write_artifact(tool, tool, "skill_tool", _read_required(tool))
+
+    if target == "copilot":
+        for tool in (
+            "tools/headless-governance-runner/src/governance_runner/execution_profile.py",
+            "tools/hooks/receipt_mcp.js",
+            "tools/hooks/validate_step_receipt.js",
+        ):
+            _write_artifact(tool, tool, "skill_tool", _read_required(tool))
+        for host in ("idea", "vscode"):
+            source = f".config/{host}_mcp.json"
+            receipt_server = json.loads(_read_required(source))["servers"]["governance-receipt"]
+            config = {"servers": {"governance-receipt": receipt_server}}
+            _write_artifact(
+                source,
+                f".config/{host}_governance_receipt.json",
+                "mcp_config",
+                (json.dumps(config, indent=2, ensure_ascii=False) + "\n").encode("utf-8"),
+            )
 
     # 4. Manifestos de contexto da stack
     for extra_path in resolved["extra_files"]:

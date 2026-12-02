@@ -59,10 +59,17 @@ function stripInlineComment(line) {
   return line;
 }
 
-function parseSimpleYaml(yamlText) {
+function parseSimpleYaml(yamlText, { rejectDuplicateKeys = false } = {}) {
   const lines = yamlText.replace(/\r\n/g, '\n').split('\n');
-  const root = {};
+  const root = Object.create(null);
   const stack = [{ indent: -1, container: root, key: null }];
+
+  function setField(obj, key, value) {
+    if (rejectDuplicateKeys && Object.hasOwn(obj, key)) {
+      throw new SyntaxError('Chave duplicada no recibo YAML.');
+    }
+    obj[key] = value;
+  }
 
   function splitTopLevelCsv(str) {
     const items = [];
@@ -100,14 +107,14 @@ function parseSimpleYaml(yamlText) {
   function parseScalar(raw) {
     const trimmed = raw.trim();
     if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
-      const obj = {};
+      const obj = Object.create(null);
       const pairs = splitTopLevelCsv(trimmed.slice(1, -1));
       for (const pair of pairs) {
         const sep = pair.indexOf(':');
         if (sep !== -1) {
           const k = pair.slice(0, sep).trim().replace(/^["']|["']$/g, '');
           const v = pair.slice(sep + 1).trim();
-          obj[k] = parseScalar(v);
+          setField(obj, k, parseScalar(v));
         }
       }
       return obj;
@@ -159,7 +166,7 @@ function parseSimpleYaml(yamlText) {
       if (colonIdx > 0 && !itemText.startsWith('"') && !itemText.startsWith("'")) {
         const k = itemText.slice(0, colonIdx).trim();
         const vRaw = itemText.slice(colonIdx + 1).trim();
-        const obj = {};
+        const obj = Object.create(null);
         obj[k] = vRaw === '' ? {} : parseScalar(vRaw);
         parent.container.push(obj);
         stack.push({ indent, container: obj, key: k });
@@ -171,7 +178,7 @@ function parseSimpleYaml(yamlText) {
 
     const colonIdx = content.indexOf(':');
     if (colonIdx > 0) {
-      const key = content.slice(0, colonIdx).trim();
+      const key = content.slice(0, colonIdx).trim().replace(/^["']|["']$/g, '');
       const valRaw = content.slice(colonIdx + 1).trim();
 
       if (/^[|>][+-]?$/.test(valRaw)) {
@@ -188,16 +195,16 @@ function parseSimpleYaml(yamlText) {
           blockLines.push(nextLine.slice(indent + 2));
           i += 1;
         }
-        parent.container[key] = blockLines.join(valRaw.startsWith('>') ? ' ' : '\n').trim();
+        setField(parent.container, key, blockLines.join(valRaw.startsWith('>') ? ' ' : '\n').trim());
         continue;
       }
 
       if (valRaw === '') {
-        const nextObj = {};
-        parent.container[key] = nextObj;
+        const nextObj = Object.create(null);
+        setField(parent.container, key, nextObj);
         stack.push({ indent, container: nextObj, key });
       } else {
-        parent.container[key] = parseScalar(valRaw);
+        setField(parent.container, key, parseScalar(valRaw));
       }
     }
   }
@@ -211,13 +218,30 @@ function extractReceiptFromText(text) {
   let match;
   let lastYaml = null;
   while ((match = fenceRegex.exec(text)) !== null) {
-    if (/^\s*receipt\s*:/m.test(match[1])) {
+    if (/^(?:receipt|"receipt"|'receipt')\s*:/m.test(match[1])) {
+      if (lastYaml !== null) throw new SyntaxError('Mais de um bloco de recibo YAML.');
       lastYaml = match[1];
     }
   }
+  // Hosts podem renderizar o retorno e remover a cerca Markdown ao repassá-lo.
+  // Nesse caso, o bloco é a linha `receipt:` na coluna 0 e as linhas indentadas seguintes;
+  // uma chave irmã (ex.: `step_delta:` na raiz) encerra o bloco e não é aceita.
+  const rootKeys = text.match(/^(?:receipt|"receipt"|'receipt')\s*:/gm) || [];
+  if (rootKeys.length > 1) throw new SyntaxError('Mais de um bloco de recibo YAML.');
+  if (!lastYaml && rootKeys.length === 1) {
+    const lines = text.replace(/\r\n/g, '\n').split('\n');
+    const start = lines.findIndex((line) => /^(?:receipt|"receipt"|'receipt')\s*:/.test(line));
+    const block = [lines[start]];
+    for (const line of lines.slice(start + 1)) {
+      if (line.trim() && !/^\s/.test(line)) break;
+      block.push(line);
+    }
+    lastYaml = block.join('\n');
+  }
   if (!lastYaml) return null;
-  const parsed = parseSimpleYaml(lastYaml);
-  return parsed && parsed.receipt ? parsed.receipt : null;
+  const parsed = parseSimpleYaml(lastYaml, { rejectDuplicateKeys: true });
+  if (!isRecord(parsed.receipt)) throw new SyntaxError('Recibo YAML não é um mapa.');
+  return parsed.receipt;
 }
 
 function extractCorrelationFromText(text, hookInput = {}) {
@@ -475,10 +499,14 @@ function isEligiblePlanPath(relative, touchedFiles) {
   );
 }
 
+const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+const isText = (value) => typeof value === 'string' && value.trim().length > 0;
+const isTextList = (value) => Array.isArray(value) && value.every(isText);
+
 function validateReceiptPayload({ receipt, cwd, gitChangedFiles }) {
   const errors = [];
 
-  if (!receipt || typeof receipt !== 'object') {
+  if (!isRecord(receipt)) {
     errors.push(
         'R-068: Bloco YAML `receipt:` obrigatório ausente na conclusão da etapa.'
     );
@@ -486,12 +514,10 @@ function validateReceiptPayload({ receipt, cwd, gitChangedFiles }) {
   }
 
   for (const field of REQUIRED_RECEIPT_FIELDS) {
-    if (
-        receipt[field] === undefined ||
-        receipt[field] === null ||
-        receipt[field] === ''
-    ) {
-      errors.push(`R-068: Campo obrigatório 'receipt.${field}' ausente ou vazio.`);
+    const valid = field === 'n' || field === 'handoff_seq'
+        ? Number.isSafeInteger(receipt[field]) : isText(receipt[field]);
+    if (!valid) {
+      errors.push(`R-068: Campo obrigatório 'receipt.${field}' ausente, vazio ou com tipo inválido.`);
     }
   }
 
@@ -510,12 +536,12 @@ function validateReceiptPayload({ receipt, cwd, gitChangedFiles }) {
 
   if (receipt.status && !VALID_STATUS.has(receipt.status)) {
     errors.push(
-        `R-068: 'receipt.status' inválido ('${receipt.status}'); valores permitidos: done, failed, blocked.`
+        "R-068: 'receipt.status' inválido; valores permitidos: done, failed, blocked."
     );
   }
 
   let driftDetected = false;
-  const hasDeltaObj = receipt.step_delta && typeof receipt.step_delta === 'object';
+  const hasDeltaObj = isRecord(receipt.step_delta);
   const delta = hasDeltaObj ? receipt.step_delta : {};
 
   if (receipt.status === 'done') {
@@ -528,16 +554,12 @@ function validateReceiptPayload({ receipt, cwd, gitChangedFiles }) {
 
     if (!VALID_MODES.has(delta.mode)) {
       errors.push(
-          `R-068: 'step_delta.mode' inválido ('${delta.mode}'); esperado 'mutation' ou 'readonly_analysis'.`
+          "R-068: 'step_delta.mode' inválido; esperado 'mutation' ou 'readonly_analysis'."
       );
     }
 
-    if (
-        delta.notes_for_next_step === undefined ||
-        delta.notes_for_next_step === null ||
-        String(delta.notes_for_next_step).trim() === ''
-    ) {
-      errors.push("R-068: 'step_delta.notes_for_next_step' é obrigatório.");
+    if (!isText(delta.notes_for_next_step)) {
+      errors.push("R-068: 'step_delta.notes_for_next_step' deve ser texto não vazio.");
     }
 
     const listFields = [
@@ -555,9 +577,13 @@ function validateReceiptPayload({ receipt, cwd, gitChangedFiles }) {
     }
 
     const conformance = delta.plan_conformance;
-    if (!conformance || typeof conformance !== 'object') {
+    if (!isRecord(conformance)) {
       errors.push("R-064/R-068: 'step_delta.plan_conformance' é obrigatório.");
     } else {
+      if (typeof conformance.within_allowed_files !== 'boolean'
+          || !isTextList(conformance.out_of_scope_files)) {
+        errors.push("R-068: 'step_delta.plan_conformance' exige booleano e lista de caminhos.");
+      }
       if (conformance.within_allowed_files === false) {
         driftDetected = true;
         errors.push(
@@ -570,7 +596,7 @@ function validateReceiptPayload({ receipt, cwd, gitChangedFiles }) {
       ) {
         driftDetected = true;
         errors.push(
-            `R-064 (plan_drift_detected): Arquivos fora de escopo declarados: ${conformance.out_of_scope_files.join(', ')}`
+            'R-064 (plan_drift_detected): Arquivos fora de escopo declarados.'
         );
       }
     }
@@ -672,6 +698,67 @@ function validateReceiptPayload({ receipt, cwd, gitChangedFiles }) {
     touchedCount: touchedPaths.length,
     reasonCode: reasonCode ?? (errors.length ? 'receipt_invalid' : 'allowed'),
   };
+}
+
+function parseReceipt(text) {
+  try {
+    return { receipt: extractReceiptFromText(text), error: null };
+  } catch {
+    return { receipt: null, error: 'R-068: Bloco YAML de recibo inválido ou ambíguo.' };
+  }
+}
+
+// O chamador deve vincular o texto ao evento real e fornecer o despacho e a observação
+// do runtime, não valores declarados no próprio recibo. Não altera estado do workflow.
+const PROFILE_NOTE_RE = new RegExp(
+  '^Perfil: (?:FAST|STANDARD|STRICT) \\| Risco: (?:LOW|MODERATE|HIGH|CRITICAL|UNKNOWN)'
+  + ' \\| Status: (?:CONFIRMED|PROVISIONAL)$',
+);
+
+function validateDispatchReceipt({
+  expected, eventTrace, text, cwd, gitChangedFiles, advisoryOnly = false, profileNote = null,
+}) {
+  if (!isRecord(expected) || !isText(expected.trace) || !isText(expected.agent)
+      || !Number.isSafeInteger(expected.n) || !Number.isSafeInteger(expected.handoff_seq)
+      || !isTextList(gitChangedFiles)) {
+    return { canAdvance: false, reasonCode: 'adapter_unavailable' };
+  }
+  if (eventTrace !== expected.trace) {
+    return { canAdvance: false, reasonCode: 'receipt_dispatch_mismatch' };
+  }
+  const { receipt, error } = parseReceipt(text);
+  if (error) return { canAdvance: false, reasonCode: 'receipt_invalid' };
+  if (advisoryOnly && receipt) {
+    if (receipt.workflow_trace_id !== expected.trace) {
+      return { canAdvance: false, reasonCode: 'receipt_dispatch_mismatch' };
+    }
+    const delta = receipt.step_delta;
+    if (receipt.plan_ref !== 'N/A' || delta?.mode !== 'readonly_analysis'
+        || ![delta.files_modified, delta.files_created].every(
+            (files) => Array.isArray(files) && files.length === 0)) {
+      return { canAdvance: false, reasonCode: 'receipt_not_advisory' };
+    }
+  }
+  const result = validateReceiptPayload({ receipt, cwd, gitChangedFiles });
+  if (!result.valid) return { canAdvance: false, reasonCode: result.reasonCode };
+  if (!['n', 'agent', 'handoff_seq'].every((key) => receipt[key] === expected[key])) {
+    return { canAdvance: false, reasonCode: 'receipt_dispatch_mismatch' };
+  }
+  // A nota esperada vem da avaliação registrada pelo servidor para o trace, não do recibo.
+  // Comprova consistência com essa avaliação, não que o especialista aplicou o perfil.
+  if (advisoryOnly && receipt.status === 'done') {
+    if (typeof profileNote !== 'string' || !PROFILE_NOTE_RE.test(profileNote)) {
+      return { canAdvance: false, reasonCode: 'profile_not_assessed' };
+    }
+    const notes = receipt.step_delta.notes_for_next_step;
+    if (!(notes === profileNote || notes.startsWith(`${profileNote}\n`)
+        || notes.startsWith(`${profileNote} `))) {
+      return { canAdvance: false, reasonCode: 'receipt_profile_mismatch' };
+    }
+  }
+  return receipt.status === 'done'
+      ? { canAdvance: true, reasonCode: 'allowed' }
+      : { canAdvance: false, reasonCode: 'receipt_not_done' };
 }
 
 function appendAuditLog({ cwd, hookEvent, correlation, receipt, validationResult, decision, observation }) {
@@ -779,7 +866,7 @@ function runHook(rawStdin, defaultCwd = process.cwd()) {
 
   const assistantText = extractAssistantText(hookInput);
   const correlation = extractCorrelationFromText(assistantText, hookInput);
-  const receipt = extractReceiptFromText(assistantText);
+  const { receipt, error: receiptError } = parseReceipt(assistantText);
   const observation = observeTurn(cwd, { consumeBaseline: false });
   const gitChangedFiles = observation.files;
   const isDocsSummary = !receipt && eventLower === 'stop' && observation.state === 'changed'
@@ -789,7 +876,7 @@ function runHook(rawStdin, defaultCwd = process.cwd()) {
         return scoped && isDocsOnlyPath(scoped.relative) && isDocsOnlyPath(scoped.physicalRelative);
       });
 
-  if (!receipt && (observation.state === 'empty' || isDocsSummary)) {
+  if (!receipt && !receiptError && (observation.state === 'empty' || isDocsSummary)) {
     if (!isSubagentStop) removeTurnBaseline(cwd);
     return {
       exitCode: 0,
@@ -805,7 +892,10 @@ function runHook(rawStdin, defaultCwd = process.cwd()) {
         touchedCount: 0,
         reasonCode: observation.reasonCode,
       }
-      : validateReceiptPayload({ receipt, cwd, gitChangedFiles });
+      : receiptError
+        ? { valid: false, errors: [receiptError], driftDetected: false,
+          touchedCount: gitChangedFiles.length, reasonCode: 'receipt_invalid' }
+        : validateReceiptPayload({ receipt, cwd, gitChangedFiles });
 
   const decision = result.valid ? 'approve' : 'block';
   appendAuditLog({
@@ -863,6 +953,7 @@ module.exports = {
   getTurnChangedFiles,
   checkAllowedFiles,
   validateReceiptPayload,
+  validateDispatchReceipt,
   appendAuditLog,
   runHook,
 };

@@ -15,6 +15,8 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any, NewType
 
+from governance_runner.execution_profile import RiskAssessment
+
 
 class Workflow(StrEnum):
     """Os 9 workflows canônicos de governança (1:1 com `routing-graph.yaml`)."""
@@ -136,6 +138,7 @@ class DecisaoRota:
     score: float
     motivo_workflow: str | None = None
     motivo_rota: str | None = None
+    risk_assessment: RiskAssessment | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True)

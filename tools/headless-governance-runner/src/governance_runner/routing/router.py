@@ -34,7 +34,15 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from dataclasses import replace
 
+from governance_runner.execution_profile import (
+    AssessmentStatus,
+    ExecutionProfile,
+    RiskEvidence,
+    RiskLevel,
+    assess_execution,
+)
 from governance_runner.routing.model import (
     Aresta,
     DecisaoRota,
@@ -228,7 +236,49 @@ def _workflow_para_agente(
     return elegiveis[0].id, "sem_gatilho_ordem_declarada"
 
 
-def rotear(solicitacao: str, grafo: Grafo) -> DecisaoRota:
+def rotear(
+    solicitacao: str,
+    grafo: Grafo,
+    *,
+    risk_evidence: RiskEvidence | None = None,
+) -> DecisaoRota:
+    """Anexa avaliação observacional aos resultados do roteamento existente.
+
+    Evidências estruturadas são opcionais e exclusivas do chamador confiável.
+    Texto do usuário e score lexical nunca são prova de baixo risco.
+    """
+    decisao = _rotear(solicitacao, grafo)
+    assessment = assess_execution(RiskEvidence() if risk_evidence is None else risk_evidence)
+    reason = None
+    if (
+        decisao.nivel is NivelRouting.OUT_OF_DOMAIN
+        or decisao.workflow is None
+        or decisao.motivo_workflow in {
+            "gatilhos_conflitantes_ordem_declarada", "sem_gatilho_ordem_declarada",
+        }
+    ):
+        reason = "UNRESOLVED_ROUTE"
+    elif decisao.workflow in {
+        Workflow.GOVERNANCE_MAINTENANCE,
+        Workflow.FRAMEWORK_MIGRATION,
+        Workflow.DEPENDENCY_VULN,
+    }:
+        reason = "SENSITIVE_WORKFLOW"
+    if reason is not None:
+        if assessment.risk_level in {RiskLevel.LOW, RiskLevel.MODERATE}:
+            assessment = replace(
+                assessment, risk_level=RiskLevel.UNKNOWN,
+                assessment_status=AssessmentStatus.PROVISIONAL,
+            )
+        assessment = replace(
+            assessment,
+            execution_profile=ExecutionProfile.STRICT,
+            reason_codes=(*assessment.reason_codes, reason),
+        )
+    return replace(decisao, risk_assessment=assessment)
+
+
+def _rotear(solicitacao: str, grafo: Grafo) -> DecisaoRota:
     """Roteia uma solicitação em texto livre para um agente/workflow, aplicando a política de cascata.
 
     Args:

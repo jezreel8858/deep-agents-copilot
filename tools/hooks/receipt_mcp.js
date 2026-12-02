@@ -1,0 +1,471 @@
+'use strict';
+
+// Servidor MCP local (stdio) da governança adaptativa no Agent Mode da IDE.
+// - assess_execution_profile: executa a política Python compartilhada e registra o
+//   perfil por trace (memória do processo; após o lock, reavaliações só sobem o perfil).
+// - validate_advisory_receipt: valida o recibo consultivo contra o despacho e contra
+//   o perfil registrado para o mesmo trace.
+// - Cada avaliação é anexada a uma trilha local de auditoria (.context/audit, gitignored;
+//   DAC_AUDIT_DIR sobrepõe). Falha de escrita nunca altera o perfil.
+// - Com workflow que tem molde, devolve o pipeline composto pelo perfil (router copia sem editar).
+// - Sem trace na 1ª avaliação, o servidor gera um trace único (carimbo real + aleatório).
+// Sem rede e sem comandos montados com texto do chat.
+
+const fs = require('node:fs');
+const path = require('node:path');
+const readline = require('node:readline');
+const { spawnSync } = require('node:child_process');
+const { randomBytes } = require('node:crypto');
+const { validateDispatchReceipt, extractReceiptFromText } = require('./validate_step_receipt');
+
+const VALIDATE = 'validate_advisory_receipt';
+const ASSESS = 'assess_execution_profile';
+const STEP = 'validate_step_receipt';
+const RESOLVE = 'resolve_target_project';
+const PROJECTS_FILE = process.env.DAC_PROJECTS_FILE
+  || path.resolve(__dirname, '..', '..', '.github', 'projects.local.yaml');
+const RECEIPT_FIELDS = ['receipt_id', 'n', 'agent', 'banner_ref', 'handoff_seq', 'artefato',
+  'plan_ref', 'gate_resolucao', 'verdict_from_agent', 'status'];
+const MAX_TEXT = 32768;
+const MAX_TRACES = 256;
+const CLASSIFIER_TIMEOUT_MS = 15000;
+const VERSIONS = new Set(['2024-11-05', '2025-03-26', '2025-06-18', '2025-11-25']);
+const CLASSIFIER = path.resolve(
+  __dirname, '..', 'headless-governance-runner', 'src', 'governance_runner', 'execution_profile.py',
+);
+const PIPELINE_TEMPLATES = path.resolve(
+  __dirname, '..', '..', '.github', 'agents', 'workflows', 'pipeline-templates.json',
+);
+const AUDIT_DIR = process.env.DAC_AUDIT_DIR
+  || path.resolve(__dirname, '..', '..', '.context', 'audit');
+const PROFILES = ['FAST', 'STANDARD', 'STRICT'];
+const RISKS = ['LOW', 'MODERATE', 'HIGH', 'CRITICAL', 'UNKNOWN'];
+const STATUSES = ['CONFIRMED', 'PROVISIONAL'];
+const IMPACTS = [
+  'SECURITY', 'SENSITIVE_DATA', 'DATA_INTEGRITY', 'SCHEMA_MIGRATION', 'PUBLIC_CONTRACT_BREAK',
+  'TRANSACTIONS_OR_CONCURRENCY', 'CRITICAL_BUSINESS_RULE', 'PRODUCTION_OPERATIONS',
+  'GOVERNANCE_CONTROLS', 'MAJOR_MIGRATION', 'HIGH_BLAST_RADIUS', 'DESTRUCTIVE_OPERATION',
+  'CRITICAL_INCIDENT',
+];
+const EVIDENCE_FLAGS = [
+  'mutates', 'scope_verified', 'high_confidence', 'light_eligible',
+  'docs_exemption_verified', 'conflicting', 'scope_drift',
+];
+
+const token = { type: 'string', pattern: '^[a-zA-Z0-9._-]{1,128}$' };
+const agent = { type: 'string', pattern: '^@[a-z0-9-]{1,100}$' };
+const integer = { type: 'integer', minimum: 1, maximum: Number.MAX_SAFE_INTEGER };
+const flag = { type: 'boolean' };
+const described = (description) => ({ ...flag, description });
+const CORE_FIELDS = ['mutates', 'scope_verified', 'high_confidence', 'impacts'];
+const FLAG_DESCRIPTIONS = {
+  mutates: 'Obrigatório. false para workflow consultivo/Q&A; true se o workflow altera arquivos.',
+  scope_verified: 'Obrigatório. Na triagem: true se o pedido nomeia alvo concreto (arquivo, símbolo ou tela) '
+    + 'em um único módulo; false caso contrário. Não exige ler o arquivo.',
+  high_confidence: 'Obrigatório. true só se o banner declara Confiança: alta; média ou baixa → false.',
+  light_eligible: 'Só após verificação por etapa (tier light R-064).',
+  docs_exemption_verified: 'Só após verificação por etapa (isenção docs R-064).',
+  conflicting: 'true se os fatos do pedido se contradizem.',
+  scope_drift: 'true se o escopo cresceu além do despachado.',
+};
+
+const validateProperties = {
+  trace: token, n: integer, agent, handoff_seq: integer,
+  text: { type: 'string', maxLength: MAX_TEXT },
+};
+const assessProperties = {
+  trace: token,
+  evidence: {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      ...Object.fromEntries(EVIDENCE_FLAGS.map((key) => [key, described(FLAG_DESCRIPTIONS[key])])),
+      impacts: {
+        type: 'array', uniqueItems: true, items: { type: 'string', enum: IMPACTS },
+        description: 'Obrigatório. Gatilhos acionados pelo pedido; [] quando avaliado sem gatilho.',
+      },
+    },
+  },
+  locked: flag,
+  workflow: {
+    type: 'string', pattern: '^WORKFLOW-[A-Z-]{1,60}$',
+    description: 'Workflow escolhido; com molde, o retorno traz pipeline para copiar sem editar.',
+  },
+};
+
+const resolveProperties = {
+  id: { type: 'string', pattern: '^[a-z0-9][a-z0-9._-]{0,99}$' },
+};
+
+const TOOLS = [
+  {
+    name: ASSESS,
+    description: 'Classifica o perfil de execução (FAST/STANDARD/STRICT) pela política compartilhada '
+      + 'e registra o resultado para o trace. Com locked=true (plano aprovado ou mutação iniciada), '
+      + 'reavaliações do mesmo trace não reduzem o perfil. Na 1ª avaliação omita trace: o servidor '
+      + 'gera e devolve trace (use-o como workflow_trace_id). Não aprova plano, escopo ou escrita.',
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    inputSchema: {
+      type: 'object', additionalProperties: false, required: ['evidence'],
+      properties: assessProperties,
+    },
+  },
+  {
+    name: VALIDATE,
+    description: 'Valida o recibo consultivo original contra o despacho e o perfil registrado para o '
+      + 'trace. Não verifica alterações em disco nem autoriza efeitos.',
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    inputSchema: {
+      type: 'object', additionalProperties: false, required: Object.keys(validateProperties),
+      properties: validateProperties,
+    },
+  },
+  {
+    name: STEP,
+    description: 'Valida o recibo de etapa do pipeline: campos do schema, status done|failed|blocked, '
+      + 'identidade do despacho e notes_for_next_step iniciando com o profile_note do trace (motivo logo '
+      + 'após, se não done). Devolve tracking_status e motivo para o workflow_tracking. Não verifica efeitos em disco.',
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    inputSchema: {
+      type: 'object', additionalProperties: false, required: Object.keys(validateProperties),
+      properties: validateProperties,
+    },
+  },
+  {
+    name: RESOLVE,
+    description: 'Lê o registro local de projetos (.github/projects.local.yaml). Sem id, lista os projetos '
+      + 'para as opções da pergunta de alvo. Com id, devolve projeto_alvo {id, root_path, adapter_ref} '
+      + '(adapter_ref absoluto na raiz da governança, null sem adapter; registered false se o id não está registrado).',
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    inputSchema: { type: 'object', additionalProperties: false, properties: resolveProperties },
+  },
+];
+
+// Estado em memória do processo: trace -> { assessment, locked }, limitado em tamanho.
+const assessments = new Map();
+
+const isRecord = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+const matches = (spec, value) => (spec.type === 'integer'
+  ? Number.isSafeInteger(value) && value >= spec.minimum
+  : typeof value === 'string'
+    && (spec.pattern ? new RegExp(spec.pattern).test(value) : Buffer.byteLength(value) <= MAX_TEXT));
+
+function validArguments(args) {
+  return isRecord(args)
+    && Object.keys(args).length === Object.keys(validateProperties).length
+    && Object.entries(validateProperties).every(
+      ([key, spec]) => Object.hasOwn(args, key) && matches(spec, args[key]),
+    );
+}
+
+function validEvidence(evidence) {
+  return isRecord(evidence) && Object.entries(evidence).every(([key, value]) => (key === 'impacts'
+    ? Array.isArray(value) && new Set(value).size === value.length
+      && value.every((item) => IMPACTS.includes(item))
+    : EVIDENCE_FLAGS.includes(key) && typeof value === 'boolean'));
+}
+
+function validAssessArguments(args) {
+  return isRecord(args)
+    && Object.keys(args).every((key) => Object.hasOwn(assessProperties, key))
+    && (args.trace === undefined || matches(token, args.trace)) && validEvidence(args.evidence)
+    && (args.locked === undefined || typeof args.locked === 'boolean')
+    && (args.workflow === undefined || (typeof args.workflow === 'string'
+      && new RegExp(assessProperties.workflow.pattern).test(args.workflow)));
+}
+
+function validAssessment(value) {
+  return isRecord(value)
+    && PROFILES.includes(value.execution_profile)
+    && RISKS.includes(value.risk_level)
+    && STATUSES.includes(value.assessment_status)
+    && Array.isArray(value.reason_codes) && value.reason_codes.every((code) => typeof code === 'string')
+    && typeof value.policy_version === 'string'
+    && (value.requested_profile === null || PROFILES.includes(value.requested_profile))
+    && (value.confirmed_floor === null || RISKS.includes(value.confirmed_floor));
+}
+
+// Falha do classificador nunca resulta em perfil reduzido: STRICT provisório.
+const unavailable = (reason) => ({
+  execution_profile: 'STRICT', risk_level: 'UNKNOWN', assessment_status: 'PROVISIONAL',
+  reason_codes: [reason], requested_profile: null, policy_version: 'unavailable', confirmed_floor: null,
+});
+
+function runClassifier(payload) {
+  const python = process.env.DAC_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
+  const result = spawnSync(python, ['-I', '-B', CLASSIFIER], {
+    input: JSON.stringify(payload),
+    encoding: 'utf8',
+    timeout: CLASSIFIER_TIMEOUT_MS,
+    shell: false,
+    windowsHide: true,
+    maxBuffer: 65536,
+  });
+  if (result.error || ![0, 1].includes(result.status)) return unavailable('CLASSIFIER_UNAVAILABLE');
+  try {
+    const parsed = JSON.parse(result.stdout);
+    return validAssessment(parsed) ? parsed : unavailable('CLASSIFIER_INVALID_OUTPUT');
+  } catch {
+    return unavailable('CLASSIFIER_INVALID_OUTPUT');
+  }
+}
+
+const profileNote = (assessment) => `Perfil: ${assessment.execution_profile}`
+  + ` | Risco: ${assessment.risk_level} | Status: ${assessment.assessment_status}`;
+
+// Diagnóstico: campo central ausente (missing) ≠ campo enviado como false (unverified).
+const missingEvidence = (evidence) => CORE_FIELDS.filter((key) => (key === 'impacts'
+  ? !Array.isArray(evidence.impacts) : typeof evidence[key] !== 'boolean'));
+const unverifiedEvidence = (evidence) => CORE_FIELDS.filter(
+  (key) => key !== 'mutates' && evidence[key] === false,
+);
+
+function audit(entry) {
+  try {
+    fs.mkdirSync(AUDIT_DIR, { recursive: true });
+    fs.appendFileSync(path.join(AUDIT_DIR, 'profile-assessments.jsonl'), `${JSON.stringify(entry)}\n`);
+  } catch {
+    // Trilha diagnóstica: indisponibilidade não altera a avaliação.
+  }
+}
+
+// Trace único gerado pelo servidor: o modelo não inventa data nem reaproveita sufixo fixo.
+const newTrace = () => `wf-${new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)}`
+  + `-${randomBytes(3).toString('hex')}`;
+
+let templates;
+function loadTemplates() {
+  if (templates === undefined) {
+    try {
+      templates = JSON.parse(fs.readFileSync(PIPELINE_TEMPLATES, 'utf8'));
+    } catch {
+      templates = null;
+    }
+  }
+  return templates;
+}
+
+// Molde → pipeline: filtra por perfil mínimo e impactos; gate humano na 1ª etapa mutativa.
+// Sem molde: pipeline nulo com erro explícito; o router nunca compõe etapas à mão (§ 4.3 item 6).
+function buildPipeline(workflow, assessment, evidence) {
+  const loaded = loadTemplates();
+  if (!loaded?.workflows) return { pipeline: null, pipeline_error: 'moldes_indisponiveis' };
+  const stages = loaded.workflows[workflow]?.stages;
+  if (!Array.isArray(stages)) {
+    return { pipeline: null, pipeline_error: 'workflow_sem_molde', workflows_com_molde: Object.keys(loaded.workflows) };
+  }
+  const rank = PROFILES.indexOf(assessment.execution_profile);
+  const impacts = new Set(Array.isArray(evidence.impacts) ? evidence.impacts : []);
+  const etapas = [];
+  let gated = false;
+  for (const stage of stages) {
+    if (stage.min_profile && rank < PROFILES.indexOf(stage.min_profile)) continue;
+    if (stage.impacts && !stage.impacts.some((impact) => impacts.has(impact))) continue;
+    const gate = stage.mutates && !gated ? 'human_explicit' : 'none';
+    gated = gated || Boolean(stage.mutates);
+    etapas.push({
+      n: etapas.length + 1, nome: stage.nome, agent: stage.agent, gate,
+      ...(stage.condicao ? { condicao: stage.condicao } : {}),
+      ...(stage.alternativas ? { alternativas: stage.alternativas } : {}),
+    });
+  }
+  return { pipeline: { template_version: loaded.version, ordem_execucao: etapas.map((e) => e.n), etapas } };
+}
+
+function assess({ trace = newTrace(), evidence, locked = false, workflow }) {
+  const previous = assessments.get(trace);
+  const lockedNow = locked || Boolean(previous?.locked);
+  const usable = previous && previous.assessment.policy_version !== 'unavailable';
+  const assessment = runClassifier(usable
+    ? { evidence, previous: previous.assessment, operation_locked: lockedNow }
+    : { evidence });
+  assessments.delete(trace);
+  assessments.set(trace, { assessment, locked: lockedNow });
+  while (assessments.size > MAX_TRACES) assessments.delete(assessments.keys().next().value);
+  const before = previous ? PROFILES.indexOf(previous.assessment.execution_profile) : null;
+  const after = PROFILES.indexOf(assessment.execution_profile);
+  let change = 'unchanged';
+  if (before === null) change = 'initial';
+  else if (after > before) change = 'raised';
+  else if (after < before) change = 'lowered';
+  const result = {
+    trace, ...assessment, profile_note: profileNote(assessment), locked: lockedNow, change,
+    evidence_received: evidence, missing_evidence: missingEvidence(evidence),
+    unverified_evidence: unverifiedEvidence(evidence),
+    ...(workflow ? { workflow, ...buildPipeline(workflow, assessment, evidence) } : {}),
+  };
+  audit({ ts: new Date().toISOString(), tool: ASSESS, trace, ...result });
+  return result;
+}
+
+const unquote = (value) => {
+  const text = value.trim();
+  if (text.startsWith('"')) {
+    try { return JSON.parse(text); } catch { return text.slice(1, -1); }
+  }
+  return text.replace(/^'|'$/g, '');
+};
+
+// Leitura mínima da lista `projetos`: só chaves escalares de cada item; o resto do arquivo é ignorado.
+function loadProjects() {
+  let text;
+  try { text = fs.readFileSync(PROJECTS_FILE, 'utf8'); } catch { return null; }
+  const projects = [];
+  let inList = false;
+  let current = null;
+  let keyIndent = -1;
+  for (const line of text.replace(/\r\n/g, '\n').split('\n')) {
+    if (/^\S/.test(line)) { inList = /^projetos\s*:/.test(line); current = null; continue; }
+    if (!inList) continue;
+    const item = line.match(/^(\s*)-\s+id\s*:\s*(.*)$/);
+    if (item) {
+      current = { id: unquote(item[2]) };
+      keyIndent = item[0].indexOf('id');
+      projects.push(current);
+      continue;
+    }
+    const pair = line.match(/^(\s*)([a-z_]+)\s*:\s*(\S.*)?$/);
+    if (current && pair && pair[1].length === keyIndent && pair[3] !== undefined) {
+      current[pair[2]] = unquote(pair[3]);
+    }
+  }
+  return projects;
+}
+
+const GOVERNANCE_ROOT = path.resolve(__dirname, '..', '..');
+const MOTIVOS_BLOCKED = ['artefato_nao_gravado', 'aguarda_confirmacao', 'alvo_divergente'];
+
+function resolveProject({ id } = {}) {
+  const projects = loadProjects();
+  if (!projects) return { available: false, reasonCode: 'projects_file_unavailable', projects: [] };
+  if (id === undefined) {
+    return { available: true, projects: projects.map((p) => ({
+      id: p.id, name: p.name ?? null, tipo: p.tipo ?? null, descricao: (p.descricao ?? '').slice(0, 160),
+    })) };
+  }
+  const found = projects.find((p) => p.id === id);
+  if (!found) {
+    return { available: true, registered: false, projeto_alvo: null, projects: projects.map((p) => p.id) };
+  }
+  return { available: true, registered: true, projeto_alvo: {
+    id, root_path: found.path_externo ?? null,
+    // Absoluto: o adapter vive na governança, não no projeto-alvo (caso B).
+    adapter_ref: found.adapter_local ? path.resolve(GOVERNANCE_ROOT, found.adapter_local) : null,
+  } };
+}
+
+function validResolveArguments(args) {
+  return isRecord(args) && Object.keys(args).every((key) => key === 'id')
+    && (args.id === undefined || matches(resolveProperties.id, args.id));
+}
+
+function checkStepReceipt({ text, ...expected }) {
+  const fail = (reasonCode, extra = {}) => ({
+    canAdvance: false, tracking_status: 'failed', reasonCode, ...extra,
+  });
+  let receipt;
+  try { receipt = extractReceiptFromText(text); } catch { return fail('receipt_invalid'); }
+  if (!isRecord(receipt)) return fail('receipt_required');
+  const invalid = RECEIPT_FIELDS.filter((key) => (key === 'n' || key === 'handoff_seq'
+    ? !Number.isSafeInteger(receipt[key])
+    : typeof receipt[key] !== 'string' || !receipt[key].trim()));
+  if (!invalid.includes('status') && !['done', 'failed', 'blocked'].includes(receipt.status)) {
+    invalid.push('status');
+  }
+  if (invalid.length) return fail('receipt_invalid', { invalid_fields: invalid });
+  if (!['n', 'agent', 'handoff_seq'].every((key) => receipt[key] === expected[key])) {
+    return fail('receipt_dispatch_mismatch');
+  }
+  const stored = assessments.get(expected.trace);
+  if (!stored) return fail('profile_not_assessed');
+  const note = profileNote(stored.assessment);
+  const delta = isRecord(receipt.step_delta) ? receipt.step_delta : {};
+  const notes = delta.notes_for_next_step;
+  if (typeof notes !== 'string' || !(notes === note || notes.startsWith(`${note}\n`)
+      || notes.startsWith(`${note} `))) {
+    return fail('receipt_profile_mismatch');
+  }
+  if (receipt.status !== 'done') {
+    const motivo = notes.slice(note.length).trim().split('\n')[0].trim();
+    const fechado = MOTIVOS_BLOCKED.some((m) => motivo === m || /^[:\s(]/.test(motivo.slice(m.length)) && motivo.startsWith(m));
+    if (!motivo || (receipt.status === 'blocked' && !fechado)) {
+      return fail('receipt_invalid', { invalid_fields: ['motivo'], motivos_blocked: MOTIVOS_BLOCKED });
+    }
+    return { canAdvance: false, tracking_status: receipt.status, reasonCode: 'receipt_not_done', motivo };
+  }
+  const conformance = delta.plan_conformance;
+  if (!['mutation', 'readonly_analysis'].includes(delta.mode) || !isRecord(conformance)) {
+    return fail('receipt_invalid', { invalid_fields: ['step_delta'] });
+  }
+  if (conformance.within_allowed_files === false
+      || (Array.isArray(conformance.out_of_scope_files) && conformance.out_of_scope_files.length)) {
+    return { canAdvance: false, tracking_status: 'blocked', reasonCode: 'plan_drift_detected',
+      motivo: 'plan_drift_detected' };
+  }
+  return { canAdvance: true, tracking_status: 'done', reasonCode: 'allowed' };
+}
+
+function dispatch(request) {
+  const { method, params, id } = request ?? {};
+  const respond = (fields) => ({ jsonrpc: '2.0', id: id ?? null, ...fields });
+  const error = (code, message) => respond({ error: { code, message } });
+  const content = (value) => respond({
+    result: { content: [{ type: 'text', text: JSON.stringify(value) }] },
+  });
+  if (request?.jsonrpc !== '2.0' || typeof method !== 'string') {
+    return error(-32600, 'Requisição inválida.');
+  }
+  if (!Object.hasOwn(request, 'id')) return null;
+  switch (method) {
+    case 'initialize':
+      return respond({ result: {
+        protocolVersion: VERSIONS.has(params?.protocolVersion) ? params.protocolVersion : '2025-11-25',
+        capabilities: { tools: {} },
+        serverInfo: { name: 'governance-receipt', version: '2.5.0' },
+      } });
+    case 'ping':
+      return respond({ result: {} });
+    case 'tools/list':
+      return respond({ result: { tools: TOOLS } });
+    case 'tools/call': {
+      const args = params?.arguments;
+      if (params?.name === ASSESS && validAssessArguments(args)) return content(assess(args));
+      if (params?.name === RESOLVE && validResolveArguments(args)) return content(resolveProject(args));
+      if (params?.name === STEP && validArguments(args)) {
+        const { text, ...expected } = args;
+        const verdict = checkStepReceipt(args);
+        // Só identidade do despacho e veredito; o texto do recibo nunca é gravado.
+        audit({ ts: new Date().toISOString(), tool: STEP, ...expected, ...verdict });
+        return content(verdict);
+      }
+      if (params?.name !== VALIDATE || !validArguments(args)) {
+        return error(-32602, 'Ferramenta ou argumentos inválidos.');
+      }
+      const { text, ...expected } = args;
+      const stored = assessments.get(expected.trace);
+      // Neste modo não há caminhos válidos para ler: plano e listas de efeitos são vedados.
+      const verdict = validateDispatchReceipt({
+        expected, eventTrace: expected.trace, text, gitChangedFiles: [], advisoryOnly: true,
+        profileNote: stored ? profileNote(stored.assessment) : null,
+      });
+      // Só identidade do despacho e veredito; o texto do recibo nunca é gravado.
+      audit({ ts: new Date().toISOString(), tool: VALIDATE, ...expected, ...verdict });
+      return content(verdict);
+    }
+    default:
+      return error(-32601, 'Método não encontrado.');
+  }
+}
+
+readline.createInterface({ input: process.stdin, crlfDelay: Infinity }).on('line', (line) => {
+  let reply;
+  try {
+    reply = dispatch(JSON.parse(line));
+  } catch (error) {
+    reply = { jsonrpc: '2.0', id: null, error: {
+      code: error instanceof SyntaxError ? -32700 : -32603,
+      message: 'Não foi possível processar a requisição.',
+    } };
+  }
+  if (reply) process.stdout.write(`${JSON.stringify(reply)}\n`);
+});
