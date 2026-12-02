@@ -1,5 +1,5 @@
 ---
-status: IN_PROGRESS
+status: COMPLETED
 approved: true
 author: '@copilot'
 plan_type: governance
@@ -368,3 +368,18 @@ Relatórios em `.cache/agent_parity/`: `onda2-paridade` (17 casos), `onda2-rerun
 - Efeito colateral aceito: sem gatilho, a ordem declarada para o arch-advisor agora resolve `WORKFLOW-REFACTORING` (primeiro workflow que o aceita na etapa 1); testes de ordem declarada atualizados.
 - Ajustes de contrato: `ALLOWED_PREMIUM_AGENTS` = {debugger}; COMPUTE_READONLY = 3 agents (docs e sync); matriz de Agency Score 3 = 14; `arch-advisor` ganhou a cláusula R-057; `test_plan_lineage_query_cli.py` excluído do sensor de órfãos (lê autores reais de `docs/plans`).
 - Verificação: runner 651 passed; gateway em worktree limpo 480 passed + 1 falha pré-existente (`test_telemetry`); Tier 1 1625 passed, 5 xfailed, 1 falha pré-existente (`test_export_bundle`); sensor de órfãos estrito para os 5 removidos; syncs e agentcards com drift 0. Total de agents: 22.
+
+### 4.5 Fechamento (2026-12-02)
+
+Re-verificação no commit `dbf7b9e` (árvore limpa):
+
+| Comando | Resultado |
+|---|---|
+| `pytest tests/governance_audit tests/operational_flow` (Tier 1) | 1282 passed, 5 xfailed, 1 failed pré-existente (`test_export_bundle`). As 6 falhas do log `onda2-tier1.log` não se reproduzem |
+| gateway em worktree limpo do HEAD (phase4, phase5, routes_models, telemetry) | 57 passed, 1 failed pré-existente (`test_telemetry`) |
+| gateway no workspace | 17 falhas por ambiente: `.env` local aponta `GOVERNANCE_*` para `/governance` (Docker) e a sessão SDK usa `/workspaces`. Não são regressão da onda |
+| `governance_sync --check`, `agent_protocol_sync --check`, `export_agentcards --check` | drift 0 (`agent-root` sem `<execution_protocol>`: aviso antigo) |
+
+- Paridade do tech-solution-architect: não reexecutada. O agent já foi removido e o comando exige `--baseline-ref 158e303`; a evidência 5/5 PASS (`onda2-rerun4`, `onda2-rerun5`) permanece em `.cache/agent_parity/`.
+- Total de agents: 22 (33 → 27 → 22).
+- Pendentes: revisão do `@plan-critic` (`review_*` seguem PENDING), revisão pós-execução do `@agent-auditor` e Onda 3+.
