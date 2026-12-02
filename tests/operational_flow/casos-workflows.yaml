@@ -386,13 +386,13 @@ cenarios:
     - Assinatura de Método Atualizada
     - Compilação Limpa
     proximos_permitidos:
-    - runtime-verifier
+    - test-engineer
   - etapa: 6
     nome_etapa: Regressão e Quality Gate SCA
-    agente: runtime-verifier
+    agente: test-engineer
     invariantes:
       proibir_mutacao: true
-      exigir_banner: 'Agente Ativo: runtime-verifier'
+      exigir_banner: 'Agente Ativo: test-engineer'
     output_esperado:
     - 100% dos testes passando
     - Vulnerabilidade Sanada
@@ -456,13 +456,13 @@ cenarios:
     output_esperado:
     - Testes de Paridade Verdes
     proximos_permitidos:
-    - runtime-verifier
+    - test-engineer
   - etapa: 6
     nome_etapa: Baseline & Quality Gate de Migração
-    agente: runtime-verifier
+    agente: test-engineer
     invariantes:
       proibir_mutacao: true
-      exigir_banner: 'Agente Ativo: runtime-verifier'
+      exigir_banner: 'Agente Ativo: test-engineer'
     output_esperado:
     - Build de Produção Limpo
     - Zero Regressões Detectadas
@@ -575,7 +575,7 @@ cenarios:
     nome_etapa: Elicitação & Problem Space
     agente: arch-advisor
     co_agentes:
-    - prompt-structuring
+    - arch-advisor
     invariantes:
       proibir_mutacao: false
       exigir_banner: 'Agente Ativo: arch-advisor'
@@ -595,36 +595,36 @@ cenarios:
     - grounded_files
     - irmaos_canonicos
     proximos_permitidos:
-    - prompt-structuring
+    - arch-advisor
   - etapa: 3
     nome_etapa: Mapeamento de Restrições & Não-Escopo
-    agente: prompt-structuring
+    agente: arch-advisor
     invariantes:
       proibir_mutacao: true
-      exigir_banner: 'Agente Ativo: prompt-structuring'
+      exigir_banner: 'Agente Ativo: arch-advisor'
     output_esperado:
     - constraints
     - R-046
     proximos_permitidos:
-    - prompt-structuring
+    - arch-advisor
   - etapa: 4
     nome_etapa: Síntese Estruturada & Otimização de Caching
-    agente: prompt-structuring
+    agente: arch-advisor
     invariantes:
       proibir_mutacao: true
-      exigir_banner: 'Agente Ativo: prompt-structuring'
+      exigir_banner: 'Agente Ativo: arch-advisor'
     output_esperado:
     - <role>
     - <project_context>
     - <task>
     proximos_permitidos:
-    - prompt-structuring
+    - arch-advisor
   - etapa: 5
     nome_etapa: Quality Gate & Emissão do Bloco Markdown
-    agente: prompt-structuring
+    agente: arch-advisor
     invariantes:
       proibir_mutacao: true
-      exigir_banner: 'Agente Ativo: prompt-structuring'
+      exigir_banner: 'Agente Ativo: arch-advisor'
     output_esperado:
     - bloco_md_gerado
     - '```markdown'

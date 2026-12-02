@@ -277,7 +277,7 @@ Contrato mínimo do relatório JSON: `{use_case, veredito, trilha:[{workflow, et
 3. **Construir DiGraph** (nós = `nos[*].id`; arestas = `arestas[*]` com `tipo` inferido — RG-01).
 4. **Invariantes de grafo** (fail-closed, erro de carga aborta o runner):
    - exatamente 1 `entry_point` = `agent-router`, com **grau de entrada 0** ("nunca é destino");
-   - `mandatory_pre_step` (`prompt-structuring`) tem aresta de retorno obrigatória para `agent-router`;
+   - `mandatory_pre_step` (`arch-advisor` (modo `prompt_synthesis`)) tem aresta de retorno obrigatória para `agent-router`;
    - todo nó `downstream`/`domain_router` alcançável a partir de `agent-router`;
    - todo `estados.*.agent` resolve para nó existente ou alias `specialist-<papel>` válido (RG-04);
    - todo nó existe em `catalog.yaml` e tem `.agent.md`.
@@ -339,7 +339,7 @@ def transicionar(s: Sessao, ev: Evento, t: TabelaTransicao) -> Sessao:
 | **R-037** agent-router first | Instrução em `copilot-instructions.md` §1.1 | (1) `Fase.ROUTER` é o estado inicial obrigatório de `Sessao`; (2) guard `ViolacaoR037`; (3) invariante de grafo "entry_point com grau de entrada 0"; (4) o SDK **não** expõe `run_subagent` livre — só a custom tool `delegar()` que chama `transicionar` | `test_evento_fora_do_router_levanta_R037`, `test_entry_point_sem_arestas_de_entrada` |
 | **R-042** anti sticky-session | Agent downstream "deve checar deriva" | `drift.detectar_deriva()` função pura, invocada pelo runner **a cada turno** antes de qualquer tool; resultado positivo força `Fase.ROUTER` | `test_deriva_verbo_analisar_para_implementar`, `test_execucao_pedida_a_agent_read_only` |
 | **R-050** 9 workflows canônicos | Árvore de decisão em Markdown | `TabelaTransicao` compilada de `workflows[*].estados`; `TransicaoInvalida` para salto/retrocesso não declarado; `sub_rotinas_permitidas` como allowlist de `delegar()` em modo sub-rotina | `test_pular_etapa_levanta_transicao_invalida` (parametrizado nos 9 workflows) |
-| **R-041** fast-path | `fast_path_bypass` na aresta de `prompt-structuring` | `router.rotear()` retorna `workflow` direto se `workflow.fast_path` e gatilho casar; senão exige etapa `prompt-structuring` (loop ≤5, retorno a `agent-router`) | `test_fast_path_bug_fix_pula_prompt_structuring` |
+| **R-041** fast-path | `fast_path_bypass` na aresta de `arch-advisor` (modo `prompt_synthesis`) | `router.rotear()` retorna `workflow` direto se `workflow.fast_path` e gatilho casar; senão exige etapa `arch-advisor` (modo `prompt_synthesis`) (loop ≤5, retorno a `agent-router`) | `test_fast_path_bug_fix_pula_prompt_structuring` |
 | **R-064 / Inv. 11** checkpoint humano | Instrução "nunca satisfeito por continuação genérica" | `aprovacao_id` explícito (id do `ask_questions`/label de PR); texto livre nunca vira aprovação | `test_prossiga_generico_nao_aprova_checkpoint` (espelho mecânico de `regr-028`) |
 | **R-060** teto de turnos | Instrução | `budget.py` conta turnos/premium requests; excedeu → `CircuitBreaker` | `test_sexto_turno_aciona_circuit_breaker` |
 

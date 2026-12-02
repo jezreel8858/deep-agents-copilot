@@ -21,7 +21,6 @@ SCORE_0_AGENTS = {
     "agent-auditor",
     "arch-advisor",
     "plan-critic",
-    "prompt-structuring",
 }
 
 SCORE_1_AGENTS = {
@@ -41,7 +40,6 @@ SCORE_3_AGENTS = {
     "codegraph-engine",
     "developer",
     "pr-gatekeeper",
-    "runtime-verifier",
     "security-reviewer",
     "test-engineer",
 }

@@ -102,7 +102,7 @@ A estrutura documental e operacional do `deep-agents-copilot` mapeia diretamente
 
 ### 3.3 OWASP Agentic AI Top 10 (2025/2026)
 A governança documental audita e prescreve salvaguardas explícitas para os riscos críticos de sistemas de agentes:
-- **ASI01 (Goal Hijacking & Prompt Injection)**: Validação estruturada via `@prompt-structuring` (R-041) operando estritamente no Problem Space e isolamento de instruções via frontmatter YAML.
+- **ASI01 (Goal Hijacking & Prompt Injection)**: Validação estruturada via `@arch-advisor` (modo `prompt_synthesis`) (R-041) operando estritamente no Problem Space e isolamento de instruções via frontmatter YAML.
 - **ASI02 (Tool Misuse)**: Zoneamento de ferramentas com Least Privilege estrito para routers (R-054) e permissões granulares por papel de agente.
 - **ASI03 (Over-Privileged Agents & Tool Sprawl)**: Proibição de ferramentas mutativas ou terminais em agentes analíticos e routers; precedência mandatória de context-mode (R-056).
 - **ASI08 (Cascading Failures & Autonomous Drift)**: Circuit breakers com teto máximo de tentativas (3x) e retorno obrigatório para intervenção humana com rollback atômico.

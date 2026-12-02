@@ -28,7 +28,7 @@ Os procedimentos consolidados aparecem como referências nas skills canônicas. 
 |---|---|---|
 | [runtime-readiness](runtime-readiness/SKILL.md) | Tier 2 | Registrar pré-requisitos locais para bug fix, SCA e migração. |
 | [verification-before-completion](verification-before-completion/SKILL.md) | Tier 2 | Sustentar conclusões com verificações atuais e evidência por módulo. [Compatibilidade com Superpowers](verification-before-completion/references/superpowers-compatibility.md) |
-| **`prompt-engineering-patterns`** | 🧠 **Tier 2** | Técnicas consolidadas (APE/OPRO/DSPy/Anthropic/OpenAI) para estruturar prompts em seções canônicas Markdown (## Tarefa, ## Contexto, ## Restrições e Não-Escopo, ## Formato de Saída Esperado), detectar ambiguidade objetivamente e aplicar self-critique — base do agent `prompt-structuring` |
+| **`prompt-engineering-patterns`** | 🧠 **Tier 2** | Técnicas consolidadas (APE/OPRO/DSPy/Anthropic/OpenAI) para estruturar prompts em seções canônicas Markdown (## Tarefa, ## Contexto, ## Restrições e Não-Escopo, ## Formato de Saída Esperado), detectar ambiguidade objetivamente e aplicar self-critique — base do agent `arch-advisor` (modo `prompt_synthesis`) |
 | `harness-engineering-patterns` | Tier 1 | Fornece diretrizes e heurísticas de Harness Engineering: diagnóstico harness vs modelo, heurística da zona inteligente (~100k tokens), poda anti-bloat e execução autônoma Ralph Loop |
 | `context-mode` | Tier 1 | Roteamento ctx-first, coleta em batch, busca indexada e processamento em sandbox com economia de tokens/créditos |
 | `tavily` | Tier 2 | Pesquisar documentação externa, changelog, versões e referências de terceiros |

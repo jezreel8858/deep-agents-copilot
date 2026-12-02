@@ -73,38 +73,6 @@ agents:
     - agent-contracts
     - handoff-governance
     estimated_time_minutes: 15
-  prompt-structuring:
-    id: prompt-structuring
-    model: Gemini 4 Hydrogen
-    priority: 1.5
-    version: 2.0.0
-    domain: Refinamento estrutural de prompt (passo mandatorio)
-    description: 'Refinamento estrutural de prompt sob autonomia delimitada (3 Tiers,
-      R-041): transforma a solicitacao no formato canonico Markdown (## Tarefa, ## Contexto, ## Restrições e Não-Escopo, ## Formato de Saída Esperado)
-      com Gate Pattern de 1-clique (Tier 2) ou loop interativo (Tier 3 — max. 5 iteracoes)
-      estritamente no Problem Space sem invadir o Solution Space dos especialistas.'
-    keywords:
-    - refinar prompt
-    - estruturar prompt
-    - prompt loop
-    - meta-prompting
-    - clarificacao de prompt
-    prerequisite_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/README.md
-    - .github/agents/agent-router.agent.md
-    related_agents:
-    - agent-router
-    tools:
-    - ask_questions
-    - run_subagent
-    related_skills:
-    - prompt-engineering-patterns
-    - agent-contracts
-    - confidence-fallback-policy
-    - efficient-batch-code-modification
-    estimated_time_minutes: 5
   deep-search:
     id: deep-search
     model: Claude Sonnet 5.5
@@ -290,46 +258,6 @@ agents:
     aliases:
       governance-factory: create
       binding-initializer: binding
-  runtime-verifier:
-    id: runtime-verifier
-    model: MAI Code 2
-    priority: 3.2
-    version: 1.0.0
-    domain: Verificacao de saude do ambiente de execucao (build/sandbox)
-    description: Verifica higienizacao do ambiente antes de disparar testes/codificadores
-      — build limpo, dependencias integras, servicos dependentes disponiveis. Read-only,
-      nunca corrige o ambiente diretamente.
-    keywords:
-    - ambiente
-    - build limpo
-    - sandbox
-    - dependencias
-    - health check
-    - porta ocupada
-    prerequisite_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/README.md
-    related_agents:
-    - agent-router
-    - arch-advisor
-    - code-review
-    tools:
-    - list_dir
-    - grep_search
-    - file_search
-    - run_in_terminal
-    - run_subagent
-    - context-mode/ctx_batch
-    - context-mode/ctx_doctor
-    - context-mode/ctx_index
-    - context-mode/ctx_search
-    related_skills:
-    - terminal-governance
-    - agent-contracts
-    - embedded-runtime-governance
-    - runtime-readiness
-    estimated_time_minutes: 10
   pr-gatekeeper:
     id: pr-gatekeeper
     model: Gemini 4 Hydrogen
@@ -767,7 +695,7 @@ agents:
     version: 1.0.0
     domain: Entrega de software com contexto do projeto
     description: Avalia arquitetura e elabora planos de implementação, requisitos, refatoração e testes
-      (modos requirements, refactoring_planning, test_strategy, ddd, solution, feature_planning), com contexto técnico
+      (modos requirements, refactoring_planning, test_strategy, ddd, solution, feature_planning, prompt_synthesis), com contexto técnico
       do projeto e acesso somente para leitura.
     role: advisory
     keywords:
@@ -866,6 +794,15 @@ agents:
         entrada: Requisitos aprovados ou issue Jira (somente leitura) e allowed_files do plano.
         saida: Plano de decomposição com micro-tarefas, checklist defensivo e DoD geral, em plano de feature para materialização.
         conclusao: Retorno ao router com plano_materializacao_pendente; materialização pelo docs-engineer; nunca escreve no Jira.
+      prompt_synthesis:
+        objetivo: Refinar a solicitacao ambigua ou aberta em prompt estruturado no Problem Space, em loop controlado de ate 5 iteracoes (R-041).
+        ativacao: Pedido ambiguo, feature aberta ou nao estruturada apos o Health Check; sintese e refino de prompt (WORKFLOW-PROMPT-SYNTHESIS, /craft-prompt).
+        escopo: Prompt canonico Markdown (Tarefa, Contexto, Restricoes e No-Escopo, Formato de Saida), Gate Pattern de 1 clique (Tier 2) ou loop interativo (Tier 3) com ask_questions.
+        nao_escopo: Invadir o Solution Space dos especialistas; executar a tarefa de dominio; rotear direto a downstream; mais de 5 iteracoes; mais de 1 pergunta por iteracao.
+        skills: [prompt-engineering-patterns]
+        entrada: Solicitacao do usuario recebida do router e contexto do projeto.
+        saida: Prompt estruturado com Tier operacional, loop_count e status (refinado, gate_confirmado ou limite_atingido).
+        conclusao: Retorno obrigatorio ao agent-router para reavaliar a intencao com o prompt refinado.
     aliases:
       requirements-analyst: requirements
       refactor-planner: refactoring_planning
@@ -873,6 +810,7 @@ agents:
       ddd-bounded-context-mapper: ddd
       tech-solution-architect: solution
       feature-planner: feature_planning
+      prompt-structuring: prompt_synthesis
   developer:
     id: developer
     model: MAI Code 2
@@ -964,6 +902,7 @@ agents:
     - test-coverage-governance
     - test-implementation-backend
     - test-implementation-frontend
+    - runtime-readiness
     estimated_time_minutes: 20
 
 metadata:

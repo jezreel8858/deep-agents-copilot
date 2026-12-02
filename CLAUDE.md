@@ -56,7 +56,7 @@ Prover ecossistema de governança de IA reutilizável, modular e auditável via 
 - **R-038**: Genericidade Obrigatória em Governança — desacoplamento de projetos e stacks ([governance-factory-patterns § 3.5](.github/skills/governance-factory-patterns/SKILL.md)).
 - **R-039**: Diagramas em Markdown exclusivamente via blocos Mermaid válidos. ([mermaid-diagrams](.github/skills/mermaid-diagrams/SKILL.md))
 - **R-040**: Grafo de Roteamento como Fonte de Verdade estrutural em `routing-graph.yaml`. ([handoff-governance](.github/skills/handoff-governance/SKILL.md))
-- **R-041**: Exceção de Loop Controlado no refinamento de prompt (`prompt-structuring`, máx. 5 voltas). ([prompt-engineering-patterns](.github/skills/prompt-engineering-patterns/SKILL.md))
+- **R-041**: Exceção de Loop Controlado no refinamento de prompt (`arch-advisor`, modo `prompt_synthesis`, máx. 5 voltas, 1 pergunta por volta, retorno obrigatório ao `agent-router` — R-042; único modo autorizado a loop). ([prompt-engineering-patterns](.github/skills/prompt-engineering-patterns/SKILL.md))
 - **R-042**: Re-triagem Obrigatória por Turno — Anti Sticky-Session: todo turno reavalia o agent ativo e redireciona ao router se houver deriva de intenção; mesmo quando não há agent ativo residente (ou ausência de agent ativo), aplica-se R-063. ([handoff-governance](.github/skills/handoff-governance/SKILL.md))
 - **R-043**: Local Overlay Pattern — isolamento total de adapters locais em `.github/instructions/local/` (gitignored). ([.github/instructions/README.md](.github/instructions/README.md))
 - **R-044**: Anonimização Obrigatória de Evidência de Análise Real — proibido persistir dados reais em arquivos commitáveis ([governance-factory-patterns § 3.6](.github/skills/governance-factory-patterns/SKILL.md)).
@@ -91,7 +91,7 @@ Ao criar novos agents, respeitar o teto estrito de prompt tokens, o padrão can�
 
 ## 4) Fluxo Operacional Base
 1. **Entrada Obrigatória**: Inicia em `@agent-router` (R-037), que realiza Health Check de binding (R-034) e avalia o grafo de roteamento.
-2. **Refinamento**: Se ambíguo ou aberto, encaminha ao `prompt-structuring` (R-041) para clarificação antes do despacho.
+2. **Refinamento**: Se ambíguo ou aberto, encaminha ao `arch-advisor` (modo `prompt_synthesis`) (R-041) para clarificação antes do despacho.
 3. **Despacho Direto**: O router despacha o especialista downstream apropriado em nível plano (Flat Delegation, R-047/R-054).
 4. **Execução em Workflow**: Execuções técnicas seguem os Workflows Canônicos formalizados em `workflows.md` (R-050) com verificação em duplo gate (R-064). Antes do `ask_questions` (Gates 1 e 2), planos `DRAFT` passam pelo Quality Gate Pré-HITL Two-Tier Hybrid via `@plan-critic` (Fast-Pass 1x, teto 2x/3x, Noise Budget ≤ 5 `BLOCKER`/`HIGH`, `ESCALATED_HITL`).
 5. **Quality Review Loop**: Toda mutação passa por gates estritos de testes, higiene e arquitetura (R-065).

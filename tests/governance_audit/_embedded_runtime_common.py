@@ -17,7 +17,6 @@ AGENT_GLOBS = [
     "backend/struts/struts-{developer,test-engineer}",
     "backend/python/python-arch-advisor", "backend/python/python-developer", "backend/python/python-router", "backend/python/python-test-engineer",
     "pr-gatekeeper",
-    "runtime-verifier",
 ]
 MACHINE_PATH = re.compile(
     r"(?<![A-Za-z0-9])[A-Za-z]:[\\/]|/Users/|/home/[a-z]|workspace[\\/]",

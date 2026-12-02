@@ -7,7 +7,7 @@
 
 - **Objetivo**: Executar a auditoria consolidada de pré-lançamento e prontidão operacional de uma release ou entrega principal, validando compatibilidade de contratos de API (OpenAPI/gRPC), idempotência e reversibilidade de migrações de banco DDL, ausência de segredos vazados (`.env`, credenciais), conformidade de licenças, integridade do changelog semântico e veredito formal de Go/No-Go para deploy.
 - **Gatilhos de Fast-Path**: `"preparar release"`, `"release readiness"`, `"pre-flight deploy"`, `"auditar release"`, `"prontidão de entrega"`, `"validar versão"`, `"tagging de release"`.
-- **Política R-041**: **Bypass Total** de `@prompt-structuring`.
+- **Política R-041**: **Bypass Total** de `@arch-advisor` (modo `prompt_synthesis`).
 
 <!-- workflow-sync:begin workflow-release-readiness-mermaid -->
 ```mermaid

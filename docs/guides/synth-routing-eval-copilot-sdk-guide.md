@@ -448,7 +448,7 @@ Os **38 valores únicos de `agent_route`** atualmente presentes em `.github/agen
 | :--- | :--- |
 | **Domain Routers** | `angular-router`, `database-router`, `react-router`, `spring-boot-router`, `spring-reactive-router`, `struts-router` |
 | **Planejamento, Arquitetura e Requisitos** | `code-review` (modo `adr`), `docs-engineer` (modo `business_rules`), `arch-advisor` (modo `ddd`), `arch-advisor` (modo `feature_planning`), `arch-advisor` (modo `refactoring_planning`), `arch-advisor` (modo `requirements`), `arch-advisor` (modo `solution`), `arch-advisor` (modo `test_strategy`) |
-| **Engenharia, Qualidade e Operações** | `angular-engineer`, `governance-maintainer` (modo `binding`), `debugger` (modo `triage`), `code-review`, `codegraph-engine`, `code-review` (modo `compliance`), `debugger`, `deep-search`, `code-review` (modo `devops`), `docs-engineer`, `code-review` (modo `performance`), `prompt-structuring`, `agent-auditor` (modo `repo_hygiene`), `security-reviewer`, `test-engineer` |
+| **Engenharia, Qualidade e Operações** | `angular-engineer`, `governance-maintainer` (modo `binding`), `debugger` (modo `triage`), `code-review`, `codegraph-engine`, `code-review` (modo `compliance`), `debugger`, `deep-search`, `code-review` (modo `devops`), `docs-engineer`, `code-review` (modo `performance`), `arch-advisor` (modo `prompt_synthesis`), `agent-auditor` (modo `repo_hygiene`), `security-reviewer`, `test-engineer` |
 | **Governança e Meta-Agentes** | `agent-auditor`, `agent-router`, `governance-maintainer` (incl. modo `create`) |
 | **Rotas Especiais / Compostas (Suítes `ambiguos` e `seguranca`)** | `SEM_SPAWN`, `retorno`, `debugger|arch-advisor (modo test_strategy)|arch-advisor (modo refactoring_planning)|arch-advisor (modo solution)|docs-engineer`, `spring-boot-router|angular-router|spring-reactive-router` |
 
@@ -490,7 +490,7 @@ No adaptador `src/governance_runner/runner/sdk_adapter.py`, a flag `--model` é 
 | `WORKFLOW-TESTING` | Estratégia e Implementação de Testes | `true` | `arch-advisor` (modo `test_strategy`) |
 | `WORKFLOW-SECURITY-AUDIT` | Auditoria e Hardening de Segurança | `true` | `security-audit` |
 | `WORKFLOW-GOVERNANCE-EVOLUTION` | Evolução e Auditoria da Governança Multi-Agent | `false` | `agent-auditor`, `governance-maintainer` (incl. modo `create`) |
-| `WORKFLOW-PROMPT-SYNTHESIS` | Estruturação de Prompt sob Demanda | `true` | `prompt-structuring` |
+| `WORKFLOW-PROMPT-SYNTHESIS` | Estruturação de Prompt sob Demanda | `true` | `arch-advisor` (modo `prompt_synthesis`) |
 | `WORKFLOW-DIRECT-EXECUTION` | Execução Especialista Direta (Fast-Path) | `true` | `*` |
 
 ### Passo 2 — Avaliar Prompts em Modo Cego (`--use-case synth-eval`)

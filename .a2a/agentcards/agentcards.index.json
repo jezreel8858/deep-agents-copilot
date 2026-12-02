@@ -1,6 +1,6 @@
 {
   "protocol": "A2A/1.0.0",
-  "total_agentcards": 17,
+  "total_agentcards": 15,
   "agents": {
     "agent-auditor": {
       "name": "Agent Auditor",
@@ -79,18 +79,6 @@
       "role": "gatekeeper",
       "domain": "Preparacao de entrega (PR/commit/changelog)",
       "version": "2.0.0"
-    },
-    "prompt-structuring": {
-      "name": "Prompt Structuring",
-      "role": "specialist",
-      "domain": "Refinamento estrutural de prompt (passo mandatorio)",
-      "version": "2.0.0"
-    },
-    "runtime-verifier": {
-      "name": "Runtime Verifier",
-      "role": "gatekeeper",
-      "domain": "Verificacao de saude do ambiente de execucao (build/sandbox)",
-      "version": "1.0.0"
     },
     "security-reviewer": {
       "name": "Security Reviewer",

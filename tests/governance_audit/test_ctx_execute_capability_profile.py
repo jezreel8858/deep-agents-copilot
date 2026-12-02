@@ -2,7 +2,7 @@
 test_ctx_execute_capability_profile.py — Validação determinística do perfil de ferramentas context-mode (R-055 / Smell 2.32).
 
 Verifica:
-1. Os 8 agentes classificados como "Gather-only" NÃO possuem 'context-mode/ctx_execute'
+1. Os 7 agentes classificados como "Gather-only" NÃO possuem 'context-mode/ctx_execute'
    em seu frontmatter 'tools:', mantêm compulsoriamente 'context-mode/ctx_batch',
    usam CLAUSE_BATCH_ONLY e NÃO contêm instrução contraditória de 'ctx_execute (com file)'
    na seção '## CRÍTICO: ESCOPO E NÃO-ESCOPO' nem na cláusula CONSOLIDAR.
@@ -33,7 +33,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 AGENTS_DIR = BASE_DIR / ".github" / "agents"
 PROMPTS_DIR = BASE_DIR / ".github" / "prompts"
 
-# Lista canônica dos 8 agentes classificados formalmente como "Gather-only"
+# Lista canônica dos 7 agentes classificados formalmente como "Gather-only"
 # aprovada no WORKFLOW-GOVERNANCE-MAINTENANCE (R-064)
 GATHER_ONLY_AGENTS = [
     "arch-advisor",
@@ -42,7 +42,6 @@ GATHER_ONLY_AGENTS = [
     "deep-search",
     "plan-critic",
     "pr-gatekeeper",
-    "runtime-verifier",
     "security-reviewer",
 ]
 
@@ -95,15 +94,15 @@ def all_agent_files():
 
 def test_gather_only_agents_do_not_have_ctx_execute(all_agent_files):
     """
-    Garante que os 8 agentes Gather-only:
+    Garante que os 7 agentes Gather-only:
     - NÃO possuem 'context-mode/ctx_execute' no frontmatter;
     - possuem 'context-mode/ctx_batch' no frontmatter;
     - NÃO contêm instrução contraditória de 'ctx_execute (com file)' na seção
       '## CRÍTICO: ESCOPO E NÃO-ESCOPO' nem na cláusula CONSOLIDAR;
     - usam CLAUSE_BATCH_ONLY no bloco <execution_protocol>.
     """
-    assert len(GATHER_ONLY_AGENTS) == 8, (
-        f"Esperados 8 agentes em GATHER_ONLY_AGENTS, encontrados {len(GATHER_ONLY_AGENTS)}"
+    assert len(GATHER_ONLY_AGENTS) == 7, (
+        f"Esperados 7 agentes em GATHER_ONLY_AGENTS, encontrados {len(GATHER_ONLY_AGENTS)}"
     )
     assert "developer" not in GATHER_ONLY_AGENTS, (
         "'developer' é executor DDL/DML e NÃO deve pertencer a GATHER_ONLY_AGENTS"

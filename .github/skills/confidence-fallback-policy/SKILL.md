@@ -43,7 +43,7 @@ Esta skill resolve o problema de **alucinação e deduções precipitadas ("solu
 ### ❌ Quando NÃO Usar
 - Em tarefas com intenção e escopo perfeitamente claros (score ≥ 0.90) — não criar atrito desnecessário.
 - Para adiar indefinidamente a execução por excesso de cautela (máximo 3 perguntas, R-012).
-- No agent `prompt-structuring`, que já possui seu próprio protocolo de loop controlado (R-041).
+- No agent `arch-advisor` (modo `prompt_synthesis`), que já possui seu próprio protocolo de loop controlado (R-041).
 
 ---
 

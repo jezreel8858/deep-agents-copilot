@@ -17,8 +17,6 @@
   "governance-maintainer": "STANDARD",
   "plan-critic": "STANDARD",
   "pr-gatekeeper": "STANDARD",
-  "prompt-structuring": "STANDARD",
-  "runtime-verifier": "STANDARD",
   "security-reviewer": "STANDARD",
   "test-engineer": "STANDARD"
 }

@@ -26,7 +26,7 @@ Agent ativo de turno anterior? (R-042)
     ├─ Fast-Path Determinístico (Bug / Refatoração / Feature / Análise / Governança)
     │   └─ Ingressa IMEDIATAMENTE no respectivo Workflow Canônico (R-050)
     └─ Caso Ambíguo / Feature Aberta / Pedido não estruturado
-        └─ @prompt-structuring (R-041 — loop máx. 5 iterações) → retorno obrigatório a @agent-router
+        └─ `@arch-advisor` (modo `prompt_synthesis`) (R-041 — loop máx. 5 iterações) → retorno obrigatório a @agent-router
     ↓
 [Execução Sequencial no Workflow Canônico (R-050)]
     (Planos em docs/plans/<tipo>/<AAAAMMDD-HHMMSS>-<slug>.md e docs/plans/implementation/<AAAAMMDD-HHMMSS>-<workflow>-<slug>.md com aprovação humana R-064 (`docs/plans/<tipo>/` (`feature/`, `refactor/`, `architecture/`, `implementation/`, `test-strategy/`, `bug-triage/`, `requirements/`, `governance/`), proibidos prefixos `PLAN-`/`REQ-`), revisados pré-HITL via @plan-critic (Two-Tier Hybrid Gate, Fast-Pass 1x, teto 2x/3x, Noise Budget <= 5 BLOCKER/HIGH, ESCALATED_HITL), vide invariantes-e-protocolos.md § 10)

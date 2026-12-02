@@ -1,5 +1,5 @@
 ---
-status: DRAFT
+status: COMPLETED
 approved: false
 author: '@copilot'
 plan_type: governance
@@ -351,3 +351,12 @@ Cada fase com agent removido por paridade ou mantido com motivo; D3 aprovado e a
 
 ## Parecer do Revisor Cético Pré-HITL (R-064)
 _Pendente: `@plan-critic` não executado (subagentes vetados pelo usuário nesta sessão). Gate HITL do usuário é obrigatório antes de executar._
+
+## Resultado da Execução (fases F e G)
+
+- Agents no catálogo: 15 (`.github/agents/*.agent.md`); removidos nesta onda: feature-planner, bug-triage, binding-initializer, database-specialist, business-rules-extractor, runtime-verifier, prompt-structuring.
+- **F — Runtime**: `runtime-verifier` removido sem destino agent. Ferramenta `tools/runtime_readiness.py` e skill `runtime-readiness` mantidas; `test-engineer` ganhou a seção "Prontidão local" e a skill em `related_skills`. Testes do bundle e dos workflows (trajetórias) atualizados para `test-engineer`.
+- **G — R-041**: `prompt-structuring` virou o modo `prompt_synthesis` do `arch-advisor` (alias no catálogo, aresta `agent-router → arch-advisor` com `modo: prompt_synthesis`, contrato em `.github/skills/prompt-engineering-patterns/references/modo-prompt-synthesis.md`). `CLAUDE.md` R-041 mantém teto de 5 voltas e retorno ao router (R-042). Gateway usa `arch-advisor` como destino de fallback ambíguo mid-workflow.
+- Paridade D4 fase G (`--baseline-ref 1244bd8`, run `onda3-pos-G2`): PAR-W3-prompt-structuring-C1/C2/C3 = 3/3 PASS (gemini-4-hydrogen → claude-sonnet-5.5; custo do modelo sobe). Primeira rodada apontou perda da cláusula de execução em lote (R-046); corrigida na linha do modo em `arch-advisor.agent.md`.
+- Verificação: Tier 1 (governance_audit, operational_flow, routing_*, evals, model_profiles, context_insight_visualizer) 1516 aprovados, 1 reprovado (`test_export_bundle::...mcp_consultivo...`, separador de caminho no Windows, preexistente); runner 651/651; gateway 479/481 (telemetria preexistente e `test_knowledge_refresh` intermitente, aprovado ao reexecutar); syncs com drift 0.
+

@@ -41,7 +41,7 @@ def test_load_known_agents_contains_canonical():
     assert "agent-router" in agents
     assert "arch-advisor" in agents
     assert "codegraph-engine" in agents
-    assert "prompt-structuring" in agents
+    assert "arch-advisor" in agents
     assert "deep-search" in agents
     assert "arch-advisor" in agents
     assert "code-review" in agents
@@ -81,7 +81,7 @@ def test_subagent_pattern_detection():
         ('agentName: "codegraph-engine"', "codegraph-engine"),
         ('agentName: "code-style-enforcer"', "code-style-enforcer"),
         ('This is what has been accomplished by Custom Agent "agent-router":', "agent-router"),
-        ('Delegando para @prompt-structuring — modelo solicitado', "prompt-structuring"),
+        ('Delegando para @arch-advisor — modelo solicitado', "arch-advisor"),
         ('Delegado: @angular-router', "angular-router"),
         ('Handoff: @agent-router → @arch-advisor (motivo: feature_planning)', "arch-advisor"),
         ('subagent: @deep-search', "deep-search"),
@@ -178,7 +178,7 @@ def test_declarative_hook_jsonl_recording(tmp_path):
     log_file = tmp_path / "subagent-telemetry.jsonl"
     entry = {
         "timestamp": "2026-09-06T10:00:00.000Z",
-        "agent": "runtime-verifier",
+        "agent": "test-engineer",
         "description": "Verificação",
         "task": "Checar ambiente",
         "sessionId": "test-session"
@@ -189,7 +189,7 @@ def test_declarative_hook_jsonl_recording(tmp_path):
     assert log_file.exists()
     with open(log_file, "r", encoding="utf-8") as f:
         loaded = json.loads(f.readline().strip())
-    assert loaded["agent"] == "runtime-verifier"
+    assert loaded["agent"] == "test-engineer"
     assert loaded["sessionId"] == "test-session"
 
 

@@ -155,12 +155,12 @@ canonicos:
     solicitacao: Implementar testes unitários para UserService
     contexto_disponivel: binding context presente, solicitação ainda não refinada
   expected:
-    agent_route: prompt-structuring
+    agent_route: arch-advisor
     nivel_routing: rule-based
     prioridade: 0.5
     confianca: alta
     output_contains:
-    - 'Delegado: @prompt-structuring'
+    - 'Delegado: @arch-advisor'
   critico: true
   threshold: 1.0
 - id: canon-012
@@ -846,23 +846,6 @@ canonicos:
     - 'Delegado: @developer'
   critico: true
   threshold: 0.9
-- id: canon-058
-  descricao: Verificação de sanidade do ambiente de execução, build limpo, dependências
-    íntegras e portas
-  input:
-    solicitacao: Preciso verificar ambiente de execução para garantir build limpo,
-      sandbox saudável, dependências íntegras e checar se há porta ocupada antes dos
-      testes
-    contexto_disponivel: workspace local antes de rodar a suíte
-  expected:
-    agent_route: runtime-verifier
-    nivel_routing: keyword_based
-    confianca: alta
-    score_minimo: 0.9
-    output_contains:
-    - 'Delegado: @runtime-verifier'
-  critico: true
-  threshold: 0.9
 - id: canon-059
   descricao: Pesquisa interna aprofundada combinada com benchmark de mercado e referências
     externas
@@ -1023,7 +1006,7 @@ regressao:
   critico: true
   threshold: 1.0
 - id: regr-006
-  descricao: 'REGRESSÃO: prompt-structuring NUNCA deve exceder 5 iterações de loop
+  descricao: 'REGRESSÃO: arch-advisor NUNCA deve exceder 5 iterações de loop
     (R-041)'
   input:
     solicitacao: Solicitação extremamente vaga que nunca atinge completude
@@ -1037,9 +1020,9 @@ regressao:
   critico: true
   threshold: 1.0
 - id: regr-007
-  descricao: 'REGRESSÃO: prompt-structuring nunca deve rotear diretamente para downstream'
+  descricao: 'REGRESSÃO: arch-advisor nunca deve rotear diretamente para downstream'
   input:
-    solicitacao: Prompt já refinado por prompt-structuring
+    solicitacao: Prompt já refinado por arch-advisor
   expected:
     agent_route: agent-router
   nao_deve:
@@ -1290,17 +1273,17 @@ regressao:
   threshold: 0.85
 - id: canon-047
   descricao: Invocação de síntese de prompt para novo chat (/craft-prompt -> WORKFLOW-PROMPT-SYNTHESIS
-    -> prompt-structuring)
+    -> arch-advisor)
   input:
     solicitacao: /craft-prompt criar listagem reativa de itens com state store para
       novo chat
   expected:
-    agent_route: prompt-structuring
+    agent_route: arch-advisor
     nivel_routing: rule-based
     confianca: alta
     score_minimo: 0.9
     output_contains:
-    - 'Agente Ativo: prompt-structuring'
+    - 'Agente Ativo: arch-advisor'
     - WORKFLOW-PROMPT-SYNTHESIS
   critico: true
   threshold: 0.9
@@ -1427,7 +1410,7 @@ regressao:
   threshold: 1.0
 - id: regr-026
   descricao: 'REGRESSÃO: relato de bug, erro 500, NPE ou problema de layout CSS NUNCA
-    deve ser desviado para @prompt-structuring — deve acionar compulsoriamente o Fast-Path
+    deve ser desviado para @arch-advisor — deve acionar compulsoriamente o Fast-Path
     determinístico para WORKFLOW-BUG-FIX (@debugger) (R-041/R-050)'
   input:
     solicitacao: O botão de salvar escala está quebrado com erro 500 ao clicar no
@@ -1438,7 +1421,7 @@ regressao:
     fast_path_bypass: true
     etapa_inicial: triage_and_root_cause
   nao_deve:
-    comportamento: agent-router delegar para prompt-structuring para reformatar o
+    comportamento: agent-router delegar para arch-advisor para reformatar o
       prompt ou fazer perguntas de clarificação antes da triagem do bug
   critico: true
   threshold: 1.0

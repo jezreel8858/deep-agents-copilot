@@ -661,7 +661,7 @@ def architect_client(fake_settings, session_store):
     ("message", "workflow", "agent", "approvals", "reroutes"),
     [
         ("Preciso implementar a alteração agora", "WORKFLOW-PROMPT-SYNTHESIS",
-         "prompt-structuring", {}, 1),
+         "arch-advisor", {}, 1),
         ("continue", "WORKFLOW-TECHNICAL-ANALYSIS",
          "arch-advisor", {"1": True}, 0),
     ],

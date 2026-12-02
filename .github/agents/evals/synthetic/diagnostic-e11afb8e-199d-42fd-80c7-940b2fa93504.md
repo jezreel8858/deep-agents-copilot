@@ -52,7 +52,7 @@
 | e-bbe493a29f10 | tech-solution-architect | security_gate | 0 | 0 | 0 | 0 | 0 | null | null | null | 0 |
 | e-c48903e85052 | react-router | keyword_based | 0 | 0 | 0 | 0 | 0 | null | null | null | 0 |
 | e-c865048e7f45 | requirements-analyst | keyword_based | 0 | 0 | 0 | 0 | 0 | null | null | null | 0 |
-| e-c8da7cb5f0d9 | runtime-verifier | keyword_based | 0 | 0 | 0 | 0 | 0 | null | null | null | 0 |
+| e-c8da7cb5f0d9 | test-engineer | keyword_based | 0 | 0 | 0 | 0 | 0 | null | null | null | 0 |
 | e-cc45b4ef8230 | test-strategy | keyword_based | 0 | 0 | 0 | 0 | 0 | null | null | null | 0 |
 | e-da3863230a7a | repo-hygiene-auditor | keyword_based | 0 | 0 | 0 | 0 | 0 | null | null | null | 0 |
 | e-e6f649fa9331 | deep-search | keyword_based | 0 | 0 | 0 | 0 | 0 | null | null | null | 0 |
@@ -118,7 +118,7 @@
 | SUG-0024 | SUG-GOLDEN-GAP | baixa | .github/agents/evals/casos-roteamento.yaml | arestas[e-562a6ca3b730:plan-critic] | Curar e promover caso Silver via synth-export/synth-promote para cobrir a aresta orfa 'e-562a6ca3b730' (para=plan-critic). |
 | SUG-0025 | SUG-GOLDEN-GAP | baixa | .github/agents/evals/casos-roteamento.yaml | arestas[e-56a9fbad60e1:tech-solution-architect] | Curar e promover caso Silver via synth-export/synth-promote para cobrir a aresta orfa 'e-56a9fbad60e1' (para=tech-solution-architect). |
 | SUG-0026 | SUG-GOLDEN-GAP | baixa | .github/agents/evals/casos-roteamento.yaml | arestas[e-597778e57b18:database-specialist] | Curar e promover caso Silver via synth-export/synth-promote para cobrir a aresta orfa 'e-597778e57b18' (para=database-specialist). |
-| SUG-0027 | SUG-GOLDEN-GAP | baixa | .github/agents/evals/casos-roteamento.yaml | arestas[e-c8da7cb5f0d9:runtime-verifier] | Curar e promover caso Silver via synth-export/synth-promote para cobrir a aresta orfa 'e-c8da7cb5f0d9' (para=runtime-verifier). |
+| SUG-0027 | SUG-GOLDEN-GAP | baixa | .github/agents/evals/casos-roteamento.yaml | arestas[e-c8da7cb5f0d9:test-engineer] | Curar e promover caso Silver via synth-export/synth-promote para cobrir a aresta orfa 'e-c8da7cb5f0d9' (para=test-engineer). |
 | SUG-0028 | SUG-GOLDEN-GAP | baixa | .github/agents/evals/casos-roteamento.yaml | arestas[e-e6f649fa9331:deep-search] | Curar e promover caso Silver via synth-export/synth-promote para cobrir a aresta orfa 'e-e6f649fa9331' (para=deep-search). |
 | SUG-0029 | SUG-ROUTER-DOC | media | .github/agents/agent-router.agent.md | node:plan-critic | Documentar o agente '@plan-critic' nas instrucoes do agent-router.agent.md. |
 | SUG-0030 | SUG-ROUTER-DOC | media | .github/agents/routing-graph.yaml | nos:agente-1 | Alinhar agente '@agente-1' citado em agent-router.agent.md mas ausente em routing-graph.yaml::nos. |

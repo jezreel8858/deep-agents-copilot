@@ -19,7 +19,8 @@
     "specialist-hybrid-advisory-implementation-patterns",
     "test-coverage-governance",
     "test-implementation-backend",
-    "test-implementation-frontend"
+    "test-implementation-frontend",
+    "runtime-readiness"
   ],
   "tools": [
     "file_search",

@@ -4,7 +4,7 @@
   "id": "arch-advisor",
   "name": "Arch Advisor",
   "version": "1.0.0",
-  "description": "Avalia arquitetura e elabora planos de implementação, requisitos, refatoração e testes (modos requirements, refactoring_planning, test_strategy, ddd, solution, feature_planning), com contexto técnico do projeto e acesso somente para leitura.",
+  "description": "Avalia arquitetura e elabora planos de implementação, requisitos, refatoração e testes (modos requirements, refactoring_planning, test_strategy, ddd, solution, feature_planning, prompt_synthesis), com contexto técnico do projeto e acesso somente para leitura.",
   "domain": "Entrega de software com contexto do projeto",
   "role": "advisor",
   "capabilities": [

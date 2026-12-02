@@ -366,8 +366,8 @@ def test_governance_maintainer_enforces_plan_ref_hard_stop():
 
 
 def test_craft_prompt_and_prompt_structuring_preserve_r064_plan_materialization():
-    """Garante que prompt-structuring.agent.md e craft-prompt.prompt.md preservam a materialização em docs/plans/<tipo>/ (R-064)."""
-    for rel in (".github/agents/prompt-structuring.agent.md", ".github/prompts/craft-prompt.prompt.md"):
+    """Garante que arch-advisor.agent.md e craft-prompt.prompt.md preservam a materialização em docs/plans/<tipo>/ (R-064)."""
+    for rel in (".github/skills/prompt-engineering-patterns/references/modo-prompt-synthesis.md", ".github/prompts/craft-prompt.prompt.md"):
         p = REPO_ROOT / rel
         content = p.read_text(encoding="utf-8")
         assert "docs/plans/<tipo>/" in content and "R-064" in content, remediation(

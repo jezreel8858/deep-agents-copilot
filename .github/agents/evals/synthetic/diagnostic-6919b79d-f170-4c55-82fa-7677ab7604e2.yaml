@@ -589,7 +589,7 @@ por_aresta:
   f1: null
   fn: 0
   fp: 0
-  para: runtime-verifier
+  para: test-engineer
   precision: null
   recall: null
   suporte:
@@ -889,13 +889,13 @@ sugestoes:
   proposta_texto: Curar e promover caso Silver via synth-export/synth-promote para
     cobrir a aresta orfa 'e-597778e57b18' (para=database-specialist).
   severidade: baixa
-- alvo_ancora: arestas[e-c8da7cb5f0d9:runtime-verifier]
+- alvo_ancora: arestas[e-c8da7cb5f0d9:test-engineer]
   alvo_arquivo: .github/agents/evals/casos-roteamento.yaml
   codigo: SUG-GOLDEN-GAP
   evidencias: []
   id: SUG-0028
   proposta_texto: Curar e promover caso Silver via synth-export/synth-promote para
-    cobrir a aresta orfa 'e-c8da7cb5f0d9' (para=runtime-verifier).
+    cobrir a aresta orfa 'e-c8da7cb5f0d9' (para=test-engineer).
   severidade: baixa
 - alvo_ancora: arestas[e-e6f649fa9331:deep-search]
   alvo_arquivo: .github/agents/evals/casos-roteamento.yaml

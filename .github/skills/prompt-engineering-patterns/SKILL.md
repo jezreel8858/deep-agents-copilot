@@ -1,6 +1,6 @@
 ---
 name: prompt-engineering-patterns
-description: "Define diretrizes e padrões para catálogo de técnicas consolidadas de prompt engineering (2024-2026) para estruturar, refinar e detectar ambiguidade em prompts antes da execução — base de conhecimento do agent prompt-structuring (exceção R-041). Use quando atuar em estruturar prompt, refinar prompt, detectar ambiguidade. Não use para tarefas fora do escopo de prompt-engineering-patterns ou implementação direta de código de negócio não relacionado."
+description: "Define diretrizes e padrões para catálogo de técnicas consolidadas de prompt engineering (2024-2026) para estruturar, refinar e detectar ambiguidade em prompts antes da execução — base de conhecimento do agent arch-advisor (modo prompt_synthesis) (exceção R-041). Use quando atuar em estruturar prompt, refinar prompt, detectar ambiguidade. Não use para tarefas fora do escopo de prompt-engineering-patterns ou implementação direta de código de negócio não relacionado."
 tier: 2
 category: process
 triggers:
@@ -41,7 +41,7 @@ Estruturar/refinar o prompt antes da execução **eleva a qualidade do output** 
 - **DSPy** — Khattab et al. (Stanford Hazy Research). DSPy 3 adicionou o otimizador **GEPA** ("Reflective Prompt Evolution Can Outperform Reinforcement Learning", jul/2025) e suporte nativo a tool calls.
 - **CLAMBER** (arXiv:2405.12063, 2024) — benchmark que taxonomiza ambiguidade (lexical, semântica, contradição) e testa esquemas de prompting para identificá-la.
 - **"Knowing but Not Showing"** (arXiv:2605.25284, 2026) — achado crítico: **LLMs reconhecem ambiguidade mas raramente perguntam por clarificação por padrão**. Valida a necessidade de um mecanismo explícito/obrigatório em vez de depender do comportamento espontâneo do modelo.
-- **Meta-prompting "Conductor-Model"** (IBM, TrueFoundry, 2026) — um LLM "condutor" decompõe a tarefa em subtarefas atribuídas a agents especialistas com instruções específicas — corresponde à arquitetura `agent-router` (condutor) → `prompt-structuring` (meta-prompt) → agent especialista.
+- **Meta-prompting "Conductor-Model"** (IBM, TrueFoundry, 2026) — um LLM "condutor" decompõe a tarefa em subtarefas atribuídas a agents especialistas com instruções específicas — corresponde à arquitetura `agent-router` (condutor) → `arch-advisor` (modo `prompt_synthesis`) (meta-prompt) → agent especialista.
 - Frameworks de produção 2026 (LangGraph, CrewAI, Microsoft Agent Framework/AutoGen) suportam workflows baseados em grafo com transições explícitas e human-in-the-loop — compatível com o `routing-graph.yaml` já usado neste ecossistema.
 
 **Atualização de nuance:** a análise anterior (sem busca real) recomendava cautela quanto a loops obrigatórios, citando o padrão "single-pass + 1 pergunta" como dominante. A evidência real agora **reforça** o design atual: como LLMs não perguntam por padrão mesmo reconhecendo ambiguidade (achado de 2026), um passo **mandatório e limitado** (R-041, máx. 5 iterações, saída antecipada) é uma salvaguarda estrutural justificada — não over-engineering — desde que o cap rígido seja mantido.
@@ -101,7 +101,7 @@ Ao redigir instruções persistentes para agentes (como arquivos de instrução 
 - "Conductor-Model Meta Prompting" — IBM (https://www.ibm.com/think/topics/meta-prompting) e TrueFoundry (https://www.truefoundry.com/glossary/meta-prompting)
 - "The best AI agent frameworks in 2026" (LangGraph/CrewAI/AutoGen) — https://www.langchain.com/resources/ai-agent-frameworks
 - Wei et al., "Chain-of-Thought Prompting Elicits Reasoning in Large Language Models", 2022.
-- [`.github/agents/prompt-structuring.agent.md`](../../agents/prompt-structuring.agent.md) — agent consumidor desta skill.
+- [`.github/agents/arch-advisor.agent.md`](../../agents/arch-advisor.agent.md) — agent consumidor desta skill.
 - `CLAUDE.md` § R-041 — exceção de loop controlado.
 
 ### Desambiguação e Interação HITL via `ask_questions` (R-027 / CA-03..CA-05)

@@ -64,7 +64,7 @@ Este prompt utiliza as variáveis de contexto nativas do VS Code / JetBrains Cop
 
 O processamento segue rigorosamente as 5 etapas do **`WORKFLOW-PROMPT-SYNTHESIS`**, com **visibilidade total em cada etapa**:
 
-### Passo 1 — Elicitação & Intake com Usuário (`@arch-advisor` (modo `requirements`) / `@prompt-structuring`)
+### Passo 1 — Elicitação & Intake com Usuário (`@arch-advisor` (modo `requirements`) / `@arch-advisor` (modo `prompt_synthesis`))
 - Analise a solicitação inicial do usuário (`${selection}`, `${file}` ou texto fornecido).
 - **Via Funcional (Feature / Regras de Negócio / Demanda Aberta)**:
   - Assuma compulsoriamente a postura investigativa de `@arch-advisor` (modo `requirements`).
@@ -73,7 +73,7 @@ O processamento segue rigorosamente as 5 etapas do **`WORKFLOW-PROMPT-SYNTHESIS`
   - 🛑 **PARADA OBRIGATÓRIA**: Aguarde a resposta do usuário em cada rodada antes de avançar! É terminantemente proibido avançar para o Passo 2 ou alucinar regras de negócio sem confirmação do solicitante (R-027 / Invariante 19). Caso atinja a 10ª rodada com pontos ainda em aberto, aplique a cláusula de teto: declare as lacunas residuais formalmente na seção de restrições e prossiga.
   - Converta as definições validadas pelo usuário em Critérios de Aceitação (DoD em formato INVEST/Gherkin).
 - **Via Técnica (Refactor / Bugfix / Tarefa Direta com Alvo Claro)**:
-  - Conduza com `@prompt-structuring` diretamente no Problem Space técnico, delimitando o escopo sem inventar regras de negócio.
+  - Conduza com `@arch-advisor` (modo `prompt_synthesis`) diretamente no Problem Space técnico, delimitando o escopo sem inventar regras de negócio.
 - Registre o resumo executivo desta etapa na seção `### 🔍 Etapa 1: Elicitação & Problem Space`.
 
 ### Passo 2 — Mineração Determinística no Codebase via `@codegraph-engine` (R-045 / Invariante 18)
@@ -85,13 +85,13 @@ O processamento segue rigorosamente as 5 etapas do **`WORKFLOW-PROMPT-SYNTHESIS`
 - Se a tarefa envolver dependência externa nova, acione `run_subagent(agentName: 'deep-search', ...)` para obter versões e documentação oficial.
 - Registre a lista completa retornada pelo subagente na seção `#### 🗺️ Etapa 2: Context Grounding & AST Mining`.
 
-### Passo 3 — Mapeamento de Restrições e Não-Escopo (`@prompt-structuring`)
+### Passo 3 — Mapeamento de Restrições e Não-Escopo (`@arch-advisor` (modo `prompt_synthesis`))
 - Extraia explicitamente o que **NÃO** deve ser feito (não-escopo negativo, proibições de regressão, contratos imutáveis).
 - **Preservação Inegociável do Gate R-064**: Ao estruturar prompts (especialmente de governança, arquitetura, refatoração ou features), explicite que a restrição de *"não criar documentos/estudos avulsos em `docs/`"* refere-se apenas a textos teóricos fora de fluxo e **NUNCA** suprime a etapa obrigatória de materialização física do plano R-064 em `docs/plans/<tipo>/<AAAAMMDD-HHMMSS>-<workflow>-<slug>.md` antes do checkpoint `ask_questions`.
 - Injete as convenções normativas obrigatórias do repositório (ex.: R-046 para modificações em lote cirúrgico, R-064 para materialização física em `docs/plans/<tipo>/`, regras de modernização de framework, convenções de teste).
 - Registre as restrições na seção `### 🛑 Etapa 3: Mapeamento de Restrições e Não-Escopo`.
 
-### Passo 4 — Síntese Estruturada & Otimização de Caching (`@prompt-structuring`)
+### Passo 4 — Síntese Estruturada & Otimização de Caching (`@arch-advisor` (modo `prompt_synthesis`))
 - Monte o prompt canônico final estruturado no template Markdown canônico (`templates/prompt-synthesis-output.md`):
   - `# [Papel Especialista / Stack Detectada]`
   - `## Contexto do Projeto`: Dados estáticos da aplicação e convenções para alinhamento e Prompt Caching.
@@ -103,7 +103,7 @@ O processamento segue rigorosamente as 5 etapas do **`WORKFLOW-PROMPT-SYNTHESIS`
   - `## Formato de Saída Esperado`: Formato conciso de entrega sem narrativa ociosa.
 - Registre a estratégia de alinhamento para Prompt Caching na seção `### ⚡ Etapa 4: Síntese Estruturada & Caching`.
 
-### Passo 5 — Quality Gate & Emissão do Bloco Markdown (`@prompt-structuring`)
+### Passo 5 — Quality Gate & Emissão do Bloco Markdown (`@arch-advisor` (modo `prompt_synthesis`))
 - Execute um red-teaming analítico ativo contra o Solution Space avaliando os 4 critérios de corte excludentes:
   1. Classes ou métodos internos não solicitados;
   2. Bibliotecas, frameworks ou algoritmos não pedidos expressamente;
@@ -138,9 +138,9 @@ O processamento segue rigorosamente as 5 etapas do **`WORKFLOW-PROMPT-SYNTHESIS`
 ### 🗺️ Pipeline de Execução: WORKFLOW-PROMPT-SYNTHESIS (5 etapas)
 - [✅] Etapa 1: Elicitação de Requisitos e Problem Space (@arch-advisor (modo requirements) / ask_questions)
 - [✅] Etapa 2: Mineração de Contexto e Grounding (@codegraph-engine)
-- [✅] Etapa 3: Mapeamento de Restrições e Não-Escopo (@prompt-structuring)
-- [✅] Etapa 4: Síntese Estruturada e Otimização para Caching (@prompt-structuring)
-- [✅] Etapa 5: Quality Gate e Emissão do Bloco Markdown (@prompt-structuring)
+- [✅] Etapa 3: Mapeamento de Restrições e Não-Escopo (`@arch-advisor` (modo `prompt_synthesis`))
+- [✅] Etapa 4: Síntese Estruturada e Otimização para Caching (`@arch-advisor` (modo `prompt_synthesis`))
+- [✅] Etapa 5: Quality Gate e Emissão do Bloco Markdown (`@arch-advisor` (modo `prompt_synthesis`))
 
 ---
 

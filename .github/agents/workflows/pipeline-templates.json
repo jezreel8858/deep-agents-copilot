@@ -37,7 +37,7 @@
         },
         {
           "nome": "validacao_green",
-          "agent": "@runtime-verifier"
+          "agent": "@test-engineer"
         },
         {
           "nome": "revisao_codigo",
@@ -147,7 +147,7 @@
       "stages": [
         {
           "nome": "estruturacao_prompt",
-          "agent": "@prompt-structuring",
+          "agent": "@arch-advisor",
           "min_profile": "STANDARD",
           "condicao": "Se o pedido for ambíguo ou de alto nível; senão done registrando que não se aplica"
         },
@@ -213,7 +213,7 @@
         },
         {
           "nome": "validacao_runtime",
-          "agent": "@runtime-verifier"
+          "agent": "@test-engineer"
         },
         {
           "nome": "revisao_codigo",
@@ -291,7 +291,7 @@
         },
         {
           "nome": "validacao_regressao",
-          "agent": "@runtime-verifier"
+          "agent": "@test-engineer"
         },
         {
           "nome": "revisao_codigo",
@@ -360,7 +360,7 @@
         },
         {
           "nome": "validacao_runtime",
-          "agent": "@runtime-verifier"
+          "agent": "@test-engineer"
         },
         {
           "nome": "revisao_codigo",
@@ -417,10 +417,7 @@
       "stages": [
         {
           "nome": "elicitacao",
-          "agent": "@prompt-structuring",
-          "alternativas": [
-            "@arch-advisor"
-          ]
+          "agent": "@arch-advisor"
         },
         {
           "nome": "grounding_codebase",
@@ -434,7 +431,7 @@
         },
         {
           "nome": "sintese_prompt",
-          "agent": "@prompt-structuring"
+          "agent": "@arch-advisor"
         }
       ]
     },

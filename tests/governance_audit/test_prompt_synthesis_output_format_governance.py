@@ -14,7 +14,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS_MD = REPO_ROOT / ".github" / "agents" / "workflows.md"
 WORKFLOW_PROMPT_SYNTHESIS_FILE = REPO_ROOT / ".github" / "agents" / "workflows" / "workflow-prompt-synthesis.md"
 CRAFT_PROMPT_MD = REPO_ROOT / ".github" / "prompts" / "craft-prompt.prompt.md"
-PROMPT_STRUCTURING_AGENT = REPO_ROOT / ".github" / "agents" / "prompt-structuring.agent.md"
+PROMPT_STRUCTURING_AGENT = REPO_ROOT / ".github" / "skills" / "prompt-engineering-patterns" / "references" / "modo-prompt-synthesis.md"
 PROMPT_SKILL = REPO_ROOT / ".github" / "skills" / "prompt-engineering-patterns" / "SKILL.md"
 REQUIREMENTS_ANALYST_AGENT = REPO_ROOT / ".github" / "skills" / "requirements-engineering-patterns" / "references" / "modo-requirements.md"
 TEMPLATE_CANONICAL = REPO_ROOT / "templates" / "prompt-synthesis-output.md"
@@ -56,12 +56,12 @@ def test_no_residual_xml_prompt_synthesis():
 
 
 def test_prompt_structuring_and_skill_markdown_migration():
-    """Caso 2: Valida migração global do prompt-structuring e skill para seções Markdown."""
+    """Caso 2: Valida migração global do arch-advisor e skill para seções Markdown."""
     ps_text = PROMPT_STRUCTURING_AGENT.read_text(encoding="utf-8")
     skill_text = PROMPT_SKILL.read_text(encoding="utf-8")
 
     assert "<task>/<context>/<constraints>/<output_format>" not in ps_text, (
-        "prompt-structuring.agent.md ainda contém menção à cadeia XML antiga"
+        "arch-advisor.agent.md ainda contém menção à cadeia XML antiga"
     )
     assert "<task>/<context>/<constraints>/<output_format>" not in skill_text, (
         "prompt-engineering-patterns/SKILL.md ainda contém menção à cadeia XML antiga"

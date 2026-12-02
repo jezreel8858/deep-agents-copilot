@@ -73,7 +73,7 @@ Verificar se `.github/instructions/README.md` e `.github/projects.local.yaml.exa
 
 ### PASSO 0.5 — Prompt Structuring obrigatório (R-041)
 
-Se a solicitação ainda não retornou refinada por `@prompt-structuring`, delegar a ele (loop máx. 5 iterações) e aguardar retorno **antes** de classificar intenção.
+Se a solicitação ainda não retornou refinada por `@arch-advisor` (modo `prompt_synthesis`), delegar a ele (loop máx. 5 iterações) e aguardar retorno **antes** de classificar intenção.
 
 ### PASSO 1 — Classificação de Intenção
 

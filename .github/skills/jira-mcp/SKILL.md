@@ -78,7 +78,7 @@ Fixar versão (reprodutibilidade, como `playwright-mcp`). Última release observ
 | **Planejamento (Leitura + Escrita Completa c/ HITL + Prévia de Cards `.md`)** | `@arch-advisor` (modo `feature_planning`) | `false` (com HITL obrigatório) | `jira_get_issue`, `jira_search`, `jira_create_issue`, `jira_update_issue`, `jira_add_comment`, `jira_transition_issue` — **exclusivo para escrita de issues e prévia de cards `.md`, sempre com HITL prévio** |
 | **Gatekeeper de PR (Leitura + Comentário/Transição c/ HITL)** | `@pr-gatekeeper` | `false` (restrito a comentário/transição c/ HITL) | `jira_get_issue`, `jira_search`, `jira_add_comment`, `jira_transition_issue` — **sempre com HITL prévio** |
 
-- **Proibição Estrita fora da Matriz (R-024 / R-054)**: `@docs-engineer`, `@prompt-structuring`, `<stack>-developer` e `<stack>-router` **NÃO possuem** tools do Jira (`mcp-atlassian/jira_*`).
+- **Proibição Estrita fora da Matriz (R-024 / R-054)**: `@docs-engineer`, `@arch-advisor` (modo `prompt_synthesis`), `<stack>-developer` e `<stack>-router` **NÃO possuem** tools do Jira (`mcp-atlassian/jira_*`).
 - Perfis analíticos/arquitetura **nunca** recebem tools de escrita (também vale R-057: não terceirizar ao usuário a edição manual por falta de ferramenta — registrar a lacuna e fazer handoff).
 - `jira_search` (JQL) é preferível a `jira_get_project_issues` para buscas amplas.
 - Antes de `jira_transition_issue`, consultar `jira_get_transitions` e usar apenas transições válidas.

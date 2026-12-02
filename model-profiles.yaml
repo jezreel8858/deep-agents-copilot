@@ -26,12 +26,10 @@ tier_map:
     - developer
     - docs-engineer
     - governance-maintainer
-    - runtime-verifier
     - templates/operational-agent
     - test-engineer
   light:
     - pr-gatekeeper
-    - prompt-structuring
     - templates/agent-template
     - prompt:craft-prompt
     - prompt:eval-workflows

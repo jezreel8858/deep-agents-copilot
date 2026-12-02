@@ -48,7 +48,7 @@ def _snap(com_workflows: bool = True) -> GrafoSnapshot:
             _wf(WF_A, ("erro", "falha critica"), ("debugger",)),
             _wf(WF_B, ("erro", "refatorar"), ("docs-engineer",)),
             _wf(WF_C, (), ("debugger",)),
-            _wf(WF_D, ("criar feature",), ("prompt-structuring",)),
+            _wf(WF_D, ("criar feature",), ("arch-advisor",)),
         )
         if com_workflows
         else ()

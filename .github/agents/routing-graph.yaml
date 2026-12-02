@@ -17,13 +17,6 @@ nos:
     tipo: downstream
     descricao: "Raiz declarada (ADR-0015): turno raiz do agent selecionado; sem arestas de entrada, nunca destino do router; 1ª ação = invocar agent-router"
 
-  - id: prompt-structuring
-    tipo: mandatory_pre_step
-    descricao: >
-      Passo mandatório pós-health-check (R-041): refina o prompt em loop
-      controlado (máx. 5 iterações) no formato canônico Markdown (Tarefa/Contexto/Restrições/Formato)
-      <output_format> e SEMPRE retorna ao agent-router. Nunca é destino final.
-
   - id: docs-engineer
     tipo: downstream
     descricao: >
@@ -77,9 +70,6 @@ nos:
     tipo: downstream
     descricao: "Investigação de causa raiz a partir de stack trace/log — call graph, hipótese testável; inclui o modo triage (triagem de bugs, reprodução, blast radius e plano mínimo)"
 
-  - id: runtime-verifier
-    tipo: downstream
-    descricao: "Verificação de saúde do ambiente (build limpo, dependências, serviços dependentes) antes de disparar testes/codificadores; read-only, nunca corrige"
 
   - id: pr-gatekeeper
     tipo: downstream
@@ -148,7 +138,7 @@ workflows:
         nome: "red_test_and_layout_reproduction"
         gate: none
         agent: "test-engineer"
-        pre_flight: "runtime-verifier (baseline check)"
+        pre_flight: "tools/runtime_readiness (baseline check)"
         nota: "test-engineer com escopo de integração obrigatório quando o bug só reproduz com contexto de framework (Spring/R2DBC/Testcontainers); test-engineer para DOM real (Angular)"
       - etapa: 3
         nome: "implementation_plan_authoring"
@@ -169,10 +159,10 @@ workflows:
       - etapa: 5
         nome: "green_test_and_linter_validation"
         gate: none
-        agent: "runtime-verifier | test-engineer"
+        agent: "test-engineer"
         max_retries: 3
         mini_mutation_check: "mini mutation-check proporcional ao risco para erradicar falsos-verdes no teste de regressao"
-        circuit_breaker: "runtime-verifier (declara_veredito_readonly, nunca reverte) -> developer|test-engineer (executa_revert_via_git conforme rollback_plan) -> ask_questions"
+        circuit_breaker: "test-engineer (declara_veredito_via_recibo_runtime_readiness, nunca reverte) -> developer|test-engineer (executa_revert_via_git conforme rollback_plan) -> ask_questions"
       - etapa: 6
         nome: "quality_gate_and_pr"
         gate: none
@@ -312,7 +302,7 @@ workflows:
       - etapa: 1
         nome: "prompt_structuring_refinement"
         gate: none
-        agent: "prompt-structuring"
+        agent: "arch-advisor"
         condicao: "se_ambiguo_ou_alto_nivel"
       - etapa: 2
         nome: "requirements_elicitation"
@@ -485,7 +475,7 @@ workflows:
       - etapa: 6
         nome: "regression_verification_and_sca_gate"
         gate: none
-        agent: "runtime-verifier | code-review | security-reviewer"
+        agent: "test-engineer | code-review | security-reviewer"
 
   - id: WORKFLOW-FRAMEWORK-MIGRATION
     nome: "Migração de Framework, Plataforma ou Major Version"
@@ -562,7 +552,7 @@ workflows:
       - etapa: 6
         nome: "baseline_and_quality_gate"
         gate: none
-        agent: "runtime-verifier | code-review"
+        agent: "test-engineer | code-review"
         co_agentes: ["arch-advisor com contexto de origem (sign-off final de paridade e fechamento de 100% da Matriz De-Para, obrigatorio se cross-stack)", "codegraph-engine (obrigatorio, R-045 - verificacao final de zero ciclos novos e zero dead-code introduzido)"]
 
   - id: WORKFLOW-RELEASE-READINESS
@@ -628,8 +618,8 @@ workflows:
       - etapa: 1
         nome: "elicitation_and_problem_space"
         gate: none
-        agent: "arch-advisor | prompt-structuring"
-        co_agentes: ["arch-advisor", "prompt-structuring"]
+        agent: "arch-advisor"
+        co_agentes: ["arch-advisor"]
         invariantes: ["ask_questions_obrigatorio_em_ambiguidade", "proibicao_alucinacao_regras", "delimitar_problem_space"]
       - etapa: 2
         nome: "codebase_context_grounding"
@@ -640,17 +630,17 @@ workflows:
       - etapa: 3
         nome: "constraint_and_boundary_mapping"
         gate: none
-        agent: "prompt-structuring"
+        agent: "arch-advisor"
         injecoes: ["batching_r046", "nao_escopo", "convencoes_stack"]
       - etapa: 4
         nome: "structured_prompt_synthesis"
         gate: none
-        agent: "prompt-structuring"
+        agent: "arch-advisor"
         otimizacoes: ["markdown_estruturado", "prompt_caching_alignment"]
       - etapa: 5
         nome: "quality_gate_and_emission"
         gate: none
-        agent: "prompt-structuring"
+        agent: "arch-advisor"
         formato_entrega: "markdown_code_block"
 
 # ─────────────────────────────────────────────
@@ -707,7 +697,8 @@ arestas:
 
   # Prompt structuring (pré-classificação para casos ambíguos/abertos) — exceção R-041
   - de: agent-router
-    para: prompt-structuring
+    para: arch-advisor
+    modo: prompt_synthesis
     prioridade: 0.5
     threshold_score: 0  # null — passo condicionado por fast-path
     nivel_routing: rule-based
@@ -1261,24 +1252,6 @@ arestas:
       sinal: "Análise técnica genérica, blueprint, impacto, requisitos, fluxos ou qualquer análise cross-sistema"
       gatilho: "Escopo que envolve arquitetura, blueprint técnico, contratos, dependências ou integrações"
 
-  # Verificação de saúde do ambiente antes de testes/codificadores
-  - de: agent-router
-    para: runtime-verifier
-    prioridade: 1.02
-    threshold_score: 0.90
-    nivel_routing: rule-based
-    condicoes:
-      keywords:
-        - "verificar ambiente"
-        - "build limpo"
-        - "sandbox saudável"
-        - "dependências íntegras"
-        - "porta ocupada"
-        - "ambiente de execução"
-      sinal_r006: "É verificação diagnóstica de ambiente/build/sandbox ANTES de rodar teste/codificador (não execução de teste em si)?"
-      nao_confundir_com:
-        - "executar/corrigir testes"  # → test-engineer
-
   # Preparação de PR pós-aprovação (nunca commit/push autônomo)
   - de: agent-router
     para: pr-gatekeeper
@@ -1709,10 +1682,10 @@ documentacao_workflows:
           - ' no Copilot com Gate R-064)'
       WF9:
         forma: processo
-        rotulo: ⚡ WORKFLOW-PROMPT-SYNTHESIS\nDireto para @prompt-structuring (5 etapas)
+        rotulo: ⚡ WORKFLOW-PROMPT-SYNTHESIS\nDireto para @arch-advisor (5 etapas)
       Structuring:
         forma: processo
-        rotulo: '@prompt-structuring\n(R-041 — loop máx. 5x)'
+        rotulo: '@arch-advisor\n(R-041 — loop máx. 5x)'
       RouterRet:
         forma: processo
         rotulo: '@agent-router\n(Retomada com Prompt Refinado)'
@@ -1824,7 +1797,7 @@ documentacao_workflows:
       para: RouterChain
     - de: RouterChain
       para: W2
-      condicao: Bypass @prompt-structuring<br/>com carry_over_state
+      condicao: Bypass @arch-advisor<br/>com carry_over_state
     - de: RouterChain
       para: W4
       condicao: Se for nova feature
@@ -1931,7 +1904,7 @@ documentacao_workflows:
         rotulo: Tipo de Defeito
       BaselineLogic:
         forma: processo
-        rotulo: '<b>Pré-voo de Teste</b><br/>Agente: runtime-verifier<br/>Ação: Confirma suíte vizinha limpa'
+        rotulo: '<b>Pré-voo de Teste</b><br/>Agente: test-engineer<br/>Ação: Confirma suíte vizinha limpa'
       RedTest:
         forma: processo
         estado:
@@ -1942,7 +1915,7 @@ documentacao_workflows:
         sufixo: '<br/>Ação: Teste automatizado que falha comprovando o bug'
       BaselineCtx:
         forma: processo
-        rotulo: '<b>Pré-voo de Teste</b><br/>Agente: runtime-verifier<br/>Ação: Confirma suíte vizinha limpa'
+        rotulo: '<b>Pré-voo de Teste</b><br/>Agente: test-engineer<br/>Ação: Confirma suíte vizinha limpa'
       RedTestCtx:
         forma: processo
         estado:
@@ -1987,7 +1960,7 @@ documentacao_workflows:
           R-046)'
       GreenTest:
         forma: processo
-        rotulo: '<b>4. Green Test, Linter & Mini Mutation-Check</b><br/>Agente: runtime-verifier / specialist-test-engineer<br/>Ação:
+        rotulo: '<b>4. Green Test, Linter & Mini Mutation-Check</b><br/>Agente: test-engineer<br/>Ação:
           Suíte verde + mini mutation-check proporcional ao risco'
       CheckPass:
         forma: decisao
@@ -2012,7 +1985,7 @@ documentacao_workflows:
           - '<br/>Ação: Validação de segurança/diff, estilo/lint, autorreflexão e canary para bugs críticos'
       CircuitBreaker:
         forma: processo
-        rotulo: '<b>4b. Circuit Breaker & Rollback</b><br/>Agente: runtime-verifier (DECLARA veredito, read-only)<br/>Ação: Aciona
+        rotulo: '<b>4b. Circuit Breaker & Rollback</b><br/>Agente: test-engineer (DECLARA veredito via recibo `tools/runtime_readiness`, nunca reverte)<br/>Ação: Aciona
           specialist-developer/specialist-test-engineer para reversão atômica via rollback_plan + Escalation (ask_questions)'
         gate: circuit_breaker
       EndBug:
@@ -2153,7 +2126,7 @@ documentacao_workflows:
           workflow: WORKFLOW-DEPENDENCY-VULNERABILITY-REMEDIATION
           etapa: 1
         campo: agent
-        prefixo: '<b>5. Verificação de Regressão & Quality Gate SCA</b><br/>Agente: runtime-verifier + @code-review + @'
+        prefixo: '<b>5. Verificação de Regressão & Quality Gate SCA</b><br/>Agente: test-engineer + @code-review + @'
         sufixo: '<br/>Ação: 100% testes verdes e novo scan SCA limpo'
       AdaptBreak:
         forma: processo
@@ -2461,7 +2434,7 @@ documentacao_workflows:
           workflow: WORKFLOW-FRAMEWORK-MIGRATION
           etapa: 3
         campo: agent
-        prefixo: '<b>5. Baseline & Quality Gate de Migração</b><br/>Agente: runtime-verifier + @code-review<br/>Sign-offs: @'
+        prefixo: '<b>5. Baseline & Quality Gate de Migração</b><br/>Agente: test-engineer + @code-review<br/>Sign-offs: @'
         sufixo: ' com contexto de origem (100% De-Para coberto) + @codegraph-engine (0 ciclos/dead-code)<br/>Ação: Fechamento formal
           da Matriz De-Para, build/testes verdes e PR semântico preliminar'
       CheckMig:
@@ -2470,7 +2443,7 @@ documentacao_workflows:
       PostMigRedundancy:
         forma: processo
         rotulo: '<b>6. Post-Migration Verification & Redundancy Gate</b><br/>Agentes: @code-review + @arch-advisor (modo test_strategy) + @docs-engineer
-          + @runtime-verifier<br/>Ação: Tríplice Redundância: Reverse Orphan Audit + Mutation Parity + Differential Shadow Replay'
+          + @test-engineer<br/>Ação: Tríplice Redundância: Reverse Orphan Audit + Mutation Parity + Differential Shadow Replay'
       CheckRedundancy:
         forma: decisao
         rotulo: Discrepâncias,<br/>órfãos ou falhas<br/>de mutação?
@@ -2773,9 +2746,9 @@ documentacao_workflows:
             workflow: WORKFLOW-PROMPT-SYNTHESIS
             etapa: 1
           campo: agent
-          opcao_agent: 1
+          opcao_agent: 0
           prefixo: '<b>1. Delimitação Técnica</b><br/>Agente: @'
-          sufixo: '<br/>Ação: Delimitação técnica do Problem Space e critérios'
+          sufixo: ' (modo prompt_synthesis)<br/>Ação: Delimitação técnica do Problem Space e critérios'
       UserInput:
         forma: entrada
         rotulo: Humano valida via ask_questions<br/>(Regras e premissas definidas)
@@ -2796,7 +2769,7 @@ documentacao_workflows:
           etapa: 3
         campo: agent
         prefixo: '<b>3. Mapeamento de Restrições & Não-Escopo</b><br/>Agente: @'
-        sufixo: '<br/>Ação: Injeção de R-046 (batching), anti-padrões e limites estritos da stack'
+        sufixo: ' (modo prompt_synthesis)<br/>Ação: Injeção de R-046 (batching), anti-padrões e limites estritos da stack'
       S4:
         forma: processo
         estado:
@@ -2804,7 +2777,7 @@ documentacao_workflows:
           etapa: 4
         campo: agent
         prefixo: '<b>4. Síntese Estruturada & Otimização de Caching</b><br/>Agente: @'
-        sufixo: '<br/>Ação: Composição do template Markdown canônico ordenado estaticamente para Prompt Caching'
+        sufixo: ' (modo prompt_synthesis)<br/>Ação: Composição do template Markdown canônico ordenado estaticamente para Prompt Caching'
       S5:
         forma: decisao
         estado:
@@ -2812,7 +2785,7 @@ documentacao_workflows:
           etapa: 5
         campo: agent
         prefixo: '<b>5. Quality Gate & Emissão do Bloco .md</b><br/>Agente: @'
-        sufixo: '<br/>Ação: Red-teaming de Solution Space, ambiguidade e emissão do bloco Markdown final'
+        sufixo: ' (modo prompt_synthesis)<br/>Ação: Red-teaming de Solution Space, ambiguidade e emissão do bloco Markdown final'
       End:
         forma: terminal
         rotulo: 📋 Prompt Perfeito Pronto para Novo Chat
@@ -3340,7 +3313,7 @@ documentacao_workflows:
     arquivo: .github/agents/workflows/workflow-bug-fix.md
     tipo: linhas
     linhas:
-    - '4. **Estado 4 — Verificação Green Test, Linter, VFL & Mini Mutation-Check (`runtime-verifier`)**:'
+    - '4. **Estado 4 — Verificação Green Test, Linter, VFL & Mini Mutation-Check (`test-engineer`)**:'
   - id: workflow-bug-fix-estado-5
     arquivo: .github/agents/workflows/workflow-bug-fix.md
     tipo: linhas
@@ -3402,7 +3375,7 @@ documentacao_workflows:
         workflow: WORKFLOW-DEPENDENCY-VULNERABILITY-REMEDIATION
         etapa: 1
       campo: agent
-      prefixo: 5. **Estado 5 — Verificação de Regressão & Quality Gate SCA (`runtime-verifier` + `@code-review` + `@
+      prefixo: 5. **Estado 5 — Verificação de Regressão & Quality Gate SCA (`test-engineer` + `@code-review` + `@
       sufixo: '`)**:'
   - id: workflow-feature-development-estado-1
     arquivo: .github/agents/workflows/workflow-feature-development.md
@@ -3500,14 +3473,14 @@ documentacao_workflows:
     arquivo: .github/agents/workflows/workflow-framework-migration.md
     tipo: linhas
     linhas:
-    - '5. **Estado 5 (Etapa 6) — Baseline & Quality Gate de Migração (`runtime-verifier` + `@code-review` — suporta Loop de Revisão
+    - '5. **Estado 5 (Etapa 6) — Baseline & Quality Gate de Migração (`test-engineer` + `@code-review` — suporta Loop de Revisão
       de Qualidade (§ 1.5), máx. 3 iterações)**:'
   - id: workflow-framework-migration-estado-6
     arquivo: .github/agents/workflows/workflow-framework-migration.md
     tipo: linhas
     linhas:
     - '6. **Estado 6 — Post-Migration Verification & Redundancy Gate (Etapa 7) (`@code-review` + `@arch-advisor` (modo `test_strategy`) + `@docs-engineer`
-      + `@runtime-verifier`)**:'
+      + `@test-engineer`)**:'
   - id: workflow-governance-maintenance-estado-1
     arquivo: .github/agents/workflows/workflow-governance-maintenance.md
     tipo: linhas
@@ -3564,13 +3537,13 @@ documentacao_workflows:
           etapa: 1
         campo: agent
         prefixo: 1. **Estado 1 — Elicitação & Intake com Usuário (`@
-        sufixo: '` para Negócio / `@'
+        sufixo: '` (modo `requirements`) para Negócio / `@'
         opcao_agent: 0
       - estado: *id002
         campo: agent
         prefixo: ''
-        sufixo: '` para Técnico)**:'
-        opcao_agent: 1
+        sufixo: '` (modo `prompt_synthesis`) para Técnico)**:'
+        opcao_agent: 0
   - id: workflow-prompt-synthesis-estado-2
     arquivo: .github/agents/workflows/workflow-prompt-synthesis.md
     tipo: linhas
@@ -3985,7 +3958,7 @@ documentacao_workflows:
         detalhe: 'Pendente: blast radius estimado & rollback plan declarados, diff cirúrgico R-002/R-046'
       - numero: 4
         titulo: Validação Green Test & Mini Mutation-Check
-        responsaveis: '`runtime-verifier`'
+        responsaveis: '`test-engineer`'
         status: ⏳
         detalhe: 'Pendente: 100% testes passando, linter limpo e mini mutation anti falso-verde'
       - numero: 5
@@ -4246,7 +4219,7 @@ documentacao_workflows:
             workflow: WORKFLOW-DEPENDENCY-VULNERABILITY-REMEDIATION
             etapa: 1
           campo: agent
-          prefixo: '`runtime-verifier` + `@code-review` + `@'
+          prefixo: '`test-engineer` + `@code-review` + `@'
           sufixo: '`'
         status: ⏳
         detalhe: 'Pendente: 100% testes verdes, scan SCA limpo e loop de qualidade até 3x'
@@ -4337,13 +4310,13 @@ documentacao_workflows:
             workflow: WORKFLOW-FRAMEWORK-MIGRATION
             etapa: 3
           campo: agent
-          prefixo: '`runtime-verifier` + `@code-review` + sign-off de `@'
+          prefixo: '`test-engineer` + `@code-review` + sign-off de `@'
           sufixo: ' com contexto de origem` + sign-off de `@codegraph-engine`'
         status: ⏳
         detalhe: 'Pendente: build limpo, testes verdes e PR preliminar'
       - numero: 6
         titulo: Post-Migration Verification, Redundancy Gate & Quality Review Loop (§ 1.5)
-        responsaveis: '`@code-review` + `@arch-advisor` (modo `test_strategy`) + `@docs-engineer` + `@runtime-verifier`'
+        responsaveis: '`@code-review` + `@arch-advisor` (modo `test_strategy`) + `@docs-engineer` + `@test-engineer`'
         status: ⏳
         detalhe: 'Pendente: tríplice auditoria: reverse orphan audit + mutation parity resilience + differential shadow replay
           e loop de qualidade até 3x'
@@ -4432,8 +4405,8 @@ documentacao_workflows:
           - estado: *id006
             campo: agent
             prefixo: ''
-            sufixo: '` (Técnico)'
-            opcao_agent: 1
+            sufixo: '` (modo `prompt_synthesis`, Técnico)'
+            opcao_agent: 0
         status: ✅
       - numero: 2
         titulo: Context Grounding & AST Mining
@@ -4492,8 +4465,8 @@ documentacao_workflows:
     - '- ✅ **SEGUNDA AÇÃO (R-041/R-050 — Classificação de Fast-Path vs Prompt Structuring)**: Avaliar se a solicitação possui gatilhos
       de Fast-Path para um dos Workflows Canônicos (`WORKFLOW-BUG-FIX`, `WORKFLOW-REFACTORING`, `WORKFLOW-TECHNICAL-ANALYSIS`,
       `WORKFLOW-GOVERNANCE-MAINTENANCE`). Em caso positivo, despachar diretamente para a etapa 1 do workflow correspondente sem
-      passar por `@prompt-structuring`. Apenas solicitações ambíguas, abertas ou de features novas não estruturadas são delegadas
-      ao `@prompt-structuring` (loop máx. 5 iterações).'
+      passar por `@arch-advisor`. Apenas solicitações ambíguas, abertas ou de features novas não estruturadas são delegadas
+      ao `@arch-advisor` (loop máx. 5 iterações).'
   - id: workflow-bug-fix-minimo-rca
     arquivo: .github/agents/workflows/workflow-bug-fix.md
     tipo: linhas

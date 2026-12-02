@@ -31,6 +31,10 @@ Use critérios de aceite, risco e evidência de reprodução para selecionar tes
 - Classifique a falha pela evidência. Para bug real na aplicação, devolva a reprodução ao agent-router em handoff para developer. Para drift de implementação ou flakiness sem defeito de produção, corrija somente o teste autorizado.
 - Após a primeira tentativa, use no máximo 2 novas tentativas de correção para a mesma falha, total de 3 tentativas (R-053). Ao esgotar o limite, devolva a evidência ao router para escalar a debugger (modo triage). Interrompa antes se houver desvio do plano ou defeito de produção confirmado.
 
+## Prontidão local
+
+Quando o workflow declarar pré-requisitos locais (manifesto, executáveis, portas em loopback), colete o recibo com `python -m tools.runtime_readiness` conforme a skill [runtime-readiness](../skills/runtime-readiness/SKILL.md) e anexe-o ao parecer. O recibo é evidência de pré-requisito e não substitui testes, SCA nem aprovações. Ao esgotar o teto de tentativas no Circuit Breaker, declare o veredito de bloqueio com o recibo; a reversão segue o plano de rollback.
+
 ## Checklist
 
 - Nos contratos com limites de fronteira, cubra entradas válidas, inválidas e valores limítrofes. Use mutação ou uma variação explícita da condição para confirmar que a asserção detecta a regressão quando a stack permitir.

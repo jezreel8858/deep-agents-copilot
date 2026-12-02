@@ -162,7 +162,7 @@ def test_casos_roteamento_thresholds_standards(casos_roteamento):
 
 def test_anti_dead_end_and_circuit_breaker(routing_graph):
     """Valida R-042 / R-047: todo nó downstream deve possuir aresta de retorno ou handoff de deriva para agent-router"""
-    entry_nodes = {"agent-router", "prompt-structuring"}
+    entry_nodes = {"agent-router"}
     nos_downstream = [no["id"] for no in routing_graph["nos"] if no["id"] not in entry_nodes]
 
     # Mapear nós que possuem aresta de saída de volta para agent-router

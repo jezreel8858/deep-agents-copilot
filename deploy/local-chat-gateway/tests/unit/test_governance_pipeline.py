@@ -139,7 +139,7 @@ def test_preparar_turno_out_of_domain_no_turno_inicial_permanece_no_router() -> 
     """Bug real de producao (2026-10-02): mensagem ambigua/meta ao proprio
     router no turno INICIAL (ex.: "qual a sua funcao?") classificada
     `OUT_OF_DOMAIN` (nenhuma keyword tecnica casa) NAO deve mais ser forcada
-    para um especialista fixo (`prompt-structuring`) -- deve permanecer no
+    para um especialista fixo (`arch-advisor`) -- deve permanecer no
     `agent-router`, deixando o MODELO REAL (persona + tool `run_subagent` +
     custom_agents, RT-04) decidir se/para onde delegar, exatamente como no
     plugin Copilot da IDE (ver pesquisa Tavily citada em
@@ -189,7 +189,7 @@ def test_preparar_turno_out_of_domain_no_turno_inicial_permanece_no_router() -> 
 
 
 def test_preparar_turno_out_of_domain_mid_workflow_preserva_fallback_prompt_structuring() -> None:
-    """Fallback histórico (`prompt-structuring`) preservado APENAS quando a
+    """Fallback histórico (`arch-advisor`) preservado APENAS quando a
     origem NÃO é o `agent-router` (drift detectado a partir de um
     especialista já ativo, sem reclassificação confiável) -- retornar ao
     `agent-router` nesse ponto exigiria modelar uma transição de "abort"
@@ -244,7 +244,7 @@ def test_preparar_turno_out_of_domain_mid_workflow_preserva_fallback_prompt_stru
 
 def test_preparar_turno_out_of_domain_preserva_fallback_antigo_quando_grafo_nao_modela_prompt_synthesis() -> None:
     """Defensivo: se a `TabelaTransicao` compilada NAO declarar
-    `WORKFLOW-PROMPT-SYNTHESIS`/`prompt-structuring` (ex.: fixtures reduzidas
+    `WORKFLOW-PROMPT-SYNTHESIS`/`arch-advisor` (ex.: fixtures reduzidas
     de teste como `tests/fixtures/valid_graph.yaml`, que modelam apenas um
     subconjunto dos 9 workflows canônicos), o override de ambiguidade é
     pulado -- `decisao_rota.escolhido`/`.workflow` originais (resolvidos por
@@ -789,7 +789,7 @@ def test_preparar_turno_consumes_intencao_e_preserva_deriva_no_grafo_real():
         analysis, "Preciso implementar a alteração agora", graph, table
     )
     assert generic.drift_detectado
-    assert generic.agente_escolhido == "prompt-structuring"
+    assert generic.agente_escolhido == "arch-advisor"
 
     continued = governance_pipeline.preparar_turno(analysis, "continue", graph, table)
     assert continued.agente_escolhido == "arch-advisor"

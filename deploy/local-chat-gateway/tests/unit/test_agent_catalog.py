@@ -288,7 +288,6 @@ _AUTORIZADOS_BASH = frozenset(
         "debugger",
         "deep-search",
         "pr-gatekeeper",
-        "runtime-verifier",
         "security-reviewer",
     }
 )

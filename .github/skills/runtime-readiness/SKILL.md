@@ -33,5 +33,5 @@ O comando devolve um recibo JSON com status, verificações e hash do conjunto d
 
 ## Referências
 
-- [Contrato do verificador](../../agents/runtime-verifier.agent.md)
+- [Ferramenta de recibo](../../../tools/runtime_readiness.py)
 - [Receitas de execução](../embedded-runtime-governance/SKILL.md)

@@ -74,7 +74,7 @@ Quando a solicitação for vinculada a um dos **5 Workflows Canônicos** (`WORKF
 - [✅] **Etapa 1: Triagem & Causa Raiz** → `@debugger` (modo `triage`) *(Concluído: causa raiz isolada)*
 - [▶] **Etapa 2: Red Test de Caracterização** → `<stack>-test-engineer` *(Em Andamento: criando teste falhando)*
 - [⏳] **Etapa 3: Correção Cirúrgica Mínima** → `<stack>-developer` *(Pendente)*
-- [⏳] **Etapa 4: Validação Green Test & Linter** → `runtime-verifier` *(Pendente)*
+- [⏳] **Etapa 4: Validação Green Test & Linter** → `test-engineer` *(Pendente)*
 - [⏳] **Etapa 5: Quality Gate & Resumo** → `@code-review` / `@pr-gatekeeper` *(Pendente)*
 ```
 
@@ -224,7 +224,7 @@ Já normatizado por R-016/R-020 e pelas seções 1-4 desta skill: banner de iden
 
 | Perfil | Template | Agents exemplo | Racional (pesquisa) |
 |---|---|---|---|
-| Router/Triagem | Bloco de decisão compacto: Rota·Delegado·Motivo·Confiança·Score·Nível Routing·Entradas·Lacunas·Próximo Passo | `agent-router`, `prompt-structuring` | Orchestrator decide, não narra (Product School: planner→executor) |
+| Router/Triagem | Bloco de decisão compacto: Rota·Delegado·Motivo·Confiança·Score·Nível Routing·Entradas·Lacunas·Próximo Passo | `agent-router`, `arch-advisor` (modo `prompt_synthesis`) | Orchestrator decide, não narra (Product School: planner→executor) |
 | Analista/Read-only | 5 seções: Abordagem·Componentes·Evidências·Riscos·Próximo Passo | `arch-advisor` (modo `solution`), `debugger` (modo `triage`) | "Data/Insight Agent" exige leitura humana rica — tabelas/bullets |
 | Analista / Híbrido Documental | 5 seções ou Documentação Gerada + Evidências rastreáveis | `docs-engineer` (modo `business_rules`) | Analisa código read-only e gera documentação estruturada em markdown (`docs/business-rules/`) |
 | Especialista de Recomendação | 5 seções + Trade-offs/Riscos explícitos (modo Advisory) | `angular-engineer`, `spring-boot-engineer`, `spring-reactive-engineer` | Mesma classe de Insight Agent, com recomendação técnica declarada |

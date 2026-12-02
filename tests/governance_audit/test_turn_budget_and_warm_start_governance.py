@@ -35,7 +35,6 @@ def get_non_router_agent_files() -> list[Path]:
         p for p in all_agents
         if not p.name.endswith("-router.agent.md")
         and p.name != "agent-router.agent.md"
-        and p.name != "prompt-structuring.agent.md"
     ]
 
 

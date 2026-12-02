@@ -9,7 +9,7 @@ nos:
   - id: governance-maintainer
     tipo: health_check
     descricao: "Health check pré-triagem"
-  - id: prompt-structuring
+  - id: arch-advisor
     tipo: mandatory_pre_step
     descricao: "Pré-passo obrigatório de estruturação"
   - id: python-router

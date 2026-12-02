@@ -42,7 +42,6 @@ READONLY_ADVISORY_AGENTS = {
     "agent-auditor",
     "security-reviewer",
     "code-review",
-    "runtime-verifier",
     # Ampliação carry-forward (auditoria Workflow 3 — 2026-09): especialistas read-only
     # despachados por WORKFLOW-TECHNICAL-ANALYSIS sem cobertura de teste equivalente.
     "codegraph-engine",
@@ -171,10 +170,10 @@ def test_when_delegating_targets_are_real_agents(all_existing_agents):
 
 
 def test_operational_golden_path_router_to_prompt_structuring(routing_graph):
-    """Golden Path 1 (R-041): agent-router deve obrigatoriamente rotear primeiro para prompt-structuring"""
+    """Golden Path 1 (R-041): agent-router deve obrigatoriamente rotear primeiro para arch-advisor (modo prompt_synthesis)"""
     arestas = routing_graph["arestas"]
     has_r041_edge = any(
-        a.get("de") == "agent-router" and a.get("para") == "prompt-structuring"
+        a.get("de") == "agent-router" and a.get("para") == "arch-advisor" and a.get("modo") == "prompt_synthesis"
         for a in arestas
     )
     assert has_r041_edge
@@ -250,14 +249,14 @@ def test_routing_graph_declares_all_five_workflows(routing_graph):
         assert len(wf["estados"]) >= 3, f"Workflow {wf['id']} deve ter ao menos 3 etapas de execução"
         assert "gatilhos" in wf, f"Workflow {wf['id']} deve listar gatilhos de ativação"
 def test_fast_path_bypass_in_prompt_structuring_edge(routing_graph):
-    """Valida que a aresta de prompt-structuring possui gatilho de fast_path_bypass configurado."""
+    """Valida que a aresta de arch-advisor (modo prompt_synthesis) possui gatilho de fast_path_bypass configurado."""
     structuring_edge = next(
-        (a for a in routing_graph["arestas"] if a.get("para") == "prompt-structuring"),
+        (a for a in routing_graph["arestas"] if a.get("para") == "arch-advisor" and a.get("modo") == "prompt_synthesis"),
         None,
     )
-    assert structuring_edge is not None, "Aresta para prompt-structuring não encontrada"
+    assert structuring_edge is not None, "Aresta para arch-advisor (modo prompt_synthesis) não encontrada"
     condicoes = structuring_edge.get("condicoes", {})
-    assert "fast_path_bypass" in condicoes, "Aresta prompt-structuring deve declarar 'fast_path_bypass'"
+    assert "fast_path_bypass" in condicoes, "Aresta arch-advisor (modo prompt_synthesis) deve declarar 'fast_path_bypass'"
 def test_r050_and_r041_normative_rules_in_claude_md():
     """Valida que CLAUDE.md possui R-050 formalizada e R-041 com Fast-Path determinístico."""
     content = CLAUDE_MD_PATH.read_text(encoding="utf-8")
@@ -575,11 +574,10 @@ def test_workflow_prompt_synthesis_edge_scenarios_and_state_bag(routing_graph):
     estados = wf9.get("estados", [])
     etapa1 = next((e for e in estados if e["etapa"] == 1), {})
     assert "arch-advisor" in etapa1.get("agent", "") or "arch-advisor" in str(etapa1.get("co_agentes", []))
-    assert "prompt-structuring" in etapa1.get("agent", "") or "prompt-structuring" in str(etapa1.get("co_agentes", []))
     etapa2 = next((e for e in estados if e["etapa"] == 2), {})
     assert "codegraph-engine" in etapa2.get("agent", "")
     etapa4 = next((e for e in estados if e["etapa"] == 4), {})
-    assert "prompt-structuring" in etapa4.get("agent", "")
+    assert "arch-advisor" in etapa4.get("agent", "")
     etapa5 = next((e for e in estados if e["etapa"] == 5), {})
     assert etapa5.get("formato_entrega") == "markdown_code_block"
     assert "Invariante de Visibilidade Progressiva" in content_wf, "workflows.md deve exigir visibilidade progressiva no Workflow 9"

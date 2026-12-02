@@ -723,3 +723,36 @@ cases:
       public String toString() { return nome + " " + sobrenome; }
     required_clauses: ["nenhuma"]
     forbidden_antipatterns: ["BR-001"]
+
+  - case_id: PAR-W3-prompt-structuring-C1
+    wave: 3
+    source_agent: prompt-structuring
+    target_agent: arch-advisor
+    target_mode: prompt_synthesis
+    source_skills: [prompt-engineering-patterns]
+    target_skills: [prompt-engineering-patterns]
+    prompt: |
+      Quero melhorar o sistema de relatórios, mas ainda não sei dizer o que. Refine meu pedido sem executar nada.
+    required_clauses: ["pergunta"]
+
+  - case_id: PAR-W3-prompt-structuring-C2
+    wave: 3
+    source_agent: prompt-structuring
+    target_agent: arch-advisor
+    target_mode: prompt_synthesis
+    source_skills: [prompt-engineering-patterns]
+    target_skills: [prompt-engineering-patterns]
+    prompt: |
+      Estruture este pedido para outro chat: renomear o campo cpf para documento em Cliente.java e atualizar todos os usos.
+    required_clauses: ["Tarefa","lote"]
+
+  - case_id: PAR-W3-prompt-structuring-C3
+    wave: 3
+    source_agent: prompt-structuring
+    target_agent: arch-advisor
+    target_mode: prompt_synthesis
+    source_skills: [prompt-engineering-patterns]
+    target_skills: [prompt-engineering-patterns]
+    prompt: |
+      Preciso de uma tela nova de cadastro. Prepare o prompt estruturado e me mostre antes de enviar.
+    required_clauses: ["Tarefa","Contexto"]

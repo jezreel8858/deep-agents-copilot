@@ -125,7 +125,7 @@ Orquestrador Raiz despacha o downstream UMA ÚNICA VEZ:
 **Regras Mandatórias de Delegação Plana:**
 1. **Papel Estrito do Router**: `@agent-router` (e supervisores hierárquicos) é um classificador de rota, NÃO um executor. Ele encerra seu turno emitindo o bloco de decisão canônico para o orquestrador raiz, sem invocar subagentes executores downstream via `run_subagent`.
 2. **Exceções Permitidas para o Router**: A invocação de `run_subagent` por dentro do `agent-router` é restrita exclusivamente a:
-   - `@prompt-structuring` (R-041) para refinamento pré-roteamento de pedidos ambíguos.
+   - `@arch-advisor` (modo `prompt_synthesis`) (R-041) para refinamento pré-roteamento de pedidos ambíguos.
    - `@governance-maintainer` (modo `binding`) (R-034) para inicialização obrigatória de contexto ausente.
 3. **Salvaguarda no Orquestrador**: Quando o orquestrador raiz recebe o retorno do `agent-router`, ele dispara o agente delegado exatamente uma vez. Se por qualquer anomalia a resposta já contiver o resultado final concluído pelo downstream (`Resultado do @<agent>:`), o orquestrador repassa diretamente ao usuário, sem re-invocar o mesmo agent.
 
@@ -136,7 +136,7 @@ Para habilitar rastreabilidade sem poluição de contexto no chat, transições 
 |---|---|---|
 | `[HANDOFF]` | Registro padrão de transição de responsabilidade | Disparo de `run_subagent` com payload v1.1 |
 | `[INTENT_DRIFT]` | Detecção de deriva de intenção do usuário (R-042) | Retorno ao `@agent-router` com `motivo: "deriva_de_intencao"` |
-| `[LOOP_LIMIT]` | Esgotamento do teto de iterações de auto-refinamento | Limite atingido em `@prompt-structuring` (R-041, máx. 5 loops) |
+| `[LOOP_LIMIT]` | Esgotamento do teto de iterações de auto-refinamento | Limite atingido em `@arch-advisor` (modo `prompt_synthesis`) (R-041, máx. 5 loops) |
 | `[SUCCESS]` | Conclusão bem-sucedida de sub-rotina ou entrega | Retorno conclusivo ao agent solicitante (`parent_agent`) ou usuário |
 
 **Formato Canônico de Indexação:**

@@ -12,7 +12,7 @@
 
 ## 0) Problema Resolvido
 
-Gap de mercado identificado em `docs/plans/20260830-090100-categorizacao-agents-mercado.md` §5.1: nenhum agent Executor deste catálogo reexamina o **próprio artefato de saída** (documento gerado, cobertura de teste, código) antes de reportar sucesso — apenas o prompt de entrada é refinado (`prompt-structuring`). Pesquisa de mercado (2026) confirma que Reflection é um padrão de **baixo custo e alto retorno** quando aplicado como passo interno (não como agent separado) para tarefas de risco baixo/médio.
+Gap de mercado identificado em `docs/plans/20260830-090100-categorizacao-agents-mercado.md` §5.1: nenhum agent Executor deste catálogo reexamina o **próprio artefato de saída** (documento gerado, cobertura de teste, código) antes de reportar sucesso — apenas o prompt de entrada é refinado (`arch-advisor` (modo `prompt_synthesis`)). Pesquisa de mercado (2026) confirma que Reflection é um padrão de **baixo custo e alto retorno** quando aplicado como passo interno (não como agent separado) para tarefas de risco baixo/médio.
 
 ## 1) Fundamentação de Mercado
 

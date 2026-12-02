@@ -7,13 +7,13 @@
 
 - **Objetivo**: Elicitar requisitos, conceber arquitetura técnica, desenhar contratos de API (OpenAPI), definir matriz de testes por risco, aprovar blueprint com desenvolvedor e implementar sob workflow TDD estrito com validação de segurança OWASP.
 - **Gatilhos**: `"criar feature"`, `"nova funcionalidade"`, `"implementar endpoint"`, `"adicionar tela"`, `"novo módulo"`, `"evoluir fluxo"`.
-- **Política R-041**: **Ativação Obrigatória** de `@prompt-structuring` caso a solicitação seja de alto nível ou ambígua. Bypassa caso venha de Fast-Chaining pós-diagnóstico com proposta aprovada.
+- **Política R-041**: **Ativação Obrigatória** de `@arch-advisor` (modo `prompt_synthesis`) caso a solicitação seja de alto nível ou ambígua. Bypassa caso venha de Fast-Chaining pós-diagnóstico com proposta aprovada.
 
 <!-- workflow-sync:begin workflow-feature-development-mermaid -->
 ```mermaid
 flowchart TD
     Start(["🚀 Solicitação de Feature Nova"]) --> CheckAmbiguity{"Pedido aberto<br/>ou ambíguo?"}
-    CheckAmbiguity -- "Sim" --> Struct["<b>1. Prompt Structuring</b><br/>Agente: @prompt-structuring<br/>Ação: Refinamento canônico (loop máx 5x)"]
+    CheckAmbiguity -- "Sim" --> Struct["<b>1. Prompt Structuring</b><br/>Agente: @arch-advisor<br/>Ação: Refinamento canônico (loop máx 5x)"]
     CheckAmbiguity -- "Não (Já Estruturado/Fast-Chaining)" --> Req["<b>2. Elicitação de Requisitos</b><br/>Agente: @arch-advisor (modo requirements) / @arch-advisor<br/>Ação: Requisitos funcionais BDD/EARS e não-funcionais"]
     Struct --> Req
     Req --> Arch["<b>3. Technical Blueprint & Contratos</b><br/>Agente: @arch-advisor<br/>Ação: OpenAPI v3, modelo de dados e divisão por stack"]
@@ -56,7 +56,7 @@ flowchart TD
 
 #### Cadeia Sequencial e Papéis:
 <!-- workflow-sync:begin workflow-feature-development-estado-1 -->
-1. **Estado 1 — Estruturação de Prompt (`@prompt-structuring`)**:
+1. **Estado 1 — Estruturação de Prompt (`@arch-advisor`)**:
    <!-- workflow-sync:end workflow-feature-development-estado-1 -->
    Transforma pedidos abertos no formato canônico Markdown (`## Tarefa`, `## Contexto`, `## Restrições e Não-Escopo`, `## Formato de Saída Esperado`).
 <!-- workflow-sync:begin workflow-feature-development-estado-2 -->

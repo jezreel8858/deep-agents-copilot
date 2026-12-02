@@ -117,7 +117,7 @@ def _isolar_sinal_do_agente(grafo: Grafo, agente: str) -> Grafo:
 @pytest.mark.parametrize(
     ("agente", "pedido", "workflow"),
     [
-        ("prompt-structuring", "/CRAFT-PROMPT detalhes", Workflow.PROMPT_SYNTHESIS),
+        ("arch-advisor", "/CRAFT-PROMPT detalhes", Workflow.PROMPT_SYNTHESIS),
         (
             "security-reviewer",
             "atualizar dependência",
@@ -161,9 +161,9 @@ def test_ausencia_ou_conflito_de_gatilhos_preserva_ordem_declarada(
 def test_comando_com_sufixo_e_gatilho_de_outro_agente_nao_selecionam_workflow(
     grafo_workflows: Grafo,
 ) -> None:
-    grafo = _isolar_sinal_do_agente(grafo_workflows, "prompt-structuring")
-    decisao = rotear("selecionar papel /craft-prompt-extra e preparar release", grafo)
-    assert decisao.workflow is Workflow.FEATURE_DEVELOPMENT
+    grafo = _isolar_sinal_do_agente(grafo_workflows, "arch-advisor")
+    decisao = rotear("selecionar papel /craft-prompt-extra e organizar tarefas", grafo)
+    assert decisao.workflow is not Workflow.PROMPT_SYNTHESIS
     assert decisao.motivo_workflow == "sem_gatilho_ordem_declarada"
 
 

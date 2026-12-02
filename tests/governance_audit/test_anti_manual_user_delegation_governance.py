@@ -81,7 +81,6 @@ def test_canonical_analytical_agents_declare_anti_manual_user_delegation():
         "agent-auditor.agent.md",
         "code-review.agent.md",
         "debugger.agent.md",
-        "runtime-verifier.agent.md",
         "deep-search.agent.md",
         "arch-advisor.agent.md",
     ]

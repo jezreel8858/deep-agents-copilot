@@ -223,9 +223,9 @@ def profiles_dict() -> dict:
 
 def graph_dict() -> dict:
     nodes = ["agent-router", "premium-architect", "python-developer",
-             "docs-engineer", "prompt-structuring"]
+             "docs-engineer", "arch-advisor"]
     edges = [("agent-router", "python-developer"), ("agent-router", "premium-architect"),
-             ("agent-router", "prompt-structuring")]
+             ("agent-router", "arch-advisor")]
     return {"version": "1.0", "nos": [{"id": n, "tipo": "downstream"} for n in nodes],
             "arestas": [{"de": a, "para": b, "prioridade": 1} for a, b in edges]}
 

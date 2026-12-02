@@ -75,16 +75,16 @@ class TestTC05StateMachineValidTransitions:
         assert s4.etapa == 4
         assert s4.agente_ativo == "developer"
 
-        # 5. Avanço para etapa 5 (runtime-verifier)
+        # 5. Avanço para etapa 5 (test-engineer)
         ev_5 = Evento(
             origem="usuario",
             tipo=TipoEvento.AVANCO_ETAPA,
             etapa_solicitada=5,
-            agente_solicitado="runtime-verifier",
+            agente_solicitado="test-engineer",
         )
         s5 = transicionar(s4, ev_5, tabela_real)
         assert s5.etapa == 5
-        assert s5.agente_ativo == "runtime-verifier"
+        assert s5.agente_ativo == "test-engineer"
 
         # 6. Avanço para etapa 6 (code-review)
         ev_6 = Evento(

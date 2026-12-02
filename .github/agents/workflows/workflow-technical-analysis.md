@@ -7,7 +7,7 @@
 
 - **Objetivo**: Conduzir investigações conceituais, diagnósticos de segurança, performance, conformidade de domínio, arquitetura de telas/fluxos por stack técnica ou levantamento de arquitetura de forma estritamente analítica e não mutativa, concluindo com propostas acionáveis para Fast-Chaining.
 - **Gatilhos de Fast-Path**: `"analisar"`, `"diagnosticar"`, `"como funciona"`, `"mapear arquitetura"`, `"verificar segurança"`, `"avaliar performance"`, `"conformidade adr"`, `"bounded context"`, `"analisar tela"`, `"analisar fluxo"`, `"identificar melhorias"`.
-- **Política R-041**: **Bypass Total** de `@prompt-structuring`. Direcionamento imediato ao especialista analítico.
+- **Política R-041**: **Bypass Total** de `@arch-advisor` (modo `prompt_synthesis`). Direcionamento imediato ao especialista analítico.
 
 **Consulta localizada (Q&A puro):** para explicar um símbolo identificado, sem alteração,
 plano, diagnóstico transversal ou decisão humana, o router emite `ordem_execucao: [1]`

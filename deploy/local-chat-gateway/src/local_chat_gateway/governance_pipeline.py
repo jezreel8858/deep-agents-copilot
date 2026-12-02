@@ -251,10 +251,10 @@ def eh_intake_ou_saudacao_router(mensagem: str) -> bool:
 # escolhia diretamente um especialista caro -- `arch-advisor`.
 # `.github/copilot-instructions.md` (R-041) determina o destino correto para
 # pedido ambíguo/não-estruturado MID-WORKFLOW (drift detectado a partir de um
-# especialista, origem != agent-router): `@prompt-structuring` (etapa 1 de
+# especialista, origem != agent-router): `@arch-advisor (modo prompt_synthesis)` (etapa 1 de
 # `WORKFLOW-PROMPT-SYNTHESIS`), com exibicao de handoff transparente ao usuario.
 _WORKFLOW_FALLBACK_AMBIGUO = governance.Workflow.PROMPT_SYNTHESIS
-_AGENTE_FALLBACK_AMBIGUO = "prompt-structuring"
+_AGENTE_FALLBACK_AMBIGUO = "arch-advisor"
 # Entry point canônico (routing-graph.yaml `nos[0].id`, `tipo: entry_point`,
 # "nunca é destino, apenas origem") -- usado no router intake e em handoffs.
 _AGENTE_ROUTER_ID = "agent-router"
@@ -286,7 +286,7 @@ def _resolver_decisao_rota(
 
     Bug real de produção (2026-10-02): mensagens de triagem/meta ao próprio
     router (ex.: "qual a sua funcao?") classificadas `OUT_OF_DOMAIN` (nenhuma
-    keyword técnica casa) eram sempre forçadas para `prompt-structuring` --
+    keyword técnica casa) eram sempre forçadas para `arch-advisor` --
     um especialista NUNCA pedido, divergindo do comportamento do plugin
     Copilot da IDE (onde o próprio modelo, com a persona completa do
     agent-router + tool `run_subagent`, responde diretamente ou delega por
@@ -303,7 +303,7 @@ def _resolver_decisao_rota(
     `sdk_session.py`/RT-04) decidir se/para onde delegar, exatamente como no
     plugin oficial.
 
-    O fallback histórico para `prompt-structuring` é preservado APENAS para
+    O fallback histórico para `arch-advisor` é preservado APENAS para
     o caso mid-workflow (`origem_agente != agent-router`, i.e. deriva de
     intenção detectada a partir de um especialista já ativo sem uma
     reclassificação confiável) -- retornar ao `agent-router` nesse ponto

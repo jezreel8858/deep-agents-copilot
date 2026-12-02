@@ -245,7 +245,7 @@ def test_snapshot_real_tem_9_workflows_com_etapa1_nao_vazia() -> None:
         assert len(w.workflow_hash) == 64
     fd = next(w for w in snap.workflows if w.workflow_id == "WORKFLOW-FEATURE-DEVELOPMENT")
     assert fd.fast_path is False
-    assert "prompt-structuring" in fd.etapa1_padroes
+    assert "arch-advisor" in fd.etapa1_padroes
     assert next(w for w in snap.workflows if w.workflow_id == "WORKFLOW-BUG-FIX").fast_path is True
 
 

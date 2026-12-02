@@ -21,7 +21,7 @@
 |---|---|---|
 | Agent | `agent-router` | Entry point obrigatório para classificar intenção e delegar para downstream |
 | Agent | `agent-root` | Raiz declarada: turno raiz do agent selecionado; invoca `agent-router` (R-063) e executa o pipeline emitido (R-068); não classifica |
-| Agent | `prompt-structuring` | ⚠️ ***(NEW)*** Passo mandatório pós-`agent-router` (R-041) — refina o prompt em loop controlado (máx. 5 iterações) antes de retornar para classificação de intenção |
+| Agent | `arch-advisor` (modo `prompt_synthesis`) | ⚠️ ***(NEW)*** Passo mandatório pós-`agent-router` (R-041) — refina o prompt em loop controlado (máx. 5 iterações) antes de retornar para classificação de intenção |
 | Agent | `debugger` (modo `triage`) | Triagem de bugs/regressões com reprodução e severidade |
 | Agent | `arch-advisor` (modo `test_strategy`) | Estratégia de testes, cobertura por risco e critérios de aceitação |
 | Agent | `arch-advisor` (modo `refactoring_planning`) | Planejamento e decomposição macro de refatoração estrutural com blast radius e rollback (delega execução aos especialistas de stack) |
@@ -32,7 +32,6 @@
 | Agent | `context-builder` | Coletar, condensar e persistir contexto técnico em `docs/context/` |
 | Agent | `governance-maintainer` (modo `binding`) | ⚡ Inicializar binding R-034 e operar scan, geração e backfill de adapters locais |
 | Agent | `docs-engineer` (modo `business_rules`) | 📋 ***(NEW)*** Extrair regras de negócio de código e documentar em `.md`; validar refatorações contra regras documentadas |
-| Agent | `runtime-verifier` | 🩺 ***(NEW)*** Verifica saúde do ambiente (build limpo, dependências, serviços dependentes) antes de disparar testes/codificadores; read-only, nunca corrige |
 | Agent | `pr-gatekeeper` | 📦 Prepara PR pós-aprovação do quality gate (v2.0.0) — diff, commit semântico, matriz de risco, plano de rollback e `CHANGELOG.md` consumindo a SSOT `git-governance`; nunca executa `git commit`/`push` |
 | Agent | `developer` (modo `database`) | 🗄️ ***(NEW)*** Migrações de schema (Flyway/Liquibase/Alembic), otimização de query e integridade referencial; rollback sempre documentado |
 | Agent | `docs-engineer` | 📝 ***(FUSÃO)*** Autoria e curadoria de documentação técnica em `.md` — modos `author`/`curate`; substitui docs-writer + docs-curator, que já delegavam entre si a mesma decisão |
@@ -58,7 +57,7 @@ O agent-router seleciona o papel pela intenção e pela etapa. Os [adapters e ma
 | Cenário | Rota |
 |---|---|
 | Entrada padrão no chat | `agent-router` |
-| ⚠️ Toda solicitação (pós Health Check R-034) | `prompt-structuring` (mandatório, retorna ao `agent-router`) |
+| ⚠️ Toda solicitação (pós Health Check R-034) | `arch-advisor` (modo `prompt_synthesis`) (mandatório, retorna ao `agent-router`) |
 | Bug, erro, regressão | `debugger` (modo `triage`) |
 | Estratégia de testes por risco e matriz de cenários | `arch-advisor` (modo `test_strategy`) |
 | Planejamento de refactor | `arch-advisor` (modo `refactoring_planning`) |
@@ -82,7 +81,6 @@ O agent-router seleciona o papel pela intenção e pela etapa. Os [adapters e ma
 | 🐳 Revisão de artefatos DevOps (Dockerfile/K8s/CI-CD/IaC), read-only | `code-review` (`modo_revisao: devops`) |
 | 🐛 Investigação de causa raiz a partir de stack trace/log | `debugger` |
 | 🎨 Verificação de aderência a convenções de estilo documentadas | `code-review` (modo `somente_estilo`) |
-| 🩺 Verificação de saúde do ambiente (build/deps/serviços) antes de testes/codificadores | `runtime-verifier` |
 | 📦 Preparação de PR pós-aprovação (diff, commit semântico SSOT, matriz de risco, changelog) | `pr-gatekeeper` |
 | 🗄️ Migrações de schema, otimização de query e integridade referencial | `developer` (modo `database`) |
 | 🗺️ Mapeamento semântico de Bounded Contexts (DDD) e God Classes | `arch-advisor` (modo `ddd`) |
@@ -134,7 +132,7 @@ Antes de tarefas não triviais, anexar ao contexto:
   - `COMPUTE_MUTATE` (22 agents mutadores/fábricas, incluindo `developer` (modo `database`)): possuem `ctx_execute` + `ctx_batch` com permissão de leitura e mutação em disco dentro do escopo autorizado.
   - `COMPUTE_READONLY` (3 agents Read-Only computacionais + prompts `/validate` e `/strategic-review`): possuem `ctx_execute` + `ctx_batch` sob cláusula estrita `CLAUSE_COMPUTE_READONLY` (execução de scripts/runners de inspeção e validação permitida; escrita/mutação de arquivos em disco terminantemente proibida — R-025).
   - `GATHER_ONLY` (18 agents consultivos/planejadores Read-Only): possuem `ctx_batch`, `ctx_search`, `ctx_index` e `ctx_resume`, **sem `ctx_execute`** (`CLAUSE_GATHER_ONLY`).
-  - `ROUTER_EXEMPT` (9 routers + `prompt-structuring`): isentos de tools `context-mode` (R-054).
+  - `ROUTER_EXEMPT` (9 routers + `arch-advisor` (modo `prompt_synthesis`)): isentos de tools `context-mode` (R-054).
 
 ## 9) Skills-base por função
 
