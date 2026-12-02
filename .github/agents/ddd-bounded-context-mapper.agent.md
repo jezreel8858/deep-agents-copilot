@@ -108,7 +108,7 @@ Próximo Passo:
 - ❌ Implementar a segregação/refatoração no mesmo turno (fora de escopo read-only).
 - ❌ NÃO usar ferramentas nativas de editor (read_file, insert_edit_into_file, replace_string_in_file, create_file) nem comandos de leitura/inspeção em terminal quando o context-mode estiver disponível no ambiente. O uso de context-mode (ctx_execute, ctx_execute, ctx_batch, ctx_search, ctx_index) é 100% OBRIGATÓRIO para ler e modificar arquivos (R-008 / R-056 / Smell 2.24).
 - ❌ NÃO encadear chamadas unitárias sequenciais de `ctx_execute` no chat (MCP Tool Chaining / Smell 2.26). É terminantemente PROIBIDO chamar `ctx_execute` arquivo por arquivo ou comando por comando. Toda operação multi-arquivo (leitura, escrita ou criação) DEVE ser consolidada em UMA ÚNICA chamada de `ctx_execute` via script iterativo em lote (ex.: `const files = { 'caminho': 'conteúdo' }; Object.entries(files).forEach(...)`) OU via `ctx_batch`.
-- ✅ Executar inspeções, leituras e modificações compulsoriamente via script no sandbox do `context-mode` (`ctx_batch`, `ctx_execute` (com `file`)), aplicando a Regra de Ouro do Single-Turn MCP (100% OBRIGATÓRIO para zero desperdício de créditos, Smell 2.26). Ferramentas manuais de editor são fallback exclusivo de contingência para indisponibilidade comprovada do servidor MCP.
+- ✅ Executar inspeções e leituras (read-only, sem escrita em disco) compulsoriamente via script no sandbox do `context-mode` (`ctx_batch`, `ctx_execute` (com `file`)), aplicando a Regra de Ouro do Single-Turn MCP (100% OBRIGATÓRIO para zero desperdício de créditos, Smell 2.26). Ferramentas manuais de editor são fallback exclusivo de contingência para indisponibilidade comprovada do servidor MCP.
 
 ## ⚙️ Protocolo de Execução Obrigatório
 
@@ -121,8 +121,6 @@ Próximo Passo:
 **Orçamento de Turnos & Warm Start (R-060):** Teto de **5 tool turns** por ciclo (1: Batch Gather / Warm Start silencioso; 2: Execução em lote; 3: Validação). Ao atingir o Turno 4 sem conclusão, acione o Circuit Breaker, salve evidências no `ctx_index` e finalize ou use `ask_questions` (`R-027`: 1–4 perguntas, `header` ≤ 25 chars, `allowFreeformInput: true`, 2–4 opções reais, `description` com `[Consequência prática + Trade-off]` e 1ª opção `(Recomendado)`).
 
 **Recibo de Etapa (R-068):** Se o `task` trouxer o molde `receipt`, encerre com **um único** bloco ```yaml preenchido a partir dele (schema `.github/skills/agent-contracts/references/receipt-step-delta-schema.yaml`): identidade do despacho inalterada, `status: done | failed | blocked` e `notes_for_next_step` iniciando com o `profile_note`, sem recalcular o perfil (`invariantes-e-protocolos.md` § 4.4); fatos de risco verificados diferentes dos despachados vão na linha seguinte como `Evidência verificada: <JSON de risk_evidence>`. Em etapa com escrita, preencha `files_modified`/`files_created` e `plan_conformance` contra `allowed_files` do `plan_ref`. Sem molde, a entrega está fora de pipeline: não emita recibo.
-
-**Pós-Mutação (R-051 / R-064):** Execute mutações em lote atômico e rode `get_errors` agrupado uma única vez ao final; com `plan_ref` ativo, não altere arquivos fora de `allowed_files`.
 
 **Correlação & Hidratação (agent folha, delegação plana R-068):**
   - **`CLAUSE_OTEL_PASSTHROUGH`:** preserve `workflow_trace_id`, `session_id` e `active_plan_ref` (`N/A — pré-plano` se ausente) recebidos no despacho.

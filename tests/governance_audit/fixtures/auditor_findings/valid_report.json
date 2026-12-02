@@ -1,0 +1,51 @@
+{
+  "audit_status": "FINDINGS_CONFIRMED",
+  "snapshot_ref": "abc1234",
+  "scope": {
+    "verified": [
+      ".github/agents/"
+    ],
+    "not_verified": []
+  },
+  "findings": [
+    {
+      "finding_id": "F-01",
+      "finding_type": "permissao_mutativa_em_read_only",
+      "status": "CONFIRMED",
+      "severity": "HIGH",
+      "smell_id": "2.7",
+      "normative_reference": "R-001",
+      "affected_artifact": ".github/agents/leitor.agent.md",
+      "evidence_location": ".github/agents/leitor.agent.md:3",
+      "evidence_excerpt": "'create_file'",
+      "evidence_source_type": "normative",
+      "snapshot_ref": "abc1234",
+      "remediation": "remover create_file do frontmatter",
+      "remediation_necessity": "mandatory",
+      "remediation_executor": "@mantenedor"
+    },
+    {
+      "finding_id": "F-02",
+      "finding_type": "hipotese",
+      "status": "UNKNOWN",
+      "severity": null
+    },
+    {
+      "finding_id": "F-03",
+      "finding_type": "evolucao",
+      "status": "OPPORTUNITY",
+      "severity": null
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T-01",
+      "finding_id": "F-01"
+    }
+  ],
+  "summary": {
+    "CONFIRMED": 1,
+    "UNKNOWN": 1,
+    "OPPORTUNITY": 1
+  }
+}

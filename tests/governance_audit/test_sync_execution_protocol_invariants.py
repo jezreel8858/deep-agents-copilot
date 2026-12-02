@@ -162,9 +162,15 @@ def test_dynamic_composition_by_capabilities():
             tools = [tools]
 
         has_subagent = "run_subagent" in tools
+        # COMPUTE_READONLY usa ctx_execute só para leitura: não recebe cláusula de mutação (R-055 Q0).
+        from tools.agent_protocol_sync import sync_execution_protocol as sync
+
+        is_readonly_compute = (
+            sync.resolve_consolidate_clause(fp, tools, text) == sync.CLAUSE_BATCH_OR_EXEC_READONLY
+        )
         has_mutation = (
             any(t in tools for t in ["replace_string_in_file", "create_file", "insert_edit_into_file", "get_errors"])
-            or any(t in tools for t in ["context-mode/ctx_execute", "context-mode/ctx_execute"])
+            or ("context-mode/ctx_execute" in tools and not is_readonly_compute)
         )
 
         match = re.search(r"<execution_protocol>([\s\S]*?)</execution_protocol>", text)

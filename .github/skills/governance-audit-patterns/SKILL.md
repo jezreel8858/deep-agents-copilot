@@ -1,6 +1,6 @@
 ---
 name: governance-audit-patterns
-description: "Define o catálogo canônico de Smells de Governança (2.1 a 2.34), matriz Perfil ↔ Tools ↔ Skills e arquitetura Two-Tier Hybrid (Quality Gate Estático + LLM Audit) para auditoria do ecossistema. Use quando auditar agents, skills, prompts, catálogos e contratos normativos. Não use para aplicar refatorações mutativas em lote (delegar a @governance-maintainer) ou criar artefatos do zero (delegar a @governance-factory)."
+description: "Define o catálogo canônico de Smells de Governança (seções 2.N vigentes), matriz Perfil ↔ Tools ↔ Skills e arquitetura Two-Tier Hybrid (Quality Gate Estático + LLM Audit) para auditoria do ecossistema. Use quando auditar agents, skills, prompts, catálogos e contratos normativos. Não use para aplicar refatorações mutativas em lote (delegar a @governance-maintainer) ou criar artefatos do zero (delegar a @governance-factory)."
 tier: core
 category: governance
 triggers:
@@ -26,7 +26,7 @@ Padroniza a auditoria estática e semântica do ecossistema de governança (`.gi
 
 ### ✅ Quando Usar
 - Auditar conformidade de agents, skills, prompts e catálogos contra os templates SSOT e regras normativas (`CLAUDE.md`).
-- Detectar smells estruturais (`2.1` a `2.34`), deriva contratual ou vazamento de evidências (`R-044`).
+- Detectar smells estruturais (seções `### 2.N` vigentes, descobertas dinamicamente), deriva contratual ou vazamento de evidências (`R-044`).
 
 ### ❌ Quando NÃO Usar
 - Executar modificações em lote nos arquivos auditados — delegar a `@governance-maintainer` (`R-057`).
@@ -38,7 +38,7 @@ Padroniza a auditoria estática e semântica do ecossistema de governança (`.gi
 - **Tier 1 (Determinístico / `pytest tests/governance_audit/`)**: Valida invariantes sintáticas, frontmatter, seções de templates SSOT (`test_template_sections.py`) e paridade de catálogos (`R-015` / `R-040`).
 - **Tier 2 (Semântico / `@agent-auditor`)**: Avalia coerência de escopo, sobreposição semântica (`R-003`), qualidade de exemplos contrastantes (`✅ BOM` vs `❌ RUIM`) e aderência de perfis.
 
-> **Catálogo de Smells**: As tabelas completas de detecção, exemplos detalhados e matrizes estendidas dos Smells `2.1` a `2.35` residem em `references/smells-catalog-detailed.md`. Abaixo está o índice normativo canônico obrigatório:
+> **Catálogo de Smells**: As tabelas completas de detecção, exemplos detalhados e matrizes estendidas dos Smells vigentes (seções `### 2.N`, descobertas dinamicamente) residem em `references/smells-catalog-detailed.md`. Abaixo está o índice normativo canônico obrigatório:
 
 ### 2.1 — Anti-padrão Estrutural (Duplicação sem Skill Equivalente)
 Instruções técnicas repetidas em múltiplos agents sem extração para `SKILL.md` compartilhada (`R-003`).
@@ -155,17 +155,21 @@ Plano fora de `docs/plans/<tipo>/` (incl. caminhos legados `docs/plans/implement
 ## 3) Severidade e Formato de Saída Recomendado
 
 - **Severidades**: `CRITICAL` (violação de segurança, `R-044`, `R-062`, `R-063`, quebra de catálogo `R-015`), `HIGH` (smells `2.7`, `2.9`–`2.12`, `2.24`–`2.35`), `MEDIUM` (redundância `2.4`, `2.13`), `LOW` (ajustes cosméticos).
-- **Formato de Saída**: Tabela estruturada com `[ID do Smell | Severidade | Arquivo:Linha | Evidência | Remediação Acionável]`.
+- **Aliases legados (retrocompatibilidade)**: `Bloqueador` → `CRITICAL`; `Alto`/`Alta` → `HIGH`; `Médio`/`Média` → `MEDIUM`; `Baixo`/`Baixa` → `LOW`. `Sugestão` não é severidade de defeito: corresponde ao status `OPPORTUNITY`.
+- **Evidence-First**: todo finding passa pelo Evidence Gate (E1–E9), classificação `CONFIRMED | UNKNOWN | DISMISSED | OPPORTUNITY` e `audit_status` (`FINDINGS_CONFIRMED | NO_FINDINGS | PARTIAL | INCONCLUSIVE | BLOCKED`) — ver [`references/evidence-gate.md`](references/evidence-gate.md).
+- **Formato de Saída**: Tabela estruturada com `[ID | Status | Severidade | Smell/Critério | Arquivo:Linha | Evidência | Remediação Acionável | Executor]`.
 
 ## 4) Checklist de Conformidade da Auditoria
 
 - [ ] Todos os diretórios (`.github/agents/`, `.github/skills/`, `.github/prompts/`) e catálogos cruzados foram verificados em lote (`ctx_batch`).
-- [ ] Sensores estáticos (`pytest tests/governance_audit/ -q --tb=short`) executados e validados.
+- [ ] Resultado Tier 1 (`pytest tests/governance_audit/ -q --tb=short`) consumido para o mesmo snapshot, com estado real declarado (aprovado, reprovado, não executado, indisponível ou desatualizado).
+- [ ] Nenhum finding `CONFIRMED` sem Evidence Gate; `UNKNOWN`/`OPPORTUNITY` sem tarefa corretiva.
 - [ ] Nenhum arquivo foi modificado diretamente pelo auditor read-only (`R-057`).
 
 ## 5) Referências e Documentação Conexa
 
-- `references/smells-catalog-detailed.md` — Tabelas completas, exemplos contrastantes (`✅ BOM` vs `❌ RUIM`), heurísticas de detecção e matrizes detalhadas dos Smells `2.1` a `2.34`.
+- `references/smells-catalog-detailed.md` — Tabelas completas, exemplos contrastantes (`✅ BOM` vs `❌ RUIM`), heurísticas de detecção e matrizes detalhadas dos Smells vigentes (seções `2.N`).
+- `references/evidence-gate.md` — Evidence Gate E1–E9, contrato do finding, hierarquia de evidências, contraprova, N1–N8, freshness, convergência e vieses.
 - `references/plan-template-governance.md` — template de plano `governance` (R-064) em `docs/plans/governance/`; exige RCA Upstream (Q0) em planos corretivos.
 - `.github/skills/governance-factory-patterns/SKILL.md` — Padrões canônicos de criação e templates SSOT.
 - `tests/governance_audit/` — Suíte determinística de sensores e Quality Gates.

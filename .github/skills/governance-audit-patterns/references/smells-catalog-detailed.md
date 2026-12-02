@@ -456,7 +456,7 @@ Para riscos de segurança (excessive agency, tool sprawl, goal hijacking), refer
 - [ ] Remediação aponta agent executor real do catálogo (nunca "corrigir diretamente" — agent de auditoria é estritamente read-only).
 - [ ] Achados de segurança cruzados com `agent-safety-guardrails`, não recriados.
 - [ ] Validações de tooling e perfil cruzadas com a Matriz Canônica de Conformidade (§2.7.1) e invariante de terminal em skills (R-049).
-- [ ] Protocolo de Single-Turn Batching e limiar de 5 arquivos (R-046) verificado nos executores (§2.8).
+- [ ] Protocolo Plan-Then-Batch com limiar `>= 2` alvos (R-046 / R-059) verificado nos executores (§2.8).
 - [ ] Conformidade de templates de Agent (§2.9), Prompt (§2.10) e Skill (§2.11) validada.
 - [ ] Conflito de responsabilidade cross-artefato (agents vs prompts vs skills) verificado — fronteira decisão/conhecimento/atalho respeitada (§2.12).
 - [ ] Hipertrofia instrucional e redundância de saída em runtime verificada — sem banners multicamada, overhead cosmético ou mismatch de perfil vs `agent-contracts` §8 (§2.13).
