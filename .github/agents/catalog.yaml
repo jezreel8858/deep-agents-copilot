@@ -23,7 +23,7 @@ agents:
     - .github/agents/README.md
     - .github/agents/catalog.yaml
     related_agents:
-    - bug-triage
+    - debugger
     - arch-advisor
     - deep-search
     - docs-engineer
@@ -105,54 +105,6 @@ agents:
     - confidence-fallback-policy
     - efficient-batch-code-modification
     estimated_time_minutes: 5
-  bug-triage:
-    id: bug-triage
-    model: Claude Sonnet 5.5
-    priority: 2
-    domain: Triagem de bugs e regressao
-    description: Classificar bugs, reproduzir erro, analisar blast radius e propor plano
-      minimo de correcao
-    keywords:
-    - bug
-    - regressao
-    - erro
-    - severidade
-    - blast-radius
-    prerequisite_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/README.md
-    - .github/agents/catalog.yaml
-    related_agents:
-    - agent-router
-    - arch-advisor
-    - codegraph-engine
-    tools:
-    - grep_search
-    - file_search
-    - list_dir
-    - get_errors
-    - run_in_terminal
-    - ask_questions
-    - run_subagent
-    - context-mode/ctx_index
-    - context-mode/ctx_search
-    - context-mode/ctx_batch
-    - mcp-atlassian/jira_get_issue
-    - mcp-atlassian/jira_search
-    related_skills:
-    - context-mode
-    - terminal-governance
-    - code-tracing
-    - structured-intake-patterns
-    - refactoring-planning-patterns
-    - business-rules-governance
-    - efficient-batch-code-modification
-    - agent-contracts
-    - confidence-fallback-policy
-    - agent-evals-lab
-    - jira-mcp
-    estimated_time_minutes: 25
   deep-search:
     id: deep-search
     model: Claude Sonnet 5.5
@@ -331,7 +283,7 @@ agents:
         ativacao: Pedido de inicializar binding, escanear projeto, gerar ou completar adapters locais ou projects.local.yaml.
         escopo: Scan read-only, geração de adapter único ou em lote e backfill sem sobrescrever, somente em .github/instructions/local/ e projects.local.yaml (gitignored, R-043).
         nao_escopo: Gravar adapter ou projeto fora de local/ (bloqueia); alterar adapters genéricos da raiz de instructions; código de aplicação.
-        skills: [project-scanner, governance-factory-patterns]
+        skills: [project-scanner]
         entrada: Caminho do projeto, stack detectada e modo de execução (scan, generate-one ou batch); projetos já registrados.
         saida: Relatório de scan, adapters criados ou completados em local/, catálogo de projetos atualizado e pendências.
         conclusao: Gate de aprovação cumprido antes de gravar; gravação fora de local/ bloqueada com orientação; backfill nunca sobrescreve arquivo existente.
@@ -431,49 +383,6 @@ agents:
     - jira-mcp
     - jira-writing-patterns
     estimated_time_minutes: 15
-  database-specialist:
-    id: database-specialist
-    model: Claude Sonnet 5.5
-    priority: 5.5
-    version: 1.0.0
-    domain: Migracoes de schema, otimizacao de query e integridade referencial
-    description: Especialista hibrido em banco de dados — migracoes versionadas (Flyway/Liquibase/Alembic),
-      plano de execucao (EXPLAIN ANALYZE), idempotencia de DDL e rollback documentado.
-    keywords:
-    - migracao
-    - schema
-    - query
-    - flyway
-    - liquibase
-    - indice
-    - rollback
-    prerequisite_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/README.md
-    - .github/instructions/database.instructions.md
-    related_agents:
-    - agent-router
-    - spring-boot-engineer
-    - arch-advisor
-    tools:
-    - grep_search
-    - file_search
-    - list_dir
-    - get_errors
-    - run_in_terminal
-    - run_subagent
-    - context-mode/ctx_search
-    - context-mode/ctx_execute
-    - context-mode/ctx_execute
-    - context-mode/ctx_index
-    - context-mode/ctx_batch
-    related_skills:
-    - agent-contracts
-    - confidence-fallback-policy
-    - efficient-batch-code-modification
-    - terminal-governance
-    estimated_time_minutes: 35
   plan-critic:
     id: plan-critic
     model: GPT-6.1 Terra
@@ -520,98 +429,6 @@ agents:
     - confidence-fallback-policy
     - governance-audit-patterns
     estimated_time_minutes: 15
-  binding-initializer:
-    id: binding-initializer
-    model: MAI Code 2
-    priority: 10.5
-    domain: Inicializacao de binding context
-    description: Inicializa o binding R-034 e opera em scan, geração e backfill de adapters locais.
-    keywords:
-    - binding
-    - catalog
-    - health check
-    - inicializar
-    - contexto binding
-    - esqueleto
-    - gerar adapters
-    - detectar stack
-    prerequisite_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/README.md
-    - .github/agents/catalog.yaml
-    - .github/instructions/README.md
-    related_agents:
-    - agent-router
-    - docs-engineer
-    tools:
-    - ask_questions
-    - context-mode/ctx_execute
-    - grep_search
-    - file_search
-    - list_dir
-    - run_subagent
-    - context-mode/ctx_search
-    - context-mode/ctx_batch
-    - context-mode/ctx_execute
-    - context-mode/ctx_index
-    related_skills:
-    - context-mode
-    - agent-contracts
-    - project-scanner
-    - governance-factory-patterns
-    estimated_time_minutes: 10
-    version: 1.0.0
-  business-rules-extractor:
-    id: business-rules-extractor
-    model: Claude Sonnet 5.5
-    priority: 5
-    domain: Extracao e validacao de regras de negocio
-    description: 'Extrair regras de negócio de qualquer código-fonte e documentá-las
-      em arquivos .md estruturados — servindo como ground truth para validar que refatorações
-      não quebram comportamento existente. Opera em dois modos: Extract (gerar documentação)
-      e Validate (verificar código refatorado contra regras documentadas).'
-    keywords:
-    - business rule
-    - regra de negocio
-    - extrair regra
-    - documentar codigo
-    - validar refatoracao
-    - rule violation
-    - living documentation
-    - ground truth
-    - breaking change
-    prerequisite_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/README.md
-    - .github/agents/catalog.yaml
-    related_agents:
-    - agent-router
-    - arch-advisor
-    - docs-engineer
-    - bug-triage
-    tools:
-    - grep_search
-    - file_search
-    - list_dir
-    - get_errors
-    - ask_questions
-    - run_subagent
-    - context-mode/ctx_execute
-    - context-mode/ctx_execute
-    - context-mode/ctx_index
-    - context-mode/ctx_search
-    - context-mode/ctx_batch
-    - mcp-atlassian/jira_get_issue
-    - mcp-atlassian/jira_search
-    related_skills:
-    - business-rules-governance
-    - code-tracing
-    - mermaid-diagrams
-    - context-mode
-    estimated_time_minutes: 60
-    version: 1.1.0
   codegraph-engine:
     id: codegraph-engine
     model: MAI Code 2
@@ -634,7 +451,6 @@ agents:
     - agent-router
     - arch-advisor
     - code-summarizer
-    - bug-triage
     - debugger
     - code-review
     - security-reviewer
@@ -692,7 +508,7 @@ agents:
     - .github/agents/README.md
     - .github/agents/catalog.yaml
     related_agents:
-    - bug-triage
+    - debugger
     - arch-advisor
     tools:
     - list_dir
@@ -798,7 +614,7 @@ agents:
     - .github/skills/code-tracing/SKILL.md
     related_agents:
     - agent-router
-    - bug-triage
+    - debugger
     - spring-boot-engineer
     - angular-engineer
     - spring-reactive-engineer
@@ -862,7 +678,7 @@ agents:
     - .github/agents/catalog.yaml
     related_agents:
     - agent-router
-    - business-rules-extractor
+    - docs-engineer
     - governance-maintainer
     tools:
     - grep_search
@@ -895,55 +711,6 @@ agents:
         conclusao: Preview confirmado antes de gravar; código sem regra declara que não há regras de negócio; violações críticas listadas para decisão do dev.
     aliases:
       business-rules-extractor: business_rules
-  feature-planner:
-    id: feature-planner
-    model: Claude Sonnet 5.5
-    priority: 4.1
-    version: 2.0.0
-    domain: Decomposicao de feature nova em subtasks executaveis
-    description: Decompõe requisitos de feature nova (não refatoração) em subtasks executáveis
-      com dependências mapeadas, paralelização e critério de pronto objetivo. Nunca
-      implementa código; retorna plano estruturado para delegação a agents especializados.
-      Distinto de arch-advisor (modo refactoring_planning) (foco em risco/rollback de código existente).
-    keywords:
-    - decompor tarefa
-    - planejar feature
-    - task decomposition
-    - plano de execucao
-    - quebrar em subtarefas
-    prerequisite_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/README.md
-    - .github/agents/catalog.yaml
-    - .github/skills/task-decomposition-patterns/SKILL.md
-    related_agents:
-    - agent-router
-    - arch-advisor
-    - docs-engineer
-    tools:
-    - grep_search
-    - file_search
-    - list_dir
-    - ask_questions
-    - run_subagent
-    - context-mode/ctx_search
-    - context-mode/ctx_batch
-    - context-mode/ctx_index
-    - mcp-atlassian/jira_get_issue
-    - mcp-atlassian/jira_search
-    - mcp-atlassian/jira_create_issue
-    - mcp-atlassian/jira_update_issue
-    - mcp-atlassian/jira_add_comment
-    - mcp-atlassian/jira_transition_issue
-    related_skills:
-    - task-decomposition-patterns
-    - agent-contracts
-    - confidence-fallback-policy
-    - context-mode
-    - jira-mcp
-    - jira-writing-patterns
-    estimated_time_minutes: 20
   security-reviewer:
     id: security-reviewer
     model: Grok 4.7
@@ -972,7 +739,7 @@ agents:
     related_agents:
     - agent-router
     - code-review
-    - bug-triage
+    - debugger
     tools:
     - list_dir
     - grep_search
@@ -1049,7 +816,7 @@ agents:
         objetivo: Elicitar e estruturar requisitos de negócio (EARS, Gherkin, FURPS+) antes de qualquer decisão técnica.
         ativacao: Pedido de negócio ambíguo, incompleto ou com solução técnica prematura; pedido explícito de especificar requisitos.
         escopo: Requisitos funcionais e não funcionais com ID rastreável, critérios de aceite, ameaças shift-left e plano plan_type requirements.
-        nao_escopo: Arquitetura, stack, contratos de API, código e testes; extração de regras de código existente (business-rules-extractor).
+        nao_escopo: Arquitetura, stack, contratos de API, código e testes; extração de regras de código existente (docs-engineer, modo business_rules).
         skills: [requirements-engineering-patterns, structured-intake-patterns]
         entrada: Pedido do stakeholder (citação literal) e contexto do projeto; Figma e Jira somente leitura.
         saida: Requisitos REQ-NNN com Gherkin, FURPS+, ameaças e lacunas, em plano de requisitos para materialização.
@@ -1095,7 +862,7 @@ agents:
         ativacao: Pedido de planejar ou decompor feature nova, ou issue Jira de feature com requisitos já claros.
         escopo: Micro-tarefas T-NN com target_files, verification_command, responsavel e paralelizavel; DAG sem ciclos; Definition of Done; checklist defensivo; plano plan_type feature.
         nao_escopo: Implementar código; criar ou atualizar issues Jira (pr-gatekeeper, com plano aprovado e confirmação humana); refatoração de legado (modo refactoring_planning); arquitetura profunda (modo solution).
-        skills: [task-decomposition-patterns, jira-mcp]
+        skills: [task-decomposition-patterns]
         entrada: Requisitos aprovados ou issue Jira (somente leitura) e allowed_files do plano.
         saida: Plano de decomposição com micro-tarefas, checklist defensivo e DoD geral, em plano de feature para materialização.
         conclusao: Retorno ao router com plano_materializacao_pendente; materialização pelo docs-engineer; nunca escreve no Jira.

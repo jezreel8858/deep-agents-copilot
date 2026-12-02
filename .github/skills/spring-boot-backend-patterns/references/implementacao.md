@@ -31,7 +31,7 @@
 
 ## Workflow — Correção de Bug
 
-1. Exigir causa raiz com evidência (`arquivo:linha`) — se ausente, delegar para `@bug-triage` primeiro.
+1. Exigir causa raiz com evidência (`arquivo:linha`) — se ausente, delegar para `@debugger` (modo `triage`) primeiro.
 2. Reproduzir a falha em teste antes de corrigir.
 3. Diff mínimo — nunca refatorar módulo inteiro para 1 bug.
 4. Validar teste de regressão + suíte do módulo intacta.

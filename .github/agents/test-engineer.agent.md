@@ -29,7 +29,7 @@ Use critérios de aceite, risco e evidência de reprodução para selecionar tes
 ## Diagnóstico e correção de testes
 
 - Classifique a falha pela evidência. Para bug real na aplicação, devolva a reprodução ao agent-router em handoff para developer. Para drift de implementação ou flakiness sem defeito de produção, corrija somente o teste autorizado.
-- Após a primeira tentativa, use no máximo 2 novas tentativas de correção para a mesma falha, total de 3 tentativas (R-053). Ao esgotar o limite, devolva a evidência ao router para escalar a bug-triage. Interrompa antes se houver desvio do plano ou defeito de produção confirmado.
+- Após a primeira tentativa, use no máximo 2 novas tentativas de correção para a mesma falha, total de 3 tentativas (R-053). Ao esgotar o limite, devolva a evidência ao router para escalar a debugger (modo triage). Interrompa antes se houver desvio do plano ou defeito de produção confirmado.
 
 ## Checklist
 

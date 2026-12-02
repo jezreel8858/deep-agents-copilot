@@ -3,7 +3,7 @@ nos:
   - id: agent-router
     tipo: entry_point
     descricao: "Entry point"
-  - id: bug-triage
+  - id: debugger
     tipo: downstream
     descricao: "Downstream"
 workflows: []

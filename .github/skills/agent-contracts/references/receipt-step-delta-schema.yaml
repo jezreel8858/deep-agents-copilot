@@ -161,8 +161,8 @@ examples:
     receipt:
       receipt_id: "rcpt-001"
       n: 1
-      agent: "@business-rules-extractor"
-      banner_ref: "business-rules-extractor"
+      agent: "@docs-engineer"
+      banner_ref: "docs-engineer"
       handoff_seq: 1
       artefato: "docs/business-rules/pedidos.md"
       plan_ref: "N/A"

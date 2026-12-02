@@ -91,7 +91,7 @@ def test_record_fase_router_com_aprovacoes_preserva_aprovacoes() -> None:
         fase="router",
         workflow="WORKFLOW-BUG-FIX",
         etapa=2,
-        agente_ativo="bug-triage",
+        agente_ativo="debugger",
         aprovacoes={"1": True},
     )
 

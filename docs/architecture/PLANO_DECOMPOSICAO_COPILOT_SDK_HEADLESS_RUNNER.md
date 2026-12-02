@@ -1,7 +1,7 @@
 # Plano de Decomposição — Runner Headless Copilot SDK (Governança deep-agents-copilot)
 
 > **Fonte normativa**: [BLUEPRINT_COPILOT_SDK_HEADLESS_RUNNER.md](./BLUEPRINT_COPILOT_SDK_HEADLESS_RUNNER.md)  
-> **Autor**: feature-planner · **Status**: PROPOSTO (aguarda aprovação humana para início da Fase PoC)  
+> **Autor**: arch-advisor (modo feature_planning) · **Status**: PROPOSTO (aguarda aprovação humana para início da Fase PoC)  
 > **Escopo impactado**: `tools/headless-governance-runner/{routing,runner,reporters,telemetry}/`, `tests/routing_unit/` (15 arquivos), `.github/workflows/governance-*.yml` (3 workflows), `routing-graph.schema.json`. Consumidores existentes de `routing-graph.yaml`/`catalog.yaml` permanecem intocados — mudança é somente aditiva.
 
 ---

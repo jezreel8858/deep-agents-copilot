@@ -56,7 +56,7 @@ Todo documento pertence a **exatamente um** dos 4 quadrantes — nunca misturar 
 
 ## 2.1) Documentos de Planejamento de Workflow (Plan/Blueprint/Spec/Implementation Plan)
 
-Documentos produzidos pelos agentes de planejamento (`arch-advisor` (modo `solution`), `arch-advisor` (modo `refactoring_planning`), `arch-advisor` (modo `requirements`), `feature-planner`, `business-rules-extractor`, `<stack>-arch-advisor`) pertencem a **uma de duas categorias**, análogas ao fluxo `spec.md → plan.md → tasks.md` do GitHub Spec Kit. Nunca misturar as duas no mesmo arquivo.
+Documentos produzidos pelos agentes de planejamento (`arch-advisor` (modo `solution`), `arch-advisor` (modo `refactoring_planning`), `arch-advisor` (modo `requirements`), `arch-advisor` (modo `feature_planning`), `docs-engineer` (modo `business_rules`), `<stack>-arch-advisor`) pertencem a **uma de duas categorias**, análogas ao fluxo `spec.md → plan.md → tasks.md` do GitHub Spec Kit. Nunca misturar as duas no mesmo arquivo.
 
 ### Categoria A — Documento de PLANEJAMENTO (prosa/escopo/decisão)
 
@@ -83,7 +83,7 @@ Estrutura mínima obrigatória: Front-matter → Contexto/Problema → Opções 
 
 ### Categoria B — Documento de IMPLEMENTAÇÃO (micro-tarefas atômicas executáveis — R-068)
 
-Exemplos: Plano de Implementação (`<stack>-arch-advisor`), Plano de Refatoração (`arch-advisor` (modo `refactoring_planning`)), Subtasks (`feature-planner`). Foco em **executar** uma decisão já aprovada em **micro-tarefas atômicas de 2–5 minutos** (1 subagent limpo por micro-tarefa). **Checklist GFM obrigatório.**
+Exemplos: Plano de Implementação (`<stack>-arch-advisor`), Plano de Refatoração (`arch-advisor` (modo `refactoring_planning`)), Subtasks (`arch-advisor` (modo `feature_planning`)). Foco em **executar** uma decisão já aprovada em **micro-tarefas atômicas de 2–5 minutos** (1 subagent limpo por micro-tarefa). **Checklist GFM obrigatório.**
 
 Front-matter YAML canônico (superset da Categoria A):
 

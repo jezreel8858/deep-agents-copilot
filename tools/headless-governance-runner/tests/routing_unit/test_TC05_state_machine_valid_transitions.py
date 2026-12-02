@@ -34,13 +34,13 @@ class TestTC05StateMachineValidTransitions:
             origem="usuario",
             tipo=TipoEvento.DECISAO_ROTEAMENTO,
             workflow_solicitado=Workflow.BUG_FIX,
-            agente_solicitado="bug-triage",
+            agente_solicitado="debugger",
         )
         s1 = transicionar(sessao_0, ev_1, tabela_real)
         assert s1.fase is Fase.EM_WORKFLOW
         assert s1.workflow is Workflow.BUG_FIX
         assert s1.etapa == 1
-        assert s1.agente_ativo == "bug-triage"
+        assert s1.agente_ativo == "debugger"
 
         # 2. Avanço para etapa 2 (test-engineer)
         ev_2 = Evento(
@@ -120,12 +120,12 @@ class TestTC05StateMachineValidTransitions:
             origem="usuario",
             tipo=TipoEvento.DECISAO_ROTEAMENTO,
             workflow_solicitado=Workflow.REFACTORING,
-            agente_solicitado="business-rules-extractor",
+            agente_solicitado="docs-engineer",
         )
         s1 = transicionar(sessao_0, ev_1, tabela_real)
         assert s1.workflow is Workflow.REFACTORING
         assert s1.etapa == 1
-        assert s1.agente_ativo == "business-rules-extractor"
+        assert s1.agente_ativo == "docs-engineer"
 
         # 2. Etapa 2 (codegraph-engine)
         ev_2 = Evento(
@@ -167,12 +167,12 @@ class TestTC05StateMachineValidTransitions:
         s5 = transicionar(s4, ev_5, tabela_real)
         assert s5.etapa == 5
 
-        # 6. Etapa 6 (business-rules-extractor)
+        # 6. Etapa 6 (docs-engineer)
         ev_6 = Evento(
             origem="usuario",
             tipo=TipoEvento.AVANCO_ETAPA,
             etapa_solicitada=6,
-            agente_solicitado="business-rules-extractor",
+            agente_solicitado="docs-engineer",
         )
         s6 = transicionar(s5, ev_6, tabela_real)
         assert s6.etapa == 6
@@ -182,7 +182,7 @@ class TestTC05StateMachineValidTransitions:
             origem="usuario",
             tipo=TipoEvento.CONCLUSAO_WORKFLOW,
             etapa_solicitada=6,
-            agente_solicitado="business-rules-extractor",
+            agente_solicitado="docs-engineer",
         )
         s_fim = transicionar(s6, ev_fim, tabela_real)
         assert s_fim.fase is Fase.ROUTER
@@ -204,12 +204,12 @@ class TestTC05StateMachineValidTransitions:
         assert s1.workflow is Workflow.RELEASE_READINESS
         assert s1.etapa == 1
 
-        # 2. Etapa 2 (database-specialist)
+        # 2. Etapa 2 (developer)
         ev_2 = Evento(
             origem="usuario",
             tipo=TipoEvento.AVANCO_ETAPA,
             etapa_solicitada=2,
-            agente_solicitado="database-specialist",
+            agente_solicitado="developer",
         )
         s2 = transicionar(s1, ev_2, tabela_real)
         assert s2.etapa == 2
@@ -263,13 +263,13 @@ class TestTC05StateMachineValidTransitions:
             fase=Fase.EM_WORKFLOW,
             workflow=Workflow.BUG_FIX,
             etapa=1,
-            agente_ativo="bug-triage",
+            agente_ativo="debugger",
         )
         evento = Evento(
             origem="usuario",
             tipo=TipoEvento.AVANCO_ETAPA,
             etapa_solicitada=1,
-            agente_solicitado="bug-triage",
+            agente_solicitado="debugger",
         )
 
         # Act
@@ -278,4 +278,4 @@ class TestTC05StateMachineValidTransitions:
         # Assert
         assert nova.etapa == 1
         assert nova.fase is Fase.EM_WORKFLOW
-        assert nova.agente_ativo == "bug-triage"
+        assert nova.agente_ativo == "debugger"

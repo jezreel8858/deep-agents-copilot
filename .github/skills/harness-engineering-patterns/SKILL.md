@@ -92,7 +92,7 @@ Ao auditar ou criar `AGENTS.md`/`CLAUDE.md`/`*.instructions.md`, aplique o crit�
 
 ### 2.4) Modo de Execução Autônoma Assistida por Estado em Disco (Ralph Loop)
 
-Para tarefas longas e bem delimitadas com critério de saída objetivo (ex.: implementar lista de itens já decompostos em `[S]`/`[P]` por `@feature-planner`, ou aplicar um lote de correções já aprovado), é um padrão de mercado válido operar em loop: ler o estado pendente de um artefato em disco (ex.: checklist `.md`), implementar o próximo item, validar (testes/lint), registrar o item como concluído e repetir até o estado ficar vazio ou o Circuit Breaker (R-050.2 / `handoff-governance` § 2.4) disparar.
+Para tarefas longas e bem delimitadas com critério de saída objetivo (ex.: implementar lista de itens já decompostos em `[S]`/`[P]` por `@arch-advisor` (modo `feature_planning`), ou aplicar um lote de correções já aprovado), é um padrão de mercado válido operar em loop: ler o estado pendente de um artefato em disco (ex.: checklist `.md`), implementar o próximo item, validar (testes/lint), registrar o item como concluído e repetir até o estado ficar vazio ou o Circuit Breaker (R-050.2 / `handoff-governance` § 2.4) disparar.
 
 - **Pré-requisitos obrigatórios antes de habilitar este modo**: plano já aprovado (R-031), critério de saída objetivo declarado, e teto de tentativas por item (`MAX_RETRIES_PER_STEP`, já normatizado em `handoff-governance` § 2.4) para evitar consumo descontrolado de créditos.
 - **Não é um Workflow Canônico adicional** (R-050) — é uma **técnica de execução** aplicável dentro de `WORKFLOW-REFACTORING`, `WORKFLOW-BUG-FIX` ou `WORKFLOW-FEATURE-DEVELOPMENT` já existentes, quando o plano tiver múltiplos itens homogêneos e independentes.

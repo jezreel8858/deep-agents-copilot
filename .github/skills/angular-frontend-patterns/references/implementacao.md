@@ -38,7 +38,7 @@
 
 ## Workflow — Correção de Bug
 
-1. Exigir causa raiz com evidência (`arquivo:linha`) — se ausente, delegar para `@bug-triage` primeiro.
+1. Exigir causa raiz com evidência (`arquivo:linha`) — se ausente, delegar para `@debugger` (modo `triage`) primeiro.
 2. **Rastrear de fora para dentro**: auditar o momento de montagem no DOM (`@if` no componente pai) e o ciclo de vida das entradas (`input()`) antes de alterar a máquina de estados interna do filho.
 3. **Não mascarar o sintoma visual**: proibido forçar flags de prontidão/loading (`isLoading = false`) para sumir com spinners; resolver a Promise ou stream subjacente que não resolveu.
 4. **Respeitar invariantes e contratos**: garantir que o fluxo produtor emita estado terminal em todos os ramos (sucesso, erro ou vazio), sem nunca afrouxar travas ou validações de componentes consumidores vizinhos.

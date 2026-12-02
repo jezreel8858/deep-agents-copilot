@@ -227,8 +227,8 @@ def load_profiles(repo_root: Path) -> dict[str, Any]:
 
 # --- Post-Plan Materialization & R-064 Discovery Helpers (P-01) ---
 TRANSVERSAL_SCORE_0_PLANNERS: tuple[str, ...] = (
-    "feature-planner",
-    "bug-triage",
+    "arch-advisor",
+    "debugger",
 )
 
 

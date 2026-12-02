@@ -37,7 +37,7 @@ class TestTC06StateMachineIllegalTransition:
             fase=Fase.EM_WORKFLOW,
             workflow=Workflow.BUG_FIX,
             etapa=1,
-            agente_ativo="bug-triage",
+            agente_ativo="debugger",
         )
         evento = Evento(
             origem="usuario",
@@ -65,7 +65,7 @@ class TestTC06StateMachineIllegalTransition:
             origem="usuario",
             tipo=TipoEvento.AVANCO_ETAPA,
             etapa_solicitada=1,
-            agente_solicitado="bug-triage",
+            agente_solicitado="debugger",
         )
 
         # Act & Assert
@@ -81,7 +81,7 @@ class TestTC06StateMachineIllegalTransition:
             fase=Fase.EM_WORKFLOW,
             workflow=Workflow.BUG_FIX,
             etapa=1,
-            agente_ativo="bug-triage",
+            agente_ativo="debugger",
         )
         evento = Evento(
             origem="usuario",
@@ -153,7 +153,7 @@ class TestTC06StateMachineIllegalTransition:
             fase=Fase.EM_WORKFLOW,
             workflow=Workflow.BUG_FIX,
             etapa=1,
-            agente_ativo="bug-triage",
+            agente_ativo="debugger",
         )
         evento = Evento(
             origem="usuario",

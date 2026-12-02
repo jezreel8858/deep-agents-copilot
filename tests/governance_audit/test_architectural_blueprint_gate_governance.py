@@ -92,7 +92,7 @@ def test_workflows_feature_development_declares_invariant_20():
     )
     assert "R-058" in content, "workflows.md DEVE vincular o Invariante 20 à regra R-058"
     assert "Smell 2.27" in content, "workflows.md DEVE vincular o Invariante 20 ao Smell 2.27"
-    assert "feature-planner" in content, "workflows.md DEVE mencionar o papel de @feature-planner para subtasks"
+    assert "arch-advisor" in content, "workflows.md DEVE mencionar o papel de @arch-advisor para subtasks"
 
 
 def test_routing_graph_enforces_r058_on_feature_development():

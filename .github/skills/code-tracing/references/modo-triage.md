@@ -272,7 +272,7 @@ C) PARCIALMENTE — Preciso de mais informações ou há outro componente afetad
 ```markdown
 Agente Ativo: debugger
 
-[Se aplicável] Handoff: <agent-origem> → bug-triage (motivo: <motivo>)
+[Se aplicável] Handoff: <agent-origem> → debugger (modo triage) (motivo: <motivo>)
 
 ## Triagem — [Referência ou título do bug]
 

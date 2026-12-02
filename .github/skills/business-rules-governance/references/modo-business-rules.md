@@ -81,7 +81,7 @@ Aplicar o padrão canônico da skill [`structured-intake-patterns`](../skills/st
 1. **Fase 1 — Mapear Escopo**: usar o resultado da etapa `@codegraph-engine` e mapear entry points (controllers, handlers, rotas, facades) e arquivos de domínio/negócio (`Service`, `Business`, `Domain`), excluindo infraestrutura/configuração.
 2. **Fase 2 — Extrair por Categoria**: aplicar padrões da skill `business-rules-governance` §4 priorizando: (1) exceções de negócio, (2) condicionais multi-branch, (3) validações explícitas, (4) cálculos de negócio, (5) constantes de limite e (6) enums de estado/tipo.
 3. **Fase 3 — Documentar Cada Regra**: inspecionar trechos cirúrgicos (máx. 30 linhas por ocorrência via `context-mode`), classificar categoria (`VAL/CALC/AUTH/FLOW/CSTR/INTG/DOM/AUD`), redigir em linguagem de negócio (nunca código bruto) e registrar `arquivo:linha`, símbolo, edge cases e dependências.
-4. **Fase 4 — Gerar Documento**: seguir o template canônico de `business-rules-governance` §2 e `documentation-writing-patterns` § 2.1 (Categoria PLANEJAMENTO) em `docs/business-rules/business-rules-<nome-do-modulo>.md`, incluindo frontmatter (`module`, `version: 1.0.0`, `last_updated`, `status: active`, `source_files`, `autor: business-rules-extractor`, `workflow: <workflow-canonico-1-a-9>`, `related-plan: <path-do-doc-de-implementacao-correspondente | N/A>`), Sumário de IDs, Contexto/Problema e Decisão de Regras, **Alternativas Rejeitadas**, **Modelagem de Ameaças & Requisitos de Segurança (Shift-Left)**, seções `## BR-NNN` e diagrama Mermaid para `FLOW` com ≥3 estados.
+4. **Fase 4 — Gerar Documento**: seguir o template canônico de `business-rules-governance` §2 e `documentation-writing-patterns` § 2.1 (Categoria PLANEJAMENTO) em `docs/business-rules/business-rules-<nome-do-modulo>.md`, incluindo frontmatter (`module`, `version: 1.0.0`, `last_updated`, `status: active`, `source_files`, `autor: docs-engineer`, `workflow: <workflow-canonico-1-a-9>`, `related-plan: <path-do-doc-de-implementacao-correspondente | N/A>`), Sumário de IDs, Contexto/Problema e Decisão de Regras, **Alternativas Rejeitadas**, **Modelagem de Ameaças & Requisitos de Segurança (Shift-Left)**, seções `## BR-NNN` e diagrama Mermaid para `FLOW` com ≥3 estados.
 5. **Fase 5 — Preview Antes de Criar**: apresentar tabela prévia (`ID | Categoria | Nome | Arquivo:Linha`) com total de regras e aguardar confirmação antes de criar/atualizar o arquivo. Em pipeline (`task` com molde `receipt`), o despacho já autoriza criar o documento: grave sem esperar, leia só dentro de `projeto_alvo.root_path` e inclua o preview no relatório; só sobrescrita de documento existente exige confirmação (`blocked`, `aguarda_confirmacao`). `done` só com o documento gravado; alvo sem a capacidade pedida (ex.: refatorar autorização onde não há autorização) → `blocked` com `alvo_divergente` (§ 4.2 Status fechado).
 
 ### Varredura de Escopo (Fase 1)
@@ -201,7 +201,7 @@ Próximo passo mínimo:
 ```markdown
 Agente Ativo: docs-engineer
 
-[Se aplicável] Handoff: <agent-origem> → business-rules-extractor (motivo: <motivo>)
+[Se aplicável] Handoff: <agent-origem> → docs-engineer (modo business_rules) (motivo: <motivo>)
 
 Resultado:
 

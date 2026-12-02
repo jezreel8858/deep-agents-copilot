@@ -3,7 +3,7 @@ name: project-scanner-governance
 description: "Define diretrizes e padrões para boas práticas para análise automática de repositórios e detecção de stack, frameworks, estrutura, codestyle e arquitetura. Essencial para customização de adapters e descoberta de convenções reais do projeto. Use quando atuar em scan project, detectar stack, analisar repositório. Não use para tarefas fora do escopo de project-scanner ou implementação direta de código de negócio não relacionado."
 tier: 2
 related_agents:
-  - "binding-initializer"
+  - "governance-maintainer (modo binding)"
 related_skills:
   - "context-mode"
   - "agent-contracts"
@@ -89,7 +89,7 @@ Regra de saída: reportar apenas a categoria (múltiplos sinais → listar todos
 
 ## 4) Uso no Adapter Generator
 
-Quando `binding-initializer` é disparado:
+Quando `governance-maintainer` (modo `binding`) é disparado:
 
 1. **Executa scanner** no `projeto_path` (P6)
 2. **Consolida project_profile**
@@ -157,7 +157,7 @@ Quando `binding-initializer` é disparado:
 ## 8) Referências
 
 - `.github/skills/governance-factory-patterns/references/adapters-locais.md` — implementação
-- `binding-initializer.agent.md` — P6 coleta projeto_path
+- `governance-maintainer.agent.md` — P6 coleta projeto_path
 - `.github/projects.local.yaml` — overlay local de binding com `path` do projeto (R-043)
 
 ## Referências de modos

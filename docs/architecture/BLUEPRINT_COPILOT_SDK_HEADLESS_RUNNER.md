@@ -407,7 +407,7 @@ def test_rota_rule_based(grafo, caso):
 
 def test_bug_com_npe_vai_para_bug_triage(grafo):
     d = rotear("NullPointerException em OrderService no /checkout", grafo)
-    assert (d.escolhido, d.workflow) == ("bug-triage", Workflow.BUG_FIX)
+    assert (d.escolhido, d.workflow) == ("debugger (modo triage)", Workflow.BUG_FIX)
 ```
 
 ```python

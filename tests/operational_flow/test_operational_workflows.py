@@ -323,7 +323,7 @@ def test_workflow_bug_fix_edge_scenarios_and_state_bag(routing_graph):
     content_wf = read_workflows_full_content(REPO_ROOT)
     assert "Repro Gate" in content_wf, "workflows.md deve especificar o Repro Gate para bugs intermitentes"
     assert "Layout Spec" in content_wf, "workflows.md deve especificar a ramificação de Layout/CSS"
-    assert "Migração DDL" in content_wf, "workflows.md deve cobrir dependência de DDL via database-specialist"
+    assert "Migração DDL" in content_wf, "workflows.md deve cobrir dependência de DDL via developer"
     assert "workflow_state:" in content_wf, "workflows.md deve definir o Typed State Bag do Workflow 1"
     assert "RCA estruturado" in content_wf or "5 Whys" in content_wf or "Fishbone" in content_wf, "workflows.md deve especificar RCA estruturado"
     assert "evidence before hypothesis" in content_wf, "workflows.md deve exigir evidence before hypothesis com 2 fontes independentes"
@@ -344,7 +344,7 @@ def test_workflow_bug_fix_edge_scenarios_and_state_bag(routing_graph):
 
     estados = wf1.get("estados", [])
     assert any("developer" in e.get("agent", "") for e in estados), "Workflow 1 deve incluir developer para layout"
-    assert any("database-specialist" in str(e.get("sub_rotinas_permitidas", [])) for e in estados), "Workflow 1 deve suportar database-specialist"
+    assert any("developer" in str(e.get("sub_rotinas_permitidas", [])) for e in estados), "Workflow 1 deve suportar developer"
     
     etapa1 = next((e for e in estados if e["etapa"] == 1), {})
     assert "rca_gate" in etapa1, "Etapa 1 deve definir rca_gate"
@@ -388,7 +388,7 @@ def test_workflow_refactoring_edge_scenarios_and_state_bag(routing_graph):
     estados = wf2.get("estados", [])
     assert any("golden master" in str(e.get("safety_net_gate", "")) for e in estados), "Workflow 2 deve ter safety_net_gate"
     assert any("arch-advisor" in str(e.get("sub_rotinas_permitidas", [])) for e in estados), "Workflow 2 deve ter sub-rotina de contratos"
-    assert any("database-specialist" in str(e.get("sub_rotinas_permitidas", [])) for e in estados), "Workflow 2 deve suportar database-specialist"
+    assert any("developer" in str(e.get("sub_rotinas_permitidas", [])) for e in estados), "Workflow 2 deve suportar developer"
     assert any("mikado_method" in str(e.get("estrategia_decomposicao", "")) for e in estados), "Workflow 2 deve declarar mikado_method"
 
     etapa2 = next((e for e in estados if e["etapa"] == 2), {})
@@ -556,7 +556,7 @@ def test_workflow_release_readiness_edge_scenarios_and_state_bag(routing_graph):
     etapa1 = next((e for e in estados if e["etapa"] == 1), {})
     assert "arch-advisor" in etapa1.get("agent", "")
     etapa2 = next((e for e in estados if e["etapa"] == 2), {})
-    assert "database-specialist" in etapa2.get("agent", "")
+    assert "developer" in etapa2.get("agent", "")
     etapa4 = next((e for e in estados if e["etapa"] == 4), {})
     assert "pr-gatekeeper" in etapa4.get("agent", "")
 

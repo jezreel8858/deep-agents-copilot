@@ -47,7 +47,7 @@ Esta skill formaliza o **Visual Feedback Loop (VFL)** agnóstico de framework:
 
 ### ❌ Quando NÃO Usar
 - Para testes unitários de lógica de negócio, cálculo matemático, stores ou services puros (usar `test-implementation-*`).
-- Para migrações de banco de dados ou endpoints REST (usar `database-specialist` ou `integration-contract-analysis`).
+- Para migrações de banco de dados ou endpoints REST (usar `developer` (modo `database`) ou `integration-contract-analysis`).
 - Em correções exclusivamente textuais sem impacto visual ou estrutural.
 
 ---

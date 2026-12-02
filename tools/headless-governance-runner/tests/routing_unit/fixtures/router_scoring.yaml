@@ -6,7 +6,7 @@ nos:
   - id: agent-router
     tipo: entry_point
     descricao: "Entry point único"
-  - id: bug-triage
+  - id: debugger
     tipo: downstream
     descricao: "Triagem de bugs"
   - id: code-review
@@ -28,14 +28,14 @@ workflows:
     estados:
       - etapa: 1
         nome: "triage_and_root_cause"
-        agent: "bug-triage"
+        agent: "debugger"
       - etapa: 2
         nome: "implementation"
         agent: "domain-router | <stack>-developer"
 
 arestas:
   - de: agent-router
-    para: bug-triage
+    para: debugger
     prioridade: 1
     threshold_score: 0.9
     nivel_routing: rule-based

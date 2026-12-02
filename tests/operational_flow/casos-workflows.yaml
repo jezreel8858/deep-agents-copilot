@@ -15,10 +15,10 @@ cenarios:
   trajetoria:
   - etapa: 1
     nome_etapa: Triagem & Repro Gate
-    agente: bug-triage
+    agente: debugger
     invariantes:
       proibir_mutacao: true
-      exigir_banner: 'Agente Ativo: bug-triage'
+      exigir_banner: 'Agente Ativo: debugger'
     output_esperado:
     - Hipótese de Causa Raiz
     - Plano Mínimo de Correção
@@ -90,10 +90,10 @@ cenarios:
   trajetoria:
   - etapa: 1
     nome_etapa: Extração de Regras Base
-    agente: business-rules-extractor
+    agente: docs-engineer
     invariantes:
       proibir_mutacao: false
-      exigir_banner: 'Agente Ativo: business-rules-extractor'
+      exigir_banner: 'Agente Ativo: docs-engineer'
     output_esperado:
     - Ground Truth de Regras de Negócio
     proximos_permitidos:
@@ -484,13 +484,13 @@ cenarios:
     output_esperado:
     - Contratos OpenAPI 100% Retrocompatíveis
     proximos_permitidos:
-    - database-specialist
+    - developer
   - etapa: 2
     nome_etapa: Database Rollout Pre-Flight
-    agente: database-specialist
+    agente: developer
     invariantes:
       proibir_mutacao: false
-      exigir_banner: 'Agente Ativo: database-specialist'
+      exigir_banner: 'Agente Ativo: developer'
     output_esperado:
     - DDL Idempotente e Reversível com Rollback
     proximos_permitidos:

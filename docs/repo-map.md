@@ -82,7 +82,7 @@ deep-agents-copilot/
 │   │   ├── agent-root.agent.md                  # Orquestrador plano de workflow (R-068)
 │   │   ├── agent-router.agent.md                # Entry point obrigatório (R-037/R-042)
 │   │   ├── prompt-structuring.agent.md          # Refinamento de prompt (R-041)
-│   │   ├── bug-triage.agent.md                  # Triagem e RCA de bugs
+│   │   ├── debugger (modo triage).agent.md                  # Triagem e RCA de bugs
 │   │   ├── pr-gatekeeper.agent.md               # Preparação de PR e commit
 │   │   ├── governance-maintainer.agent.md      # Manutenção transversal e execuções em lote
 │   │   ├── ... (outros agents raiz)

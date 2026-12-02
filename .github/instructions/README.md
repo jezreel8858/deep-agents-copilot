@@ -49,7 +49,7 @@ Este ecossistema adota o padrão consolidado de 3 camadas para injeção de cont
 | Local | Escopo | Git | Gerado por |
 |---|---|---|---|
 | `.github/instructions/*.instructions.md` (raiz) | Adapters **genéricos por stack** — reutilizáveis por qualquer projeto | ✅ Commitado | Curadoria / engenharia |
-| `.github/instructions/local/*.instructions.md` | Adapters **por-projeto** — customizados via scanner | ❌ Gitignored | `binding-initializer` (via `/add-project-context`) |
+| `.github/instructions/local/*.instructions.md` | Adapters **por-projeto** — customizados via scanner | ❌ Gitignored | `governance-maintainer` (modo `binding`) (via `/add-project-context`) |
 
 > ⚠️ **Regra de Confinamento (R-043)**: Nunca misture os dois: um adapter por-projeto **nunca** vai na raiz, e um adapter genérico compartilhado **nunca** vai em `local/`.
 

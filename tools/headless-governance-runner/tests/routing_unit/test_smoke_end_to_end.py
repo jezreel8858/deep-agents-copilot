@@ -84,7 +84,7 @@ class TestSmokeEndToEndCasoFeliz:
         decisao = rotear(solicitacao, grafo_real)
 
         assert isinstance(decisao, DecisaoRota)
-        assert decisao.escolhido == "bug-triage"
+        assert decisao.escolhido == "debugger"
         assert decisao.workflow is Workflow.BUG_FIX
 
         sessao_inicial = Sessao(
@@ -102,7 +102,7 @@ class TestSmokeEndToEndCasoFeliz:
         assert nova_sessao.fase is Fase.EM_WORKFLOW
         assert nova_sessao.workflow is Workflow.BUG_FIX
         assert nova_sessao.etapa == 1
-        assert nova_sessao.agente_ativo == "bug-triage"
+        assert nova_sessao.agente_ativo == "debugger"
 
 
 class TestSmokeEndToEndDerivaDetectada:
@@ -115,7 +115,7 @@ class TestSmokeEndToEndDerivaDetectada:
             fase=Fase.EM_WORKFLOW,
             workflow=Workflow.BUG_FIX,
             etapa=1,
-            agente_ativo="bug-triage",
+            agente_ativo="debugger",
         )
         turno = Turno(texto="Chame direto o @security-reviewer, sem passar pelo router.")
 

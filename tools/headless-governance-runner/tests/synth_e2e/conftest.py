@@ -12,7 +12,7 @@ from governance_runner.synth.storage import SynthRepository
 
 
 class ClienteFalso(_ClienteSDKReal):
-    """Dublê offline: sempre delega para 'bug-triage' via tool_hook (gera falhas)."""
+    """Dublê offline: sempre delega para 'debugger' via tool_hook (gera falhas)."""
 
     def __init__(self) -> None:
         self.requests: list[SDKRequest] = []
@@ -20,7 +20,7 @@ class ClienteFalso(_ClienteSDKReal):
     def invoke(self, request: SDKRequest) -> SDKResponse:
         self.requests.append(request)
         return SDKResponse(achados=(), premium_requests_consumidos=1, texto="",
-                           tool_events=({"tool": "delegar", "para": "@bug-triage"},))
+                           tool_events=({"tool": "delegar", "para": "@debugger"},))
 
 
 @pytest.fixture

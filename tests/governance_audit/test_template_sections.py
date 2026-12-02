@@ -236,7 +236,7 @@ def test_smell_2_9_root_agents_conform_to_canonical_agent_templates():
     """
     agent_tpl_dir = AGENTS_DIR / "templates"
     root_agents = [p for p in AGENTS_DIR.glob("*.agent.md") if "templates" not in p.parts]
-    assert len(root_agents) >= 20
+    assert len(root_agents) >= 14
 
     core_required = {"escopo", "workflow", "contrato_saida", "retorno_router", "checklist"}
 

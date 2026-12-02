@@ -53,7 +53,7 @@ Pedido recebido?
 ```markdown
 Agente Ativo: developer
 
-[Se aplicável] Handoff: <agent-origem> → database-specialist (motivo: <motivo>)
+[Se aplicável] Handoff: <agent-origem> → developer (modo database) (motivo: <motivo>)
 
 🗄️ MIGRAÇÃO / QUERY DE BANCO
 

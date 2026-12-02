@@ -3,7 +3,7 @@ nos:
   - id: agent-router
     tipo: entry_point
     descricao: "Entry point"
-  - id: bug-triage
+  - id: debugger
     tipo: downstream
     descricao: "Alcançável"
   - id: adapter-generator
@@ -12,7 +12,7 @@ nos:
 workflows: []
 arestas:
   - de: agent-router
-    para: bug-triage
+    para: debugger
     prioridade: 1
     threshold_score: 0.9
     nivel_routing: rule-based

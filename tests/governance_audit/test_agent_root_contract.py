@@ -228,7 +228,7 @@ def test_s14_status_fechado_e_alvo_divergente_volta_ao_router() -> None:
     assert "por `alvo_divergente`" in router and "resolve_target_project" in router
     assert "nunca sugira agents fora de `ordem_execucao`" in router
     assert "validate_step_receipt" in root and "Handoff: agent-root →" in root
-    extractor = _read(AGENTS_DIR / "business-rules-extractor.agent.md")
+    extractor = _read(AGENTS_DIR / "docs-engineer.agent.md")
     assert "o despacho já autoriza criar o documento" in extractor and "`done` só com o documento gravado" in extractor
 
 

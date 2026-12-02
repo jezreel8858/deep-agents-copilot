@@ -505,7 +505,7 @@ def test_montar_contexto_usa_github_dir_explicito_quando_fornecido(
     instalacao do pacote (`_RAIZ_REPOSITORIO` calculado de `__file__`)."""
     github_dir_real = tmp_path / ".github"
     (github_dir_real / "agents").mkdir(parents=True)
-    (github_dir_real / "agents" / "bug-triage.agent.md").write_text(
+    (github_dir_real / "agents" / "debugger.agent.md").write_text(
         "PERSONA-REAL", encoding="utf-8"
     )
     (github_dir_real / "copilot-instructions.md").write_text(
@@ -513,7 +513,7 @@ def test_montar_contexto_usa_github_dir_explicito_quando_fornecido(
     )
 
     resultado = governance_pipeline.montar_contexto(
-        "bug-triage",
+        "debugger",
         Workflow.BUG_FIX,
         1,
         github_dir=github_dir_real,
@@ -781,7 +781,7 @@ def test_preparar_turno_consumes_intencao_e_preserva_deriva_no_grafo_real():
     table = governance_pipeline.governance.compilar_tabela_transicao(graph)
     first = _sessao(fase=Fase.ROUTER, workflow=None, etapa=0, agente_ativo="agent-router")
     decision = governance_pipeline.preparar_turno(first, "Pode consertar esse defeito?", graph, table)
-    assert (decision.agente_escolhido, decision.workflow) == ("bug-triage", Workflow.BUG_FIX)
+    assert (decision.agente_escolhido, decision.workflow) == ("debugger", Workflow.BUG_FIX)
     assert decision.score == 0.5
 
     analysis = _sessao(workflow=Workflow.TECHNICAL_ANALYSIS, agente_ativo="arch-advisor")

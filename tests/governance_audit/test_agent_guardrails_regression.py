@@ -20,7 +20,6 @@ MATRIX_PATH = SKILLS_DIR / "agent-safety-guardrails" / "references" / "agency-sc
 SCORE_0_AGENTS = {
     "agent-auditor",
     "arch-advisor",
-    "feature-planner",
     "plan-critic",
     "prompt-structuring",
 }
@@ -35,16 +34,12 @@ SCORE_2_AGENTS = {
 }
 
 SCORE_3_AGENTS = {
-    "binding-initializer",
-    "bug-triage",
-    "business-rules-extractor",
+    "governance-maintainer",
+    "debugger",
+    "docs-engineer",
     "code-review",
     "codegraph-engine",
-    "database-specialist",
-    "debugger",
     "developer",
-    "docs-engineer",
-    "governance-maintainer",
     "pr-gatekeeper",
     "runtime-verifier",
     "security-reviewer",
@@ -190,8 +185,8 @@ def test_agency_score_matrix_and_cross_references_and_skill_line_budget():
 
 # --- P-01: Descoberta Dinamica e Shift-Left do Gate Pos-Plano (R-064 / R-065) ---
 TRANSVERSAL_PLANNER_AGENTS = [
-    "feature-planner",
-    "bug-triage",
+    "arch-advisor",
+    "debugger",
 ]
 
 

@@ -19,9 +19,9 @@ def _grafo_minimo(arestas: list[dict]) -> dict:
         "nos": [
             {"id": "agent-router", "tipo": "entry_point", "descricao": "Router"},
             {"id": "python-router", "tipo": "domain_router", "descricao": "Python Router"},
-            {"id": "bug-triage", "tipo": "downstream", "descricao": "Bug Triage"},
+            {"id": "debugger", "tipo": "downstream", "descricao": "Bug Triage"},
         ],
-        "workflows": [{"id": "WORKFLOW-BUG-FIX", "estados": [{"etapa": 1, "nome": "init", "agent": "bug-triage"}]}],
+        "workflows": [{"id": "WORKFLOW-BUG-FIX", "estados": [{"etapa": 1, "nome": "init", "agent": "debugger"}]}],
         "arestas": arestas,
         "politica_cascata": {
             "nivel_1_rule_based": {"threshold": 0.9, "acao": "rule"},
@@ -47,7 +47,7 @@ def test_edge_id_invariante_a_reordenacao_do_yaml(tmp_path: Path) -> None:
     }
     a2 = {
         "de": "agent-router",
-        "para": "bug-triage",
+        "para": "debugger",
         "prioridade": 2,
         "threshold_score": 0.6,
         "nivel_routing": "rule-based",

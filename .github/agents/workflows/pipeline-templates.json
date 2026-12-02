@@ -6,7 +6,7 @@
       "stages": [
         {
           "nome": "triagem_rca",
-          "agent": "@bug-triage"
+          "agent": "@debugger"
         },
         {
           "nome": "plano_materializacao",
@@ -23,7 +23,7 @@
         },
         {
           "nome": "migracao_schema",
-          "agent": "@database-specialist",
+          "agent": "@developer",
           "mutates": true,
           "impacts": [
             "SCHEMA_MIGRATION",
@@ -54,7 +54,7 @@
       "stages": [
         {
           "nome": "ground_truth_rules_extraction",
-          "agent": "@business-rules-extractor"
+          "agent": "@docs-engineer"
         },
         {
           "nome": "dependency_blast_radius",
@@ -88,7 +88,7 @@
         },
         {
           "nome": "schema_expand_contract",
-          "agent": "@database-specialist",
+          "agent": "@developer",
           "mutates": true,
           "impacts": [
             "SCHEMA_MIGRATION",
@@ -102,7 +102,7 @@
         },
         {
           "nome": "ground_truth_validation",
-          "agent": "@business-rules-extractor"
+          "agent": "@docs-engineer"
         },
         {
           "nome": "code_review",
@@ -153,10 +153,7 @@
         },
         {
           "nome": "elicitacao_requisitos",
-          "agent": "@arch-advisor",
-          "alternativas": [
-            "@feature-planner"
-          ]
+          "agent": "@arch-advisor"
         },
         {
           "nome": "blueprint_tecnico",
@@ -196,7 +193,7 @@
         },
         {
           "nome": "migracao_schema",
-          "agent": "@database-specialist",
+          "agent": "@developer",
           "mutates": true,
           "impacts": [
             "SCHEMA_MIGRATION",
@@ -318,7 +315,7 @@
         },
         {
           "nome": "extracao_regras",
-          "agent": "@business-rules-extractor"
+          "agent": "@docs-engineer"
         },
         {
           "nome": "blueprint_migracao",
@@ -340,7 +337,7 @@
         },
         {
           "nome": "migracao_schema",
-          "agent": "@database-specialist",
+          "agent": "@developer",
           "mutates": true,
           "impacts": [
             "SCHEMA_MIGRATION",
@@ -359,7 +356,7 @@
         },
         {
           "nome": "validacao_regras",
-          "agent": "@business-rules-extractor"
+          "agent": "@docs-engineer"
         },
         {
           "nome": "validacao_runtime",
@@ -384,7 +381,7 @@
         },
         {
           "nome": "preflight_banco",
-          "agent": "@database-specialist",
+          "agent": "@developer",
           "impacts": [
             "SCHEMA_MIGRATION",
             "DATA_INTEGRITY"

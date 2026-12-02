@@ -164,7 +164,7 @@ AFFIRMATIVE_MUTATION_RE = re.compile(
 
 # UNKNOWN (R-055 Q1): possui get_errors e não há evidência conclusiva de que não grava
 # documentos; mantido fora do sensor até decisão de perfil própria.
-T16_UNKNOWN_PROFILE = {"business-rules-extractor"}
+T16_UNKNOWN_PROFILE = {"docs-engineer"}
 
 
 def test_t16_compute_readonly_sem_clausula_afirmativa_de_mutacao():

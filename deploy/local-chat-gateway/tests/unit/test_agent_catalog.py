@@ -281,10 +281,10 @@ _AUTORIZADOS_BASH = frozenset(
     {
         "developer",
         "test-engineer",
-        "bug-triage",
+        "debugger",
         "code-review",
         "codegraph-engine",
-        "database-specialist",
+        "developer",
         "debugger",
         "deep-search",
         "pr-gatekeeper",

@@ -15,7 +15,7 @@
 <!-- workflow-sync:begin workflow-refactoring-mermaid -->
 ```mermaid
 flowchart TD
-    StartRefactor(["⚡ Solicitação de Refactor (Fast-Path)"]) --> GroundTruth["<b>1. Mapeamento de Regras Vigentes</b><br/>Agente: @business-rules-extractor<br/>Ação: Extrai regras vigentes em markdown (Ground Truth)"]
+    StartRefactor(["⚡ Solicitação de Refactor (Fast-Path)"]) --> GroundTruth["<b>1. Mapeamento de Regras Vigentes</b><br/>Agente: @docs-engineer<br/>Ação: Extrai regras vigentes em markdown (Ground Truth)"]
     GroundTruth --> BlastRadius["<b>2. Blast Radius & Dependências</b><br/>Agente: @codegraph-engine (R-045)<br/>Ação: Mapeia callers, callees, ciclos e acoplamento"]
     BlastRadius --> CheckContract{"Afeta APIs públicas<br/>ou Consumidores?"}
     CheckContract -- "Sim" --> ContractGate["<b>2a. Contract Testing (Pact-Style) & Deprecation Plan</b><br/>Agente: @arch-advisor (modo solution)<br/>Ação: Pact-style consumer-driven tests / Branch by Abstraction"]
@@ -25,13 +25,13 @@ flowchart TD
     CheckSafetyNet -- "Sim" --> SafetyNetPlan["<b>3. Plano Macro Mikado</b><br/>Agente: @arch-advisor + @arch-advisor (modo test_strategy)<br/>Ação: Árvore Mikado em micro-etapas + pontos de rollback"]
     GoldenMaster --> SafetyNetPlan
     SafetyNetPlan --> CheckDBSchema{"Exige refatoração<br/>de Schema/Banco?"}
-    CheckDBSchema -- "Sim" --> ExpandContract["<b>3b. Expand and Contract</b><br/>Agente: @database-specialist<br/>Ação: Adição de novas colunas/tabelas paralelas"]
+    CheckDBSchema -- "Sim" --> ExpandContract["<b>3b. Expand and Contract</b><br/>Agente: @developer<br/>Ação: Adição de novas colunas/tabelas paralelas"]
     CheckDBSchema -- "Não" --> CheckRiskGate{"Breaking change OU schema OU blast radius grande?"}
     ExpandContract --> CheckRiskGate
     CheckRiskGate -- "Sim" --> PlanGate["<b>3c. Checkpoint de Aprovação do Plano</b><br/>ask_questions: aprovar DAG Mikado antes de mutar"]
     CheckRiskGate -- "Não (escopo local claro)" --> Execution["<b>4. Execução Incremental em Lote</b><br/>Agente: Domain Router / Specialist Developer<br/>Ação: Execução em micro-lotes com diffs cirúrgicos (R-046)"]
     PlanGate --> Execution
-    Execution --> Validation["<b>5. Validação de Ground Truth & Redundância Proporcional</b><br/>Agente: @business-rules-extractor (Validate) + @code-review<br/>Ação: Ground Truth 100% + Reverse Symbol Audit + Mini Mutation Gate + Differential Replay + revisão com convenções"]
+    Execution --> Validation["<b>5. Validação de Ground Truth & Redundância Proporcional</b><br/>Agente: @docs-engineer (Validate) + @code-review<br/>Ação: Ground Truth 100% + Reverse Symbol Audit + Mini Mutation Gate + Differential Replay + revisão com convenções"]
     Validation --> CheckRefactor{"Regras, testes e<br/>redundância 100% aprovados?"}
     CheckRefactor -- "Sim" --> EndRefactor(["✅ Concluído com Sucesso"])
     CheckRefactor -- "Não (Violação de Regra)" --> RefactorRollback["<b>5b. Rollback Decidido pelo Planner & Blast Radius Revertido</b><br/>Agente: @arch-advisor (decide escopo) → domain router/specialist (executa)<br/>Ação: Reversão dos nós DAG afetados + registro de blast_radius_revertido"]
@@ -54,7 +54,7 @@ flowchart TD
 
 #### Cadeia Sequencial e Papéis:
 <!-- workflow-sync:begin workflow-refactoring-estado-1 -->
-1. **Estado 1 — Mapeamento de Regras Vigentes (`@business-rules-extractor`)**:
+1. **Estado 1 — Mapeamento de Regras Vigentes (`@docs-engineer`)**:
    <!-- workflow-sync:end workflow-refactoring-estado-1 -->
    Extrai regras de negócio do código atual em arquivos `.md` estruturados (modo Extract), servindo como baseline de verdade inegociável.
 <!-- workflow-sync:begin workflow-refactoring-estado-2 -->
@@ -67,7 +67,7 @@ flowchart TD
 3. **Estado 3 — Plano Macro Mikado & Estratégia de Rollback (`@arch-advisor` + `@arch-advisor` (modo `test_strategy`))**:
    <!-- workflow-sync:end workflow-refactoring-estado-3 -->
    - Decompõe a meta usando a técnica **Mikado Method**: gera a árvore de pré-requisitos (folhas primeiro, raiz por último) em micro-passos independentes.
-   - *Sub-rotina 3b (Database Expand and Contract)*: Se a refatoração envolver schema de banco, o `@database-specialist` orquestra a evolução em fases paralelas (Expand -> Migrate -> Contract), nunca DDL destrutivo direto.
+   - *Sub-rotina 3b (Database Expand and Contract)*: Se a refatoração envolver schema de banco, o `@developer` (modo `database`) orquestra a evolução em fases paralelas (Expand -> Migrate -> Contract), nunca DDL destrutivo direto.
    - *Sub-rotina 3c (Checkpoint de Aprovação do Plano)*: Se a refatoração envolver **breaking change de contrato**, **schema de banco** ou **blast radius grande** (muitos callers/callees no Estado 2), o `@arch-advisor` (modo `refactoring_planning`) apresenta o DAG completo e aciona `ask_questions` para aprovação humana explícita **antes** de iniciar o Estado 4 — mesmo padrão de checkpoint usado em `WORKFLOW-FEATURE-DEVELOPMENT` (Estado 3b) e `WORKFLOW-GOVERNANCE-MAINTENANCE` (Estado 2b). Para refatorações de escopo local claro e baixo risco, a aprovação pode ser contextual/implícita (R-031).
    - *Limite de Escala do DAG*: cada nó já é limitado a 1-3 arquivos (contrato do `@arch-advisor` (modo `refactoring_planning`)); se o DAG total ultrapassar **15 nós**, o plano DEVE ser fatiado em fases entregáveis independentes (múltiplas sessões/PRs), cada uma terminando em estado *always deployable* — nunca um plano monolítico de execução única inviável.
 3b. **Gate 2 Mandatório — Autoria do Plano de Implementação Técnica (R-064) & Revisão Cética Pré-HITL (`@plan-critic` — § 10.7)**:
@@ -79,9 +79,9 @@ flowchart TD
    <!-- workflow-sync:end workflow-refactoring-estado-4 -->
    Aplica as alterações respeitando o protocolo R-046 (Single-Turn Batching / context-mode para 5+ arquivos) em micro-lotes. Cada nó do DAG tem seu próprio Gate Out (compilação limpa, testes 100% verdes, diff mínimo — conforme o template de saída do `@arch-advisor` (modo `refactoring_planning`)), validando incrementalmente contra a suíte de caracterização a cada micro-lote, não apenas ao final.
 <!-- workflow-sync:begin workflow-refactoring-estado-5 -->
-5. **Estado 5 (suporta Loop de Revisão de Qualidade (§ 1.5), máx. 3 iterações) — Estado 5 — Validação de Não-Regressão, Redundância Proporcional e Compliance (`@business-rules-extractor` + `@code-review`)**:
+5. **Estado 5 (suporta Loop de Revisão de Qualidade (§ 1.5), máx. 3 iterações) — Estado 5 — Validação de Não-Regressão, Redundância Proporcional e Compliance (`@docs-engineer` + `@code-review`)**:
    <!-- workflow-sync:end workflow-refactoring-estado-5 -->
-   - O `@business-rules-extractor` executa o modo Validate comparando o código final com as regras documentadas no Estado 1.
+   - O `@docs-engineer` (modo `business_rules`) executa o modo Validate comparando o código final com as regras documentadas no Estado 1.
    - *Convenções*: O `@code-review` verifica lint, formatação e convenções idiomáticas documentadas no mesmo parecer, com sugestões para achados cosméticos.
    - *Redundância Proporcional ao Blast Radius*: Quando o blast radius for médio ou alto (múltiplos callers, componentes estruturais ou extração de interfaces), a validação incorpora compulsoriamente a tríade de redundância:
      1. **Auditoria Reversa de Símbolos (`reverse_symbol_audit`)**: O `@codegraph-engine` compara o inventário de símbolos, métodos públicos e interfaces pré-refatoração contra o código final para assegurar que nenhum símbolo público ou contrato foi acidentalmente omitido, descontinuado ou tornado privado sem aprovação.

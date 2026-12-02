@@ -150,7 +150,7 @@ Toda subtask gerada que referencie símbolos, dependências ou contratos de cód
 
 ## 5.1) Contrato de Plano R-064 — `feature` e `architecture`
 
-- **`plan_type: feature`** → `docs/plans/feature/` (decomposição de feature por `@feature-planner`).
+- **`plan_type: feature`** → `docs/plans/feature/` (decomposição de feature por `@arch-advisor` (modo `feature_planning`)).
 - **`plan_type: architecture`** → `docs/plans/architecture/` (blueprint macro de `@arch-advisor` (modo `solution`) e `<stack>-arch-advisor`).
 - Frontmatter YAML comum R-064 obrigatório (`status`, `approved`, `author`, `plan_type`, `created_at`, `related-planning-doc`, `allowed_files`).
 - Planejador/advisor **100% Read-Only**: emite o plano no template; `@docs-engineer` materializa o `.md` no step de persistência.

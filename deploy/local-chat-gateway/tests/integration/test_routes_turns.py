@@ -50,7 +50,7 @@ def test_get_turns_retorna_turnos_persistidos_mais_recentes_primeiro(
             turn_id="turn-recente",
             session_id="sessao-1",
             created_at=2000,
-            agent_name="bug-triage",
+            agent_name="debugger",
             workflow="WORKFLOW-BUG-FIX",
             tokens_input=100,
             tokens_output=50,
@@ -63,7 +63,7 @@ def test_get_turns_retorna_turnos_persistidos_mais_recentes_primeiro(
     assert response.status_code == 200
     payload = response.json()
     assert [t["turn_id"] for t in payload] == ["turn-recente", "turn-antigo"]
-    assert payload[0]["agent_name"] == "bug-triage"
+    assert payload[0]["agent_name"] == "debugger"
     assert payload[0]["workflow"] == "WORKFLOW-BUG-FIX"
     assert payload[0]["tokens_input"] == 100
     assert payload[0]["retry_reasons"] == ["timeout"]

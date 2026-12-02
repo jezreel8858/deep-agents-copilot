@@ -75,7 +75,7 @@ def test_router_central_e_unico_e_preserva_destinos_de_entrega():
     assert {p.name for p in get_all_router_agents()} == {"agent-router.agent.md"}
     graph = yaml.safe_load((AGENTS_DIR / "routing-graph.yaml").read_text(encoding="utf-8"))
     targets = {edge["para"] for edge in graph["arestas"] if edge["de"] == "agent-router"}
-    assert {"arch-advisor", "developer", "test-engineer", "database-specialist"} <= targets
+    assert {"arch-advisor", "developer", "test-engineer", "developer"} <= targets
 
 
 # ─────────────────────────────────────────────────────────────

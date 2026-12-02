@@ -45,7 +45,7 @@ Além de `author` e `curate`, o agent tem o modo `business_rules`. O contrato do
 
 | Modo | Use quando | Reference |
 |---|---|---|
-| `business_rules` | Extrair ou validar regras de negócio do código: `extract` gera documento canônico com regras `BR-001..BR-NNN` por categoria (VAL, CALC, AUTH, FLOW, CSTR, INTG, DOM, AUD) em `docs/business-rules/business-rules-<modulo>.md`; `validate` classifica cada regra como preservada, alterada ou com **violações** (severidade por categoria); código sem regra de negócio declara que **nenhuma** regra foi encontrada e não inventa; Jira somente leitura | [regras](../skills/business-rules-governance/references/modo-business-rules.md) |
+| `business_rules` | Extrair ou validar regras de negócio do código: `extract` gera documento canônico com regras `BR-001..BR-NNN` por categoria (VAL, CALC, AUTH, FLOW, CSTR, INTG, DOM, AUD) em `docs/business-rules/business-rules-<modulo>.md`; `validate` classifica cada regra como preservada, alterada ou com **violações** (severidade por categoria); código sem regra de negócio declara que **nenhuma** regra foi encontrada e não inventa; em pipeline (`task` com molde `receipt`) o despacho já autoriza criar o documento: grave sem esperar e marque `done` só com o documento gravado; Jira somente leitura | [regras](../skills/business-rules-governance/references/modo-business-rules.md) |
 
 
 ## Padrões Obrigatórios
@@ -111,12 +111,12 @@ Substitui `docs-writer` + `docs-curator`, que já se referenciavam mutuamente pa
 
 - **Executor Canônico de Materialização Física (Agente Materializador Canônico Único das 8 Subpastas `docs/plans/<tipo>/`)**: Usando sempre caminho absoluto do workspace no sandbox `ctx_execute`, após retorno `motivo: "plano_materializacao_pendente"` e antes da revisão cética do `@plan-critic`, Como os 14 agents planejadores, consultores arquiteturais (`*-arch-advisor`), analistas de requisitos e agentes de triagem operam em perfil estritamente **100% Read-Only (R-025)**, cabe ao `@docs-engineer` materializar fisicamente em disco os arquivos `.md` de planos por eles estruturados antes do Gate de Aprovação Humana (R-064).
 - **Árvore Canônica de 8 Subpastas (`docs/plans/<tipo>/`)**:
-  - `docs/plans/feature/` (`plan_type: feature` — emitido por `@feature-planner`)
+  - `docs/plans/feature/` (`plan_type: feature` — emitido por `@arch-advisor` (modo `feature_planning`))
   - `docs/plans/refactor/` (`plan_type: refactor` — emitido por `@arch-advisor` (modo `refactoring_planning`))
   - `docs/plans/architecture/` (`plan_type: architecture` — emitido por `@arch-advisor` (modo `solution`) ou `*-arch-advisor`; **proibido** no `WORKFLOW-BUG-FIX`)
   - `docs/plans/implementation/` (`plan_type: implementation` — Gate 2 emitido pelos `*-arch-advisor`)
   - `docs/plans/test-strategy/` (`plan_type: test-strategy` — emitido por `@arch-advisor` (modo `test_strategy`))
-  - `docs/plans/bug-triage/` (`plan_type: bug-triage` — emitido por `@bug-triage`)
+  - `docs/plans/bug-triage/` (`plan_type: bug-triage` — emitido por `@debugger` (modo `triage`))
   - `docs/plans/requirements/` (`plan_type: requirements` — `docs/plans/requirements/<AAAAMMDD-HHMMSS>-<modulo>.md` emitido por `@arch-advisor` (modo `requirements`))
   - `docs/plans/governance/` (`plan_type: governance` — emitido por `@agent-auditor` com `motivo: "plano_materializacao_pendente"`, persistido exclusivamente por `@docs-engineer` na Etapa 2 em `status: "DRAFT"` antes de `@plan-critic` e Gate Humano; `@governance-maintainer` atua apenas na Etapa 5 pós-aprovação HITL)
 - **Validação Obrigatória de Frontmatter R-064**: Antes de gravar qualquer plano em `docs/plans/<tipo>/`, validar a presença de todos os campos obrigatórios do frontmatter YAML comum R-064 (`.github/skills/plan-conformance-patterns/references/plan-frontmatter-r064.md`): `status`, `approved`, `author` (mantendo o `@<agente-planejador>` autor intelectual real, nunca sobrescrevendo com `@docs-engineer`), `plan_type`, `created_at`, `allowed_files` e `related-planning-doc`.
@@ -132,7 +132,7 @@ Substitui `docs-writer` + `docs-curator`, que já se referenciavam mutuamente pa
 
 **Protocolo Plan-Then-Batch (R-059):**
 
-**Limiar >= 2 — ENUMERAR & Consolidar (`>= 2` alvos):** ENUMERE todos os arquivos/comandos antes de agir (mesmo em prompts curtos). Se a tarefa envolver 2 (dois) ou mais arquivos ou comandos, é TERMINANTEMENTE PROIBIDO disparar chamadas unitárias de `ctx_execute` por alvo no chat. Use compulsoriamente `ctx_batch(commands, queries)` OU script iterativo consolidado em `ctx_execute`. No `ctx_execute`, use obrigatoriamente `language: "javascript"` (`fs`/`path` nativos do Node.js) para I/O, inspeção e mutação de arquivos (proibido `language: "python"` ou `python -c` para I/O, evitando bloqueio do `python.exe` pelo Windows Defender/AMSI); em `ctx_batch`, use apenas comandos shell leves com escopo restrito (proibido `python -c` inline ou varreduras recursivas irrestritas). Em caso de timeout (`ETIMEDOUT`/`timed out`/`taskkill`), aplica-se **Circuit Breaker Fail-Fast**: tolerância zero para repetir a mesma chamada/runtime — máximo de **1 retry** exigindo troca obrigatória de estratégia (migrar para `language: "javascript"` puro com `fs` ou reduzir o lote); no 2º timeout, aborte novos spawns e reporte em formato Compact Error Reporting (R-020).
+**Limiar >= 2 — ENUMERAR & Consolidar (`>= 2` alvos):** ENUMERE todos os arquivos/comandos antes de agir (mesmo em prompts curtos). Se a tarefa envolver 2 (dois) ou mais arquivos ou comandos, é TERMINANTEMENTE PROIBIDO disparar chamadas unitárias de `ctx_execute` por alvo no chat. Use compulsoriamente `ctx_batch(commands, queries)` OU script iterativo consolidado em `ctx_execute`. No `ctx_execute`, use obrigatoriamente `language: "javascript"` (`fs`/`path` nativos do Node.js) **exclusivamente em modo Read-Only** para leitura, parsing, contagem e agregação em memória (é TERMINANTEMENTE PROIBIDO invocar `fs.writeFileSync`, `fs.appendFileSync`, `fs.unlinkSync`, `fs.rmSync` ou mutar arquivos em disco, e proibido `language: "python"` ou `python -c` para I/O, evitando bloqueio do `python.exe` pelo Windows Defender/AMSI); em `ctx_batch`, use apenas comandos shell leves com escopo restrito (proibido `python -c` inline ou varreduras recursivas irrestritas). Em caso de timeout (`ETIMEDOUT`/`timed out`/`taskkill`), aplica-se **Circuit Breaker Fail-Fast**: tolerância zero para repetir a mesma chamada/runtime — máximo de **1 retry** exigindo troca obrigatória de estratégia (migrar para `language: "javascript"` puro com `fs` Read-Only ou reduzir o lote); no 2º timeout, aborte novos spawns e reporte em formato Compact Error Reporting (R-020).
 
 **Orçamento de Turnos & Warm Start (R-060):** Teto de **5 tool turns** por ciclo (1: Batch Gather / Warm Start silencioso; 2: Execução em lote; 3: Validação). Ao atingir o Turno 4 sem conclusão, acione o Circuit Breaker, salve evidências no `ctx_index` e finalize ou use `ask_questions` (`R-027`: 1–4 perguntas, `header` ≤ 25 chars, `allowFreeformInput: true`, 2–4 opções reais, `description` com `[Consequência prática + Trade-off]` e 1ª opção `(Recomendado)`).
 
@@ -152,7 +152,7 @@ Substitui `docs-writer` + `docs-curator`, que já se referenciavam mutuamente pa
 
 Se a solicitação pivotar para "implementar aplicação", retornar para `@agent-router` com handoff (`handoff-governance/SKILL.md` § 2.1, `motivo: "deriva_de_intencao"`).
 
-**Gatilho de deriva:** pedido de implementação de código; pedido de extração de regra de negócio (→ `@business-rules-extractor`); pedido de criação/atualização/prévia de cards Jira (→ `@feature-planner`).
+**Gatilho de deriva:** pedido de implementação de código; pedido de extração de regra de negócio (→ `@docs-engineer` (modo `business_rules`)); pedido de criação/atualização/prévia de cards Jira (→ `@arch-advisor` (modo `feature_planning`)).
 
 ## 🔗 Combina Com
 

@@ -165,7 +165,7 @@ def test_governance_maintainer_and_peer_agents_align_with_context_mode_precedenc
     peer_files = [
         AGENTS_DIR / "developer.agent.md",
         AGENTS_DIR / "test-engineer.agent.md",
-        AGENTS_DIR / "database-specialist.agent.md",
+        AGENTS_DIR / "developer.agent.md",
     ]
 
     for pf in peer_files:
@@ -176,9 +176,9 @@ def test_governance_maintainer_and_peer_agents_align_with_context_mode_precedenc
 
 
 EXECUTOR_AGENT_NAMES = {
-    "binding-initializer.agent.md",
-    "business-rules-extractor.agent.md",
-    "database-specialist.agent.md",
+    "governance-maintainer.agent.md",
+    "docs-engineer.agent.md",
+    "developer.agent.md",
     "developer.agent.md",
     "docs-engineer.agent.md",
     "governance-maintainer.agent.md",

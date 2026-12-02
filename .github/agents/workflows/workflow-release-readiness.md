@@ -15,7 +15,7 @@ flowchart TD
     Start(["⚡ Solicitação de Pre-Flight de Release / Deploy (Fast-Path)"]) --> ContractAudit["<b>1. Contract & API Compatibility Audit</b><br/>Agente: @arch-advisor<br/>Ação: Diff OpenAPI v3 contra breaking changes não-versionadas"]
     ContractAudit --> CheckContract{"Contratos 100%<br/>retrocompatíveis?"}
     CheckContract -- "Não (Breaking Change Ilegal)" --> BlockContract["🛑 Bloqueio: Exige versionamento de rota /v2/ ou deprecation plan"]
-    CheckContract -- "Sim" --> DBRollout["<b>2. Database Rollout Pre-Flight</b><br/>Agente: @database-specialist<br/>Ação: Confirmação de DDL idempotente e scripts de rollback testados"]
+    CheckContract -- "Sim" --> DBRollout["<b>2. Database Rollout Pre-Flight</b><br/>Agente: @developer<br/>Ação: Confirmação de DDL idempotente e scripts de rollback testados"]
     DBRollout --> CheckDB{"DDL idempotente<br/>e reversível?"}
     CheckDB -- "Não" --> BlockDB["🛑 Bloqueio: Script DDL não possui rollback idempotente"]
     CheckDB -- "Sim" --> SecScan["<b>3. Security, Secrets & Repository Hygiene Scan</b><br/>Agente: @security-reviewer + @agent-auditor (modo repo_hygiene)<br/>Ação: Varredura de credenciais expostas, .env commitado, CVEs, licenças e higiene do repositório"]
@@ -45,7 +45,7 @@ flowchart TD
    <!-- workflow-sync:end workflow-release-readiness-estado-1 -->
    - *Ação*: Validação de diffs de especificação OpenAPI v3 / contratos de integração entre a versão atual e a release pretendida. Verificação estrita de *breaking changes* não versionadas contra clientes consumidores.
 <!-- workflow-sync:begin workflow-release-readiness-estado-2 -->
-2. **Estado 2 — Database Rollout Pre-Flight & Rollback Check (`@database-specialist`)**:
+2. **Estado 2 — Database Rollout Pre-Flight & Rollback Check (`@developer`)**:
    <!-- workflow-sync:end workflow-release-readiness-estado-2 -->
    - *Ação*: Auditoria de scripts Flyway/DDL pendentes: confirmação de idempotência, ausência de `DROP` destrutivo sem fase de deprecação e existência de scripts de reversão (rollback) testados.
 <!-- workflow-sync:begin workflow-release-readiness-estado-3 -->

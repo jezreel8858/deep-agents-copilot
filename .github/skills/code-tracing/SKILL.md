@@ -25,7 +25,7 @@ tools: ['grep_search', 'file_search', 'read_file', 'run_in_terminal', 'search', 
 
 Estratégias consolidadas para navegar um codebase a partir de um sintoma — localizando a classe, método, API ou serviço responsável pela falha — com o menor consumo de contexto possível.
 
-> **Aplica-se a**: `bug-triage`, `test-engineer`, `arch-advisor` (modo `solution`), `arch-advisor` (modo `refactoring_planning`) e qualquer agent ou prompt que precise localizar código a partir de um comportamento observado.
+> **Aplica-se a**: `debugger` (modo `triage`), `test-engineer`, `arch-advisor` (modo `solution`), `arch-advisor` (modo `refactoring_planning`) e qualquer agent ou prompt que precise localizar código a partir de um comportamento observado.
 
 ---
 
@@ -208,7 +208,7 @@ Após o rastreio, classificar a confiança da hipótese de causa raiz:
 ## 9.1) Contrato de Plano R-064 — `bug-triage`
 
 - **`plan_type: bug-triage`** → `docs/plans/bug-triage/<AAAAMMDD-HHMMSS>-<identificador>.md`.
-- Frontmatter YAML comum R-064 obrigatório; `@bug-triage` permanece **100% Read-Only** e emite a triagem (sintoma, evidências de rastreio, hipótese com confiança, correção proposta); `@docs-engineer` materializa o `.md`.
+- Frontmatter YAML comum R-064 obrigatório; `@debugger` (modo `triage`) permanece **100% Read-Only** e emite a triagem (sintoma, evidências de rastreio, hipótese com confiança, correção proposta); `@docs-engineer` materializa o `.md`.
 - Template completo: `references/plan-template-bug-triage.md`.
 
 ## 10) Anti-padrões de Tracing

@@ -6,7 +6,7 @@ divergencias_router_md:
   citados_fora_do_grafo: []
   nos_nao_citados: []
   rotas_fantasma:
-  - feature-planner
+  - arch-advisor
 eval_run_id: run-wf
 finished_at: '2026-11-15T15:00:00+00:00'
 hashes:
@@ -14,12 +14,12 @@ hashes:
   router_agent_sha256: '2222222222222222222222222222222222222222222222222222222222222222'
   routing_graph_sha256: '1111111111111111111111111111111111111111111111111111111111111111'
 matriz_confusao:
-  bug-triage:
-    bug-triage: 2
-    business-rules-extractor: 2
-    feature-planner: 2
-  business-rules-extractor:
-    business-rules-extractor: 2
+  debugger:
+    arch-advisor: 2
+    debugger: 2
+    docs-engineer: 2
+  docs-engineer:
+    docs-engineer: 2
 orfas:
   sem_avaliacao: []
   sem_golden:
@@ -31,7 +31,7 @@ por_aresta:
   f1: 0.5
   fn: 4
   fp: 0
-  para: bug-triage
+  para: debugger
   precision: 1.0
   recall: 0.333333
   suporte:
@@ -44,7 +44,7 @@ por_aresta:
   f1: 0.666667
   fn: 0
   fp: 2
-  para: business-rules-extractor
+  para: docs-engineer
   precision: 0.5
   recall: 1.0
   suporte:
@@ -63,7 +63,7 @@ resumo:
   workflow_macro_f1: 0.485714
   workflow_route_consistency_rate: 0.6
 sugestoes:
-- alvo_ancora: arestas[e-aaaa00000001:bug-triage]
+- alvo_ancora: arestas[e-aaaa00000001:debugger]
   alvo_arquivo: .github/agents/routing-graph.yaml
   codigo: SUG-KW-ADD
   evidencias:
@@ -73,52 +73,52 @@ sugestoes:
   - p-04
   id: SUG-0001
   proposta_texto: Adicionar keywords candidatas ['prompt'] na aresta 'e-aaaa00000001'
-    (para=bug-triage).
+    (para=debugger).
   severidade: media
-- alvo_ancora: disambig:bug-triage->business-rules-extractor
-  alvo_arquivo: .github/agents/agent-router.agent.md
-  codigo: SUG-DISAMBIG
-  evidencias:
-  - p-01
-  - p-02
-  id: SUG-0002
-  proposta_texto: Adicionar regra de desambiguacao explicita entre '@bug-triage' e
-    '@business-rules-extractor' (2 ocorrencias) e calibrar prioridade no routing-graph.yaml.
-  severidade: alta
-- alvo_ancora: disambig:bug-triage->feature-planner
+- alvo_ancora: disambig:debugger->arch-advisor
   alvo_arquivo: .github/agents/agent-router.agent.md
   codigo: SUG-DISAMBIG
   evidencias:
   - p-03
   - p-04
-  id: SUG-0003
-  proposta_texto: Adicionar regra de desambiguacao explicita entre '@bug-triage' e
-    '@feature-planner' (2 ocorrencias) e calibrar prioridade no routing-graph.yaml.
+  id: SUG-0002
+  proposta_texto: Adicionar regra de desambiguacao explicita entre '@debugger' e '@arch-advisor'
+    (2 ocorrencias) e calibrar prioridade no routing-graph.yaml.
   severidade: alta
-- alvo_ancora: arestas[e-aaaa00000001:bug-triage]
+- alvo_ancora: disambig:debugger->docs-engineer
+  alvo_arquivo: .github/agents/agent-router.agent.md
+  codigo: SUG-DISAMBIG
+  evidencias:
+  - p-01
+  - p-02
+  id: SUG-0003
+  proposta_texto: Adicionar regra de desambiguacao explicita entre '@debugger' e '@docs-engineer'
+    (2 ocorrencias) e calibrar prioridade no routing-graph.yaml.
+  severidade: alta
+- alvo_ancora: arestas[e-aaaa00000001:debugger]
   alvo_arquivo: .github/agents/evals/casos-roteamento.yaml
   codigo: SUG-GOLDEN-GAP
   evidencias: []
   id: SUG-0004
   proposta_texto: Curar e promover caso Silver via synth-export/synth-promote para
-    cobrir a aresta orfa 'e-aaaa00000001' (para=bug-triage).
+    cobrir a aresta orfa 'e-aaaa00000001' (para=debugger).
   severidade: baixa
-- alvo_ancora: arestas[e-bbbb00000002:business-rules-extractor]
+- alvo_ancora: arestas[e-bbbb00000002:docs-engineer]
   alvo_arquivo: .github/agents/evals/casos-roteamento.yaml
   codigo: SUG-GOLDEN-GAP
   evidencias: []
   id: SUG-0005
   proposta_texto: Curar e promover caso Silver via synth-export/synth-promote para
-    cobrir a aresta orfa 'e-bbbb00000002' (para=business-rules-extractor).
+    cobrir a aresta orfa 'e-bbbb00000002' (para=docs-engineer).
   severidade: baixa
-- alvo_ancora: phantom:feature-planner
+- alvo_ancora: phantom:arch-advisor
   alvo_arquivo: .github/agents/agent-router.agent.md
   codigo: SUG-GRAPH-PHANTOM
   evidencias:
   - p-03
   - p-04
   id: SUG-0006
-  proposta_texto: Rota fantasma observada 'feature-planner' nao pertence a routing-graph.yaml::nos;
+  proposta_texto: Rota fantasma observada 'arch-advisor' nao pertence a routing-graph.yaml::nos;
     restringir delegacao no prompt.
   severidade: alta
 - alvo_ancora: gatilho:erro
@@ -161,14 +161,14 @@ sugestoes:
   proposta_texto: Precisao 0.333333 do workflow 'WORKFLOW-REFACTORING' abaixo de 0.7;
     restringir gatilhos.
   severidade: media
-- alvo_ancora: wf-route:WORKFLOW-BUG-FIX->feature-planner
+- alvo_ancora: wf-route:WORKFLOW-BUG-FIX->arch-advisor
   alvo_arquivo: .github/agents/agent-router.agent.md
   codigo: SUG-WF-INCONSISTENT-ROUTE
   evidencias:
   - p-03
   - p-04
   id: SUG-0012
-  proposta_texto: Rota observada incoerente com a etapa 1 do workflow (WORKFLOW-BUG-FIX->feature-planner);
+  proposta_texto: Rota observada incoerente com a etapa 1 do workflow (WORKFLOW-BUG-FIX->arch-advisor);
     alinhar delegacao com etapa 1.
   severidade: media
 - alvo_ancora: banner:workflow

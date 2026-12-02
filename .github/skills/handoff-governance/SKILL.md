@@ -126,7 +126,7 @@ Orquestrador Raiz despacha o downstream UMA ÚNICA VEZ:
 1. **Papel Estrito do Router**: `@agent-router` (e supervisores hierárquicos) é um classificador de rota, NÃO um executor. Ele encerra seu turno emitindo o bloco de decisão canônico para o orquestrador raiz, sem invocar subagentes executores downstream via `run_subagent`.
 2. **Exceções Permitidas para o Router**: A invocação de `run_subagent` por dentro do `agent-router` é restrita exclusivamente a:
    - `@prompt-structuring` (R-041) para refinamento pré-roteamento de pedidos ambíguos.
-   - `@binding-initializer` (R-034) para inicialização obrigatória de contexto ausente.
+   - `@governance-maintainer` (modo `binding`) (R-034) para inicialização obrigatória de contexto ausente.
 3. **Salvaguarda no Orquestrador**: Quando o orquestrador raiz recebe o retorno do `agent-router`, ele dispara o agente delegado exatamente uma vez. Se por qualquer anomalia a resposta já contiver o resultado final concluído pelo downstream (`Resultado do @<agent>:`), o orquestrador repassa diretamente ao usuário, sem re-invocar o mesmo agent.
 
 ### 2.4) Indexação Semântica de Telemetria (FTS5 / BM25) & Audit Log Append-Only (`JSONL` — P4)
@@ -184,7 +184,7 @@ telemetry_entry:
 ```
 @agent-router (triagem)
        │
-       ├──→ @bug-triage (bug reportado)
+       ├──→ @debugger (modo triage) (bug reportado)
        │         └──→ @arch-advisor (modo solution) (bug tem impacto sistêmico)
        │
        ├──→ @arch-advisor (modo test_strategy) (planejar testes)
@@ -248,7 +248,7 @@ Nos pipelines coordenados em nível plano pelo `agent-root` (`R-068`), a continu
 ## 5) Critérios de Escalonamento
 | Situação | Escalonamento |
 |---|---|
-| Bug com impacto sistêmico desconhecido | `@bug-triage` → `@arch-advisor` (modo `solution`) |
+| Bug com impacto sistêmico desconhecido | `@debugger` (modo `triage`) → `@arch-advisor` (modo `solution`) |
 | Refatoração sem análise de dependências | `@arch-advisor` (modo `refactoring_planning`) → `@arch-advisor` (modo `solution`) |
 | Implementação sem estratégia definida | `@test-engineer` → `@arch-advisor` (modo `test_strategy`) primeiro |
 | Dúvida técnica que precisa de pesquisa | Qualquer agent → `@deep-search` |

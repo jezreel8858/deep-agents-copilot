@@ -12,12 +12,8 @@ tier_map:
   standard:
     - arch-advisor
     - agent-auditor
-    - bug-triage
-    - business-rules-extractor
     - code-review
-    - database-specialist
     - deep-search
-    - feature-planner
     - plan-critic
     - security-reviewer
     - templates/research-agent
@@ -26,7 +22,6 @@ tier_map:
     - prompt:plan
     - prompt:strategic-review
   execution:
-    - binding-initializer
     - codegraph-engine
     - developer
     - docs-engineer
@@ -76,12 +71,10 @@ profiles:
 
   balanceado:
     extends: default
-    description: "Substitui Opus por Sonnet no tier premium e usa Gemini 4 Hydrogen na triagem de bugs."
+    description: "Substitui Opus por Sonnet no tier premium (inclui o modo triage do debugger)."
     quality_warning: "Arquitetura e debug profundo perdem raciocínio premium."
     tiers:
       premium: Claude Sonnet 5.5
-    agents:
-      bug-triage: Gemini 4 Hydrogen
 
   economico:
     extends: balanceado
@@ -97,4 +90,3 @@ profiles:
       plan-critic: Claude Haiku 5.5
       security-reviewer: Claude Haiku 5.5
       code-review: Claude Haiku 5.5
-      bug-triage: Claude Haiku 5.5

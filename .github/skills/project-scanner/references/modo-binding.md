@@ -73,7 +73,7 @@ Binding context faltando (detectado por R-034)?
 # Binding Context — <Nome do Ecossistema>
 
 > **Manifest de binding instanciado**: `.github/projects.local.yaml (e `.github/instructions/README.md` como catálogo documental)`
-> **Gerado por**: `binding-initializer` (1 pergunta — nome do ecossistema)
+> **Gerado por**: `governance-maintainer` (modo `binding`) (1 pergunta — nome do ecossistema)
 
 ## Catálogo de Adapters
 
@@ -134,7 +134,7 @@ Adapters modulares (`.agent.md` / `.instructions.md`) cobrem stacks Backend, Fro
 ## Padrões Obrigatórios
 
 1. Frontmatter YAML com `name`, `description`, `model`, `tools`.
-2. Nome do arquivo: `binding-initializer.agent.md`.
+2. Nome do arquivo: `governance-maintainer.agent.md`.
 3. Bloco **CRÍTICO** separado com ❌ e ✅.
 4. Documentação da pergunta P1 de forma estruturada.
 5. Validação explícita de YAML antes de criar.
@@ -143,7 +143,7 @@ Adapters modulares (`.agent.md` / `.instructions.md`) cobrem stacks Backend, Fro
 
 ## Formato de Saída
 
-Emitir resumo estruturado da inicialização contendo: projeto alvo, caminho gerado em `.github/instructions/local/<projeto>.instructions.md`, adapters vinculados (baseados em `binding-initializer.agent.md`), validações de fronteira R-043/R-044 e próximos passos.
+Emitir resumo estruturado da inicialização contendo: projeto alvo, caminho gerado em `.github/instructions/local/<projeto>.instructions.md`, adapters vinculados (baseados em `governance-maintainer.agent.md`), validações de fronteira R-043/R-044 e próximos passos.
 
 ### Sucesso
 

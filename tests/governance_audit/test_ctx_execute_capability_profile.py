@@ -2,14 +2,14 @@
 test_ctx_execute_capability_profile.py — Validação determinística do perfil de ferramentas context-mode (R-055 / Smell 2.32).
 
 Verifica:
-1. Os 10 agentes classificados como "Gather-only" NÃO possuem 'context-mode/ctx_execute'
+1. Os 8 agentes classificados como "Gather-only" NÃO possuem 'context-mode/ctx_execute'
    em seu frontmatter 'tools:', mantêm compulsoriamente 'context-mode/ctx_batch',
    usam CLAUSE_BATCH_ONLY e NÃO contêm instrução contraditória de 'ctx_execute (com file)'
    na seção '## CRÍTICO: ESCOPO E NÃO-ESCOPO' nem na cláusula CONSOLIDAR.
 2. Os 7 agentes classificados como COMPUTE_READONLY_AGENTS possuem 'context-mode/ctx_execute'
    em seu frontmatter 'tools:' e contêm o guardrail anti-mutação (CLAUSE_BATCH_OR_EXEC_READONLY /
    vedação de fs.writeFileSync).
-3. O agente 'database-specialist' possui 'context-mode/ctx_execute' no frontmatter
+3. O agente 'developer' possui 'context-mode/ctx_execute' no frontmatter
    (integrando EXPECTED_CTX_EXECUTE_AGENTS) e usa CLAUSE_BATCH_OR_EXEC.
 4. Os prompts '.github/prompts/validate.prompt.md' e '.github/prompts/strategic-review.prompt.md'
    possuem 'context-mode/ctx_execute' no frontmatter e a cláusula Read-Only (CLAUSE_BATCH_OR_EXEC_READONLY).
@@ -33,15 +33,13 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 AGENTS_DIR = BASE_DIR / ".github" / "agents"
 PROMPTS_DIR = BASE_DIR / ".github" / "prompts"
 
-# Lista canônica dos 10 agentes classificados formalmente como "Gather-only"
+# Lista canônica dos 8 agentes classificados formalmente como "Gather-only"
 # aprovada no WORKFLOW-GOVERNANCE-MAINTENANCE (R-064)
 GATHER_ONLY_AGENTS = [
     "arch-advisor",
-    "bug-triage",
-    "code-review",
     "debugger",
+    "code-review",
     "deep-search",
-    "feature-planner",
     "plan-critic",
     "pr-gatekeeper",
     "runtime-verifier",
@@ -53,15 +51,15 @@ GATHER_ONLY_AGENT_FILES = {f"{name}.agent.md" for name in GATHER_ONLY_AGENTS}
 # Lista canônica dos 4 agentes Read-Only computacionais (Score 0 com ctx_execute Read-Only)
 COMPUTE_READONLY_AGENTS = [
     "agent-auditor",
-    "business-rules-extractor",
+    "docs-engineer",
     "codegraph-engine",
 ]
 
-# Agentes que obrigatoriamente possuem context-mode/ctx_execute (inclui database-specialist e os 4 COMPUTE_READONLY_AGENTS)
+# Agentes que obrigatoriamente possuem context-mode/ctx_execute (inclui developer e os 4 COMPUTE_READONLY_AGENTS)
 EXPECTED_CTX_EXECUTE_AGENTS = [
     "developer",
     "test-engineer",
-    "database-specialist",
+    "developer",
     "governance-maintainer",
     "docs-engineer",
     *COMPUTE_READONLY_AGENTS,
@@ -97,18 +95,18 @@ def all_agent_files():
 
 def test_gather_only_agents_do_not_have_ctx_execute(all_agent_files):
     """
-    Garante que os 10 agentes Gather-only:
+    Garante que os 8 agentes Gather-only:
     - NÃO possuem 'context-mode/ctx_execute' no frontmatter;
     - possuem 'context-mode/ctx_batch' no frontmatter;
     - NÃO contêm instrução contraditória de 'ctx_execute (com file)' na seção
       '## CRÍTICO: ESCOPO E NÃO-ESCOPO' nem na cláusula CONSOLIDAR;
     - usam CLAUSE_BATCH_ONLY no bloco <execution_protocol>.
     """
-    assert len(GATHER_ONLY_AGENTS) == 10, (
-        f"Esperados 10 agentes em GATHER_ONLY_AGENTS, encontrados {len(GATHER_ONLY_AGENTS)}"
+    assert len(GATHER_ONLY_AGENTS) == 8, (
+        f"Esperados 8 agentes em GATHER_ONLY_AGENTS, encontrados {len(GATHER_ONLY_AGENTS)}"
     )
-    assert "database-specialist" not in GATHER_ONLY_AGENTS, (
-        "'database-specialist' é executor DDL/DML e NÃO deve pertencer a GATHER_ONLY_AGENTS"
+    assert "developer" not in GATHER_ONLY_AGENTS, (
+        "'developer' é executor DDL/DML e NÃO deve pertencer a GATHER_ONLY_AGENTS"
     )
 
     violations = []
@@ -204,24 +202,24 @@ def test_compute_readonly_agents_have_ctx_execute_and_readonly_guardrail(all_age
 
 def test_database_specialist_has_ctx_execute_and_batch_or_exec_clause(all_agent_files):
     """
-    Garante que 'database-specialist' pertence a EXPECTED_CTX_EXECUTE_AGENTS,
+    Garante que 'developer' pertence a EXPECTED_CTX_EXECUTE_AGENTS,
     possui 'context-mode/ctx_execute' no frontmatter e usa CLAUSE_BATCH_OR_EXEC.
     """
-    assert "database-specialist" in EXPECTED_CTX_EXECUTE_AGENTS
-    db_file = all_agent_files.get("database-specialist")
-    assert db_file is not None, "database-specialist.agent.md deve existir"
+    assert "developer" in EXPECTED_CTX_EXECUTE_AGENTS
+    db_file = all_agent_files.get("developer")
+    assert db_file is not None, "developer.agent.md deve existir"
 
     content = db_file.read_text(encoding="utf-8")
     tools = _extract_tools(content)
 
     assert "context-mode/ctx_execute" in tools, (
-        "database-specialist.agent.md DEVE declarar 'context-mode/ctx_execute' em tools:"
+        "developer.agent.md DEVE declarar 'context-mode/ctx_execute' em tools:"
     )
     assert "context-mode/ctx_batch" in tools, (
-        "database-specialist.agent.md DEVE declarar 'context-mode/ctx_batch' em tools:"
+        "developer.agent.md DEVE declarar 'context-mode/ctx_batch' em tools:"
     )
     assert CLAUSE_BATCH_OR_EXEC in content, (
-        "database-specialist.agent.md DEVE usar CLAUSE_BATCH_OR_EXEC no <execution_protocol>"
+        "developer.agent.md DEVE usar CLAUSE_BATCH_OR_EXEC no <execution_protocol>"
     )
 
 

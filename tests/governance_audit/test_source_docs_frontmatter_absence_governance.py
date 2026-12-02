@@ -44,10 +44,10 @@ _PD_UNDERSCORE_SLUG = "_".join(("progressive", "disclosure"))
 _PD_HEADER_PREFIX = "".join(("Progressive", " Disclosure"))
 
 _PD_SKILL_TARGETS: tuple[tuple[str, str], ...] = (
-    ("structured-intake-patterns", "bug-triage"),
+    ("structured-intake-patterns", "debugger"),
     ("handoff-governance", "adapter-generator"),
-    ("business-rules-governance", "business-rules-extractor"),
-    ("project-context-builder", "binding-initializer"),
+    ("business-rules-governance", "docs-engineer"),
+    ("project-context-builder", "governance-maintainer"),
     ("prompt-engineering-patterns", "governance-maintainer"),
     ("documentation-writing-patterns", "arch-advisor"),
 )
@@ -271,7 +271,7 @@ def test_sensor_self_hygiene_and_contracts(monkeypatch: pytest.MonkeyPatch) -> N
         _LEGACY_RULE_UPPER,
         _LEGACY_RULE_LOWER,
         f"Smell {_LEGACY_SMELL_DOT}",
-        f"bug-triage{_PD_HYPHEN_SUFFIX}.md",
+        f"debugger{_PD_HYPHEN_SUFFIX}.md",
     )
     for sample in synthetic_samples:
         assert BANNED_TOKEN_REGEX.search(sample) is not None, remediation(

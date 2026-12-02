@@ -46,7 +46,7 @@ Use a [rubrica compartilhada de arquitetura](../skills/specialist-hybrid-advisor
 ## Checklist Defensivo
 
 - Preencha `related-planning-doc`, `allowed_files` e a lista GFM de micro-tarefas, com `responsavel` e `paralelizavel` para cada etapa.
-- Documente as alternativas rejeitadas, a modelagem de ameaças proporcional à mudança e os critérios de segurança.
+- Documente as alternativas rejeitadas, a Modelagem de Ameaças (Shift-Left) proporcional à mudança e os critérios de segurança.
 - Inclua validações por módulo, plano de reversão e análise de impactos em consumidores.
 
 ## Cadeia Pós-Plano Obrigatória

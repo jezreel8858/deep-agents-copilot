@@ -1,6 +1,6 @@
 {
   "protocol": "A2A/1.0.0",
-  "total_agentcards": 22,
+  "total_agentcards": 17,
   "agents": {
     "agent-auditor": {
       "name": "Agent Auditor",
@@ -26,24 +26,6 @@
       "domain": "Entrega de software com contexto do projeto",
       "version": "1.0.0"
     },
-    "binding-initializer": {
-      "name": "Binding Initializer",
-      "role": "specialist",
-      "domain": "Inicializacao de binding context",
-      "version": "1.0.0"
-    },
-    "bug-triage": {
-      "name": "Bug Triage",
-      "role": "fixer",
-      "domain": "Triagem de bugs e regressao",
-      "version": "1.0.0"
-    },
-    "business-rules-extractor": {
-      "name": "Business Rules Extractor",
-      "role": "specialist",
-      "domain": "Extracao e validacao de regras de negocio",
-      "version": "1.1.0"
-    },
     "code-review": {
       "name": "Code Review",
       "role": "specialist",
@@ -56,15 +38,9 @@
       "domain": "Grafo de conhecimento de codigo-fonte (imports, chamadas, blast radius, dataflow/CFG, ciclos, dead code), motor unico via lib externa @optave/codegraph (CLI local, zero API keys, Node.js/TypeScript nativo)",
       "version": "4.1.1"
     },
-    "database-specialist": {
-      "name": "Database Specialist",
-      "role": "specialist",
-      "domain": "Migracoes de schema, otimizacao de query e integridade referencial",
-      "version": "1.0.0"
-    },
     "debugger": {
       "name": "Debugger",
-      "role": "specialist",
+      "role": "fixer",
       "domain": "Investigacao de causa raiz a partir de sintoma/stack trace",
       "version": "1.0.0"
     },
@@ -85,12 +61,6 @@
       "role": "specialist",
       "domain": "Ciclo de vida de documentacao tecnica (autoria + curadoria)",
       "version": "1.0.0"
-    },
-    "feature-planner": {
-      "name": "Feature Planner",
-      "role": "planner",
-      "domain": "Decomposicao de feature nova em subtasks executaveis",
-      "version": "2.0.0"
     },
     "governance-maintainer": {
       "name": "Governance Maintainer",

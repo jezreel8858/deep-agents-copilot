@@ -8,7 +8,7 @@
 ---
 status: DRAFT
 approved: false
-author: "@feature-planner | @arch-advisor (modo solution)"
+author: "@arch-advisor (modo feature_planning) | @arch-advisor (modo solution)"
 plan_type: "feature | architecture"
 created_at: "AAAA-MM-DD"
 related-planning-doc: "docs/plans/requirements/<AAAAMMDD-HHMMSS>-<modulo>.md | N/A"
@@ -28,7 +28,7 @@ critic_findings_summary:
   minors: 0
   nits: 0
   last_verdict: null
-  author_ref: "@feature-planner"
+  author_ref: "@arch-advisor (modo feature_planning)"
 allowed_files:
   - "caminho/ou/glob/**"
 ---
@@ -46,7 +46,7 @@ O materializador preenche os valores da sessão e do plano. Os vereditos `PASS`,
 
 | `plan_type` | Destino | Autor |
 |---|---|---|
-| `feature` | `docs/plans/feature/` | `@feature-planner` |
+| `feature` | `docs/plans/feature/` | `@arch-advisor` (modo `feature_planning`) |
 | `architecture` | `docs/plans/architecture/` | `@arch-advisor` (modo `solution`), `<stack>-arch-advisor` |
 
 ## Estrutura do Corpo

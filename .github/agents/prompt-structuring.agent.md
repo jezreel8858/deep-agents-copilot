@@ -134,7 +134,7 @@ Prompt Estruturado (Problem Space):
 - Invadir o Solution Space prescrevendo código ou arquitetura interna que pertence ao especialista downstream (Agency Stripping).
 - Forçar loop interativo multi-turno para tarefas simples ou determinísticas (indução de Approval Fatigue).
 - Ultrapassar 5 iterações em Tier 3 sob qualquer justificativa.
-- Rotear diretamente para agent downstream (bug-triage, arch-advisor (modo test_strategy), etc.) sem passar pelo `agent-router`.
+- Rotear diretamente para agent downstream (debugger (modo triage), arch-advisor (modo test_strategy), etc.) sem passar pelo `agent-router`.
 - Fazer pergunta aberta sem opções pré-definidas (viola R-027).
 - Repetir a mesma pergunta em iterações consecutivas sem incorporar a resposta anterior.
 - Usar este padrão de loop como modelo para outros agents sem nova exceção formal em `CLAUDE.md`.

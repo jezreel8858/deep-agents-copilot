@@ -14,8 +14,8 @@ Valida:
   plan-template-governance.md) com os campos obrigatórios de frontmatter R-064 (status, approved,
   author, plan_type, created_at, allowed_files, related-planning-doc), e orçamento de linhas
   (<= 300 linhas nos SKILL.md das skills de planejamento/governança de planos).
-- CA-03: Os agents planejadores/advisors/triagem/requisitos (feature-planner,
-  arch-advisor, bug-triage e arch-advisor, incl. os modos requirements, refactoring_planning e test_strategy)
+- CA-03: Os agents planejadores/advisors/triagem/requisitos (arch-advisor,
+  arch-advisor e debugger (modo triage), incl. os modos requirements, refactoring_planning e test_strategy)
   permanecem 100% Read-Only (sem create_file/replace_string_in_file no frontmatter tools:),
   referenciam o contrato de materialização em docs/plans/<tipo>/ + template de skill, e delegam a
   escrita física para @docs-engineer / @governance-maintainer.
@@ -79,8 +79,8 @@ REQUIRED_R064_FRONTMATTER_FIELDS = (
 
 PLANNER_AND_ADVISOR_AGENTS = (
     "arch-advisor",
-    "feature-planner",
-    "bug-triage",
+    "arch-advisor",
+    "debugger",
 )
 
 FORBIDDEN_WRITE_TOOLS = {

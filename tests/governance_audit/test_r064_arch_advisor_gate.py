@@ -107,7 +107,7 @@ def test_test_engineer_enforces_r064_precondition(te_name: str):
     assert ("testes-only" in content or "testes unitários" in content), f"[{te_name}] Deve citar exceção testes-only"
 
 
-@pytest.mark.parametrize("db_spec_name", ["database-specialist"])
+@pytest.mark.parametrize("db_spec_name", ["developer"])
 def test_db_specialist_enforces_r064_precondition(db_spec_name: str):
     """Valida pré-condição R-064 em todos os especialistas de banco de dados."""
     matches = list(REPO_ROOT.glob(f"**/{db_spec_name}.agent.md"))

@@ -37,7 +37,7 @@ INVARIANTES_PROTOCOLOS_REL = (
 )
 
 LIST_B_FILES: tuple[str, ...] = (
-    ".github/agents/feature-planner.agent.md",
+    ".github/agents/arch-advisor.agent.md",
     ARCH_ADVISOR_REL,
 )
 

@@ -51,7 +51,7 @@ allowed_files:
 
 | `plan_type` | Destino canônico | Planejador típico | Skill/template |
 |---|---|---|---|
-| `feature` | `docs/plans/feature/` | `feature-planner` | `task-decomposition-patterns` |
+| `feature` | `docs/plans/feature/` | `arch-advisor` (modo `feature_planning`) | `task-decomposition-patterns` |
 | `refactor` | `docs/plans/refactor/` | `arch-advisor` (modo `refactoring_planning`) | `refactoring-planning-patterns` |
 | `architecture` | `docs/plans/architecture/` | `arch-advisor` (modo `solution`), `*-arch-advisor` | `task-decomposition-patterns` |
 | `implementation` | `docs/plans/implementation/` | especialistas híbridos (Gate 2) | `specialist-hybrid-advisory-implementation-patterns` |
@@ -96,7 +96,7 @@ allowed_files:
 
 | `plan_type` | Destino canônico | Planejador típico | Skill/template |
 |---|---|---|---|
-| `feature` | `docs/plans/feature/` | `feature-planner` | `task-decomposition-patterns` |
+| `feature` | `docs/plans/feature/` | `arch-advisor` (modo `feature_planning`) | `task-decomposition-patterns` |
 | `refactor` | `docs/plans/refactor/` | `arch-advisor` (modo `refactoring_planning`) | `refactoring-planning-patterns` |
 | `architecture` | `docs/plans/architecture/` | `arch-advisor` (modo `solution`), `*-arch-advisor` | `task-decomposition-patterns` |
 | `implementation` | `docs/plans/implementation/` | especialistas híbridos (Gate 2) | `specialist-hybrid-advisory-implementation-patterns` |

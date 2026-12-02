@@ -8,7 +8,7 @@
 ---
 status: DRAFT
 approved: false
-author: "@bug-triage"
+author: "@debugger (modo triage)"
 plan_type: "bug-triage"
 created_at: "AAAA-MM-DD"
 related-planning-doc: "N/A"

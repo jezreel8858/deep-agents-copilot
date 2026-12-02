@@ -24,14 +24,6 @@ nos:
       controlado (máx. 5 iterações) no formato canônico Markdown (Tarefa/Contexto/Restrições/Formato)
       <output_format> e SEMPRE retorna ao agent-router. Nunca é destino final.
 
-  - id: bug-triage
-    tipo: downstream
-    descricao: "Triagem de bugs e regressões"
-
-  - id: business-rules-extractor
-    tipo: downstream
-    descricao: "Extração e validação de regras de negócio"
-
   - id: docs-engineer
     tipo: downstream
     descricao: >
@@ -62,10 +54,6 @@ nos:
       Modo create: cria ou revisa agent, skill, prompt ou stack (Factory Pattern,
       pesquisa prévia via deep-search; importação de skill externa exige R-067).
 
-  - id: binding-initializer
-    tipo: health_check
-    descricao: "Bootstrap R-034; modos scan e geração de adapters locais são explícitos"
-
   - id: arch-advisor
     tipo: fallback
     descricao: "Arquitetura, blueprint, contratos, requisitos, refatoração, testes e DDD (modos no catálogo); fallback secundário fora de domínio"
@@ -85,15 +73,9 @@ nos:
 
 
 
-  - id: feature-planner
-    tipo: downstream
-    descricao: "Decomposição de requisito de feature nova em subtasks executáveis com dependências e paralelização; distinto de arch-advisor (modo refactoring_planning) (refatoração de código existente)"
-
-
-
   - id: debugger
     tipo: downstream
-    descricao: "Investigação de causa raiz a partir de stack trace/log — call graph, hipótese testável; complementa bug-triage com investigação mais profunda"
+    descricao: "Investigação de causa raiz a partir de stack trace/log — call graph, hipótese testável; inclui o modo triage (triagem de bugs, reprodução, blast radius e plano mínimo)"
 
   - id: runtime-verifier
     tipo: downstream
@@ -102,10 +84,6 @@ nos:
   - id: pr-gatekeeper
     tipo: downstream
     descricao: "Preparação de PR pós-aprovação do quality gate — diff, commit semântico, matriz de risco, CHANGELOG.md; nunca executa git add/commit/push"
-
-  - id: database-specialist
-    tipo: downstream
-    descricao: "Migrações de schema (Flyway/Liquibase/Alembic), otimização de query e integridade referencial; rollback sempre documentado"
 
   - id: agent-auditor
     tipo: downstream
@@ -120,7 +98,7 @@ nos:
 # ─────────────────────────────────────────────
 convencao_papeis_genericos:
   descricao: "O agent-router seleciona o papel pela intenção. O contexto da stack é resolvido por módulo e repassado na delegação. Os três papéis são destinos concretos do grafo."
-  excecao: "database-specialist permanece como agente transversal para operações de banco de dados."
+  excecao: "developer permanece como agente transversal para operações de banco de dados."
 
 workflows:
   - id: WORKFLOW-BUG-FIX
@@ -159,7 +137,7 @@ workflows:
       - etapa: 1
         nome: "triage_and_root_cause"
         gate: none
-        agent: "bug-triage"
+        agent: "debugger"
         sub_rotinas_permitidas: ["debugger", "codegraph-engine"]
         rca_gate: "5_whys | fishbone com 2 fontes independentes de evidencia (logs, traces, network, APM)"
         classificacao_defeito: "flaky vs regressao_real (isolar concorrencia/ambiente se flaky)"
@@ -185,7 +163,7 @@ workflows:
         gate: none
         agent: "developer"
         requires_plan: true
-        sub_rotinas_permitidas: ["database-specialist"]
+        sub_rotinas_permitidas: ["developer"]
         pre_requisito_diff: "declaracao de blast_radius_estimado e rollback_plan antes de aplicar a correcao"
         security_checkpoint_condicional: "R-048.1 (arch-advisor (modo solution) + security-reviewer) obrigatorio se o diff tocar autenticacao/credenciais/identidade, antes de aplicar o fix"
       - etapa: 5
@@ -231,7 +209,7 @@ workflows:
       - etapa: 1
         nome: "ground_truth_rules_extraction"
         gate: none
-        agent: "business-rules-extractor | arch-advisor"
+        agent: "docs-engineer | arch-advisor"
       - etapa: 2
         nome: "blast_radius_and_graph_mapping"
         gate: none
@@ -245,7 +223,7 @@ workflows:
         gate: none
         agent: "arch-advisor"
         estrategia_decomposicao: "mikado_method"
-        sub_rotinas_permitidas: ["database-specialist"]
+        sub_rotinas_permitidas: ["developer"]
         checkpoint_aprovacao_condicional: "ask_questions se breaking_change|schema|blast_radius_grande; sem esses fatores, sem gate (gate: human_explicit|none emitido pelo router)"
         limite_escala_dag: 15
       - etapa: 4
@@ -266,7 +244,7 @@ workflows:
       - etapa: 6
         nome: "ground_truth_validation_and_review"
         gate: none
-        agent: "business-rules-extractor"
+        agent: "docs-engineer"
         co_agentes: ["code-review"]
         redundancia_proporcional: "auditoria reversa de simbolos (codegraph-engine) + mini mutation gate (arch-advisor (modo test_strategy)) + differential replay leve proporcionais ao blast radius"
         circuit_breaker: "arch-advisor (modo refactoring_planning) (decide_escopo_readonly) -> developer por nó (executa_revert registrando blast_radius_revertido)"
@@ -339,14 +317,14 @@ workflows:
       - etapa: 2
         nome: "requirements_elicitation"
         gate: none
-        agent: "arch-advisor | feature-planner"
+        agent: "arch-advisor"
       - etapa: 3
         nome: "technical_blueprint_and_contracts"
         gate: human_explicit
         agent: "arch-advisor"
         checkpoint_humano: "ask_questions (aprovacao_blueprint)"
         particionamento_escopo: ["frontend_only", "backend_only", "fullstack", "database_only"]
-        sub_rotinas_permitidas: ["database-specialist", "feature-planner"]
+        sub_rotinas_permitidas: ["developer", "arch-advisor"]
         tasks_backend_tag_obrigatoria: "stack (spring-boot|spring-reactive|ejb|python|struts) por item, nunca lista plana"
         obrigatorio_para: "features com novo schema de persistencia, maquina de estados (3+ transicoes), transacoes atomicas ou plugins de infra/push (R-058)"
         proibir_bypass_direto_para_implementador: true
@@ -534,7 +512,7 @@ workflows:
       - "executar upgrade estrutural de runtime"
     colaboracao_dual_stack:
       obrigatorio_quando: "stack_origem != stack_destino (migracao_cross_stack, ex: ejb->spring_boot, struts->spring_boot, angularjs->angular)"
-      papel_arch_advisor_origem: "co-agente consultivo obrigatorio em TODAS as etapas (nao apenas etapa 1) — oraculo de comportamento legado, extracao de regras de negocio via business-rules-extractor, validacao de paridade e corresponsavel pela Matriz De-Para"
+      papel_arch_advisor_origem: "co-agente consultivo obrigatorio em TODAS as etapas (nao apenas etapa 1) — oraculo de comportamento legado, extracao de regras de negocio via docs-engineer, validacao de paridade e corresponsavel pela Matriz De-Para"
       papel_developer_destino: "executor principal do codemod e paridade, consulta o parecer do arch-advisor com contexto de origem antes de fechar cada etapa e mantem a Matriz De-Para atualizada"
       violacao_bloqueante: "O blueprint de migração deve identificar os módulos de origem e destino e registrar as evidências de paridade no pipeline."
     matriz_de_para_obrigatoria:
@@ -550,7 +528,7 @@ workflows:
         nome: "pre_flight_compatibility_assessment"
         gate: none
         agent: "arch-advisor"
-        co_agentes: ["codegraph-engine (obrigatorio, R-045 - inventario de dependencias/blast radius/ciclos do legado)", "arch-advisor com contexto de origem (obrigatorio se cross-stack, ex: módulo legado)", "business-rules-extractor"]
+        co_agentes: ["codegraph-engine (obrigatorio, R-045 - inventario de dependencias/blast radius/ciclos do legado)", "arch-advisor com contexto de origem (obrigatorio se cross-stack, ex: módulo legado)", "docs-engineer"]
         sub_rotinas_permitidas: ["deep-search"]
         nota: "codegraph-engine mapeia dependencias, blast radius e ciclos do codigo legado ANTES do blueprint; arch-advisor com contexto de origem eh convocado via run_subagent para inventariar regras de negocio nas 5 dimensoes criticas (borda, regras, persistencia, downstream, saida); em cenario brownfield_in_flight, executa compulsoriamente o sub-estado 1b de Reconciliacao Delta e auditoria de gaps pre-existentes"
       - etapa: 2
@@ -579,7 +557,7 @@ workflows:
       - etapa: 5
         nome: "refinement_and_parity_testing"
         agent: "test-engineer"
-        co_agentes: ["arch-advisor com contexto de origem (dual_verification)", "business-rules-extractor (modo validate)", "codegraph-engine (obrigatorio, R-045 - find_cycles e dead-code pos-codemod)"]
+        co_agentes: ["arch-advisor com contexto de origem (dual_verification)", "docs-engineer (modo validate)", "codegraph-engine (obrigatorio, R-045 - find_cycles e dead-code pos-codemod)"]
         gate: "dual_verification_gate (golden_master_100 + matriz_de_para_100_resolvida + regras_de_negocio_100_cobertas + zero_ciclos_dead_code_novos, ver .github/agents/workflows/workflow-framework-migration.md § 3.7.1)"
       - etapa: 6
         nome: "baseline_and_quality_gate"
@@ -612,7 +590,7 @@ workflows:
       - etapa: 2
         nome: "database_rollout_pre_flight"
         gate: none
-        agent: "database-specialist"
+        agent: "developer"
         verificacoes: ["idempotencia_ddl", "script_rollback_testado", "sem_drop_destrutivo"]
       - etapa: 3
         nome: "security_secrets_and_hygiene_scan"
@@ -682,7 +660,7 @@ workflows:
 arestas:
   # Health check obrigatório (pré-triagem)
   - de: agent-router
-    para: binding-initializer
+    para: governance-maintainer
     prioridade: 0
     threshold_score: 0  # null — health check não usa score numérico
     nivel_routing: rule-based
@@ -692,7 +670,7 @@ arestas:
       gatilho: ".github/instructions/README.md ausente OU .github/projects.local.yaml.example ausente"
 
   - de: agent-router
-    para: binding-initializer
+    para: governance-maintainer
     prioridade: 0.4
     threshold_score: 0.9
     nivel_routing: rule-based
@@ -701,7 +679,7 @@ arestas:
       sinal: "Onboarding local em modo explícito; scan read-only, geração somente após confirmação."
 
   - de: agent-router
-    para: binding-initializer
+    para: governance-maintainer
     prioridade: 0.4
     threshold_score: 0.9
     nivel_routing: rule-based
@@ -710,7 +688,7 @@ arestas:
       sinal: "Onboarding local em modo explícito; scan read-only, geração somente após confirmação."
 
   - de: agent-router
-    para: binding-initializer
+    para: governance-maintainer
     prioridade: 0.4
     threshold_score: 0.9
     nivel_routing: rule-based
@@ -719,7 +697,7 @@ arestas:
       sinal: "Onboarding local em modo explícito; scan read-only, geração somente após confirmação."
 
   - de: agent-router
-    para: binding-initializer
+    para: governance-maintainer
     prioridade: 0.4
     threshold_score: 0.9
     nivel_routing: rule-based
@@ -750,7 +728,7 @@ arestas:
 
   # Bug / Erro / Regressão
   - de: agent-router
-    para: bug-triage
+    para: debugger
     prioridade: 1
     threshold_score: 0.90
     nivel_routing: rule-based
@@ -815,7 +793,7 @@ arestas:
         - "revisar pr"
       sinal_r006: "É revisão preventiva de qualidade ANTES do merge (não bug já ocorrido)?"
       nao_confundir_com:
-        - "bug em produção"        # → bug-triage (algo já quebrou)
+        - "bug em produção"        # → debugger (algo já quebrou)
         - "impacto de mudar X"     # → arch-advisor (modo solution) (tier B1 local)
 
   # Revisão especializada de segurança (OWASP/CVE/secrets)
@@ -890,7 +868,7 @@ arestas:
 
   # Decomposição de feature nova em subtasks
   - de: agent-router
-    para: feature-planner
+    para: arch-advisor
     prioridade: 1.6
     threshold_score: 0.90
     nivel_routing: rule-based
@@ -939,9 +917,9 @@ arestas:
         - "call graph"
         - "stack trace"
         - "root cause"
-      sinal_r006: "Exige investigação PROFUNDA de call chain/causa raiz, além da triagem inicial de bug-triage?"
+      sinal_r006: "Exige investigação PROFUNDA de call chain/causa raiz, além da triagem inicial (modo triage do debugger)?"
       nao_confundir_com:
-        - "bug simples/classificação inicial"  # → bug-triage
+        - "bug simples/classificação inicial"  # → debugger (modo triage)
 
   # Verificação de estilo/convenção
   - de: agent-router
@@ -980,7 +958,7 @@ arestas:
         - "requisito não funcional"
       sinal_r006: "É elicitação de requisito NOVO a partir de pedido ambíguo (ainda sem análise técnica)?"
       nao_confundir_com:
-        - "extrair regra de negócio de código existente"  # → business-rules-extractor (reverso)
+        - "extrair regra de negócio de código existente"  # → docs-engineer (reverso)
         - "impacto técnico de mudança já definida"          # → arch-advisor (modo solution) (tier B1)
 
   # Grafo de conhecimento de código-fonte cross-projeto (RF-001/RF-002/RF-011)
@@ -1006,10 +984,10 @@ arestas:
         - "mapear chamadas entre camadas"
       sinal_r006: "É pedido de construir/consultar relação estrutural entre símbolos de código (nós/arestas), camadas ou fluxo de dados do projeto?"
       nao_confundir_com:
-        - "revisar/corrigir código"                # → bug-triage/code-review/arch-advisor (modo refactoring_planning)
+        - "revisar/corrigir código"                # → debugger/code-review/arch-advisor (modo refactoring_planning)
         - "implementação/feature de componente"    # → angular-engineer / spring-boot-engineer
         - "acoplamento arquitetural entre sistemas" # → arch-advisor (modo solution) (cross-sistema/contratos)
-        - "análise semântica de paridade/cobertura de atributos entre modelo, persistência e store" # → domain-router (ex.: agent-router / arch-advisor) ou business-rules-extractor
+        - "análise semântica de paridade/cobertura de atributos entre modelo, persistência e store" # → domain-router (ex.: agent-router / arch-advisor) ou docs-engineer
 
   # Delegação interna: qualquer agent downstream pode invocar codegraph-engine sob demanda (RF-002)
   - de: "*downstream"
@@ -1053,7 +1031,7 @@ arestas:
 
   # Delegação interna: Routers de domínio consultam arch-advisor (modo test_strategy) para mapear cenários antes de codar (Fluxo 2 TDD)
   - de: agent-router
-    para: business-rules-extractor
+    para: docs-engineer
     prioridade: 3
     threshold_score: 0.90
     nivel_routing: rule-based
@@ -1238,7 +1216,7 @@ arestas:
       gatilho: >
         Mudança de verbo de ação (elicitar->implementar, revisar->codar,
         analisar->corrigir, planejar->executar) quando o agent ativo NÃO
-        cobre implementação (arch-advisor|bug-triage|
+        cobre implementação (arch-advisor|debugger|
         arch-advisor|deep-search)
         OU pedido de execução/código em stack fora da matriz de competência
         do agent ativo OU pedido de execução/código em agent estritamente
@@ -1321,7 +1299,7 @@ arestas:
 
   # Migrações de schema, query e integridade referencial
   - de: agent-router
-    para: database-specialist
+    para: developer
     prioridade: 5.6
     threshold_score: 0.90
     nivel_routing: rule-based
@@ -1374,7 +1352,7 @@ arestas:
         - "violação de adr"
       sinal_r006: "É auditoria de propostas técnicas, blueprints ou diffs contra Architectural Decision Records (ADRs) documentados do projeto?"
       nao_confundir_com:
-        - "regras de negócio do código"   # → business-rules-extractor
+        - "regras de negócio do código"   # → docs-engineer
         - "autoria/redação de novo adr"    # → docs-engineer
 
   # Revisão cética pré-HITL de planos R-064 (Two-Tier Hybrid)
@@ -1987,7 +1965,7 @@ documentacao_workflows:
         rotulo: Exige ajuste<br/>de Schema/DDL?
       DBMigration:
         forma: processo
-        rotulo: '<b>3a. Migração DDL Idempotente</b><br/>Agente: @database-specialist<br/>Ação: Script Flyway/DDL idempotente'
+        rotulo: '<b>3a. Migração DDL Idempotente</b><br/>Agente: @developer<br/>Ação: Script Flyway/DDL idempotente'
       CheckAuth:
         forma: decisao
         rotulo: Toca autenticação<br/>/credenciais/identidade?
@@ -2259,7 +2237,7 @@ documentacao_workflows:
         sufixo: '<br/>Ação: Refinamento canônico (loop máx 5x)'
       Req:
         forma: processo
-        rotulo: '<b>2. Elicitação de Requisitos</b><br/>Agente: @arch-advisor (modo requirements) / @feature-planner<br/>Ação: Requisitos funcionais
+        rotulo: '<b>2. Elicitação de Requisitos</b><br/>Agente: @arch-advisor (modo requirements) / @arch-advisor<br/>Ação: Requisitos funcionais
           BDD/EARS e não-funcionais'
       Arch:
         forma: processo
@@ -2303,7 +2281,7 @@ documentacao_workflows:
         rotulo: Exige novas<br/>tabelas/colunas?
       DBFeature:
         forma: processo
-        rotulo: '<b>3c. Migração de Schema</b><br/>Agente: @database-specialist<br/>Ação: DDL idempotente + rollback documentado'
+        rotulo: '<b>3c. Migração de Schema</b><br/>Agente: @developer<br/>Ação: DDL idempotente + rollback documentado'
       SecReview:
         forma: processo
         rotulo: '<b>6a. Gate 1: Security Review (OWASP) & Lógica</b><br/>Agente: @security-reviewer<br/>Ação: Verificação de testes,
@@ -2426,7 +2404,7 @@ documentacao_workflows:
           etapa: 1
         campo: agent
         prefixo: '<b>1. Pre-Flight Assessment, 5D & Symbol Exhaustion</b><br/>Agentes: @'
-        sufixo: ' + @codegraph-engine (obrigatório, R-045)<br/>Co-agentes: @arch-advisor com contexto de origem + @business-rules-extractor<br/>Ação:
+        sufixo: ' + @codegraph-engine (obrigatório, R-045)<br/>Co-agentes: @arch-advisor com contexto de origem + @docs-engineer<br/>Ação:
           Decomposição 5D + inventário mecânico de 100% de símbolos e nós condicionais'
       CheckBrownfield:
         forma: decisao
@@ -2472,7 +2450,7 @@ documentacao_workflows:
           etapa: 3
         campo: agent
         prefixo: '<b>4. Refinamento, Paridade Funcional & Resolução De-Para</b><br/>Agentes: @test-engineer<br/>Co-agentes: @'
-        sufixo: ' com contexto de origem + @business-rules-extractor + @codegraph-engine<br/>Ação: Dual-Verification Expandido
+        sufixo: ' com contexto de origem + @docs-engineer + @codegraph-engine<br/>Ação: Dual-Verification Expandido
           (Golden Master 100% + De-Para 100% resolvido na fase + 0 ciclos)'
       CheckPhaseItems:
         forma: decisao
@@ -2491,7 +2469,7 @@ documentacao_workflows:
         rotulo: Todas as fases<br/>concluídas?
       PostMigRedundancy:
         forma: processo
-        rotulo: '<b>6. Post-Migration Verification & Redundancy Gate</b><br/>Agentes: @code-review + @arch-advisor (modo test_strategy) + @business-rules-extractor
+        rotulo: '<b>6. Post-Migration Verification & Redundancy Gate</b><br/>Agentes: @code-review + @arch-advisor (modo test_strategy) + @docs-engineer
           + @runtime-verifier<br/>Ação: Tríplice Redundância: Reverse Orphan Audit + Mutation Parity + Differential Shadow Replay'
       CheckRedundancy:
         forma: decisao
@@ -2944,7 +2922,7 @@ documentacao_workflows:
         rotulo: Exige refatoração<br/>de Schema/Banco?
       ExpandContract:
         forma: processo
-        rotulo: '<b>3b. Expand and Contract</b><br/>Agente: @database-specialist<br/>Ação: Adição de novas colunas/tabelas paralelas'
+        rotulo: '<b>3b. Expand and Contract</b><br/>Agente: @developer<br/>Ação: Adição de novas colunas/tabelas paralelas'
       CheckRiskGate:
         forma: decisao
         rotulo: Breaking change OU schema OU blast radius grande?
@@ -3440,7 +3418,7 @@ documentacao_workflows:
     arquivo: .github/agents/workflows/workflow-feature-development.md
     tipo: linhas
     linhas:
-    - '2. **Estado 2 — Elicitação de Requisitos (`@arch-advisor` (modo `requirements`) / `@feature-planner` — negociação do Sprint Contract —
+    - '2. **Estado 2 — Elicitação de Requisitos (`@arch-advisor` (modo `requirements`) / `@arch-advisor` — negociação do Sprint Contract —
       § 1.4)**:'
   - id: workflow-feature-development-estado-3
     arquivo: .github/agents/workflows/workflow-feature-development.md
@@ -3487,7 +3465,7 @@ documentacao_workflows:
         etapa: 1
       campo: agent
       prefixo: 1. **Estado 1 (Etapa 1) — Pre-Flight Compatibility Assessment, 5D & Symbol Exhaustion (`@
-      sufixo: '` + `@codegraph-engine` + `@arch-advisor com contexto de origem` + `@business-rules-extractor`)**:'
+      sufixo: '` + `@codegraph-engine` + `@arch-advisor com contexto de origem` + `@docs-engineer`)**:'
   - id: workflow-framework-migration-estado-2
     arquivo: .github/agents/workflows/workflow-framework-migration.md
     tipo: linhas
@@ -3528,7 +3506,7 @@ documentacao_workflows:
     arquivo: .github/agents/workflows/workflow-framework-migration.md
     tipo: linhas
     linhas:
-    - '6. **Estado 6 — Post-Migration Verification & Redundancy Gate (Etapa 7) (`@code-review` + `@arch-advisor` (modo `test_strategy`) + `@business-rules-extractor`
+    - '6. **Estado 6 — Post-Migration Verification & Redundancy Gate (Etapa 7) (`@code-review` + `@arch-advisor` (modo `test_strategy`) + `@docs-engineer`
       + `@runtime-verifier`)**:'
   - id: workflow-governance-maintenance-estado-1
     arquivo: .github/agents/workflows/workflow-governance-maintenance.md
@@ -3882,9 +3860,9 @@ documentacao_workflows:
     - 'Gate 2: Plano de Implementação (`docs/plans/implementation/`)'
     linhas:
     - - '**WORKFLOW-BUG-FIX**'
-      - '`@bug-triage` (RCA, evidências e escopo como insumo em `docs/plans/`)'
+      - '`@debugger` (RCA, evidências e escopo como insumo em `docs/plans/`)'
       - '`arch-advisor` (SEMPRE emite o plano em `docs/plans/implementation/`, podendo ser delta enxuto referenciando o plano do
-        bug-triage)'
+        debugger)'
     - - '**WORKFLOW-REFACTORING**'
       - '`@arch-advisor` (modo `refactoring_planning`) (diagnóstico e Mikado DAG)'
       - '`arch-advisor` (detalhamento técnico de blast radius e allowlist de arquivos)'
@@ -4132,7 +4110,7 @@ documentacao_workflows:
         detalhe: 'Em Andamento: refinamento Markdown Tarefa/Contexto/Restrições/Formato'
       - numero: 2
         titulo: Elicitação de Requisitos
-        responsaveis: '`@arch-advisor` (modo `requirements`) / `@feature-planner`'
+        responsaveis: '`@arch-advisor` (modo `requirements`) / `@arch-advisor`'
         status: ⏳
         detalhe: 'Pendente: critérios de aceitação BDD/EARS'
       - numero: 3
@@ -4301,7 +4279,7 @@ documentacao_workflows:
             etapa: 1
           campo: agent
           prefixo: '`@'
-          sufixo: '` + `@codegraph-engine` (obrigatório) + `@arch-advisor com contexto de origem` + `@business-rules-extractor`'
+          sufixo: '` + `@codegraph-engine` (obrigatório) + `@arch-advisor com contexto de origem` + `@docs-engineer`'
         status: ▶
         cabecalho: 'Etapa 1 (Estado 0/1/1b): Pre-Flight Assessment, 5D & Symbol Exhaustion'
         detalhe: 'Em Andamento: inventário 100% de símbolos/AST + blast radius/ciclos do legado + extração 5D'
@@ -4348,7 +4326,7 @@ documentacao_workflows:
             etapa: 3
           campo: agent
           prefixo: '`@'
-          sufixo: ' com contexto de destino` + `@arch-advisor com contexto de origem` + `@business-rules-extractor` + `@codegraph-engine`
+          sufixo: ' com contexto de destino` + `@arch-advisor com contexto de origem` + `@docs-engineer` + `@codegraph-engine`
             (obrigatório, find_cycles/dead-code)'
         status: ⏳
         detalhe: 'Pendente: Golden Master + 100% regras de negócio cobertas + zero ciclos/dead-code novos'
@@ -4365,7 +4343,7 @@ documentacao_workflows:
         detalhe: 'Pendente: build limpo, testes verdes e PR preliminar'
       - numero: 6
         titulo: Post-Migration Verification, Redundancy Gate & Quality Review Loop (§ 1.5)
-        responsaveis: '`@code-review` + `@arch-advisor` (modo `test_strategy`) + `@business-rules-extractor` + `@runtime-verifier`'
+        responsaveis: '`@code-review` + `@arch-advisor` (modo `test_strategy`) + `@docs-engineer` + `@runtime-verifier`'
         status: ⏳
         detalhe: 'Pendente: tríplice auditoria: reverse orphan audit + mutation parity resilience + differential shadow replay
           e loop de qualidade até 3x'

@@ -14,7 +14,7 @@
 flowchart TD
     Start(["🚀 Solicitação de Feature Nova"]) --> CheckAmbiguity{"Pedido aberto<br/>ou ambíguo?"}
     CheckAmbiguity -- "Sim" --> Struct["<b>1. Prompt Structuring</b><br/>Agente: @prompt-structuring<br/>Ação: Refinamento canônico (loop máx 5x)"]
-    CheckAmbiguity -- "Não (Já Estruturado/Fast-Chaining)" --> Req["<b>2. Elicitação de Requisitos</b><br/>Agente: @arch-advisor (modo requirements) / @feature-planner<br/>Ação: Requisitos funcionais BDD/EARS e não-funcionais"]
+    CheckAmbiguity -- "Não (Já Estruturado/Fast-Chaining)" --> Req["<b>2. Elicitação de Requisitos</b><br/>Agente: @arch-advisor (modo requirements) / @arch-advisor<br/>Ação: Requisitos funcionais BDD/EARS e não-funcionais"]
     Struct --> Req
     Req --> Arch["<b>3. Technical Blueprint & Contratos</b><br/>Agente: @arch-advisor<br/>Ação: OpenAPI v3, modelo de dados e divisão por stack"]
     Arch --> CheckScope{"Escopo da Feature"}
@@ -28,7 +28,7 @@ flowchart TD
     BlueprintGate -- "Aprovado" --> TestStrat["<b>4. Estratégia de Testes por Risco</b><br/>Agente: @arch-advisor<br/>Ação: Matriz de riscos, casos de borda e cobertura alvo"]
     TestStrat --> TDD["<b>5. Implementação Domain TDD & Paridade UI</b><br/>Agentes: Domain Routers & Specialists<br/>Ação: Contract-First (Red -> Green -> Refactor)<br/>Frontend: 5a Lógica/Store -> 5b Handoff UI Stylist"]
     Arch --> CheckDBFeature{"Exige novas<br/>tabelas/colunas?"}
-    CheckDBFeature -- "Sim" --> DBFeature["<b>3c. Migração de Schema</b><br/>Agente: @database-specialist<br/>Ação: DDL idempotente + rollback documentado"]
+    CheckDBFeature -- "Sim" --> DBFeature["<b>3c. Migração de Schema</b><br/>Agente: @developer<br/>Ação: DDL idempotente + rollback documentado"]
     DBFeature --> CheckScope
     TDD --> SecReview["<b>6a. Gate 1: Security Review (OWASP) & Lógica</b><br/>Agente: @security-reviewer<br/>Ação: Verificação de testes, injeções, IDOR, auth"]
     SecReview --> CheckSec{"Aprovado em<br/>Gate 1?"}
@@ -60,7 +60,7 @@ flowchart TD
    <!-- workflow-sync:end workflow-feature-development-estado-1 -->
    Transforma pedidos abertos no formato canônico Markdown (`## Tarefa`, `## Contexto`, `## Restrições e Não-Escopo`, `## Formato de Saída Esperado`).
 <!-- workflow-sync:begin workflow-feature-development-estado-2 -->
-2. **Estado 2 — Elicitação de Requisitos (`@arch-advisor` (modo `requirements`) / `@feature-planner` — negociação do Sprint Contract — § 1.4)**:
+2. **Estado 2 — Elicitação de Requisitos (`@arch-advisor` (modo `requirements`) / `@arch-advisor` — negociação do Sprint Contract — § 1.4)**:
    <!-- workflow-sync:end workflow-feature-development-estado-2 -->
    Detalha regras funcionais (BDD/EARS) e não-funcionais com critérios de aceitação objetivos, prevenindo *solution-jumping* e persistindo a especificação oficial em `docs/plans/requirements/<AAAAMMDD-HHMMSS>-<modulo>.md` (perfil Híbrido Documental sob R-056). Os critérios de aceitação aqui definidos constituem o `sprint_contract` que o Avaliador Cético do Estado 6 usará como rubrica de corte objetiva — nenhum critério pode ser adicionado ou reinterpretado retroativamente pelo Gerador (Estado 5) sem nova negociação explícita.
 <!-- workflow-sync:begin workflow-feature-development-estado-3 -->
@@ -69,7 +69,7 @@ flowchart TD
    - Modela contratos de integração (OpenAPI v3), esquema de banco de dados (relacional ou NoSQL/Firestore/BaaS), máquina de estados e mitigação de concorrência.
    - Particionamento de escopo: isola se a demanda é **Fullstack**, **Backend-Only**, **Frontend-Only** ou **Database-Only**.
    - *Estado 3b (Checkpoint de Blueprint)*: Apresenta o blueprint estruturado e aguarda autorização humana explícita via `ask_questions` antes de iniciar qualquer codificação.
-   - *Sub-rotina 3c (Decomposição de Tarefas com `@feature-planner`)*: Após aprovação do Blueprint Técnico, se a funcionalidade contiver 3 ou mais frentes de trabalho interdependentes (ex.: modelo/store + telas/diálogos + infra/push + testes), o `@feature-planner` decompõe o plano em subtasks sequenciais `[S]` e paralelas `[P]` com Definition of Done granular, evitando que o implementador improvise a ordem de execução.
+   - *Sub-rotina 3c (Decomposição de Tarefas com `@arch-advisor` (modo `feature_planning`))*: Após aprovação do Blueprint Técnico, se a funcionalidade contiver 3 ou mais frentes de trabalho interdependentes (ex.: modelo/store + telas/diálogos + infra/push + testes), o `@arch-advisor` (modo `feature_planning`) decompõe o plano em subtasks sequenciais `[S]` e paralelas `[P]` com Definition of Done granular, evitando que o implementador improvise a ordem de execução.
    - *⚠️ Invariante de Blueprint e Decomposição Obrigatórios (R-058 / Smell 2.27)*: É terminantemente proibido pular o Estado 3 e despachar diretamente para domain routers ou especialistas de código quando a feature envolver novo schema, máquina de estados (3+ transições), concorrência ou infraestrutura/push. É expressamente vedado ao router listar lacunas de arquitetura e deixá-las para o implementador resolver no improviso.
 <!-- workflow-sync:begin workflow-feature-development-estado-4 -->
 4. **Estado 4 — Estratégia de Testes por Risco (`@arch-advisor`)**:

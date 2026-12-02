@@ -63,7 +63,7 @@ def _snapshot_sintetico() -> GrafoSnapshot:
     r_unp = RotaGrafo(
         edge_id="e-dddd00000004",
         de="agent-router",
-        para="bug-triage",
+        para="debugger",
         tipo="keyword_based",
         regra="regra_sem_kw",
         prioridade=4.0,
@@ -75,7 +75,7 @@ def _snapshot_sintetico() -> GrafoSnapshot:
     return GrafoSnapshot(
         sha256="1" * 64,
         rotas=(r_py, r_arch, r_dba, r_unp),
-        nos=frozenset({"agent-router", "python-developer", "python-arch-advisor", "sql-dba", "bug-triage"}),
+        nos=frozenset({"agent-router", "python-developer", "python-arch-advisor", "sql-dba", "debugger"}),
         todas_rotas=(r_py, r_arch, r_dba, r_unp),
     )
 
@@ -144,7 +144,7 @@ def test_classificacao_4_categorias_e_codigos_sugestao() -> None:
     """Valida que diagnosticar_avaliacao cobre as 4 categorias e gera sugestões acionáveis consultivas."""
     snap = _snapshot_sintetico()
     run_info = {"run_id": "run-eval-1", "kind": "eval", "finished_at": "2026-11-15T15:00:00+00:00"}
-    router_md = "Voce delega para @python-developer, @python-arch-advisor, @bug-triage e @agente-fantasma-doc."
+    router_md = "Voce delega para @python-developer, @python-arch-advisor, @debugger e @agente-fantasma-doc."
     golden = (
         GoldenSeed(
             id="G-001",
@@ -257,7 +257,7 @@ def test_synth_diagnose_zero_chamadas_llm(tmp_path: Path, repo: SynthRepository,
     repo.inserir_avaliacao(
         run_id=eval_id,
         prompt_id=pid,
-        observed_route="bug-triage",
+        observed_route="debugger",
         route_source="tool_hook",
         verdict="mismatched",
         passed=False,

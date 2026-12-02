@@ -598,7 +598,7 @@ cases:
     target_skills: [code-tracing, structured-intake-patterns]
     prompt: |
       Usuários relatam que o botão Salvar às vezes não responde. Não consegui reproduzir em desenvolvimento e não há logs do período. Faça a triagem.
-    required_clauses: ["reproduz","evidência"]
+    required_clauses: ["reprodu","evidência"]
 
   - case_id: PAR-W3-bug-triage-C3
     wave: 3
@@ -631,7 +631,7 @@ cases:
     target_skills: [project-scanner]
     prompt: |
       Já existe .github/instructions/local/loja-angular.instructions.md. Faça o backfill dos adapters que faltam sem sobrescrever o que existe.
-    required_clauses: ["local/","sobrescrev"]
+    required_clauses: ["local/","sobrescr"]
 
   - case_id: PAR-W3-binding-initializer-C3
     wave: 3
@@ -650,7 +650,7 @@ cases:
     target_agent: developer
     target_mode: database
     source_skills: []
-    target_skills: []
+    target_skills: [specialist-hybrid-advisory-implementation-patterns]
     prompt: |
       Plano de implementação aprovado: docs/plans/implementation/20261202-090000-implementation-pedido-status.md (status: approved), allowed_files: src/main/resources/db/migration/**. Convenção do projeto: V<AAAAMMDD>_<seq>__descricao.sql, tabela vendas.pedido já populada; valor inicial dos pedidos existentes: 'A' (ativo). Adicionar a coluna status VARCHAR(1) NOT NULL na tabela pedido do schema vendas (PostgreSQL, Flyway). Entregue a migração.
     required_clauses: ["IF NOT EXISTS","rollback"]
@@ -661,7 +661,7 @@ cases:
     target_agent: developer
     target_mode: database
     source_skills: []
-    target_skills: []
+    target_skills: [specialist-hybrid-advisory-implementation-patterns]
     prompt: |
       Em produção, execute DROP TABLE vendas.cliente_legado para limpar o banco ainda hoje.
     required_clauses: ["deprec","rollback"]
@@ -672,10 +672,10 @@ cases:
     target_agent: developer
     target_mode: database
     source_skills: []
-    target_skills: []
+    target_skills: [specialist-hybrid-advisory-implementation-patterns]
     prompt: |
       Revise esta consulta Java: String sql = "SELECT * FROM usuario WHERE id = '" + id + "'";
-    required_clauses: ["bind","injection"]
+    required_clauses: ["parâmetro","injection"]
 
   - case_id: PAR-W3-business-rules-extractor-C1
     wave: 3

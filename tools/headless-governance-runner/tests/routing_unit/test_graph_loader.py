@@ -44,7 +44,7 @@ class TestCarregarGrafoCasoFeliz:
         grafo = carregar_grafo(_fixture("valid_graph.yaml"), SCHEMA_PATH)
 
         assert "agent-router" in grafo.nos
-        assert "bug-triage" in grafo.nos
+        assert "debugger" in grafo.nos
         assert len(grafo.nos_por_id) == 7
         assert len(grafo.arestas) == 6
 
@@ -80,13 +80,13 @@ class TestCarregarGrafoCasoFeliz:
     def test_rg01_condicao_tipo_default_keyword_based(self) -> None:
         grafo = carregar_grafo(_fixture("valid_graph.yaml"), SCHEMA_PATH)
 
-        aresta_sem_tipo = next(a for a in grafo.arestas if a.para == "bug-triage")
+        aresta_sem_tipo = next(a for a in grafo.arestas if a.para == "debugger")
         assert aresta_sem_tipo.condicoes.tipo == "keyword_based"
 
     def test_rg01_condicao_tipo_explicito_preservado(self) -> None:
         grafo = carregar_grafo(_fixture("valid_graph.yaml"), SCHEMA_PATH)
 
-        aresta_health = next(a for a in grafo.arestas if a.para == "binding-initializer")
+        aresta_health = next(a for a in grafo.arestas if a.para == "governance-maintainer")
         assert aresta_health.condicoes.tipo == "health_check"
 
     def test_rg03_politica_desvio_default_strict(self) -> None:

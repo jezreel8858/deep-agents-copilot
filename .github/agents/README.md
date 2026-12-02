@@ -22,7 +22,7 @@
 | Agent | `agent-router` | Entry point obrigatório para classificar intenção e delegar para downstream |
 | Agent | `agent-root` | Raiz declarada: turno raiz do agent selecionado; invoca `agent-router` (R-063) e executa o pipeline emitido (R-068); não classifica |
 | Agent | `prompt-structuring` | ⚠️ ***(NEW)*** Passo mandatório pós-`agent-router` (R-041) — refina o prompt em loop controlado (máx. 5 iterações) antes de retornar para classificação de intenção |
-| Agent | `bug-triage` | Triagem de bugs/regressões com reprodução e severidade |
+| Agent | `debugger` (modo `triage`) | Triagem de bugs/regressões com reprodução e severidade |
 | Agent | `arch-advisor` (modo `test_strategy`) | Estratégia de testes, cobertura por risco e critérios de aceitação |
 | Agent | `arch-advisor` (modo `refactoring_planning`) | Planejamento e decomposição macro de refatoração estrutural com blast radius e rollback (delega execução aos especialistas de stack) |
 | Agent | `deep-search` | 🔎 ***(NEW)*** Retriever/Researcher para pesquisa interna (repo + context-mode + terminal read-only) e externa (Tavily), com decomposição paralela de pesquisa composta |
@@ -30,18 +30,18 @@
 | Agent | `agent-auditor` | 🧪 ***(NEW)*** Auditoria semântica de governança do próprio catálogo (agents/skills/prompts): detecta smells e gaps, classifica severidade e recomenda handoff para executores, sempre read-only; modo `repo_hygiene` audita higiene do repositório (README/CONTRIBUTING/LICENSE, .gitignore, CI) |
 | Agent | `governance-maintainer` | 🛠️ ***(NEW)*** Especialista executor em manutenção atômica, refatoração estrutural e sincronização em lote de governança via context-mode e diffs cirúrgicos; modo `create` cria/revisa agent, skill, prompt ou stack (exige síntese prévia do `deep-search` para materializar) |
 | Agent | `context-builder` | Coletar, condensar e persistir contexto técnico em `docs/context/` |
-| Agent | `binding-initializer` | ⚡ Inicializar binding R-034 e operar scan, geração e backfill de adapters locais |
-| Agent | `business-rules-extractor` | 📋 ***(NEW)*** Extrair regras de negócio de código e documentar em `.md`; validar refatorações contra regras documentadas |
+| Agent | `governance-maintainer` (modo `binding`) | ⚡ Inicializar binding R-034 e operar scan, geração e backfill de adapters locais |
+| Agent | `docs-engineer` (modo `business_rules`) | 📋 ***(NEW)*** Extrair regras de negócio de código e documentar em `.md`; validar refatorações contra regras documentadas |
 | Agent | `runtime-verifier` | 🩺 ***(NEW)*** Verifica saúde do ambiente (build limpo, dependências, serviços dependentes) antes de disparar testes/codificadores; read-only, nunca corrige |
 | Agent | `pr-gatekeeper` | 📦 Prepara PR pós-aprovação do quality gate (v2.0.0) — diff, commit semântico, matriz de risco, plano de rollback e `CHANGELOG.md` consumindo a SSOT `git-governance`; nunca executa `git commit`/`push` |
-| Agent | `database-specialist` | 🗄️ ***(NEW)*** Migrações de schema (Flyway/Liquibase/Alembic), otimização de query e integridade referencial; rollback sempre documentado |
+| Agent | `developer` (modo `database`) | 🗄️ ***(NEW)*** Migrações de schema (Flyway/Liquibase/Alembic), otimização de query e integridade referencial; rollback sempre documentado |
 | Agent | `docs-engineer` | 📝 ***(FUSÃO)*** Autoria e curadoria de documentação técnica em `.md` — modos `author`/`curate`; substitui docs-writer + docs-curator, que já delegavam entre si a mesma decisão |
-| Agent | `code-review` | 🔎 Revisa código (diff/PR) antes do merge por correção, segurança, convenções, impacto, testes e performance; também oferece os modos `somente_estilo`, `performance` (Core Web Vitals, N+1, query), `compliance` (SOC 2, GDPR/LGPD, HIPAA), `devops` (Dockerfile, K8s, CI/CD, IaC) e `adr` (diff ou blueprint contra ADRs); classifica achados por severidade; read-only; delega para `bug-triage`/`arch-advisor` (modo `solution`)/`arch-advisor` (modo `test_strategy`)/`arch-advisor` (modo `refactoring_planning`) |
-| Agent | `arch-advisor` (modo `requirements`) | 🧾 ***(NEW)*** Elicita e estrutura requisitos funcionais/não-funcionais a partir de pedido de negócio ambíguo (EARS, INVEST, Gherkin, FURPS+); detecta *solution-jumping* via Five Whys; prospectivo (não confundir com `business-rules-extractor`, que é reverso) |
+| Agent | `code-review` | 🔎 Revisa código (diff/PR) antes do merge por correção, segurança, convenções, impacto, testes e performance; também oferece os modos `somente_estilo`, `performance` (Core Web Vitals, N+1, query), `compliance` (SOC 2, GDPR/LGPD, HIPAA), `devops` (Dockerfile, K8s, CI/CD, IaC) e `adr` (diff ou blueprint contra ADRs); classifica achados por severidade; read-only; delega para `debugger` (modo `triage`)/`arch-advisor` (modo `solution`)/`arch-advisor` (modo `test_strategy`)/`arch-advisor` (modo `refactoring_planning`) |
+| Agent | `arch-advisor` (modo `requirements`) | 🧾 ***(NEW)*** Elicita e estrutura requisitos funcionais/não-funcionais a partir de pedido de negócio ambíguo (EARS, INVEST, Gherkin, FURPS+); detecta *solution-jumping* via Five Whys; prospectivo (não confundir com `docs-engineer` (modo `business_rules`), que é reverso) |
 | Agent | `codegraph-engine` | 🕸️ Ponto de entrada único para construção/consulta do grafo de conhecimento de código-fonte cross-projeto. Motor único baseado na lib externa **`@optave/codegraph`** (CLI local e MCP Server enxuto, Node.js/TypeScript nativo, Tree-sitter/Rust, zero API keys/LLM). Suporta dataflow/CFG interprocedural, dead-code, complexity metrics, co-change analysis, detecção de ciclos e visualização interativa via `codegraph plot`. Skill de uso: `codegraph-optave-usage` |
 | Agent | `security-reviewer` | 🔒 ***(NEW)*** Revisa código de aplicação por segurança especializada (OWASP Top 10:2025, ASVS 5.0, SCA/CVE, secrets) — complementa `code-review` (dimensão genérica) com profundidade de security specialist; read-only |
-| Agent | `feature-planner` | 📋 ***(NEW)*** Decompõe requisito de feature nova em subtasks executáveis com dependências e paralelização; distinto de `arch-advisor` (modo `refactoring_planning`) (refatoração de código existente) |
-| Agent | `debugger` | 🐛 ***(NEW)*** Investiga causa raiz a partir de stack trace/log — call graph, hipótese testável, reprodução mínima; não corrige, complementa `bug-triage` com investigação mais profunda |
+| Agent | `arch-advisor` (modo `feature_planning`) | 📋 ***(NEW)*** Decompõe requisito de feature nova em subtasks executáveis com dependências e paralelização; distinto de `arch-advisor` (modo `refactoring_planning`) (refatoração de código existente) |
+| Agent | `debugger` | 🐛 ***(NEW)*** Investiga causa raiz a partir de stack trace/log — call graph, hipótese testável, reprodução mínima; não corrige, complementa `debugger` (modo `triage`) com investigação mais profunda |
 | Agent | `arch-advisor` (modo `ddd`) | 🗺️ ***(NEW)*** Mapeia Bounded Contexts (DDD) por domínio de negócio a partir de nomenclatura, detectando fronteiras invadidas e God Classes; read-only |
 | Agent | `plan-critic` | 🧐 ***(NEW)*** Revisor Cético Universal Pré-HITL dos planos R-064 nas 8 categorias de `docs/plans/<tipo>/` (Two-Tier Hybrid, Dupla Lente, Context Firewall); read-only |
 
@@ -59,7 +59,7 @@ O agent-router seleciona o papel pela intenção e pela etapa. Os [adapters e ma
 |---|---|
 | Entrada padrão no chat | `agent-router` |
 | ⚠️ Toda solicitação (pós Health Check R-034) | `prompt-structuring` (mandatório, retorna ao `agent-router`) |
-| Bug, erro, regressão | `bug-triage` |
+| Bug, erro, regressão | `debugger` (modo `triage`) |
 | Estratégia de testes por risco e matriz de cenários | `arch-advisor` (modo `test_strategy`) |
 | Planejamento de refactor | `arch-advisor` (modo `refactoring_planning`) |
 | Impacto técnico local ou Technical Blueprint | `arch-advisor` (modo `solution`) (tier B1) |
@@ -69,8 +69,8 @@ O agent-router seleciona o papel pela intenção e pela etapa. Os [adapters e ma
 | 🧪 Auditoria semântica de governança do catálogo (smells/gaps em agents, skills e prompts) | `agent-auditor` |
 | Criação/revisão de agent, skill, prompt ou nova stack (com pesquisa prévia via `@deep-search` na criação) | `governance-maintainer` (modo `create`, `type: agent\|skill\|prompt\|stack`) |
 | Manutenção atômica, refatoração em cascata ou sincronização em lote de governança | `governance-maintainer` |
-| ⚡ Binding context faltando (Health Check) | `binding-initializer` |
-| 📋 Extrair/documentar/validar regras de negócio | `business-rules-extractor` |
+| ⚡ Binding context faltando (Health Check) | `governance-maintainer` (modo `binding`) |
+| 📋 Extrair/documentar/validar regras de negócio | `docs-engineer` (modo `business_rules`) |
 | 📝 Escrever/gerar/curar documentação técnica em `.md` (qualquer domínio) | `docs-engineer` |
 | 🔎 Revisar código (diff/PR) antes do merge, por severidade | `code-review` |
 | 🧾 Elicitar/estruturar requisitos a partir de pedido ambíguo (pré-técnico) | `arch-advisor` (modo `requirements`) |
@@ -78,13 +78,13 @@ O agent-router seleciona o papel pela intenção e pela etapa. Os [adapters e ma
 | 🔒 Revisão especializada de segurança de aplicação (OWASP, CVE, secrets), read-only | `security-reviewer` |
 | ⚡ Revisão especializada de performance (Core Web Vitals, N+1, query), read-only | `code-review` (`modo_revisao: performance`) |
 | 🛡️ Avaliação de conformidade regulatória de aplicação (SOC 2, GDPR/LGPD, HIPAA), read-only | `code-review` (`modo_revisao: compliance`) |
-| 📋 Decomposição de feature nova em subtasks executáveis | `feature-planner` |
+| 📋 Decomposição de feature nova em subtasks executáveis | `arch-advisor` (modo `feature_planning`) |
 | 🐳 Revisão de artefatos DevOps (Dockerfile/K8s/CI-CD/IaC), read-only | `code-review` (`modo_revisao: devops`) |
 | 🐛 Investigação de causa raiz a partir de stack trace/log | `debugger` |
 | 🎨 Verificação de aderência a convenções de estilo documentadas | `code-review` (modo `somente_estilo`) |
 | 🩺 Verificação de saúde do ambiente (build/deps/serviços) antes de testes/codificadores | `runtime-verifier` |
 | 📦 Preparação de PR pós-aprovação (diff, commit semântico SSOT, matriz de risco, changelog) | `pr-gatekeeper` |
-| 🗄️ Migrações de schema, otimização de query e integridade referencial | `database-specialist` |
+| 🗄️ Migrações de schema, otimização de query e integridade referencial | `developer` (modo `database`) |
 | 🗺️ Mapeamento semântico de Bounded Contexts (DDD) e God Classes | `arch-advisor` (modo `ddd`) |
 | 📜 Auditoria de propostas técnicas contra ADRs | `code-review` (`modo_revisao: adr`) |
 | 🧹 Auditoria de higiene de repositório e documentação essencial | `agent-auditor` (modo `repo_hygiene`) |
@@ -131,7 +131,7 @@ Antes de tarefas não triviais, anexar ao contexto:
 - **Visibilidade de fluxo (Banner de Identidade)**: TODO agent — não apenas o `agent-router` — abre toda resposta com `Agente Ativo: <name>`, mesmo continuando em `task_mode` sem handoff neste turno; se houve handoff/re-triagem, adiciona `Handoff: <origem> → <destino> (motivo: ...)`. Padrão de mercado (OpenAI Agents SDK `HandoffOutputItem`, LangGraph `active_agent` streaming) — detalhes em `agent-contracts/SKILL.md` § 0. Sem isso, o usuário perde visibilidade do fluxo assim que a conversa passa a ser respondida por um downstream por vários turnos.
 - **Endurecimento Determinístico e Paridade de Governança (Invariantes 13, 14 e 15)**: É terminantemente vedado aplicar correções de bugs ou refatorações estruturais sem as salvaguardas contratuais equivalentes à migração de frameworks — RCA de dupla evidência, blast radius e rollback plan declarados e mini mutation em bugfix; contract testing de contratos públicos, camada de redundância proporcional ao blast radius e registro de `blast_radius_revertido` em refatoração.
 - **Matriz Canônica dos 4 Perfis de Distribuição de `context-mode` (R-008 / R-054 / R-056 / Smell 2.32)**:
-  - `COMPUTE_MUTATE` (22 agents mutadores/fábricas, incluindo `database-specialist`): possuem `ctx_execute` + `ctx_batch` com permissão de leitura e mutação em disco dentro do escopo autorizado.
+  - `COMPUTE_MUTATE` (22 agents mutadores/fábricas, incluindo `developer` (modo `database`)): possuem `ctx_execute` + `ctx_batch` com permissão de leitura e mutação em disco dentro do escopo autorizado.
   - `COMPUTE_READONLY` (3 agents Read-Only computacionais + prompts `/validate` e `/strategic-review`): possuem `ctx_execute` + `ctx_batch` sob cláusula estrita `CLAUSE_COMPUTE_READONLY` (execução de scripts/runners de inspeção e validação permitida; escrita/mutação de arquivos em disco terminantemente proibida — R-025).
   - `GATHER_ONLY` (18 agents consultivos/planejadores Read-Only): possuem `ctx_batch`, `ctx_search`, `ctx_index` e `ctx_resume`, **sem `ctx_execute`** (`CLAUSE_GATHER_ONLY`).
   - `ROUTER_EXEMPT` (9 routers + `prompt-structuring`): isentos de tools `context-mode` (R-054).

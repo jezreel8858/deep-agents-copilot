@@ -19,7 +19,7 @@ class TestTC01DirectMatch:
     def test_deve_rotear_rule_based_quando_match_direto_obvio_palavras_chave(
         self, grafo_reduzido: Grafo
     ) -> None:
-        """Match completo de todas as keywords de bug-triage resulta em RULE_BASED e score 1.0."""
+        """Match completo de todas as keywords de debugger resulta em RULE_BASED e score 1.0."""
         # Arrange
         solicitacao = "Tenho um bug e também um erro no sistema"
 
@@ -27,7 +27,7 @@ class TestTC01DirectMatch:
         decisao = rotear(solicitacao, grafo_reduzido)
 
         # Assert
-        assert decisao.escolhido == "bug-triage"
+        assert decisao.escolhido == "debugger"
         assert decisao.nivel is NivelRouting.RULE_BASED
         assert decisao.score == pytest.approx(1.0)
 
@@ -47,7 +47,7 @@ class TestTC01DirectMatch:
     def test_deve_rotear_rule_based_no_grafo_real_quando_solicitacao_tiver_keywords_criticas(
         self, grafo_real: Grafo
     ) -> None:
-        """No grafo real de produção, match direto leva ao bug-triage com workflow associado."""
+        """No grafo real de produção, match direto leva ao debugger com workflow associado."""
         # Arrange
         solicitacao = (
             "Isso é um bug, deu erro, é uma regressao, houve falha em producao, "
@@ -59,7 +59,7 @@ class TestTC01DirectMatch:
         decisao = rotear(solicitacao, grafo_real)
 
         # Assert
-        assert decisao.escolhido == "bug-triage"
+        assert decisao.escolhido == "debugger"
         assert decisao.nivel is NivelRouting.RULE_BASED
         assert decisao.workflow is Workflow.BUG_FIX
         assert decisao.score >= 0.9
@@ -97,13 +97,13 @@ class TestTC01DirectMatch:
 @pytest.mark.parametrize(
     ("pedido", "agente"),
     [
-        ("Podem consertar esse defeito?", "bug-triage"),
-        ("Precisamos adicionar uma funcionalidade de exportação.", "feature-planner"),
+        ("Podem consertar esse defeito?", "debugger"),
+        ("Precisamos adicionar uma funcionalidade de exportação.", "arch-advisor"),
         ("Refatore este serviço sem alterar comportamento.", "arch-advisor"),
         ("Quero montar um plano de testes para o checkout.", "arch-advisor"),
         ("Pode avaliar o diff do PR antes do almoço?", "code-review"),
         ("Ajude a diagnosticar a lentidão na importação.", "code-review"),
-        ("Vamos mapear as regras de negócio dos descontos.", "business-rules-extractor"),
+        ("Vamos mapear as regras de negócio dos descontos.", "docs-engineer"),
     ],
 )
 def test_parafrases_encontram_intencao_declarada(grafo_real, pedido, agente):

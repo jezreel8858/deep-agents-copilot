@@ -1180,9 +1180,9 @@ def test_mcp_devolve_pipeline_do_molde_filtrado_pelo_perfil(tmp_path: Path) -> N
     assert not stderr
     agentes = [e["agent"] for e in strict["pipeline"]["etapas"]]
     assert agentes == [
-        "@business-rules-extractor", "@codegraph-engine", "@arch-advisor", "@security-reviewer",
+        "@docs-engineer", "@codegraph-engine", "@arch-advisor", "@security-reviewer",
         "@docs-engineer", "@plan-critic", "@test-engineer", "@developer",
-        "@business-rules-extractor", "@code-review", "@security-reviewer",
+        "@docs-engineer", "@code-review", "@security-reviewer",
     ]
     gates = [e["n"] for e in strict["pipeline"]["etapas"] if e["gate"] == "human_explicit"]
     assert gates == [7] and strict["pipeline"]["ordem_execucao"] == list(range(1, 12))
@@ -1249,14 +1249,14 @@ def test_mcp_resolve_projeto_alvo_do_registro_local(tmp_path: Path, monkeypatch:
 
 
 def _recibo_etapa(status: str, notas: str, n: int = 1) -> str:
-    return f"""Agente Ativo: business-rules-extractor
+    return f"""Agente Ativo: docs-engineer
 
 ```yaml
 receipt:
   receipt_id: rcpt-s-1
   n: {n}
-  agent: "@business-rules-extractor"
-  banner_ref: business-rules-extractor
+  agent: "@docs-engineer"
+  banner_ref: docs-engineer
   handoff_seq: 1
   artefato: N/A
   plan_ref: N/A
@@ -1274,8 +1274,8 @@ receipt:
 
 @pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível no ambiente")
 def test_mcp_valida_recibo_de_etapa_e_devolve_status_do_tracking(tmp_path: Path) -> None:
-    despacho = {"trace": "wf-s", "n": 1, "agent": "@business-rules-extractor", "handoff_seq": 1}
-    ad_hoc = "agent: business-rules-extractor\nstep: 1\nstatus: blocked\nalvo_divergente: true\n"
+    despacho = {"trace": "wf-s", "n": 1, "agent": "@docs-engineer", "handoff_seq": 1}
+    ad_hoc = "agent: docs-engineer\nstep: 1\nstatus: blocked\nalvo_divergente: true\n"
     calls = [
         ("validate_step_receipt", despacho | {"text": _recibo_etapa("done", NOTA_FAST)}),
         ("assess_execution_profile", {"trace": "wf-s", "evidence": LEITURA_VERIFICADA}),

@@ -16,7 +16,7 @@
 <!-- workflow-sync:begin workflow-bug-fix-mermaid -->
 ```mermaid
 flowchart TD
-    Start(["⚡ Solicitação de Bug (Fast-Path)"]) --> Triage["<b>1. Triagem & RCA Estruturado</b><br/>Agente: @bug-triage<br/>Ação: RCA 5 Whys/Fishbone + 2 fontes independentes"]
+    Start(["⚡ Solicitação de Bug (Fast-Path)"]) --> Triage["<b>1. Triagem & RCA Estruturado</b><br/>Agente: @debugger<br/>Ação: RCA 5 Whys/Fishbone + 2 fontes independentes"]
     Triage --> CheckRepro{"Reprodução clara<br/>e determinística?"}
     CheckRepro -- "Não (Intermitente/Sem Logs)" --> ReproGate["<b>1b. Repro Gate & Probe</b><br/>Agente: @debugger / ask_questions<br/>Ação: Logpoint em runtime ou coleta de payload mínimo (tentativa N/2)"]
     ReproGate --> CheckReproCap{"Tentativas de<br/>reprodução < 2?"}
@@ -38,7 +38,7 @@ flowchart TD
     RedTest --> CheckDB{"Exige ajuste<br/>de Schema/DDL?"}
     RedTestCtx --> CheckDB
     LayoutSpec --> CheckDB
-    CheckDB -- "Sim" --> DBMigration["<b>3a. Migração DDL Idempotente</b><br/>Agente: @database-specialist<br/>Ação: Script Flyway/DDL idempotente"]
+    CheckDB -- "Sim" --> DBMigration["<b>3a. Migração DDL Idempotente</b><br/>Agente: @developer<br/>Ação: Script Flyway/DDL idempotente"]
     CheckDB -- "Não" --> CheckAuth{"Toca autenticação<br/>/credenciais/identidade?"}
     DBMigration --> CheckAuth
     CheckAuth -- "Sim" --> SecGate["<b>3c. Security Checkpoint (R-048.1)</b><br/>Agente: @arch-advisor (modo solution) + @security-reviewer<br/>Ação: Valida viabilidade e superfície de risco ANTES do diff"]
@@ -69,19 +69,19 @@ flowchart TD
 
 #### Cadeia Sequencial e Papéis:
 <!-- workflow-sync:begin workflow-bug-fix-estado-1 -->
-1. **Estado 1 — Triagem, RCA Estruturado & Hipótese Causal (`@bug-triage`)**:
+1. **Estado 1 — Triagem, RCA Estruturado & Hipótese Causal (`@debugger`)**:
    <!-- workflow-sync:end workflow-bug-fix-estado-1 -->
    - *Entrada*: Sintoma relatado, logs, stack trace ou print/descrição de layout.
-   - *RCA Estruturado (5 Whys / Fishbone)*: O `@bug-triage` conduz formalmente Análise de Causa Raiz através da técnica dos **5 Porquês (5 Whys)** ou **Diagrama de Ishikawa (Fishbone)**, decompondo o defeito em camadas (código, dados, concorrência, contratos, configuração).
+   - *RCA Estruturado (5 Whys / Fishbone)*: O `@debugger` (modo `triage`) conduz formalmente Análise de Causa Raiz através da técnica dos **5 Porquês (5 Whys)** ou **Diagrama de Ishikawa (Fishbone)**, decompondo o defeito em camadas (código, dados, concorrência, contratos, configuração).
    <!-- workflow-sync:begin workflow-bug-fix-minimo-rca -->
    - **Gate de RCA — mínimo de fontes independentes**: 2 fontes independentes de evidência técnica observável.
    <!-- workflow-sync:end workflow-bug-fix-minimo-rca -->
    - *Regra Obrigatória: Evidence Before Hypothesis*: É terminantemente vedado formular hipótese causal sem correlacionar **o mínimo de fontes independentes de evidência técnica observável definido no Gate de RCA do Estado 1** (ex.: stack trace + log em runtime; ou payload de rede HTTP + teste isolado reprodutível; ou métrica de observabilidade APM + call graph determinístico). Hipóteses baseadas em intuição pura sem o mínimo de evidência são proibidas.
-   - *Classificação Determinística: `flaky` vs `regressao_real`*: O `@bug-triage` categoriza a falha em `flaky` (instabilidade intermitente decorrente de race conditions, poluição de estado entre suítes, delays de concorrência ou timeouts de ambiente) ou `regressao_real` (quebra determinística de invariante de negócio ou contrato). Se classificado como `flaky`, o fluxo isola os fatores de concorrência/ambiente antes de qualquer modificação de código funcional.
+   - *Classificação Determinística: `flaky` vs `regressao_real`*: O `@debugger` (modo `triage`) categoriza a falha em `flaky` (instabilidade intermitente decorrente de race conditions, poluição de estado entre suítes, delays de concorrência ou timeouts de ambiente) ou `regressao_real` (quebra determinística de invariante de negócio ou contrato). Se classificado como `flaky`, o fluxo isola os fatores de concorrência/ambiente antes de qualquer modificação de código funcional.
    - *Saída*: RCA formalizado com o mínimo de fontes de evidência exigido pelo Gate de RCA, hipótese causal validada, classificação (`flaky` ou `regressao_real`), componente afetado e passos de reprodução.
    - *Sub-rotina 1a (Diagnóstico Profundo)*: Se envolver call graph multi-camada complexo, invoca `@debugger` com `call_type: "subroutine"`.
-   - *Sub-rotina 1b (Repro Gate)*: Se o bug for intermitente ou faltar evidência mínima, o `@bug-triage` NÃO avança cegamente para o Estado 2. Ele aciona o `@debugger` com logpoint/tracepoint (`logExpression` com `suspendPolicy=NONE`) ou dispara `ask_questions` (R-027) com 1 pergunta solicitando o payload/passos mínimos.
-   - *Sub-rotina 1c (Circuit Breaker de Reprodução)*: O Repro Gate tem **teto de 2 tentativas**. Se após 2 rodadas a reprodução determinística ainda falhar, o `@bug-triage` PARA de repetir o ciclo e aciona `ask_questions` com 3 opções objetivas: **(A)** prosseguir para o Estado 2 com a hipótese de maior confiança disponível, registrando o risco assumido no `workflow_state`; **(B)** pausar o workflow aguardando evidência adicional (log/observabilidade) do solicitante; **(C)** encerrar a triagem classificando `status_reproducao: "nao_reproduzivel"` e registrar achados parciais para backlog. Este é um estado terminal distinto (🟡 Pausado), não um retorno silencioso ao loop.
+   - *Sub-rotina 1b (Repro Gate)*: Se o bug for intermitente ou faltar evidência mínima, o `@debugger` (modo `triage`) NÃO avança cegamente para o Estado 2. Ele aciona o `@debugger` com logpoint/tracepoint (`logExpression` com `suspendPolicy=NONE`) ou dispara `ask_questions` (R-027) com 1 pergunta solicitando o payload/passos mínimos.
+   - *Sub-rotina 1c (Circuit Breaker de Reprodução)*: O Repro Gate tem **teto de 2 tentativas**. Se após 2 rodadas a reprodução determinística ainda falhar, o `@debugger` (modo `triage`) PARA de repetir o ciclo e aciona `ask_questions` com 3 opções objetivas: **(A)** prosseguir para o Estado 2 com a hipótese de maior confiança disponível, registrando o risco assumido no `workflow_state`; **(B)** pausar o workflow aguardando evidência adicional (log/observabilidade) do solicitante; **(C)** encerrar a triagem classificando `status_reproducao: "nao_reproduzivel"` e registrar achados parciais para backlog. Este é um estado terminal distinto (🟡 Pausado), não um retorno silencioso ao loop.
 <!-- workflow-sync:begin workflow-bug-fix-estado-2 -->
 2. **Estado 2 — Caracterização e Reprodução Automatizada (Papel: Gerador do Red Test — § 1.4)**:
    <!-- workflow-sync:end workflow-bug-fix-estado-2 -->
@@ -99,7 +99,7 @@ flowchart TD
    - *Entrada*: Arquivo alvo e teste falhando ou layout spec.
    - *Pré-requisito Mandatório: Blast Radius Estimado & Rollback Plan*: Antes de emitir o primeiro diff cirúrgico, o especialista DEVE declarar no `workflow_state`: **(a)** `blast_radius_estimado` (contagem de callers diretos e módulos dependentes via consulta determinística ao grafo quando multi-camada) e **(b)** `rollback_plan` (estratégia de restauração atômica, pontos de restauração e lista de arquivos reversíveis em caso de escalonamento/circuit breaker).
    - *Roteamento Especializado por Tipo de Defeito*: Falhas de runtime, lógica, reatividade, layout, SCSS ou responsividade são corrigidas por `developer`, aplicando estritamente variáveis de tema (zero hex inline) e classes utilitárias canônicas.
-   - *Sub-rotina 3a (Dependência de Banco/DDL)*: Se a falha envolver truncamento de dados, coluna ausente ou constraint de banco, o `@database-specialist` gera previamente o script de migração DDL idempotente antes de tocar no código de aplicação.
+   - *Sub-rotina 3a (Dependência de Banco/DDL)*: Se a falha envolver truncamento de dados, coluna ausente ou constraint de banco, o `@developer` (modo `database`) gera previamente o script de migração DDL idempotente antes de tocar no código de aplicação.
    - *Sub-rotina 3c (Security Checkpoint — R-048.1)*: Se a correção tocar autenticação, credenciais, provedores de identidade ou sessão/token, o Estado 3 aciona compulsoriamente o gate de segurança já declarado em `routing-graph.yaml` (`@arch-advisor` (modo `solution`) + `@security-reviewer`, quando disponível) **ANTES** de aplicar o diff — tratamento equivalente ao de mudanças sensíveis de persistência/banco. Proibido implementar o fix de autenticação sem declarar este checkpoint no handoff.
    - *Saída*: Diff cirúrgico mínimo (2 a 3 linhas de contexto), sem alterar código não relacionado (R-002 e R-046).
 <!-- workflow-sync:begin workflow-bug-fix-estado-4 -->

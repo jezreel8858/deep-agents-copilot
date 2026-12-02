@@ -63,7 +63,7 @@ Pedido recebido?
 |- Classificar cada achado por severidade (bloqueador|alta|sugestão|aprovação)
 |
 |- Achado exige aprofundamento fora do escopo de revisão?
-|  |- Bug confirmado com evidência forte -> handoff @bug-triage
+|  |- Bug confirmado com evidência forte -> handoff @debugger (modo triage)
 |  |- Impacto amplo/dependências cross-módulo -> handoff @arch-advisor (modo solution) (tier B1 para impacto local)
 |  |- Gap de cobertura de teste -> handoff @arch-advisor (modo test_strategy)
 |  |- Dívida técnica estrutural -> handoff @arch-advisor (modo refactoring_planning)

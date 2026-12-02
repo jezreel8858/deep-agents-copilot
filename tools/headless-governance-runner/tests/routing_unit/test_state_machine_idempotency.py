@@ -40,7 +40,7 @@ class TestStateMachineIdempotency:
             origem="usuario",
             tipo=TipoEvento.DECISAO_ROTEAMENTO,
             workflow_solicitado=Workflow.BUG_FIX,
-            agente_solicitado="bug-triage",
+            agente_solicitado="debugger",
         )
 
         # Act
@@ -52,7 +52,7 @@ class TestStateMachineIdempotency:
         assert resultado_1.fase is Fase.EM_WORKFLOW
         assert resultado_1.workflow is Workflow.BUG_FIX
         assert resultado_1.etapa == 1
-        assert resultado_1.agente_ativo == "bug-triage"
+        assert resultado_1.agente_ativo == "debugger"
 
     def test_deve_garantir_imutabilidade_da_sessao_de_entrada_apos_transicao(
         self, tabela_real: TabelaTransicao
@@ -63,7 +63,7 @@ class TestStateMachineIdempotency:
             fase=Fase.EM_WORKFLOW,
             workflow=Workflow.BUG_FIX,
             etapa=1,
-            agente_ativo="bug-triage",
+            agente_ativo="debugger",
         )
         evento = Evento(
             origem="usuario",
@@ -79,7 +79,7 @@ class TestStateMachineIdempotency:
         assert sessao_inicial.fase is Fase.EM_WORKFLOW
         assert sessao_inicial.workflow is Workflow.BUG_FIX
         assert sessao_inicial.etapa == 1
-        assert sessao_inicial.agente_ativo == "bug-triage"
+        assert sessao_inicial.agente_ativo == "debugger"
         assert nova_sessao.etapa == 2
 
     def test_deve_manter_idempotencia_em_evento_de_deriva_detectada(

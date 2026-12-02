@@ -51,7 +51,7 @@ casos_ambiguos = [
 ```python
 casos_regressao = [
   # Bug conhecido: agent-router rotava "bug em produção" para arch-advisor (modo test_strategy)
-  { "input": "Há um bug em produção no endpoint /checkout", "agent_correto": "bug-triage" },
+  { "input": "Há um bug em produção no endpoint /checkout", "agent_correto": "debugger (modo triage)" },
   # Bug conhecido: agent-router confundia "planejar testes" com "implementar testes"
   { "input": "Planejar estratégia de testes para o módulo de pagamentos", "agent_correto": "arch-advisor (modo test_strategy)" },
 ]

@@ -108,7 +108,7 @@ def test_sessao_nova_prompt_canonico_roteia_e_persiste(
     record = session_store.get_session("sess-a")
     assert record is not None
     assert record.workflow == "WORKFLOW-BUG-FIX"
-    assert record.agente_ativo == "bug-triage"
+    assert record.agente_ativo == "debugger"
     assert record.fase == "em_workflow"
 
 
@@ -151,7 +151,7 @@ def test_sessao_com_agente_removido_recomeca_sem_aprovacao_anterior(
     assert response.status_code == 200
     record = session_store.get_session(session_id)
     assert record is not None
-    assert record.agente_ativo == "bug-triage"
+    assert record.agente_ativo == "debugger"
     assert not record.aprovacoes
 
 
@@ -388,14 +388,14 @@ def test_telemetria_e2e_tres_spans_mais_invoke_agent_com_agent_name_dinamico(
             attr["key"]: attr["value"].get("stringValue")
             for attr in chat_span.get("attributes", [])
         }
-        # O prompt de bug roteia para "bug-triage", nao para "agent-router"
-        assert attrs.get("gen_ai.agent.name") == "bug-triage"
+        # O prompt de bug roteia para "debugger", nao para "agent-router"
+        assert attrs.get("gen_ai.agent.name") == "debugger"
 
 
 @pytest.mark.parametrize(
     ("prompt", "workflow_esperado", "agente_esperado"),
     [
-        ("Tenho um bug no sistema", "WORKFLOW-BUG-FIX", "bug-triage"),
+        ("Tenho um bug no sistema", "WORKFLOW-BUG-FIX", "debugger"),
         ("Preciso de analise tecnica de arquitetura", "WORKFLOW-TECHNICAL-ANALYSIS", "deep-search"),
     ],
 )

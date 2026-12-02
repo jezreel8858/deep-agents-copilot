@@ -40,20 +40,20 @@ def _wf(wid: str, gat: tuple[str, ...], padroes: tuple[str, ...]) -> WorkflowGra
 
 def _snap(com_workflows: bool = True) -> GrafoSnapshot:
     rotas = (
-        _rota("e-aaaa00000001", "bug-triage", ("erro", "bug")),
-        _rota("e-bbbb00000002", "business-rules-extractor", ("refatorar",)),
+        _rota("e-aaaa00000001", "debugger", ("erro", "bug")),
+        _rota("e-bbbb00000002", "docs-engineer", ("refatorar",)),
     )
     wfs = (
         (
-            _wf(WF_A, ("erro", "falha critica"), ("bug-triage",)),
-            _wf(WF_B, ("erro", "refatorar"), ("business-rules-extractor",)),
-            _wf(WF_C, (), ("bug-triage",)),
+            _wf(WF_A, ("erro", "falha critica"), ("debugger",)),
+            _wf(WF_B, ("erro", "refatorar"), ("docs-engineer",)),
+            _wf(WF_C, (), ("debugger",)),
             _wf(WF_D, ("criar feature",), ("prompt-structuring",)),
         )
         if com_workflows
         else ()
     )
-    return GrafoSnapshot(sha256="1" * 64, rotas=rotas, nos=frozenset({"bug-triage", "business-rules-extractor", "agent-router"}),
+    return GrafoSnapshot(sha256="1" * 64, rotas=rotas, nos=frozenset({"debugger", "docs-engineer", "agent-router"}),
                          todas_rotas=rotas, workflows=wfs)
 
 
@@ -62,7 +62,7 @@ def _ev(i: int, exp_route: str, obs_route: str | None, **wf: object) -> dict:
         "eval_id": f"ev-{i:02d}", "prompt_id": f"p-{i:02d}", "expected_route": exp_route, "observed_route": obs_route,
         "verdict": "matched" if exp_route == obs_route else ("unparseable" if obs_route is None else "mismatched"),
         "passed": 1 if exp_route == obs_route else 0, "seed_source": "routing_graph",
-        "graph_edge_id": "e-aaaa00000001" if exp_route == "bug-triage" else "e-bbbb00000002",
+        "graph_edge_id": "e-aaaa00000001" if exp_route == "debugger" else "e-bbbb00000002",
         "prompt_text": f"prompt {i}",
     }
     base.update(wf)
@@ -72,24 +72,24 @@ def _ev(i: int, exp_route: str, obs_route: str | None, **wf: object) -> dict:
 def _evals_wf() -> list[dict]:
     return [
         # BUG-FIX esperado 3x, observado REFACTORING (recall 0, FP para REFACTORING)
-        _ev(1, "bug-triage", "business-rules-extractor", expected_workflow=WF_A, observed_workflow=WF_B, workflow_source="text_banner", workflow_route_consistent=1),
-        _ev(2, "bug-triage", "business-rules-extractor", expected_workflow=WF_A, observed_workflow=WF_B, workflow_source="text_banner", workflow_route_consistent=1),
-        _ev(3, "bug-triage", "feature-planner", expected_workflow=WF_A, observed_workflow=WF_A, workflow_source="text_banner", workflow_route_consistent=0),
-        _ev(4, "bug-triage", "feature-planner", expected_workflow=WF_A, observed_workflow=WF_A, workflow_source="text_banner", workflow_route_consistent=0),
+        _ev(1, "debugger", "docs-engineer", expected_workflow=WF_A, observed_workflow=WF_B, workflow_source="text_banner", workflow_route_consistent=1),
+        _ev(2, "debugger", "docs-engineer", expected_workflow=WF_A, observed_workflow=WF_B, workflow_source="text_banner", workflow_route_consistent=1),
+        _ev(3, "debugger", "arch-advisor", expected_workflow=WF_A, observed_workflow=WF_A, workflow_source="text_banner", workflow_route_consistent=0),
+        _ev(4, "debugger", "arch-advisor", expected_workflow=WF_A, observed_workflow=WF_A, workflow_source="text_banner", workflow_route_consistent=0),
         # REFACTORING esperado 2x, 1 acerto, 1 sem banner
-        _ev(5, "business-rules-extractor", "business-rules-extractor", expected_workflow=WF_B, observed_workflow=WF_B, workflow_source="text_banner", workflow_route_consistent=1),
-        _ev(6, "business-rules-extractor", "business-rules-extractor", expected_workflow=WF_B, workflow_source="none"),
+        _ev(5, "docs-engineer", "docs-engineer", expected_workflow=WF_B, observed_workflow=WF_B, workflow_source="text_banner", workflow_route_consistent=1),
+        _ev(6, "docs-engineer", "docs-engineer", expected_workflow=WF_B, workflow_source="none"),
         # ID desconhecido
-        _ev(7, "bug-triage", "bug-triage", expected_workflow=WF_A, workflow_source="invalid_id"),
+        _ev(7, "debugger", "debugger", expected_workflow=WF_A, workflow_source="invalid_id"),
         # legado (sem workflow)
-        _ev(8, "bug-triage", "bug-triage"),
+        _ev(8, "debugger", "debugger"),
     ]
 
 
 def _diag(snap: GrafoSnapshot, evals: list[dict], **kw: object):  # type: ignore[no-untyped-def]
     return diagnosticar_avaliacao(
         eval_run_id="run-wf", run_info=RUN_INFO, avaliacoes=evals, snapshot=snap,
-        router_md_texto="@bug-triage @business-rules-extractor", router_agent_sha256="2" * 64,
+        router_md_texto="@debugger @docs-engineer", router_agent_sha256="2" * 64,
         golden_set_sha256="3" * 64, min_support=2, **kw,  # type: ignore[arg-type]
     )
 
@@ -118,7 +118,7 @@ def test_colisoes_de_gatilhos_entre_workflows() -> None:
     d = _diag(_snap(), _evals_wf())
     exatas = [c for c in d.colisoes_workflow if c.tipo == "exata"]
     assert [(c.gatilho_norm, c.workflows) for c in exatas] == [("erro", (WF_A, WF_B))]
-    # gatilho "erro" tambem e keyword da aresta -> bug-triage; para WF_B (etapa1 != bug-triage) e colisao gatilho x aresta
+    # gatilho "erro" tambem e keyword da aresta -> debugger; para WF_B (etapa1 != debugger) e colisao gatilho x aresta
     assert any(c.tipo == "gatilho_aresta" and WF_B in c.workflows for c in d.colisoes_workflow)
 
 
@@ -165,9 +165,9 @@ def test_low_recall_fronteira_limiar_e_suporte_minimo(recall_tp: int, recall_fn:
     """recall exatamente no limiar (0.7) nao dispara; suporte abaixo de min_support nao dispara."""
     evs = []
     for i in range(recall_tp):
-        evs.append(_ev(i, "bug-triage", "bug-triage", expected_workflow=WF_A, observed_workflow=WF_A, workflow_source="text_banner"))
+        evs.append(_ev(i, "debugger", "debugger", expected_workflow=WF_A, observed_workflow=WF_A, workflow_source="text_banner"))
     for i in range(recall_fn):
-        evs.append(_ev(100 + i, "bug-triage", "bug-triage", expected_workflow=WF_A, observed_workflow=WF_D, workflow_source="text_banner"))
+        evs.append(_ev(100 + i, "debugger", "debugger", expected_workflow=WF_A, observed_workflow=WF_D, workflow_source="text_banner"))
     d = _diag(_snap(), evs)
     disparou = any(s.codigo == "SUG-WF-LOW-RECALL" and WF_A in s.alvo_ancora for s in d.sugestoes)
     assert disparou is esperado
@@ -175,8 +175,8 @@ def test_low_recall_fronteira_limiar_e_suporte_minimo(recall_tp: int, recall_fn:
 
 
 def test_recall_exatamente_no_limiar_nao_dispara() -> None:
-    evs = [_ev(i, "bug-triage", "bug-triage", expected_workflow=WF_A, observed_workflow=WF_A, workflow_source="text_banner") for i in range(7)]
-    evs += [_ev(50 + i, "bug-triage", "bug-triage", expected_workflow=WF_A, observed_workflow=WF_D, workflow_source="text_banner") for i in range(3)]
+    evs = [_ev(i, "debugger", "debugger", expected_workflow=WF_A, observed_workflow=WF_A, workflow_source="text_banner") for i in range(7)]
+    evs += [_ev(50 + i, "debugger", "debugger", expected_workflow=WF_A, observed_workflow=WF_D, workflow_source="text_banner") for i in range(3)]
     d = _diag(_snap(), evs)
     assert next(m for m in d.por_workflow if m.workflow_id == WF_A).recall == pytest.approx(0.7)
     assert not any(s.codigo == "SUG-WF-LOW-RECALL" and WF_A in s.alvo_ancora for s in d.sugestoes)
@@ -185,7 +185,7 @@ def test_recall_exatamente_no_limiar_nao_dispara() -> None:
 # ------------------------------------------- regressao: metricas de arestas intactas
 def _snapshot_de_arestas() -> tuple[GrafoSnapshot, list[dict]]:
     snap = _snap(com_workflows=False)
-    evs = [_ev(i, "bug-triage", "bug-triage" if i % 2 else "business-rules-extractor") for i in range(1, 7)]
+    evs = [_ev(i, "debugger", "debugger" if i % 2 else "docs-engineer") for i in range(1, 7)]
     return snap, evs
 
 
@@ -259,10 +259,10 @@ def test_executar_synth_diagnose_registra_workflows_e_preenche_relatorio(tmp_pat
     eid = "ev-uc"
     repo.criar_run(kind="eval", run_id=eid)
     for i in range(4):
-        pid = repo.inserir_prompt(run_id=rid, text=f"t{i}", text_norm=f"t{i}", sha256=f"s{i}", expected_route="bug-triage",
-                                  agente_alvo="bug-triage", dimensao_perturbacao="parafrase",
+        pid = repo.inserir_prompt(run_id=rid, text=f"t{i}", text_norm=f"t{i}", sha256=f"s{i}", expected_route="debugger",
+                                  agente_alvo="debugger", dimensao_perturbacao="parafrase",
                                   expected_workflow="WORKFLOW-BUG-FIX", graph_workflow_id="WORKFLOW-BUG-FIX")
-        repo.inserir_avaliacao(run_id=eid, prompt_id=pid, observed_route="bug-triage", route_source="text_banner",
+        repo.inserir_avaliacao(run_id=eid, prompt_id=pid, observed_route="debugger", route_source="text_banner",
                                verdict="matched", passed=True,
                                observed_workflow="WORKFLOW-BUG-FIX" if i < 3 else "WORKFLOW-REFACTORING",
                                workflow_source="text_banner", workflow_route_consistent=1 if i < 3 else 0)

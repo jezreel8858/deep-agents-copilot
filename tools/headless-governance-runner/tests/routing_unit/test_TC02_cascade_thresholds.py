@@ -24,7 +24,7 @@ class TestTC02CascadeThresholds:
         self, grafo_reduzido: Grafo
     ) -> None:
         """Score >= 0.9 (ex.: 2 de 2 keywords = 1.0) classifica como RULE_BASED."""
-        # Arrange - 2/2 keywords de bug-triage: "bug", "erro"
+        # Arrange - 2/2 keywords de debugger: "bug", "erro"
         solicitacao = "Detectamos um bug e um erro fatal"
 
         # Act
@@ -33,7 +33,7 @@ class TestTC02CascadeThresholds:
         # Assert
         assert decisao.nivel is NivelRouting.RULE_BASED
         assert decisao.score >= 0.9
-        assert decisao.escolhido == "bug-triage"
+        assert decisao.escolhido == "debugger"
 
     def test_deve_classificar_como_semantic_quando_score_entre_setenta_e_noventa_porcento(
         self, grafo_reduzido: Grafo

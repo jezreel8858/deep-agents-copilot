@@ -69,7 +69,7 @@ Invocação via comando slash `/agent-router` (argumento: `[solicitação-do-usu
 
 ### PASSO 0 — Health Check de Binding (R-034)
 
-Verificar se `.github/instructions/README.md` e `.github/projects.local.yaml.example` existem. Se **NÃO** → delegar a `@binding-initializer` e **parar o roteamento**.
+Verificar se `.github/instructions/README.md` e `.github/projects.local.yaml.example` existem. Se **NÃO** → delegar a `@governance-maintainer` (modo `binding`) e **parar o roteamento**.
 
 ### PASSO 0.5 — Prompt Structuring obrigatório (R-041)
 
@@ -81,7 +81,7 @@ Aplicar a Decision Tree e a Matriz de Decisão R-006 definidas em [`agent-router
 
 ### PASSO 2 — Delegação
 
-Delegar para exatamente um agent downstream do catálogo real (`bug-triage`, `code-review`, `arch-advisor` (modo `requirements`), `arch-advisor` (modo `test_strategy`), `test-engineer`, `business-rules-extractor`, `arch-advisor` (modo `refactoring_planning`), `docs-engineer`, `docs-engineer`, `deep-search`, `arch-advisor` (modo `solution`)), ou fazer 1 pergunta objetiva via `ask_questions` em caso de ambiguidade real.
+Delegar para exatamente um agent downstream do catálogo real (`debugger` (modo `triage`), `code-review`, `arch-advisor` (modo `requirements`), `arch-advisor` (modo `test_strategy`), `test-engineer`, `docs-engineer` (modo `business_rules`), `arch-advisor` (modo `refactoring_planning`), `docs-engineer`, `docs-engineer`, `deep-search`, `arch-advisor` (modo `solution`)), ou fazer 1 pergunta objetiva via `ask_questions` em caso de ambiguidade real.
 
 ### PASSO 3 — Formato de Saída
 

@@ -91,7 +91,7 @@ O relatório e o veredito final (`APROVADO | APROVADO COM RESSALVAS | BLOQUEADO`
 
 | Achado | Ação |
 |--------|------|
-| Bug crítico encontrado | Reportar no relatório + handoff `@bug-triage` |
+| Bug crítico encontrado | Reportar no relatório + handoff `@debugger` (modo `triage`) |
 | Impacto em dependências | Reportar + handoff `@arch-advisor` (modo `solution`) |
 | Falta de testes | Reportar + handoff `@arch-advisor` (modo `test_strategy`) |
 | Dívida técnica estrutural | Reportar + handoff `@arch-advisor` (modo `refactoring_planning`) |

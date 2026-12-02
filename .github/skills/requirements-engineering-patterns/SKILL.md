@@ -120,7 +120,7 @@ Documento estruturado tipo StRS simplificado (Stakeholder Requirements Specifica
 - Aceitar solução técnica do stakeholder sem aplicar Five Whys.
 - Requisito sem citação de origem (alucinação).
 - Gerar dezenas de requisitos "possíveis" sem validar com o stakeholder real.
-- Confundir elicitação de requisito **novo** com extração de regra de negócio de código **existente** (isso é escopo de `business-rules-extractor`).
+- Confundir elicitação de requisito **novo** com extração de regra de negócio de código **existente** (isso é escopo de `docs-engineer` (modo `business_rules`)).
 
 ## Referências
 

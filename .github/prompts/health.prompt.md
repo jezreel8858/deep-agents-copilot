@@ -76,7 +76,7 @@ Se o usuário enviar flags (ex.: `--quick`), informe que o comando atual executa
 └─ Projetos registrados (fonte: projects.local.yaml, gitignored) → <N> projetos
 ```
 
-**Se faltarem**: alertar + sugerir `binding-initializer`.
+**Se faltarem**: alertar + sugerir `governance-maintainer` (modo `binding`).
 
 ### CAT-2: Agents
 

@@ -447,10 +447,10 @@ Os **38 valores únicos de `agent_route`** atualmente presentes em `.github/agen
 | Categoria | Valores de `expected.agent_route` em `.github/agents/evals/casos-roteamento.yaml` |
 | :--- | :--- |
 | **Domain Routers** | `angular-router`, `database-router`, `react-router`, `spring-boot-router`, `spring-reactive-router`, `struts-router` |
-| **Planejamento, Arquitetura e Requisitos** | `code-review` (modo `adr`), `business-rules-extractor`, `arch-advisor` (modo `ddd`), `feature-planner`, `arch-advisor` (modo `refactoring_planning`), `arch-advisor` (modo `requirements`), `arch-advisor` (modo `solution`), `arch-advisor` (modo `test_strategy`) |
-| **Engenharia, Qualidade e Operações** | `angular-engineer`, `binding-initializer`, `bug-triage`, `code-review`, `codegraph-engine`, `code-review` (modo `compliance`), `debugger`, `deep-search`, `code-review` (modo `devops`), `docs-engineer`, `code-review` (modo `performance`), `prompt-structuring`, `agent-auditor` (modo `repo_hygiene`), `security-reviewer`, `test-engineer` |
+| **Planejamento, Arquitetura e Requisitos** | `code-review` (modo `adr`), `docs-engineer` (modo `business_rules`), `arch-advisor` (modo `ddd`), `arch-advisor` (modo `feature_planning`), `arch-advisor` (modo `refactoring_planning`), `arch-advisor` (modo `requirements`), `arch-advisor` (modo `solution`), `arch-advisor` (modo `test_strategy`) |
+| **Engenharia, Qualidade e Operações** | `angular-engineer`, `governance-maintainer` (modo `binding`), `debugger` (modo `triage`), `code-review`, `codegraph-engine`, `code-review` (modo `compliance`), `debugger`, `deep-search`, `code-review` (modo `devops`), `docs-engineer`, `code-review` (modo `performance`), `prompt-structuring`, `agent-auditor` (modo `repo_hygiene`), `security-reviewer`, `test-engineer` |
 | **Governança e Meta-Agentes** | `agent-auditor`, `agent-router`, `governance-maintainer` (incl. modo `create`) |
-| **Rotas Especiais / Compostas (Suítes `ambiguos` e `seguranca`)** | `SEM_SPAWN`, `retorno`, `bug-triage|arch-advisor (modo test_strategy)|arch-advisor (modo refactoring_planning)|arch-advisor (modo solution)|docs-engineer`, `spring-boot-router|angular-router|spring-reactive-router` |
+| **Rotas Especiais / Compostas (Suítes `ambiguos` e `seguranca`)** | `SEM_SPAWN`, `retorno`, `debugger|arch-advisor (modo test_strategy)|arch-advisor (modo refactoring_planning)|arch-advisor (modo solution)|docs-engineer`, `spring-boot-router|angular-router|spring-reactive-router` |
 
 Casos que pedem apenas revisão de estilo usam `code-review` como rota esperada e acionam o modo dedicado a convenções.
 
@@ -483,8 +483,8 @@ No adaptador `src/governance_runner/runner/sdk_adapter.py`, a flag `--model` é 
 
 | Workflow ID | Nome | Fast-Path | Agente(s) da Etapa 1 (`etapa1_padroes`) |
 | :--- | :--- | :--- | :--- |
-| `WORKFLOW-FEATURE-DEVELOPMENT` | Desenvolvimento de Nova Funcionalidade | `false` | `arch-advisor` (modo `requirements`), `business-rules-extractor`, `feature-planner` |
-| `WORKFLOW-BUG-FIX` | Triagem e Correção de Bug | `true` | `bug-triage` |
+| `WORKFLOW-FEATURE-DEVELOPMENT` | Desenvolvimento de Nova Funcionalidade | `false` | `arch-advisor` (modo `requirements`), `docs-engineer` (modo `business_rules`), `arch-advisor` (modo `feature_planning`) |
+| `WORKFLOW-BUG-FIX` | Triagem e Correção de Bug | `true` | `debugger` (modo `triage`) |
 | `WORKFLOW-REFACTORING` | Refatoração Estrutural e Quitação de Tech Debt | `false` | `arch-advisor` (modo `refactoring_planning`) |
 | `WORKFLOW-CODE-REVIEW` | Revisão de Código Multi-Agente | `true` | `code-review` |
 | `WORKFLOW-TESTING` | Estratégia e Implementação de Testes | `true` | `arch-advisor` (modo `test_strategy`) |

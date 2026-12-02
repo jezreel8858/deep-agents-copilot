@@ -42,8 +42,7 @@ GOVERNANCE_FACTORY_REL: str = ".github/agents/governance-maintainer.agent.md"
 EMISSORES_D01A_RELATIVOS: tuple[str, ...] = (
     ".github/agents/agent-auditor.agent.md",
     ".github/agents/arch-advisor.agent.md",
-    ".github/agents/bug-triage.agent.md",
-    ".github/agents/feature-planner.agent.md",
+    ".github/agents/debugger.agent.md",
 )
 
 TEMPLATES_ATOMICOS_RELATIVOS: tuple[str, ...] = (

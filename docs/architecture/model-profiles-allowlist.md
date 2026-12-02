@@ -76,6 +76,6 @@ O mapeamento de agentes e prompts para tiers de custo (`tier_map` em `model-prof
 
 ### Perfis Canônicos Homologados
 - **`default`:** Perfil canônico de máxima fidelidade técnica, espelhado diretamente nos frontmatters de todos os agents e prompts.
-- **`balanceado`:** Otimização intermediária (`extends: default`), substituindo `Claude Opus 5.5` por `Claude Sonnet 5.5` no tier `premium`, usando `Gemini 4 Hydrogen` em `bug-triage` e herdando execução e revisão do `default`.
+- **`balanceado`:** Otimização intermediária (`extends: default`), substituindo `Claude Opus 5.5` por `Claude Sonnet 5.5` no tier `premium`, usando `Gemini 4 Hydrogen` em `debugger` (modo `triage`) e herdando execução e revisão do `default`.
 - **`economico`:** Modo de baixo consumo (`extends: balanceado`), rebaixando `orchestration` e `stack-arch` para `Gemini 4 Hydrogen`, e padronizando `standard`, `light`, `utility` e `stack-squad` em `Claude Haiku 5.5`. Mantém conformidade estrita com a Regra D6 (custo do pai >= custo do filho no grafo de roteamento).
 

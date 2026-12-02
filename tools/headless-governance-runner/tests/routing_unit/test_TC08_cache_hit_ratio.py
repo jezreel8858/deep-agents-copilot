@@ -37,7 +37,7 @@ class TestTC08CacheHitRatio:
 
         # Assert
         assert decisao_1 == decisao_2
-        assert decisao_1.escolhido == decisao_2.escolhido == "bug-triage"
+        assert decisao_1.escolhido == decisao_2.escolhido == "debugger"
         assert decisao_1.nivel == decisao_2.nivel == NivelRouting.RULE_BASED
         assert decisao_1.workflow == decisao_2.workflow == Workflow.BUG_FIX
         assert decisao_1.score == decisao_2.score
@@ -45,7 +45,7 @@ class TestTC08CacheHitRatio:
     @pytest.mark.parametrize(
         ("solicitacao", "escolhido_esperado", "nivel_esperado"),
         [
-            ("Tenho um bug e um erro grave", "bug-triage", NivelRouting.RULE_BASED),
+            ("Tenho um bug e um erro grave", "debugger", NivelRouting.RULE_BASED),
             ("Preciso revisar codigo, pull request e olhar o diff", "code-review", NivelRouting.SEMANTIC),
             ("Como calcular a distância média entre a Terra e Marte?", "deep-search", NivelRouting.OUT_OF_DOMAIN),
         ],
@@ -106,7 +106,7 @@ class TestTC08CacheHitRatio:
 
         # Assert
         assert d1 == d2
-        assert d1.escolhido == "bug-triage"
+        assert d1.escolhido == "debugger"
         assert d1.nivel is NivelRouting.RULE_BASED
         assert d1.workflow is Workflow.BUG_FIX
         assert d1.score >= 0.9

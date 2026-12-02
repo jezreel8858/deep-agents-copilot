@@ -5,13 +5,13 @@ cases:
     stack: python
     kind: route
     input: {text: "Falha em Python no runtime: bug, exceção, traceback, erro, falha, travamento e regressão. Preciso corrigir o bug."}
-    expected: {agent: bug-triage}
+    expected: {agent: debugger}
   - id: feature-react
     category: feature
     stack: react
     kind: route
     input: {text: "Preciso criar uma nova funcionalidade em React. Faça levantamento de requisitos e plano de feature."}
-    expected: {agent: feature-planner}
+    expected: {agent: arch-advisor}
   - id: refactor-spring-boot
     category: refactoring
     stack: spring-boot
@@ -47,7 +47,7 @@ cases:
     stack: database
     kind: route
     input: {text: "Extração de regras de negócio Oracle: regras de negócio, regra de negócio, regra implícita, business rules, domínio e regra legada."}
-    expected: {agent: business-rules-extractor}
+    expected: {agent: docs-engineer}
   - id: integration-mixed
     category: integration
     stack: mixed

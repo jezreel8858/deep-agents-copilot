@@ -25,7 +25,7 @@ tools: ['ask_questions']
 
 ## 0) Problema Resolvido
 
-Vários agents deste catálogo (`bug-triage`, `test-engineer`, `business-rules-extractor`, `arch-advisor` (modo `requirements`)) precisam coletar contexto mínimo **antes** de agir, sob a regra R-027 (Clarificação Obrigatória — proibido inferir/deduzir intenção). Sem um padrão único, cada agent reimplementa do zero: (a) quantas perguntas fazer, (b) quando parar de perguntar, (c) como consolidar as respostas antes de prosseguir. Esta skill consolida o padrão em 1 lugar.
+Vários agents deste catálogo (`debugger` (modo `triage`), `test-engineer`, `docs-engineer` (modo `business_rules`), `arch-advisor` (modo `requirements`)) precisam coletar contexto mínimo **antes** de agir, sob a regra R-027 (Clarificação Obrigatória — proibido inferir/deduzir intenção). Sem um padrão único, cada agent reimplementa do zero: (a) quantas perguntas fazer, (b) quando parar de perguntar, (c) como consolidar as respostas antes de prosseguir. Esta skill consolida o padrão em 1 lugar.
 
 ## 1) Estrutura Canônica de Bloco de Intake
 
@@ -136,7 +136,7 @@ Todo agent que usa este padrão deve declarar como cada combinação de resposta
 
 ## 5) Execução em Lote (Coleta Ativa)
 
-Quando não há relatório/fonte externa disponível (ex.: `test-engineer` sem relatório de falhas, `bug-triage` sem ticket), a coleta deve ocorrer via **execução em lote e ativa** dos comandos/queries necessários para preencher o máximo de campos automaticamente **antes** de perguntar ao usuário — perguntar apenas o que não pôde ser derivado (reduz fadiga de intake, alinhado ao playbook de roteamento de `context-mode/SKILL.md`).
+Quando não há relatório/fonte externa disponível (ex.: `test-engineer` sem relatório de falhas, `debugger` (modo `triage`) sem ticket), a coleta deve ocorrer via **execução em lote e ativa** dos comandos/queries necessários para preencher o máximo de campos automaticamente **antes** de perguntar ao usuário — perguntar apenas o que não pôde ser derivado (reduz fadiga de intake, alinhado ao playbook de roteamento de `context-mode/SKILL.md`).
 
 ## 6) Checklist de Conformidade
 
@@ -157,9 +157,9 @@ Quando não há relatório/fonte externa disponível (ex.: `test-engineer` sem r
 
 ## 8) Consumidores Mapeados
 
-- `bug-triage` — substitui bloco próprio "Pré-Checklist de Triagem" (P1-P8) por referência + especialização de domínio (sintomas, ambiente, reprodutibilidade).
+- `debugger` (modo `triage`) — substitui bloco próprio "Pré-Checklist de Triagem" (P1-P8) por referência + especialização de domínio (sintomas, ambiente, reprodutibilidade).
 - `test-engineer` — substitui "Protocolo de Detecção de Contexto" (P1-P3) por referência + especialização (relatório de falhas vs. coleta ativa).
-- `business-rules-extractor` — substitui "Protocolo de Coleta de Contexto" (P1-P4) por referência + especialização (modo Extract vs. Validate).
+- `docs-engineer` (modo `business_rules`) — substitui "Protocolo de Coleta de Contexto" (P1-P4) por referência + especialização (modo Extract vs. Validate).
 - `arch-advisor` (modo `requirements`) — referencia como base do próprio processo de `ask_questions` para elicitação de requisitos.
 
 ## 9) Referências

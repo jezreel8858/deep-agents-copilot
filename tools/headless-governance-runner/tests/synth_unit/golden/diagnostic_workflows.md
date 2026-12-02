@@ -20,8 +20,8 @@
 ## Métricas por Aresta
 | edge_id | para | tipo | sup_manual | sup_graph | tp | fp | fn | precision | recall | f1 | unparseable |
 | :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| e-aaaa00000001 | bug-triage | keyword_based | 0 | 6 | 2 | 0 | 4 | 1.000000 | 0.333333 | 0.500000 | 0 |
-| e-bbbb00000002 | business-rules-extractor | keyword_based | 0 | 2 | 2 | 2 | 0 | 0.500000 | 1.000000 | 0.666667 | 0 |
+| e-aaaa00000001 | debugger | keyword_based | 0 | 6 | 2 | 0 | 4 | 1.000000 | 0.333333 | 0.500000 | 0 |
+| e-bbbb00000002 | docs-engineer | keyword_based | 0 | 2 | 2 | 2 | 0 | 0.500000 | 1.000000 | 0.666667 | 0 |
 
 ## Rotas Órfãs
 - `sem_golden`: ['e-aaaa00000001', 'e-bbbb00000002']
@@ -51,23 +51,23 @@
 ## Divergências `routing-graph.yaml` × `agent-router.agent.md`
 - `nos_nao_citados`: []
 - `citados_fora_do_grafo`: []
-- `rotas_fantasma`: ['feature-planner']
+- `rotas_fantasma`: ['arch-advisor']
 
 ## Sugestões Acionáveis (Consultivas)
 | id | codigo | severidade | alvo_arquivo | alvo_ancora | proposta_texto |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| SUG-0001 | SUG-KW-ADD | media | .github/agents/routing-graph.yaml | arestas[e-aaaa00000001:bug-triage] | Adicionar keywords candidatas ['prompt'] na aresta 'e-aaaa00000001' (para=bug-triage). |
-| SUG-0002 | SUG-DISAMBIG | alta | .github/agents/agent-router.agent.md | disambig:bug-triage->business-rules-extractor | Adicionar regra de desambiguacao explicita entre '@bug-triage' e '@business-rules-extractor' (2 ocorrencias) e calibrar prioridade no routing-graph.yaml. |
-| SUG-0003 | SUG-DISAMBIG | alta | .github/agents/agent-router.agent.md | disambig:bug-triage->feature-planner | Adicionar regra de desambiguacao explicita entre '@bug-triage' e '@feature-planner' (2 ocorrencias) e calibrar prioridade no routing-graph.yaml. |
-| SUG-0004 | SUG-GOLDEN-GAP | baixa | .github/agents/evals/casos-roteamento.yaml | arestas[e-aaaa00000001:bug-triage] | Curar e promover caso Silver via synth-export/synth-promote para cobrir a aresta orfa 'e-aaaa00000001' (para=bug-triage). |
-| SUG-0005 | SUG-GOLDEN-GAP | baixa | .github/agents/evals/casos-roteamento.yaml | arestas[e-bbbb00000002:business-rules-extractor] | Curar e promover caso Silver via synth-export/synth-promote para cobrir a aresta orfa 'e-bbbb00000002' (para=business-rules-extractor). |
-| SUG-0006 | SUG-GRAPH-PHANTOM | alta | .github/agents/agent-router.agent.md | phantom:feature-planner | Rota fantasma observada 'feature-planner' nao pertence a routing-graph.yaml::nos; restringir delegacao no prompt. |
+| SUG-0001 | SUG-KW-ADD | media | .github/agents/routing-graph.yaml | arestas[e-aaaa00000001:debugger] | Adicionar keywords candidatas ['prompt'] na aresta 'e-aaaa00000001' (para=debugger). |
+| SUG-0002 | SUG-DISAMBIG | alta | .github/agents/agent-router.agent.md | disambig:debugger->arch-advisor | Adicionar regra de desambiguacao explicita entre '@debugger' e '@arch-advisor' (2 ocorrencias) e calibrar prioridade no routing-graph.yaml. |
+| SUG-0003 | SUG-DISAMBIG | alta | .github/agents/agent-router.agent.md | disambig:debugger->docs-engineer | Adicionar regra de desambiguacao explicita entre '@debugger' e '@docs-engineer' (2 ocorrencias) e calibrar prioridade no routing-graph.yaml. |
+| SUG-0004 | SUG-GOLDEN-GAP | baixa | .github/agents/evals/casos-roteamento.yaml | arestas[e-aaaa00000001:debugger] | Curar e promover caso Silver via synth-export/synth-promote para cobrir a aresta orfa 'e-aaaa00000001' (para=debugger). |
+| SUG-0005 | SUG-GOLDEN-GAP | baixa | .github/agents/evals/casos-roteamento.yaml | arestas[e-bbbb00000002:docs-engineer] | Curar e promover caso Silver via synth-export/synth-promote para cobrir a aresta orfa 'e-bbbb00000002' (para=docs-engineer). |
+| SUG-0006 | SUG-GRAPH-PHANTOM | alta | .github/agents/agent-router.agent.md | phantom:arch-advisor | Rota fantasma observada 'arch-advisor' nao pertence a routing-graph.yaml::nos; restringir delegacao no prompt. |
 | SUG-0007 | SUG-WF-COLLISION | media | .github/agents/routing-graph.yaml | gatilho:erro | Resolver colisao exata do gatilho 'erro' entre workflows ['WORKFLOW-BUG-FIX', 'WORKFLOW-REFACTORING']. |
 | SUG-0008 | SUG-WF-COLLISION | baixa | .github/agents/routing-graph.yaml | gatilho:erro | Resolver colisao gatilho_aresta do gatilho 'erro' entre workflows ['WORKFLOW-REFACTORING'] e arestas ['e-aaaa00000001']. |
 | SUG-0009 | SUG-WF-LOW-RECALL | media | .github/agents/routing-graph.yaml | workflows[WORKFLOW-BUG-FIX].gatilhos | Recall 0.400000 do workflow 'WORKFLOW-BUG-FIX' abaixo de 0.7; revisar gatilhos. |
 | SUG-0010 | SUG-WF-LOW-RECALL | media | .github/agents/routing-graph.yaml | workflows[WORKFLOW-REFACTORING].gatilhos | Recall 0.500000 do workflow 'WORKFLOW-REFACTORING' abaixo de 0.7; revisar gatilhos. |
 | SUG-0011 | SUG-WF-LOW-PRECISION | media | .github/agents/routing-graph.yaml | workflows[WORKFLOW-REFACTORING].gatilhos | Precisao 0.333333 do workflow 'WORKFLOW-REFACTORING' abaixo de 0.7; restringir gatilhos. |
-| SUG-0012 | SUG-WF-INCONSISTENT-ROUTE | media | .github/agents/agent-router.agent.md | wf-route:WORKFLOW-BUG-FIX->feature-planner | Rota observada incoerente com a etapa 1 do workflow (WORKFLOW-BUG-FIX->feature-planner); alinhar delegacao com etapa 1. |
+| SUG-0012 | SUG-WF-INCONSISTENT-ROUTE | media | .github/agents/agent-router.agent.md | wf-route:WORKFLOW-BUG-FIX->arch-advisor | Rota observada incoerente com a etapa 1 do workflow (WORKFLOW-BUG-FIX->arch-advisor); alinhar delegacao com etapa 1. |
 | SUG-0013 | SUG-WF-MISSING-BANNER | baixa | .github/agents/agent-router.agent.md | banner:workflow | Respostas sem linha 'Workflow:' valida; reforcar o banner obrigatorio no agent-router. |
 | SUG-0014 | SUG-WF-UNKNOWN-ID | media | .github/agents/agent-router.agent.md | banner:workflow-id | Workflow com ID fora do snapshot do grafo; alinhar IDs do banner aos workflows de routing-graph.yaml. |
 | SUG-0015 | SUG-WF-UNCOVERABLE | baixa | .github/agents/routing-graph.yaml | workflows[WORKFLOW-NOGATILHO] | Workflow 'WORKFLOW-NOGATILHO' sem gatilhos validos ou sem padroes de etapa 1; nao eh possivel gerar seeds. |

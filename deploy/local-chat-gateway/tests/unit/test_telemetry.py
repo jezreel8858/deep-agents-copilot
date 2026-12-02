@@ -507,7 +507,7 @@ async def test_emit_governance_route_span_retem_referencia_forte_do_future() -> 
         await emit_governance_route_span(
             "http://otel-collector:4318",
             session_id="sessao-1",
-            escolhido="bug-triage",
+            escolhido="debugger",
             workflow="WORKFLOW-BUG-FIX",
             nivel="rule_based",
             score=0.9,

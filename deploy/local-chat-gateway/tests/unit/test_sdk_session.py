@@ -1180,7 +1180,7 @@ class TestStreamChatAgUiSubagentNesting:
                 self._callback(
                     _Evento(
                         SubagentStartedData(
-                            tool_call_id="call-sub", agent_name="bug-triage"
+                            tool_call_id="call-sub", agent_name="debugger"
                         )
                     )
                 )
@@ -1195,7 +1195,7 @@ class TestStreamChatAgUiSubagentNesting:
                 self._callback(
                     _Evento(
                         SubagentCompletedData(
-                            tool_call_id="call-sub", agent_name="bug-triage"
+                            tool_call_id="call-sub", agent_name="debugger"
                         )
                     )
                 )
@@ -1356,7 +1356,7 @@ class TestStreamChatAgUiSubagentNesting:
                 permission_handler=lambda *_: True,
                 thread_id="thread-1",
                 run_id="run-1",
-                custom_agents=[{"name": "bug-triage", "model": "Claude Opus 5.5"}],
+                custom_agents=[{"name": "debugger", "model": "Claude Opus 5.5"}],
             )
         ]
 
@@ -1375,7 +1375,7 @@ class TestStreamChatAgUiSubagentNesting:
         badge = conteudos_do_subagent[0]
         assert "🧭" in badge
         assert "**Agente Ativo:**" in badge
-        assert "bug-triage" in badge
+        assert "debugger" in badge
         assert "Claude Opus 5.5" in badge
 
     async def test_nao_deve_quebrar_quando_subagent_sem_model_no_catalogo(
@@ -1410,7 +1410,7 @@ class TestStreamChatAgUiSubagentNesting:
         ]
         badge = conteudos_do_subagent[0]
         assert "🧭" in badge
-        assert "bug-triage" in badge
+        assert "debugger" in badge
         assert "·" not in badge
 
 

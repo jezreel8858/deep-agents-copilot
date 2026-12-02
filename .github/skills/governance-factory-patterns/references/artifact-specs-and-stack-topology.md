@@ -82,7 +82,7 @@ Reportar no Formato de Saída (§4 desta skill)
 
 | Perfil | `plan_type` / destino | Skill com template |
 |---|---|---|
-| `feature-planner` | `feature` → `docs/plans/feature/` | `task-decomposition-patterns` |
+| `arch-advisor` (modo `feature_planning`) | `feature` → `docs/plans/feature/` | `task-decomposition-patterns` |
 | `arch-advisor` (modo `solution`), `*-arch-advisor` | `architecture` → `docs/plans/architecture/` | `task-decomposition-patterns` |
 | `arch-advisor` (modo `refactoring_planning`) | `refactor` → `docs/plans/refactor/` | `refactoring-planning-patterns` |
 | `arch-advisor` (modo `test_strategy`) | `test-strategy` → `docs/plans/test-strategy/` | `test-coverage-governance` |
@@ -176,7 +176,7 @@ Catalogação da violação em `.github/skills/governance-audit-patterns/SKILL.m
 
 ### 3.6) Checklist de Anonimização de Evidência Real (R-044)
 
-**ANTES de persistir qualquer changelog, seção de validação ou exemplo derivado de análise de repositório real** (aplica-se sobretudo a agents analíticos: `codegraph-engine`, `business-rules-extractor`, `context-builder`, `project-scanner`):
+**ANTES de persistir qualquer changelog, seção de validação ou exemplo derivado de análise de repositório real** (aplica-se sobretudo a agents analíticos: `codegraph-engine`, `docs-engineer` (modo `business_rules`), `context-builder`, `project-scanner`):
 
 - [ ] Nomes de repositório/projeto genericizados (`[PROJETO-A]`, `[PROJETO-B]`, ...)?
 - [ ] Nomes de classe/método/variável reais trocados por equivalentes de exemplo (`ServicoExemploX`, `operacaoExemploX`)?

@@ -81,7 +81,7 @@ Estes valores **substituem** qualquer autoavaliação subjetiva nas seções Dec
 - `codegraph roles --role dead -T --json` → dead code.
 - Ver tabela completa de comandos na skill `codegraph-optave-usage` §4.
 
-> **Nota de compatibilidade:** o schema `Node{id,type,projectId,name,filePath,language,metadata}` / `Edge{id,type,sourceId,targetId,confidence,coupling,metadata}` normativo das versões ≤3.3.0 **não é mais produzido por este agent**. Consumidores downstream (`@arch-advisor` (modo `solution`), `@bug-triage`, `@arch-advisor` (modo `refactoring_planning`)) que dependiam desse schema via `ctx_search`/`code-graph:*` devem passar a interpretar a saída bruta dos comandos `codegraph` (texto/JSON por comando, sem schema unificado) — consumo diferente, sem camada de adaptação nesta versão (aceito conscientemente na decisão de migração total).
+> **Nota de compatibilidade:** o schema `Node{id,type,projectId,name,filePath,language,metadata}` / `Edge{id,type,sourceId,targetId,confidence,coupling,metadata}` normativo das versões ≤3.3.0 **não é mais produzido por este agent**. Consumidores downstream (`@arch-advisor` (modo `solution`), `@debugger` (modo `triage`), `@arch-advisor` (modo `refactoring_planning`)) que dependiam desse schema via `ctx_search`/`code-graph:*` devem passar a interpretar a saída bruta dos comandos `codegraph` (texto/JSON por comando, sem schema unificado) — consumo diferente, sem camada de adaptação nesta versão (aceito conscientemente na decisão de migração total).
 
 ## Cache (própria — 1 camada)
 
@@ -241,6 +241,6 @@ Próximo passo mínimo:
 Se a solicitação pivotar de "construir/consultar grafo de conhecimento de código" para implementar/corrigir/refatorar o código mapeado, retornar para `@agent-router` com handoff (`handoff-governance/SKILL.md` § 2.1, `motivo: "deriva_de_intencao"`).
 
 **Gatilho de deriva / Circuit Breaker**:
-- Pedido de correção/refatoração do código mapeado (→ `@bug-triage`/`@arch-advisor` (modo `refactoring_planning`)/stack specialist);
+- Pedido de correção/refatoração do código mapeado (→ `@debugger` (modo `triage`)/`@arch-advisor` (modo `refactoring_planning`)/stack specialist);
 - Pedido de expor o CLI/grafo diretamente a outro agent (bloquear, é violação de RF-011/RNF-004);
-- Pedido de análise semântica de cobertura de campos de modelo vs métodos de store/persistência ou regras de negócio fora do alcance de nós/arestas do grafo AST (→ acionar Circuit Breaker com handoff `motivo: "fora_de_escopo_grafo"` para `@arch-advisor` ou `@business-rules-extractor`).
+- Pedido de análise semântica de cobertura de campos de modelo vs métodos de store/persistência ou regras de negócio fora do alcance de nós/arestas do grafo AST (→ acionar Circuit Breaker com handoff `motivo: "fora_de_escopo_grafo"` para `@arch-advisor` ou `@docs-engineer` (modo `business_rules`)).

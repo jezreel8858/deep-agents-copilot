@@ -45,12 +45,12 @@ def _criar_banco_v2(db: Path, *, com_linhas: bool = True) -> None:
                 conn.execute(
                     "INSERT INTO synth_prompts (prompt_id, run_id, text, text_norm, sha256, expected_route,"
                     " agente_alvo, dimensao_perturbacao, max_similarity, created_at) "
-                    "VALUES (?, 'r-v2', 't', 't', ?, 'bug-triage', 'bug-triage', 'parafrase', 0.1, '2026-01-01T00:00:00Z')",
+                    "VALUES (?, 'r-v2', 't', 't', ?, 'debugger', 'debugger', 'parafrase', 0.1, '2026-01-01T00:00:00Z')",
                     (f"p{i}", f"sha{i}"),
                 )
             conn.execute(
                 "INSERT INTO synth_evaluations (eval_id, run_id, prompt_id, observed_route, route_source,"
-                " verdict, passed, created_at) VALUES ('e0','r-v2','p0','bug-triage','text_banner','matched',1,"
+                " verdict, passed, created_at) VALUES ('e0','r-v2','p0','debugger','text_banner','matched',1,"
                 "'2026-01-01T00:00:00Z')"
             )
         conn.execute("PRAGMA user_version = 2")

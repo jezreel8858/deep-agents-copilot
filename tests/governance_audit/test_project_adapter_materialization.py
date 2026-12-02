@@ -46,7 +46,7 @@ def test_add_project_keeps_scan_before_approval_and_write_after_it():
     assert scan_at < gate_at < write_at
     graph = yaml.safe_load((ROOT / ".github/agents/routing-graph.yaml").read_text(encoding="utf-8"))
     assert "adapter-generator" not in {node["id"] for node in graph["nos"]}
-    binding = [edge for edge in graph["arestas"] if edge["para"] == "binding-initializer"]
+    binding = [edge for edge in graph["arestas"] if edge["para"] == "governance-maintainer"]
     assert any(edge["condicoes"].get("tipo") == "health_check" for edge in binding)
     assert any("gerar adapter local" in edge["condicoes"].get("keywords", []) for edge in binding)
 
@@ -55,4 +55,4 @@ def test_add_project_keeps_scan_before_approval_and_write_after_it():
 def test_explicit_and_legacy_onboarding_route_to_binding(solicitacao):
     routing = ROOT / ".github/agents/routing-graph.yaml"
     schema = ROOT / "tools/headless-governance-runner/src/governance_runner/routing/routing-graph.schema.json"
-    assert rotear(solicitacao, carregar_grafo(routing, schema)).escolhido == "binding-initializer"
+    assert rotear(solicitacao, carregar_grafo(routing, schema)).escolhido == "governance-maintainer"

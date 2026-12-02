@@ -40,9 +40,9 @@ def test_pipeline_via_use_cases(repo, cliente_falso, allow_root, router_md, gold
     assert len(silvers) == 1 and exp.exit_code == 0
 
     doc = yaml.safe_load(silvers[0].read_text(encoding="utf-8"))
-    assert doc["casos"], "esperava falhas exportadas (dublê delega sempre para bug-triage)"
+    assert doc["casos"], "esperava falhas exportadas (dublê delega sempre para debugger)"
     doc["casos"][0]["silver"]["review_status"] = "approved"
-    doc["casos"][0]["silver"]["corrected_route"] = "bug-triage"
+    doc["casos"][0]["silver"]["corrected_route"] = "debugger"
     silvers[0].write_text(yaml.safe_dump(doc, allow_unicode=True), encoding="utf-8")
 
     prom = executar_synth_promote(repo=repo, silver=silvers[0].name, run_id="e2e", confirm=True,
@@ -104,7 +104,7 @@ def test_pipeline_graph_seeding_gaps_e_diagnose_offline(
                 "--db",
                 db,
                 "--targets",
-                "bug-triage,python-router",
+                "debugger,python-router",
                 "--dimensions",
                 "parafrase",
                 "--per-stratum",

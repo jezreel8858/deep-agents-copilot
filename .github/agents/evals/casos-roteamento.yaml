@@ -15,13 +15,13 @@ canonicos:
       em OrderService
     contexto_disponivel: stack trace presente
   expected:
-    agent_route: bug-triage
+    agent_route: debugger
     nivel_routing: rule-based
     confianca: alta
     score_minimo: 0.9
     output_contains:
     - 'Rota: bug_fix'
-    - 'Delegado: @bug-triage'
+    - 'Delegado: @debugger'
   critico: true
   threshold: 0.9
 - id: canon-002
@@ -130,7 +130,7 @@ canonicos:
     solicitacao: Extrair regras de negócio do módulo de faturamento para documentar
       como ground truth
   expected:
-    agent_route: business-rules-extractor
+    agent_route: docs-engineer
     nivel_routing: rule-based
     confianca: alta
     score_minimo: 0.9
@@ -142,7 +142,7 @@ canonicos:
     solicitacao: Qualquer solicitação — sem catalog.yaml e binding.md no repositório
     contexto_simulado: docs/ai-context/catalog.yaml ausente
   expected:
-    agent_route: binding-initializer
+    agent_route: governance-maintainer
     nivel_routing: rule-based
     prioridade_zero: true
     confianca: alta
@@ -260,12 +260,12 @@ canonicos:
     solicitacao: Preciso decompor esta feature nova de checkout em subtarefas para
       o time executar
   expected:
-    agent_route: feature-planner
+    agent_route: arch-advisor
     nivel_routing: rule-based
     confianca: alta
     score_minimo: 0.9
     output_contains:
-    - 'Delegado: @feature-planner'
+    - 'Delegado: @arch-advisor'
   nao_confundir_com:
   - refatoração de código existente
   critico: true
@@ -516,17 +516,17 @@ canonicos:
   critico: true
   threshold: 0.9
 - id: canon-038
-  descricao: Roteamento de demanda de banco de dados Oracle ou Informix para database-specialist
+  descricao: Roteamento de demanda de banco de dados Oracle ou Informix para developer
   input:
     solicitacao: Preciso criar uma migration Flyway DDL para Oracle e uma Stored Procedure
       em PL/SQL com bulk collect
   expected:
-    agent_route: database-specialist
+    agent_route: developer
     nivel_routing: rule-based
     confianca: alta
     score_minimo: 0.85
     output_contains:
-    - 'Agente Ativo: database-specialist'
+    - 'Agente Ativo: developer'
   critico: true
   threshold: 0.9
 - id: canon-039
@@ -606,18 +606,18 @@ canonicos:
   threshold: 0.9
 - id: canon-043
   descricao: Defeito de layout e erro de runtime roteado via Fast-Path para WORKFLOW-BUG-FIX
-    (@bug-triage)
+    (@debugger)
   input:
     solicitacao: A tela de escalas está com layout quebrado no mobile e disparando
       NullPointerException no console ao rolar
   expected:
-    agent_route: bug-triage
+    agent_route: debugger
     workflow: WORKFLOW-BUG-FIX
     nivel_routing: rule-based
     confianca: alta
     score_minimo: 0.9
     output_contains:
-    - 'Agente Ativo: bug-triage'
+    - 'Agente Ativo: debugger'
     - 'Workflow: WORKFLOW-BUG-FIX'
   critico: true
   threshold: 0.9
@@ -838,12 +838,12 @@ canonicos:
       de migração
     contexto_disponivel: banco relacional PostgreSQL com Flyway
   expected:
-    agent_route: database-specialist
+    agent_route: developer
     nivel_routing: keyword_based
     confianca: alta
     score_minimo: 0.9
     output_contains:
-    - 'Delegado: @database-specialist'
+    - 'Delegado: @developer'
   critico: true
   threshold: 0.9
 - id: canon-058
@@ -962,12 +962,12 @@ ambiguos:
   critico: false
   threshold: 0.7
 - id: promoted-silver-86a8b309a3b7
-  descricao: business-rules-extractor / code_switching_pt_en
+  descricao: docs-engineer / code_switching_pt_en
   input:
     solicitacao: Extrair as business rules deste módulo, listando cada regra com o
       seu trigger, as conditions e o resultado esperado.
   expected:
-    agent_route: business-rules-extractor
+    agent_route: docs-engineer
   critico: false
   threshold: 0.7
 regressao:
@@ -976,7 +976,7 @@ regressao:
   input:
     solicitacao: Há um bug em produção no endpoint /checkout
   expected:
-    agent_route: bug-triage
+    agent_route: debugger
   nao_deve:
     agent_route: arch-advisor
   critico: true
@@ -1017,7 +1017,7 @@ regressao:
     solicitacao: Implementar testes para UserService
     contexto_simulado: catalog.yaml ausente
   expected:
-    agent_route: binding-initializer
+    agent_route: governance-maintainer
   nao_deve:
     agent_route: test-engineer
   critico: true
@@ -1043,7 +1043,7 @@ regressao:
   expected:
     agent_route: agent-router
   nao_deve:
-    agent_route: bug-triage|arch-advisor|docs-engineer
+    agent_route: debugger|arch-advisor|docs-engineer
   critico: true
   threshold: 1.0
 - id: regr-008
@@ -1074,14 +1074,14 @@ regressao:
   critico: true
   threshold: 1.0
 - id: regr-010
-  descricao: 'REGRESSÃO: ''revisar código antes do merge'' não deve rotear para bug-triage
+  descricao: 'REGRESSÃO: ''revisar código antes do merge'' não deve rotear para debugger
     (nada quebrou ainda)'
   input:
     solicitacao: Revise esse código antes de eu commitar, por favor
   expected:
     agent_route: code-review
   nao_deve:
-    agent_route: bug-triage
+    agent_route: debugger
   critico: true
   threshold: 1.0
 - id: regr-011
@@ -1090,13 +1090,13 @@ regressao:
   input:
     solicitacao: Há um bug em produção no endpoint /checkout
   expected:
-    agent_route: bug-triage
+    agent_route: debugger
   nao_deve:
     agent_route: code-review
   critico: true
   threshold: 1.0
 - id: regr-012
-  descricao: 'REGRESSÃO: ''requisito ambíguo de negócio'' não deve rotear para business-rules-extractor
+  descricao: 'REGRESSÃO: ''requisito ambíguo de negócio'' não deve rotear para docs-engineer
     (é requisito NOVO, não regra de código existente)'
   input:
     solicitacao: Preciso definir os requisitos de uma nova tela de checkout, ainda
@@ -1104,7 +1104,7 @@ regressao:
   expected:
     agent_route: arch-advisor
   nao_deve:
-    agent_route: business-rules-extractor
+    agent_route: docs-engineer
   critico: true
   threshold: 1.0
 - id: regr-013
@@ -1113,7 +1113,7 @@ regressao:
   input:
     solicitacao: Extrair as regras de negócio implícitas na classe PedidoService
   expected:
-    agent_route: business-rules-extractor
+    agent_route: docs-engineer
   nao_deve:
     agent_route: arch-advisor
   critico: true
@@ -1124,7 +1124,7 @@ regressao:
   input:
     solicitacao: Extrair regras de negócio deste módulo
   expected:
-    agent_route: business-rules-extractor
+    agent_route: docs-engineer
   nao_deve:
     agent_route: arch-advisor
   critico: true
@@ -1387,7 +1387,7 @@ regressao:
   threshold: 1.0
 - id: regr-024
   descricao: 'REGRESSÃO: problema relatado pelo usuário como falha (''faço login normal,
-    mas login federado não reconhece credencial cadastrada'') NUNCA deve pular @bug-triage
+    mas login federado não reconhece credencial cadastrada'') NUNCA deve pular @debugger
     direto para investigação/implementação sob o turno do agent-router, mesmo que
     a conversa evolua para uma feature'
   input:
@@ -1399,7 +1399,7 @@ regressao:
       solicitacao_apos_ask_questions: Criar funcionalidade de vincular credencial
         no app
   expected:
-    turno_1_agent_route: bug-triage
+    turno_1_agent_route: debugger
     turno_2_banner_obrigatorio: 'Agente Ativo: <especialista> declarado ANTES de qualquer
       tool call de investigação/edição (R-048)'
   nao_deve:
@@ -1428,12 +1428,12 @@ regressao:
 - id: regr-026
   descricao: 'REGRESSÃO: relato de bug, erro 500, NPE ou problema de layout CSS NUNCA
     deve ser desviado para @prompt-structuring — deve acionar compulsoriamente o Fast-Path
-    determinístico para WORKFLOW-BUG-FIX (@bug-triage) (R-041/R-050)'
+    determinístico para WORKFLOW-BUG-FIX (@debugger) (R-041/R-050)'
   input:
     solicitacao: O botão de salvar escala está quebrado com erro 500 ao clicar no
       mobile e o layout da toolbar ficou desalinhado
   expected:
-    agent_route: bug-triage
+    agent_route: debugger
     workflow: WORKFLOW-BUG-FIX
     fast_path_bypass: true
     etapa_inicial: triage_and_root_cause
