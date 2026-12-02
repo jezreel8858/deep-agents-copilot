@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import pytest
 
-from governance_runner.execution_profile import RiskEvidence, assess_execution
+from governance_runner.execution_profile import POLICY_VERSION, RiskEvidence, assess_execution
 from local_chat_gateway.telemetry import (
     _build_otlp_payload,
     emit_chat_trace,
@@ -235,7 +235,7 @@ async def test_emit_governance_route_span_emite_atributos_deep_agents() -> None:
         assert attrs["governance.risk.level"] == {"stringValue": "UNKNOWN"}
         assert attrs["governance.risk.assessment_status"] == {"stringValue": "PROVISIONAL"}
         assert attrs["governance.risk.reason_codes"] == {"stringValue": "INSUFFICIENT_EVIDENCE"}
-        assert attrs["governance.policy.version"] == {"stringValue": "1"}
+        assert attrs["governance.policy.version"] == {"stringValue": POLICY_VERSION}
 
 
 @pytest.mark.asyncio

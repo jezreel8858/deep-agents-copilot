@@ -156,5 +156,5 @@ def test_native_codegraph_incremental_renamed_symbol(tmp_path: Path):
     published = load_publication(index)
     assert published is not None and published.previous is not None
     output = codegraph(generation_path(index, published.current), "query", "exemplo_fase_e",
-                       "--db", "graph.db", "--json")
+                       "--db", "graph.db", "--json", timeout=30)
     assert b"destino novo.py" in output and b"origem antiga.py" not in output

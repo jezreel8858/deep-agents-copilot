@@ -54,7 +54,7 @@ Vide [`.github/agents/agent-router.agent.md`](agents/agent-router.agent.md) § *
 - **Portão de Reúso Sistêmico (R-055 / Anti-Silo Fix / Systemic Reuse Gate)**: Responder a Q0 (origem upstream/RCA, se corretivo), Q1 (peers), Q2 (templates) e Q3 (testes no pytest; artefatos declarativos via `@governance-maintainer` e código/testes Python `*.py` via `@agent-router` → 1º `@arch-advisor` → 2º `@developer` / `@test-engineer`) antes de finalizar melhorias de governança.
 - **Blueprint Técnico e Decomposição Obrigatórios (R-058 / Anti-Premature Implementation Bypass)**: Elaboração mandatória de Blueprint Técnico antes de codificar features complexas.
 - **Protocolo de Avaliação de Pertinência de Importação de Skills (R-067)**: Avaliar pertinência de skills externas antes de importação de skill no catálogo.
-- **Ciclo de Vida de Sessão e Checkpoint (R-069)**: Em ~20 tool turns, rotacionar sessão via `/ctx-checkpoint` + `/ctx-resume` com chave v2 (`<short-id>`) e redação pré-`ctx_index` (segredos, PII, paths locais); ver R-059/R-060 e [`context-mode`](skills/context-mode/SKILL.md).
+- **Checkpoint de Sessão (R-069)**: Em ~20 tool turns, rotacionar sessão via `/ctx-checkpoint` + `/ctx-resume` com chave v2 (`<short-id>`) e redação pré-`ctx_index` (segredos, PII, paths locais); ver R-059/R-060 e [`context-mode`](skills/context-mode/SKILL.md).
 
 ### ⚠️ Pergunte primeiro
 - Alterações destrutivas ou irreversíveis no repositório.
