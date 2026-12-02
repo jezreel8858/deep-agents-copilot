@@ -16,6 +16,8 @@ import urllib.request
 import uuid
 from typing import Any
 
+from governance_runner.execution_profile import RiskAssessment
+
 logger = logging.getLogger(__name__)
 
 
@@ -460,6 +462,7 @@ async def emit_governance_route_span(
     score: float | None,
     drift_detectado: bool,
     trace_id: str | None = None,
+    risk_assessment: RiskAssessment | None = None,
 ) -> None:
     """Emite o span `governance.route` (atributos `deep_agents.routing.*`)."""
     attributes = _deep_agents_attributes(
@@ -470,6 +473,11 @@ async def emit_governance_route_span(
         score=score,
         drift_detectado=drift_detectado,
     )
+    if risk_assessment is not None:
+        attributes.extend(
+            {"key": key, "value": _attr_value(value)}
+            for key, value in risk_assessment.telemetry_attributes().items()
+        )
     await _emit_custom_governance_span(
         endpoint,
         span_name="governance.route",

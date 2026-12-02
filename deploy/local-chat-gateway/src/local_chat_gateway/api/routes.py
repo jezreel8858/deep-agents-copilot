@@ -971,6 +971,7 @@ async def _preparar_turno_de_governanca(
         score=decisao.score,
         drift_detectado=decisao.drift_detectado,
         trace_id=turno_trace_id,
+        risk_assessment=decisao.risk_assessment,
     )
     sessao_transicao = sessao_atual
     if decisao.drift_detectado:

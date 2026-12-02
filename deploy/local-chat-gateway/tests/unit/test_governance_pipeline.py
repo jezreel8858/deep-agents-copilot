@@ -14,6 +14,12 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from governance_runner.execution_profile import (
+    ExecutionProfile,
+    RiskEvidence,
+    RiskLevel,
+    assess_execution,
+)
 from governance_runner.routing.model import EtapaSpec, NivelRouting
 
 from local_chat_gateway import governance_pipeline
@@ -77,6 +83,29 @@ def test_preparar_turno_chama_rotear_quando_sessao_sem_workflow() -> None:
     assert resultado.roteou_novamente is True
     assert resultado.workflow is Workflow.FEATURE_DEVELOPMENT
     assert resultado.agente_escolhido == "python-developer"
+    assert resultado.risk_assessment.risk_level is RiskLevel.UNKNOWN
+
+
+def test_deve_projetar_avaliacao_verificada_sem_mudar_destino() -> None:
+    avaliacao = assess_execution(RiskEvidence(
+        mutates=False, scope_verified=True, impacts=frozenset(), high_confidence=True,
+    ))
+    rota = DecisaoRota(
+        escolhido="arch-advisor",
+        workflow=Workflow.TECHNICAL_ANALYSIS,
+        nivel=NivelRouting.RULE_BASED,
+        score=1.0,
+        risk_assessment=avaliacao,
+    )
+    sessao = _sessao(fase=Fase.ROUTER, workflow=None, etapa=0, agente_ativo="agent-router")
+    with patch("local_chat_gateway.governance_pipeline.governance.rotear", return_value=rota):
+        resultado = governance_pipeline.preparar_turno(
+            sessao, "Explique a função", MagicMock(), MagicMock(),
+        )
+    assert resultado.risk_assessment is avaliacao
+    assert resultado.risk_assessment.execution_profile is ExecutionProfile.FAST
+    assert resultado.workflow is rota.workflow
+    assert resultado.agente_escolhido == rota.escolhido
 
 
 def test_preparar_turno_saudacao_permanece_no_router_sem_workflow() -> None:

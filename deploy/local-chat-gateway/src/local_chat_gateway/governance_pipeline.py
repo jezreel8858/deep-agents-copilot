@@ -21,12 +21,13 @@ import logging
 import re
 import unicodedata
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 import governance_runner.routing as _routing_facade
+from governance_runner.execution_profile import RiskAssessment, RiskEvidence, assess_execution
 from governance_runner.routing.stack_context import StackContext
 
 from local_chat_gateway import governance
@@ -187,6 +188,9 @@ class DecisaoTurno:
     handoff_motivo: str | None = None
     motivo_workflow: str | None = None
     """Motivo do handoff para exibicao transparente no chat (R-042)."""
+    risk_assessment: RiskAssessment = field(
+        default_factory=lambda: assess_execution(RiskEvidence()), compare=False
+    )
 
 
 _SAUDACOES_PURAS: frozenset[str] = frozenset({
@@ -306,6 +310,7 @@ def _resolver_decisao_rota(
     exigiria modelar uma transição de "abort" ainda não coberta pela máquina
     de estados R-050, fora de escopo desta correção cirúrgica.
     """
+    assessment = decisao_rota.risk_assessment or assess_execution(RiskEvidence())
     if decisao_rota.nivel is governance.NivelRouting.OUT_OF_DOMAIN:
         if origem_agente == _AGENTE_ROUTER_ID:
             return DecisaoTurno(
@@ -318,6 +323,7 @@ def _resolver_decisao_rota(
                 agente_exibido=_AGENTE_ROUTER_ID,
                 handoff_origem=None,
                 handoff_motivo=None,
+                risk_assessment=assessment,
             )
         if _destino_ambiguo_disponivel(tabela):
             handoff_origem = origem_agente if origem_agente != _AGENTE_FALLBACK_AMBIGUO else None
@@ -336,6 +342,7 @@ def _resolver_decisao_rota(
                 agente_exibido=_AGENTE_FALLBACK_AMBIGUO,
                 handoff_origem=handoff_origem,
                 handoff_motivo=handoff_motivo,
+                risk_assessment=assessment,
             )
 
     handoff_origem = origem_agente if origem_agente != decisao_rota.escolhido else None
@@ -359,6 +366,7 @@ def _resolver_decisao_rota(
         handoff_origem=handoff_origem,
         handoff_motivo=handoff_motivo,
         motivo_workflow=decisao_rota.motivo_workflow,
+        risk_assessment=assessment,
     )
 
 
