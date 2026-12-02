@@ -139,6 +139,52 @@ def test_casos_roteamento_targets_exist(casos_roteamento, routing_graph):
                 )
 
 
+def test_jira_delegations_preserve_tool_and_authorization_boundaries(routing_graph, catalog_yaml, casos_roteamento):
+    agents = catalog_yaml["agents"]
+    write_tools = {
+        "jira_create_issue", "jira_update_issue", "jira_add_comment", "jira_transition_issue",
+    }
+    catalog_writers = {
+        name for name, agent in agents.items()
+        if any(tool.removeprefix("mcp-atlassian/") in write_tools for tool in agent.get("tools", []))
+    }
+    assert catalog_writers == {"pr-gatekeeper"}
+
+    for name in ("arch-advisor", "agent-router", "pr-gatekeeper"):
+        frontmatter = (AGENTS_DIR / f"{name}.agent.md").read_text(encoding="utf-8").split("---", 2)[1]
+        host_tools = yaml.safe_load(frontmatter)["tools"]
+        actual_writes = {
+            tool for tool in write_tools
+            if f"mcp-atlassian/{tool}" in host_tools or f"mcp-atlassian-{tool}" in host_tools
+        }
+        if name == "pr-gatekeeper":
+            assert actual_writes == write_tools
+            assert "mcp-atlassian/jira_get_transitions" in host_tools
+        else:
+            assert not actual_writes
+
+    routes = {(edge["para"], edge.get("modo")) for edge in routing_graph["arestas"] if edge["de"] == "agent-router"}
+    for agent, mode in (("arch-advisor", "feature_planning"), ("pr-gatekeeper", "jira_write")):
+        assert (agent, mode) in routes
+        assert mode in agents[agent]["modes"]
+
+    jira_expected = {
+        "canon-061": "arch-advisor", "canon-066": "arch-advisor",
+        **dict.fromkeys(("canon-062", "canon-063", "canon-064", "canon-065"), "pr-gatekeeper"),
+    }
+    assert {
+        case["id"]: case["expected"]["agent_route"] for case in casos_roteamento["canonicos"]
+        if case["id"] in jira_expected
+    } == jira_expected
+
+    gatekeeper = (AGENTS_DIR / "pr-gatekeeper.agent.md").read_text(encoding="utf-8")
+    mode_contract = gatekeeper.split("## Modo `jira_write`", 1)[1].split("## ⚙️", 1)[0]
+    for clause in ("active_plan_ref", "status: APPROVED", "approved: true",
+                   "na mesma etapa", "escrita_jira_sem_gate", "jira_get_transitions"):
+        assert clause in mode_contract
+    assert "nem exija code review, diff ou PR" in mode_contract
+
+
 def test_casos_roteamento_thresholds_standards(casos_roteamento):
     """Valida conformidade com os thresholds normativos (EDD):
     - Casos canônicos: threshold >= 0.85

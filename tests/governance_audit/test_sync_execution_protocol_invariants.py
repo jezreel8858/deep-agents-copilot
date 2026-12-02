@@ -135,8 +135,8 @@ def test_arquivos_sem_ctx_tool_sao_excluidos_do_bloco():
 def test_dynamic_composition_by_capabilities():
     """Valida a arquitetura da Opção C (Composição Dinâmica por Capabilities):
     1. A cláusula de telemetria de handoff ([HANDOFF]) é injetada apenas se run_subagent estiver presente.
-    2. A cláusula de validação agrupada com get_errors é injetada apenas se houver ferramentas de mutação
-       ou execução (ctx_execute/ctx_execute), prevenindo instrução morta em agentes consultivos.
+    2. A cláusula de pós-mutação exige escrita autorizada. A presença de get_errors
+       por si só não autoriza mutação em agentes ou prompts.
     3. O núcleo comum elimina menções a 'Smell 2.x'.
     """
     import yaml
@@ -162,15 +162,16 @@ def test_dynamic_composition_by_capabilities():
             tools = [tools]
 
         has_subagent = "run_subagent" in tools
-        # COMPUTE_READONLY usa ctx_execute só para leitura: não recebe cláusula de mutação (R-055 Q0).
+        # O materializador escreve DRAFTs sob R-064, mesmo com computação read-only no modo business_rules.
         from tools.agent_protocol_sync import sync_execution_protocol as sync
 
         is_readonly_compute = (
             sync.resolve_consolidate_clause(fp, tools, text) == sync.CLAUSE_BATCH_OR_EXEC_READONLY
         )
-        has_mutation = (
-            any(t in tools for t in ["replace_string_in_file", "create_file", "insert_edit_into_file", "get_errors"])
-            or ("context-mode/ctx_execute" in tools and not is_readonly_compute)
+        write_tools = {"replace_string_in_file", "create_file", "insert_edit_into_file"}
+        can_mutate = bool(write_tools.intersection(tools)) or (
+            "context-mode/ctx_execute" in tools
+            and (fp.name == "docs-engineer.agent.md" or not is_readonly_compute)
         )
 
         match = re.search(r"<execution_protocol>([\s\S]*?)</execution_protocol>", text)
@@ -188,11 +189,13 @@ def test_dynamic_composition_by_capabilities():
         else:
             assert "[HANDOFF]" not in block, f"{fp.name} nao possui run_subagent mas contem [HANDOFF]"
 
-        # Mutacao / get_errors
-        if has_mutation:
-            assert "get_errors" in block, f"{fp.name} possui capability de mutacao mas nao contem get_errors"
+        # Valida a cláusula inteira, inclusive o check agrupado e os limites do plano.
+        mutation_clause = sync.load_canonical_fragments()["CLAUSE_MUTATION"]
+        if can_mutate:
+            assert mutation_clause in block, f"{fp.name} permite escrita, mas não contém a cláusula de pós-mutação"
         else:
-            assert "get_errors" not in block, f"{fp.name} e consultivo (sem mutacao) mas contem instrucao morta de get_errors"
+            assert mutation_clause not in block, f"{fp.name} recebeu cláusula de pós-mutação sem autorização"
+            assert "get_errors" not in block, f"{fp.name} contém instrução de get_errors sem mutação"
 
 
 def test_execution_protocol_option3_h2_header_and_commonmark_formatting():

@@ -73,7 +73,7 @@ nos:
 
   - id: pr-gatekeeper
     tipo: downstream
-    descricao: "Preparação de PR pós-aprovação do quality gate — diff, commit semântico, matriz de risco, CHANGELOG.md; nunca executa git add/commit/push"
+    descricao: "Preparação de PR pós-aprovação do quality gate e operações autorizadas de escrita no Jira em modo próprio. Nunca executa git add/commit/push."
 
   - id: agent-auditor
     tipo: downstream
@@ -580,7 +580,7 @@ workflows:
       - etapa: 2
         nome: "database_rollout_pre_flight"
         gate: none
-        agent: "developer"
+        agent: "code-review"
         verificacoes: ["idempotencia_ddl", "script_rollback_testado", "sem_drop_destrutivo"]
       - etapa: 3
         nome: "security_secrets_and_hygiene_scan"
@@ -1251,6 +1251,60 @@ arestas:
     condicoes:
       sinal: "Análise técnica genérica, blueprint, impacto, requisitos, fluxos ou qualquer análise cross-sistema"
       gatilho: "Escopo que envolve arquitetura, blueprint técnico, contratos, dependências ou integrações"
+
+  # Jira administrativo: sinais explícitos de ação e alvo, sujeitos ao gate de escrita.
+  - de: agent-router
+    para: pr-gatekeeper
+    modo: jira_write
+    prioridade: 4.65
+    threshold_score: 0.90
+    nivel_routing: rule-based
+    condicoes:
+      sinais_intencao:
+        - ["criar card", "jira"]
+        - ["criar um card", "jira"]
+        - ["crie um card", "jira"]
+        - ["criar issue", "jira"]
+        - ["criar uma issue", "jira"]
+        - ["crie uma issue", "jira"]
+        - ["atualizar card", "jira"]
+        - ["atualizar o card", "jira"]
+        - ["atualize o card", "jira"]
+        - ["atualizar issue", "jira"]
+        - ["atualizar a issue", "jira"]
+        - ["atualize a issue", "jira"]
+        - ["persistir no jira"]
+        - ["persista no jira"]
+        - ["comentar", "jira"]
+        - ["comente", "jira"]
+        - ["adicionar comentário", "jira"]
+        - ["adicione um comentário", "jira"]
+        - ["transicionar", "jira"]
+        - ["transicione", "jira"]
+        - ["mudar status", "jira"]
+        - ["mude o status", "jira"]
+      sinal: "Pedido inequívoco de persistência no Jira. O modo jira_write verifica o gate por operação, inclusive sem PR associado."
+
+  # Jira consultivo: prévia ou decomposição sem persistência.
+  - de: agent-router
+    para: arch-advisor
+    modo: feature_planning
+    prioridade: 4.64
+    threshold_score: 0.90
+    nivel_routing: rule-based
+    condicoes:
+      sinais_intencao:
+        - ["prévia", "jira"]
+        - ["rascunho", "jira"]
+        - ["decompor", "jira"]
+        - ["decomponha", "jira"]
+        - ["ler", "jira"]
+        - ["leia", "jira"]
+        - ["consultar", "jira"]
+        - ["consulte", "jira"]
+        - ["buscar", "jira"]
+        - ["busque", "jira"]
+      sinal: "Consultar uma issue ou preparar prévia ou decomposição em memória para Jira, preservando o contrato read-only."
 
   # Preparação de PR pós-aprovação (nunca commit/push autônomo)
   - de: agent-router
@@ -3858,7 +3912,7 @@ documentacao_workflows:
     - '`plan_type`'
     - Diretório Canônico
     - Agente Executor Primário
-    - Revisor Pós-Execução Canônico (Read-Only, Agency Score 0)
+    - Revisor Pós-Execução Canônico (Read-Only)
     - Co-Revisores Especializados (Quando Aplicável)
     linhas:
     - - '`governance`'
@@ -4133,7 +4187,7 @@ documentacao_workflows:
         detalhe: 'Em Andamento: auditoria estrutural, documental e pesquisa prévia'
       - numero: 2
         titulo: Materialização Física do Plano R-064 & Revisão Cética Pré-HITL (§ 10.7)
-        responsaveis: '`@docs-engineer` / `@governance-maintainer` (`status: DRAFT` em `docs/plans/governance/`) + `@plan-critic`
+        responsaveis: '`@docs-engineer` (`status: DRAFT` em `docs/plans/governance/`) + `@plan-critic`
           (`Two-Tier Hybrid Gate`)'
         status: ⏳
         detalhe: 'Pendente: persistência do plano e revisão cética pré-HITL'

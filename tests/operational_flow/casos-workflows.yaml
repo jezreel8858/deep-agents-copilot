@@ -484,13 +484,13 @@ cenarios:
     output_esperado:
     - Contratos OpenAPI 100% Retrocompatíveis
     proximos_permitidos:
-    - developer
+    - code-review
   - etapa: 2
     nome_etapa: Database Rollout Pre-Flight
-    agente: developer
+    agente: code-review
     invariantes:
-      proibir_mutacao: false
-      exigir_banner: 'Agente Ativo: developer'
+      proibir_mutacao: true
+      exigir_banner: 'Agente Ativo: code-review'
     output_esperado:
     - DDL Idempotente e Reversível com Rollback
     proximos_permitidos:

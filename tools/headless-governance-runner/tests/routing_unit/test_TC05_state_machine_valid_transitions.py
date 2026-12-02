@@ -204,15 +204,16 @@ class TestTC05StateMachineValidTransitions:
         assert s1.workflow is Workflow.RELEASE_READINESS
         assert s1.etapa == 1
 
-        # 2. Etapa 2 (developer)
+        # 2. Etapa 2 (preflight de banco pelo code-review)
         ev_2 = Evento(
             origem="usuario",
             tipo=TipoEvento.AVANCO_ETAPA,
             etapa_solicitada=2,
-            agente_solicitado="developer",
+            agente_solicitado="code-review",
         )
         s2 = transicionar(s1, ev_2, tabela_real)
         assert s2.etapa == 2
+        assert s2.agente_ativo == "code-review"
 
         # 3. Etapa 3 (security-reviewer)
         ev_3 = Evento(

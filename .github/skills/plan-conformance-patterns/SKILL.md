@@ -87,7 +87,7 @@ allowed_files:
 ---
 ```
 
-> **Frontmatter comum R-064 e taxonomia das 8 subpastas** (`feature`, `refactor`, `architecture`, `implementation`, `test-strategy`, `bug-triage`, `requirements`, `governance`) em `docs/plans/<tipo>/`: ver `references/plan-frontmatter-r064.md`. Planejadores permanecem Read-Only; a persistência física é de `@docs-engineer`/`@governance-maintainer`.
+> **Frontmatter comum R-064 e taxonomia das 8 subpastas** (`feature`, `refactor`, `architecture`, `implementation`, `test-strategy`, `bug-triage`, `requirements`, `governance`) em `docs/plans/<tipo>/`: ver `references/plan-frontmatter-r064.md`. Planejadores permanecem Read-Only; a persistência física é de `@docs-engineer`.
 
 > **Plan Drift Detection**: Se o diff real incluir arquivos ausentes em `allowed_files`, o Gate 2 é compulsoriamente reaberto e o merge bloqueado até nova aprovação humana explícita.
 

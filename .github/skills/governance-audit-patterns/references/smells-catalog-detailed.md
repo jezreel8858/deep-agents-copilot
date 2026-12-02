@@ -411,7 +411,7 @@ Para maximizar a precisão, eliminar alucinações e economizar tokens, a govern
 ### 2.34 — Violação da Árvore `docs/plans/<tipo>/` e Escrita Direta por Planejador Read-Only (R-064)
 
 - **Detecção**: (a) arquivos de plano fora de `docs/plans/{feature,refactor,architecture,implementation,test-strategy,bug-triage,requirements,governance}/`; (b) referências a `docs/plans/implementation/` ou `docs/plans/requirements/` em skills/agents/prompts; (c) frontmatter sem `status`, `approved`, `author`, `plan_type`, `created_at`, `related-planning-doc`, `allowed_files`; (d) `plan_type` ≠ subpasta; (e) planejador Read-Only com `insert_edit_into_file`/`create_file`/`ctx_execute*` ou instrução de gravar o plano direto.
-- ✅ BOM: advisor emite plano no template e declara handoff de materialização para `@docs-engineer` (ou `@governance-maintainer`).
+- ✅ BOM: advisor emite plano no template e declara handoff de materialização para `@docs-engineer`.
 - ❌ RUIM: `arch-advisor` (modo `solution`) grava `docs/plans/implementation/blueprint.md` diretamente.
 - **Severidade**: Alta (viola R-064/R-057).
 

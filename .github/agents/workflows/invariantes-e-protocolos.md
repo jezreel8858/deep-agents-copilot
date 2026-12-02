@@ -237,7 +237,7 @@ Para que o usuário nunca fique no escuro quanto ao fluxo em andamento, o `@agen
 ```markdown
 ### 🗺️ Pipeline de Execução: WORKFLOW-GOVERNANCE-MAINTENANCE (5 etapas)
 - [▶] **Etapa 1: Diagnóstico Read-Only ou Pesquisa Prévia (+ RCA Upstream Q0 se corretivo)** → `@agent-auditor` (incl. modo `repo_hygiene`) / `@docs-engineer` / `@deep-search` *(Em Andamento: auditoria estrutural, documental e pesquisa prévia)*
-- [⏳] **Etapa 2: Materialização Física do Plano R-064 & Revisão Cética Pré-HITL (§ 10.7)** → `@docs-engineer` / `@governance-maintainer` (`status: DRAFT` em `docs/plans/governance/`) + `@plan-critic` (`Two-Tier Hybrid Gate`) *(Pendente: persistência do plano e revisão cética pré-HITL)*
+- [⏳] **Etapa 2: Materialização Física do Plano R-064 & Revisão Cética Pré-HITL (§ 10.7)** → `@docs-engineer` (`status: DRAFT` em `docs/plans/governance/`) + `@plan-critic` (`Two-Tier Hybrid Gate`) *(Pendente: persistência do plano e revisão cética pré-HITL)*
 - [⏳] **Etapa 3: Checkpoint Humano R-064** → `ask_questions` *(Pendente: aprovação humana explícita sobre `plan_ref`)*
 - [⏳] **Etapa 4: Execução Governada em Lote** → `@governance-maintainer` (incl. modo `create`) / `@docs-engineer` *(Pendente: sincronização atômica SSOT R-015/R-046 e documentação técnica com `status: APPROVED`)*
 - [⏳] **Etapa 5: Quality Gate de Governança & Quality Review Loop (§ 1.5)** → `pytest (Tier 1)` / `@agent-auditor` *(Pendente: validação determinística de smells, routing, isolamento e loop de qualidade até 3x)*
@@ -286,7 +286,7 @@ Para que o usuário nunca fique no escuro quanto ao fluxo em andamento, o `@agen
 ```markdown
 ### 🗺️ Pipeline de Execução: WORKFLOW-RELEASE-READINESS (5 etapas)
 - [▶] **Etapa 1: Contract & API Compatibility Audit** → `@arch-advisor` *(Em Andamento: diff OpenAPI v3 contra breaking changes)*
-- [⏳] **Etapa 2: Database Rollout Pre-Flight** → `@developer` *(Pendente: DDL idempotente e scripts de rollback testados)*
+- [⏳] **Etapa 2: Database Rollout Pre-Flight** → `@code-review` *(Pendente: DDL idempotente e scripts de rollback testados)*
 - [⏳] **Etapa 3: Security, Secrets & Repository Hygiene Scan** → `@security-reviewer` + `@agent-auditor` (modo `repo_hygiene`) *(Pendente: varredura de credenciais, .env, CVEs, licenças e higiene do repositório)*
 - [⏳] **Etapa 4: Changelog, SemVer, Docs & Release Packaging** → `@pr-gatekeeper` + `@docs-engineer` *(Pendente: validação SemVer, documentação, compilação de changelog e draft de release)*
 - [⏳] **Etapa 5: Release Verdict & Executive Summary** → `@code-review` + `ask_questions` *(Pendente: parecer único com convenções, matriz de risco e decisão Go/No-Go)*
@@ -555,7 +555,7 @@ A autoria do Plano de Implementação pelo `arch-advisor` divide-se em dois nív
 
 ### 10.6 Stacks sem Arch-Advisor e Fallback Fora de Stack
 
-1. **Codificadores Fora de Stack de Domínio (Fail-Closed R-064)**: Em fluxos de governança (`WORKFLOW-GOVERNANCE-MAINTENANCE`), o plano (`plan_type: "governance"`) é estruturado pelo `@agent-auditor` e obrigatoriamente materializado fisicamente em `docs/plans/governance/<AAAAMMDD-HHMMSS>-governance-maintenance-<slug>.md` (via `@docs-engineer` ou `@governance-maintainer` em modo `DRAFT`) ANTES do checkpoint `ask_questions`. O fluxo opera em modo **Fail-Closed**: nenhuma mutação de lote pode iniciar sem `plan_ref` físico existente em `docs/plans/<tipo>/` com `approved: true`.
+1. **Codificadores Fora de Stack de Domínio (Fail-Closed R-064)**: Em fluxos de governança (`WORKFLOW-GOVERNANCE-MAINTENANCE`), o plano (`plan_type: "governance"`) é estruturado pelo `@agent-auditor` e obrigatoriamente materializado fisicamente em `docs/plans/governance/<AAAAMMDD-HHMMSS>-governance-maintenance-<slug>.md` (via `@docs-engineer` em modo `DRAFT`) ANTES do checkpoint `ask_questions`. O fluxo opera em modo **Fail-Closed**: nenhuma mutação de lote pode iniciar sem `plan_ref` físico existente em `docs/plans/<tipo>/` com `approved: true`.
 2. **Stack sem Arch-Advisor Dedicado**: Caso uma stack tecnológica do projeto não possua ainda um `arch-advisor` especializado no catálogo, adota-se o mesmo fallback explícito: o plano técnico é elaborado pelo especialista analítico disponível ou router de stack, validado por humano e persistido sob o contrato de `docs/plans/implementation/`.
 
 ### 10.7 Quality Gate Universal de Revisão Cética Pré-HITL (`@plan-critic` / ADR-0014)
@@ -573,7 +573,9 @@ Qualquer novo workflow canônico ou customizado adicionado ao ecossistema que en
 2. Declarar a guarda `requires_plan: true` em cada etapa subsequente de edição de código.
 3. Conectar o checkpoint de aprovação humana via `ask_questions` antes de autorizar a entrega do `plan_ref` ao agente executor.
 
-> **Árvore Universal R-064**: Subpastas tipadas canônicas de `docs/plans/<tipo>/`: `docs/plans/feature/`, `docs/plans/refactor/`, `docs/plans/architecture/`, `docs/plans/implementation/`, `docs/plans/test-strategy/`, `docs/plans/bug-triage/`, `docs/plans/requirements/` e `docs/plans/governance/`. O campo `author` registra sempre o `@<agente-planejador>` autor intelectual real (100% Read-Only), a persistência física ocorre via handoff para `@docs-engineer` / `@governance-maintainer`, `@arch-advisor` (modo `solution`) é proibido de materializar documentos no `WORKFLOW-BUG-FIX`, e todo plano exige `plan_type`, `allowed_files`, `status: APPROVED` e `approved: true`.
+> **Árvore Universal R-064**: Subpastas tipadas canônicas de `docs/plans/<tipo>/`: `docs/plans/feature/`, `docs/plans/refactor/`, `docs/plans/architecture/`, `docs/plans/implementation/`, `docs/plans/test-strategy/`, `docs/plans/bug-triage/`, `docs/plans/requirements/` e `docs/plans/governance/`. O campo `author` registra sempre o `@<agente-planejador>` autor intelectual real (100% Read-Only), a persistência física ocorre via handoff para `@docs-engineer`, `@arch-advisor` (modo `solution`) é proibido de materializar documentos no `WORKFLOW-BUG-FIX`, e todo plano exige `plan_type`, `allowed_files`, `status: APPROVED` e `approved: true`.
+
+O Agency Score mede o potencial das ferramentas disponíveis. O perfil operacional define quais ações o agente pode praticar e o modo seleciona a competência ativa. O perfil de execução determina os controles proporcionais ao risco. O contrato Read-Only restringe a atuação do revisor, inclusive quando a presença de `run_in_terminal` mantém o `@code-review` no Agency Score 3.
 
 ### Política Anti-Timeout, Runtime Preferencial JavaScript (`fs` nativo) e Circuit Breaker Fail-Fast (`ctx_execute` / `ctx_batch`)
 
@@ -613,7 +615,7 @@ Todo workflow regido por um plano físico R-064 (`active_plan_ref` em `docs/plan
 #### 1. Matriz Canônica de Revisores Pós-Execução por `plan_type`
 
 <!-- workflow-sync:begin revisores-r064 -->
-| `plan_type` | Diretório Canônico | Agente Executor Primário | Revisor Pós-Execução Canônico (Read-Only, Agency Score 0) | Co-Revisores Especializados (Quando Aplicável) |
+| `plan_type` | Diretório Canônico | Agente Executor Primário | Revisor Pós-Execução Canônico (Read-Only) | Co-Revisores Especializados (Quando Aplicável) |
 | :--- | :--- | :--- | :--- | :--- |
 | `governance` | `docs/plans/governance/` | `@governance-maintainer` (incl. modo `create`) | `@agent-auditor` | `@test-engineer` (Tier 1 determinístico `pytest` em 5a) |
 | `implementation` | `docs/plans/implementation/` | Developers de stack (`@developer`, `@java-developer`, `@developer`, etc.) | `@code-review` | `@security-reviewer` (superfície de segurança/auth/CWE), `@code-review` (modo `adr`) (invariantes de ADRs) |

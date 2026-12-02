@@ -15,7 +15,7 @@ flowchart TD
     Start(["⚡ Solicitação de Pre-Flight de Release / Deploy (Fast-Path)"]) --> ContractAudit["<b>1. Contract & API Compatibility Audit</b><br/>Agente: @arch-advisor<br/>Ação: Diff OpenAPI v3 contra breaking changes não-versionadas"]
     ContractAudit --> CheckContract{"Contratos 100%<br/>retrocompatíveis?"}
     CheckContract -- "Não (Breaking Change Ilegal)" --> BlockContract["🛑 Bloqueio: Exige versionamento de rota /v2/ ou deprecation plan"]
-    CheckContract -- "Sim" --> DBRollout["<b>2. Database Rollout Pre-Flight</b><br/>Agente: @developer<br/>Ação: Confirmação de DDL idempotente e scripts de rollback testados"]
+    CheckContract -- "Sim" --> DBRollout["<b>2. Database Rollout Pre-Flight</b><br/>Agente: @code-review<br/>Ação: Confirmação de DDL idempotente e scripts de rollback testados"]
     DBRollout --> CheckDB{"DDL idempotente<br/>e reversível?"}
     CheckDB -- "Não" --> BlockDB["🛑 Bloqueio: Script DDL não possui rollback idempotente"]
     CheckDB -- "Sim" --> SecScan["<b>3. Security, Secrets & Repository Hygiene Scan</b><br/>Agente: @security-reviewer + @agent-auditor (modo repo_hygiene)<br/>Ação: Varredura de credenciais expostas, .env commitado, CVEs, licenças e higiene do repositório"]
@@ -45,9 +45,9 @@ flowchart TD
    <!-- workflow-sync:end workflow-release-readiness-estado-1 -->
    - *Ação*: Validação de diffs de especificação OpenAPI v3 / contratos de integração entre a versão atual e a release pretendida. Verificação estrita de *breaking changes* não versionadas contra clientes consumidores.
 <!-- workflow-sync:begin workflow-release-readiness-estado-2 -->
-2. **Estado 2 — Database Rollout Pre-Flight & Rollback Check (`@developer`)**:
+2. **Estado 2 — Database Rollout Pre-Flight & Rollback Check (`@code-review`)**:
    <!-- workflow-sync:end workflow-release-readiness-estado-2 -->
-   - *Ação*: Auditoria de scripts Flyway/DDL pendentes: confirmação de idempotência, ausência de `DROP` destrutivo sem fase de deprecação e existência de scripts de reversão (rollback) testados.
+   - *Ação*: Auditoria read-only de scripts de migração e evidências de teste: confirmar idempotência do DDL, compatibilidade de schema, integridade referencial, uso de bind parameters, deprecação antes de operações destrutivas e rollback testado. Bloquear o preflight se faltar evidência obrigatória. A revisão consultiva prescinde de plano de implementação e nunca aplica migrações ou DDL.
 <!-- workflow-sync:begin workflow-release-readiness-estado-3 -->
 3. **Estado 3 — Security, Secrets & Repository Hygiene Scan (`@security-reviewer` + `@agent-auditor` (modo `repo_hygiene`))**:
    <!-- workflow-sync:end workflow-release-readiness-estado-3 -->
@@ -78,4 +78,4 @@ workflow_state:
 
 > Antes de cada envio ao `@plan-critic`, aplicar o [portão de frontmatter R-064](invariantes-e-protocolos.md#107-quality-gate-universal-de-revisão-cética-pré-hitl-plan-critic--adr-0014) (§ 10.7).
 
-> **Diretórios Canônicos de Persistência R-064 (`docs/plans/<tipo>/`)**: Gate 1 (`plan_type: test-strategy`) em `docs/plans/test-strategy/` (e `docs/plans/requirements/` para requisitos, `docs/plans/architecture/` para arquitetura, `docs/plans/test-strategy/` para estratégia de testes); Gate 2 (`plan_type: implementation`) em `docs/plans/implementation/`. Agentes planejadores/advisors permanecem 100% Read-Only (com `author` preservando o autor intelectual real do plano e proibição de `@arch-advisor` (modo `solution`) materializar docs no `WORKFLOW-BUG-FIX`), delegando a escrita física do `.md` a `@docs-engineer` / `@governance-maintainer` antes da aprovação humana (`status: APPROVED`, `approved: true`, `allowed_files`).
+> **Diretórios Canônicos de Persistência R-064 (`docs/plans/<tipo>/`)**: Gate 1 (`plan_type: test-strategy`) em `docs/plans/test-strategy/` (e `docs/plans/requirements/` para requisitos, `docs/plans/architecture/` para arquitetura, `docs/plans/test-strategy/` para estratégia de testes); Gate 2 (`plan_type: implementation`) em `docs/plans/implementation/`. Agentes planejadores/advisors permanecem 100% Read-Only (com `author` preservando o autor intelectual real do plano e proibição de `@arch-advisor` (modo `solution`) materializar docs no `WORKFLOW-BUG-FIX`), delegando a escrita física do `.md` a `@docs-engineer` antes da aprovação humana (`status: APPROVED`, `approved: true`, `allowed_files`).

@@ -157,6 +157,21 @@ def test_t17_sync_nao_injeta_mutacao_em_compute_readonly(tmp_path):
     assert fragments["CLAUSE_MUTATION"] in sync.build_execution_protocol_block(rw, fragments)
 
 
+@pytest.mark.parametrize(
+    ("artifact", "can_mutate"),
+    [
+        ("agents/debugger.agent.md", False),
+        ("agents/code-review.agent.md", False),
+        ("agents/developer.agent.md", True),
+        ("agents/docs-engineer.agent.md", True),
+    ],
+)
+def test_t17_sync_respeita_autorizacao_de_mutacao_em_perfis_reais(artifact, can_mutate):
+    path = REPO_ROOT / ".github" / artifact
+    fragments = sync.load_canonical_fragments()
+    block = sync.build_execution_protocol_block(path, fragments)
+    assert (fragments["CLAUSE_MUTATION"] in block) is can_mutate
+
 AFFIRMATIVE_MUTATION_RE = re.compile(
     r"Pós-Mutação|Execute mutações|leituras e modificações|modificações compulsoriamente", re.IGNORECASE
 )

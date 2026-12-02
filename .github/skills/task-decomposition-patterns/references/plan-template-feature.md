@@ -39,7 +39,7 @@ O materializador preenche os valores da sessão e do plano. Os vereditos `PASS`,
 ## Destino e Papel Read-Only (R-064)
 
 - **Subpasta canônica de destino**: `docs/plans/feature | architecture/<AAAAMMDD-HHMMSS>-<identificador>.md`.
-- O agent planejador/advisor permanece **100% Read-Only**: emite o plano estruturado segundo este template; a **materialização física `.md`** ocorre no step de persistência do workflow, executado por `@docs-engineer` (ou `@governance-maintainer` em plano de governança). O planejador NUNCA escreve o arquivo diretamente nem terceiriza edição manual ao usuário (R-057).
+- O agent planejador/advisor permanece **100% Read-Only**: emite o plano estruturado segundo este template; a **materialização física `.md`** ocorre no step de persistência do workflow, executado por `@docs-engineer`. O planejador NUNCA escreve o arquivo diretamente nem terceiriza edição manual ao usuário (R-057).
 - O plano nasce com `status: DRAFT` e `approved: false`; somente após aprovação humana (Gate R-064) passa a `APPROVED`/`true`.
 
 ## Destinos

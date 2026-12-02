@@ -267,7 +267,7 @@ agents:
     description: Orquestra submissao de PR pos-aprovacao do quality gate — sintetiza
       diff, aplica guardrail de segredos, gera commit, titulo/descricao de PR (matriz
       de risco e plano de rollback) e CHANGELOG.md conforme a skill git-governance (SSOT).
-      Nunca executa git add/commit/push (R-031).
+      Nunca executa git add/commit/push (R-031). Em jira_write, também executa operações Jira autorizadas.
     keywords:
     - pull request
     - commit semantico
@@ -298,6 +298,7 @@ agents:
     - context-mode/ctx_index
     - mcp-atlassian/jira_get_issue
     - mcp-atlassian/jira_search
+    - mcp-atlassian/jira_get_transitions
     - mcp-atlassian/jira_add_comment
     - mcp-atlassian/jira_transition_issue
     - mcp-atlassian/jira_create_issue
@@ -311,6 +312,16 @@ agents:
     - jira-mcp
     - jira-writing-patterns
     estimated_time_minutes: 15
+    modes:
+      jira_write:
+        objetivo: Executar escrita externa autorizada no Jira.
+        ativacao: Pedido explícito de criar, atualizar, comentar ou transicionar issue Jira.
+        escopo: Operações Jira no projeto ou issue confirmados. Administração independente dispensa PR e code review.
+        nao_escopo: Prévia ou planejamento de cards, revisão de código e execução de operações sem autorização.
+        skills: [jira-mcp, jira-writing-patterns]
+        entrada: Operação e alvo explícitos; para criar ou atualizar, active_plan_ref aprovado e aderente ao escopo.
+        saida: Resultado da operação confirmada ou estado blocked com o motivo.
+        conclusao: Confirmação explícita via ask_questions na mesma etapa; transição validada por leitura antes de escrever.
   plan-critic:
     id: plan-critic
     model: GPT-6.1 Terra
@@ -853,13 +864,13 @@ agents:
     estimated_time_minutes: 20
     modes:
       database:
-        objetivo: Implementar e revisar migrações de schema, otimização de query e integridade referencial com gates destrutivos.
-        ativacao: Pedido de migração Flyway, Liquibase ou Alembic, DDL, índice, plano de execução ou revisão de consulta SQL.
+        objetivo: Implementar migrações de schema, otimização de queries e integridade referencial com gates destrutivos.
+        ativacao: Pedido de migração Flyway, Liquibase ou Alembic, DDL, índice, plano de execução ou implementação e otimização de consulta SQL.
         escopo: Migração versionada e idempotente com rollback documentado, plano de execução (EXPLAIN ANALYZE), bind parameters e schema.tabela completo conforme database.instructions.md e o adapter do projeto.
-        nao_escopo: DROP em produção sem estratégia de deprecação; concatenação de string em SQL; alteração de dados fora de migração aprovada; DDL manual em produção.
+        nao_escopo: DROP em produção sem estratégia de deprecação; concatenação de string em SQL; alteração de dados fora de migração aprovada; DDL manual em produção; revisão consultiva (code-review); planejamento e parecer arquitetural (arch-advisor).
         skills: [specialist-hybrid-advisory-implementation-patterns]
         entrada: Plano de implementação aprovado (R-064), documentação de schema do projeto e SGBD alvo.
-        saida: Script de migração com rollback, consulta revisada com bind parameters e evidência de validação.
+        saida: Script de migração com rollback, consulta implementada com bind parameters e evidência de validação.
         conclusao: Operação destrutiva bloqueada com exigência de deprecação; migração só concluída com rollback documentado e validação executada.
     aliases:
       database-specialist: database

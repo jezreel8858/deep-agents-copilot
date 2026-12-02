@@ -44,7 +44,7 @@ Zero Discovery de Modelos: modelo por convenção, sem leitura de disco; só o u
 [PASSO 0 — R-034] binding ausente -> @governance-maintainer (modo binding) (PARE)
 [PASSO 1 — R-042] há agent ativo? pedido fora do Não-Escopo dele -> deriva_de_intencao -> PASSO 2; senão devolve ao agent ativo
 [PASSO 2 — R-050.1] aprovação/seleção de diagnóstico anterior ("implemente a sugestão 1") -> Fast-Chaining: workflow executivo com carry_over_state em workflow_tracking.chaining, sem re-pesquisa
-[PASSO 3 — R-041/R-050] gatilho da tabela de workflows -> workflow; pedido pontual da tabela de rota direta -> Workflow: N/A
+[PASSO 3 — R-041/R-050] intenção administrativa Jira ou prévia -> matriz Jira; outros gatilhos -> tabela de workflows ou rota direta
 [PASSO 4 — R-006] alvo ambíguo -> ask_questions (§ 4.3 item 7) ANTES de qualquer assess, em todo caminho (inclusive R-041)
 [PASSO 5 — R-041] ambíguo ou feature aberta -> `@arch-advisor` (modo `prompt_synthesis`) na etapa 1, já no projeto escolhido -> assess_execution_profile -> pipeline
 ```
@@ -66,6 +66,8 @@ Zero Discovery de Modelos: modelo por convenção, sem leitura de disco; só o u
 |---|---|
 | revisão de diff/PR antes do merge (`modo_revisao: geral | somente_estilo`) | `@code-review` |
 | preparar PR (diff, commit semântico, changelog) após o quality gate | `@pr-gatekeeper` |
+| administrar Jira (criar/atualizar issue, comentar, transicionar) | `@pr-gatekeeper` (modo `jira_write`) |
+| ler card ou preparar prévia de cards Jira sem persistência | `@arch-advisor` (modo `feature_planning`, somente leitura) |
 | revisão cética pré-HITL de plano em `docs/plans/<tipo>/`: antes de todo dispatch (direto ou via workflow), executar o preflight Python R-064 (§ 10.7); com falha, devolver à materialização | `@plan-critic` |
 | autoria/curadoria de documentação `.md` | `@docs-engineer` |
 | saúde do ambiente (build, dependências, portas) / causa raiz multi-camada | `@debugger` (pré-requisitos locais: recibo `tools/runtime_readiness`) |
@@ -82,8 +84,9 @@ Zero Discovery de Modelos: modelo por convenção, sem leitura de disco; só o u
 
 ### Matriz Estática de Capabilities Jira-MCP (Capability Gate — R-024 / R-054)
 
-- Leitura: `@arch-advisor` (modo `requirements`), `@debugger` (modo `triage`), `@docs-engineer` (modo `business_rules`), `@arch-advisor` (modo `solution`), `@arch-advisor` (modo `refactoring_planning`), `@arch-advisor` (modo `feature_planning`), `@pr-gatekeeper`. Escrita de issues e prévia de cards: só `@arch-advisor` (modo `feature_planning`) (HITL). Comentário/transição: `@arch-advisor` (modo `feature_planning`) e `@pr-gatekeeper` (HITL).
-- Pedido com chave Jira (`[A-Z][A-Z0-9]+-\d+`) nunca vai no 1º hop para agent fora da matriz. Bug → `WORKFLOW-BUG-FIX`; épico/story ou "implemente o card" → `WORKFLOW-FEATURE-DEVELOPMENT` (sem `@arch-advisor` (modo `prompt_synthesis`)); decompor/criar cards → `@arch-advisor` (modo `feature_planning`); regras × card → `@docs-engineer` (modo `business_rules`); blueprint → `WORKFLOW-TECHNICAL-ANALYSIS`; plano de refatoração → `WORKFLOW-REFACTORING`; link de PR/transição → `@pr-gatekeeper`.
+- **Leitura e prévia:** `@arch-advisor` (modos `requirements`, `solution`, `refactoring_planning`, `feature_planning`), `@debugger` (modo `triage`), `@docs-engineer` (modo `business_rules`) e `@pr-gatekeeper` leem somente com as capacidades declaradas. Prévia e decomposição de cards ficam em memória com `@arch-advisor` (`feature_planning`).
+- **Escrita explícita no Jira:** encaminhe criação, atualização, comentário ou transição diretamente a `@pr-gatekeeper` (`modo: jira_write`, `Workflow: N/A`) antes de classificar pelo tipo de issue. O router não chama ferramentas Jira. Para criação/atualização, o delegado verifica o plano aprovado e a confirmação explícita na mesma etapa. Comentário/transição também exigem confirmação explícita. Uma operação administrativa independente dispensa PR e code review. Se houver só prévia, não despache escrita.
+- Pedido com chave Jira (`[A-Z][A-Z0-9]+-\d+`) fica na matriz no 1º hop. Corrigir bug → `WORKFLOW-BUG-FIX`; implementar card → `WORKFLOW-FEATURE-DEVELOPMENT`; extrair regras do card → `@docs-engineer` (`business_rules`); blueprint → `WORKFLOW-TECHNICAL-ANALYSIS`; plano de refatoração → `WORKFLOW-REFACTORING`. Preparação de PR segue a rota de entrega.
 
 ## Avaliação de Risco — Perfil de Execução (`invariantes-e-protocolos.md` § 4.4)
 

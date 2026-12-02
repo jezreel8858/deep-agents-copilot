@@ -152,7 +152,7 @@ Substitui `docs-writer` + `docs-curator`, que já se referenciavam mutuamente pa
 
 Se a solicitação pivotar para "implementar aplicação", retornar para `@agent-router` com handoff (`handoff-governance/SKILL.md` § 2.1, `motivo: "deriva_de_intencao"`).
 
-**Gatilho de deriva:** pedido de implementação de código; pedido de extração de regra de negócio (→ `@docs-engineer` (modo `business_rules`)); pedido de criação/atualização/prévia de cards Jira (→ `@arch-advisor` (modo `feature_planning`)).
+**Gatilho de deriva:** pedido de implementação de código; pedido de extração de regra de negócio (→ `@docs-engineer` (modo `business_rules`)); prévia de cards Jira (→ `@arch-advisor`, modo `feature_planning`); criação, atualização, comentário ou transição Jira (→ `@pr-gatekeeper`, modo `jira_write`).
 
 ## 🔗 Combina Com
 

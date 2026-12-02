@@ -62,7 +62,7 @@ allowed_files:
 
 ## Regras
 
-- Planejadores/advisors são 100% Read-Only; emitem o plano e delegam a materialização `.md` a `@docs-engineer` (ou `@governance-maintainer`).
+- Planejadores/advisors são 100% Read-Only; emitem o plano e delegam a materialização `.md` a `@docs-engineer`.
 - Padrão canônico de nomenclatura de arquivo em todas as 8 subpastas: `docs/plans/<tipo>/<AAAAMMDD-HHMMSS>-<slug>.md` (e `docs/plans/implementation/<AAAAMMDD-HHMMSS>-<workflow>-<slug>.md` em `implementation/`, regex `^\d{8}-\d{6}-[a-z0-9]+(-[a-z0-9]+)*\.md# Frontmatter R-064 Comum e Taxonomia `docs/plans/<tipo>/`
 
 > Referência detalhada (lazy) da skill `plan-conformance-patterns`.
@@ -107,7 +107,7 @@ allowed_files:
 
 ## Regras
 
-- Planejadores/advisors são 100% Read-Only; emitem o plano e delegam a materialização `.md` a `@docs-engineer` (ou `@governance-maintainer`).
+- Planejadores/advisors são 100% Read-Only; emitem o plano e delegam a materialização `.md` a `@docs-engineer`.
 ). Prefixos `PLAN-`, `REQ-` ou nomes sem timestamp são estritamente proibidos.
 - Divergência entre `allowed_files` e diff real reabre o Gate 2 (Plan Drift Detection).
 
