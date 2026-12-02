@@ -18,15 +18,11 @@ SKILLS_DIR = BASE_DIR / ".github" / "skills"
 MATRIX_PATH = SKILLS_DIR / "agent-safety-guardrails" / "references" / "agency-score-matrix.md"
 
 SCORE_0_AGENTS = {
-    "adr-sentinel",
     "agent-auditor",
     "arch-advisor",
-    "compliance-guardrails",
-    "devops-engineer",
     "feature-planner",
     "plan-critic",
     "prompt-structuring",
-    "repo-hygiene-auditor",
     "requirements-analyst",
     "test-strategy",
 }
@@ -51,9 +47,7 @@ SCORE_3_AGENTS = {
     "debugger",
     "developer",
     "docs-engineer",
-    "governance-factory",
     "governance-maintainer",
-    "performance-agent",
     "pr-gatekeeper",
     "refactor-planner",
     "runtime-verifier",
@@ -190,7 +184,7 @@ def test_agency_score_matrix_and_cross_references_and_skill_line_budget():
     # Referências nos agents de governança e templates
     must_reference = [
         AGENTS_DIR / "agent-auditor.agent.md",
-        AGENTS_DIR / "governance-factory.agent.md",
+        AGENTS_DIR / "governance-maintainer.agent.md",
         AGENTS_DIR / "deep-search.agent.md",
         AGENTS_DIR / "templates" / "agent-template.md",
         AGENTS_DIR / "templates" / "research-agent.md",
@@ -270,7 +264,7 @@ def test_dynamic_discovery_all_routers_post_plan_gate_and_canonical_materializer
 def test_shift_left_templates_and_governance_factory_post_plan_clauses():
     """
     Valida que os 3 templates SSOT (.github/agents/templates/{agent-template,research-agent,router-agent}.md)
-    e a fabrica (governance-factory.agent.md, governance-factory-patterns/SKILL.md e
+    e o modo create (governance-maintainer.agent.md, governance-factory-patterns/SKILL.md e
     references/artifact-specs-and-stack-topology.md) contem a clausula pos-plano
     (plano_materializacao_pendente, @docs-engineer, @plan-critic) e a regra de Deteccao
     de Perfil Arch-Advisor / Planejador R-064.
@@ -281,7 +275,7 @@ def test_shift_left_templates_and_governance_factory_post_plan_clauses():
         AGENTS_DIR / "templates" / "router-agent.md",
     ]
     factory_paths = [
-        AGENTS_DIR / "governance-factory.agent.md",
+        AGENTS_DIR / "governance-maintainer.agent.md",
         SKILLS_DIR / "governance-factory-patterns" / "SKILL.md",
         SKILLS_DIR / "governance-factory-patterns" / "references" / "artifact-specs-and-stack-topology.md",
     ]

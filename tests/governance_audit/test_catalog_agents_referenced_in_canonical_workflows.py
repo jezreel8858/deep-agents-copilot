@@ -41,7 +41,7 @@ def test_all_catalog_agents_referenced_in_workflows_or_documented_exceptions():
     """
     catalog_data = yaml.safe_load(CATALOG_PATH.read_text(encoding="utf-8"))
     catalog_agents = set(catalog_data.get("agents", {}).keys())
-    assert len(catalog_agents) >= 30, f"Catálogo incompleto: {len(catalog_agents)} agents encontrados"
+    assert len(catalog_agents) >= 14, f"Catálogo incompleto: {len(catalog_agents)} agents encontrados"
 
     wf_content = read_workflows_full_content(REPO_ROOT)
 

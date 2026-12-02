@@ -58,8 +58,6 @@ def test_least_privilege_mcp_scoping_for_advisory_agents(agentcard_schema):
     """Garante conformidade com NSA CSI MCP Security: agentes consultivos/advisors não recebem zona 'mutating'."""
     advisory_agents = [
         "agent-auditor",
-        "adr-sentinel",
-        "repo-hygiene-auditor",
         "arch-advisor",
 
     ]

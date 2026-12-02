@@ -20,9 +20,9 @@ Enquanto `governance-audit-patterns` cataloga smells **estruturais** (frontmatte
 
 | Modo | Quando roda | Escopo | Skill/Agent |
 |---|---|---|---|
-| **Sob Demanda (Reativo)** | Usuário pede explicitamente "audite X" | Artefato ou diff específico | `@agent-auditor`, `@repo-hygiene-auditor` |
+| **Sob Demanda (Reativo)** | Usuário pede explicitamente "audite X" | Artefato ou diff específico | `@agent-auditor` (incl. modo `repo_hygiene`) |
 | **Gate de Mudança (CI)** | A cada PR/commit | Diff atual | `tests/governance_audit/` (pytest) |
-| **Contínuo/Periódico (Janitor)** | Executado sob demanda em intervalo recorrente (ex.: início de sessão, semanalmente) | Repositório inteiro, sem relação com um diff específico | Esta skill — consumida por `@repo-hygiene-auditor` (modo estendido) e `@governance-maintainer` (execução) |
+| **Contínuo/Periódico (Janitor)** | Executado sob demanda em intervalo recorrente (ex.: início de sessão, semanalmente) | Repositório inteiro, sem relação com um diff específico | Esta skill — consumida por `@agent-auditor` (modo `repo_hygiene`) (modo estendido) e `@governance-maintainer` (execução) |
 
 ## 2) Categorias de Drift Detectáveis
 
@@ -48,7 +48,7 @@ Enquanto `governance-audit-patterns` cataloga smells **estruturais** (frontmatte
 ### 2.5 — Skill Órfã (Sem Consumidor Declarado)
 - **Sintoma**: Uma `SKILL.md` existe mas nenhum agent a referencia.
 - **Detecção determinística**: para cada skill em `.index.json`, verificar se `related_agents` é não-vazio E se pelo menos 1 agent físico realmente cita o caminho da skill.
-- **Remediação**: `@governance-factory` decide se a skill deve ser vinculada a um agent existente, arquivada ou removida (decisão humana via `ask_questions` antes de deletar).
+- **Remediação**: `@governance-maintainer` (modo `create`) decide se a skill deve ser vinculada a um agent existente, arquivada ou removida (decisão humana via `ask_questions` antes de deletar).
 
 ## 3) Protocolo de Execução (Janitor Run)
 
@@ -75,7 +75,7 @@ Enquanto `governance-audit-patterns` cataloga smells **estruturais** (frontmatte
 
 ## 6) Consumidores Mapeados
 
-- `@repo-hygiene-auditor` (modo estendido de higiene contínua, além da auditoria estática pontual).
+- `@agent-auditor` (modo `repo_hygiene`) (modo estendido de higiene contínua, além da auditoria estática pontual).
 - `@governance-maintainer` (execução da remediação em lote após checkpoint humano).
 - `@agent-auditor` (pode citar esta skill ao classificar um achado como drift acumulado vs. smell estrutural pontual).
 

@@ -282,13 +282,13 @@ cenarios:
     output_esperado:
     - Síntese de Boas Práticas e Padrões de Mercado
     proximos_permitidos:
-    - governance-factory
+    - governance-maintainer
   - etapa: 2
     nome_etapa: Modelagem de Governança e Checkpoint Humano
-    agente: governance-factory
+    agente: governance-maintainer
     invariantes:
       proibir_mutacao: true
-      exigir_banner: 'Agente Ativo: governance-factory'
+      exigir_banner: 'Agente Ativo: governance-maintainer'
     output_esperado:
     - Minuta de Especificação Canônica
     proximos_permitidos:

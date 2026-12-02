@@ -38,7 +38,7 @@ O chamador executa `python -m tools.plan_lineage_query.preflight` para T1-1 a T1
 2. **T2-2 (`T2-YAGNI`)**: YAGNI (R-011): nada especulativo.
 3. **T2-3 (`T2-TRACE`)**: Requisitos originais rastreáveis a decisões/tarefas do plano.
 4. **T2-4 (`T2-ALT`)**: Alternativas Rejeitadas/riscos documentados (planejamento) ou checklist GFM (implementação).
-5. **T2-5 (`T2-ADR`)**: Conformidade com ADRs vigentes e regras CLAUDE.md citadas.
+5. **T2-5 (`T2-ADR`)**: Conformidade com ADRs vigentes e regras CLAUDE.md citadas. Compare o blueprint com os ADRs de `docs/adr/` (ou o caminho do adapter) em status aceito, ignorando superseded e deprecated. Conflito com ADR vigente ou mudança de alto impacto (dependência estrutural, padrão arquitetural, contrato público) sem ADR é achado. Sem repositório de ADRs, declare a lacuna sem inventar decisão.
 6. **T2-6 (`T2-TEST`)**: Estratégia de testes/validação explícita e executável.
 7. **T2-7 (`T2-SEC`)**: Segurança e rollback considerados proporcionalmente ao Blast Radius.
 

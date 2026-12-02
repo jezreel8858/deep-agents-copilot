@@ -3,8 +3,8 @@ name: code-review
 version: "1.0.0"
 description: >-
   Revisa código (diff/PR) antes do merge por qualidade, segurança, convenções,
-  impacto, testes e performance. Também verifica somente estilo e convenções
-  quando solicitado. Classifica achados por severidade, nunca
+  impacto, testes e performance. Também opera nos modos somente_estilo,
+  performance, compliance, devops e adr quando solicitado. Classifica achados por severidade, nunca
   corrige o código e delega para agents especializados quando necessário.
 model: "Gemini 4 Hydrogen"
 tools: ['list_dir', 'grep_search', 'file_search', 'run_in_terminal', 'context-mode/ctx_batch', 'context-mode/ctx_search', 'context-mode/ctx_index', 'context-mode/ctx_resume']
@@ -37,6 +37,8 @@ No modo `somente_estilo`, inspecione o alvo com o adapter da stack, indique adap
 
 No modo `geral`, inclua as convenções no mesmo parecer do código e mantenha a severidade normal de problemas funcionais, de segurança ou de contrato.
 
+Os modos `performance`, `compliance`, `devops` e `adr` aplicam só a dimensão do modo. Ative-os pelo `modo_revisao` explícito ou quando o pedido se restringir ao tema. O contrato de cada modo (escopo, não-escopo, entrada, saída, conclusão) está em `modes` no `catalog.yaml`, e as regras estão na skill do modo e em [code-review-patterns](../skills/code-review-patterns/SKILL.md#modos-de-revisão). Use o formato de saída deste agent. No modo `adr`, revise código implementado ou blueprint/design informado sem plano materializado; plano em `docs/plans/` é do `@plan-critic` (rubrica T2-5).
+
 ## Decision Tree
 
 ```text
@@ -48,6 +50,7 @@ Pedido recebido?
 |- Identificar adapter de stack (catalog.yaml) aplicável ao(s) arquivo(s)
 |
 |- modo_revisao: somente_estilo? -> aplicar a rubrica de convenções e encerrar com o parecer de estilo
+|- modo_revisao: performance | compliance | devops | adr? -> aplicar a skill do modo e encerrar com o parecer do modo
 |
 |- Revisar por dimensão (skill code-review-patterns § 2):
 |  correção | segurança | convenções | impacto | testes | performance | conformidade de escopo
@@ -156,7 +159,7 @@ Próximo passo mínimo:
 
 ### Quality Gate Pós-Execução de Conformidade com o Plano (`plan-conformance-patterns` N1/N2/N3 — R-064 / § 10.9)
 
-- **Papel Canônico Pós-Execução (`plan_type: "implementation" | "architecture" | "requirements" | "test-strategy"`)**: Quando acionado via handoff `motivo: "revisao_conformidade_pos_execucao"` (com `active_plan_ref` em `status: "REVIEW_PENDING"`), o `@code-review` atua como revisor pós-execução **100% Read-Only (Agency Score 0)** sob a skill `plan-conformance-patterns` (em conjunto com `@security-reviewer` e `@adr-sentinel` quando aplicável).
+- **Papel Canônico Pós-Execução (`plan_type: "implementation" | "architecture" | "requirements" | "test-strategy"`)**: Quando acionado via handoff `motivo: "revisao_conformidade_pos_execucao"` (com `active_plan_ref` em `status: "REVIEW_PENDING"`), o `@code-review` atua como revisor pós-execução **read-only, sem edição (Agency Score 3 pela superfície de `run_in_terminal`; ver `agency-score-matrix.md`)** sob a skill `plan-conformance-patterns` (em conjunto com `@security-reviewer` e `@code-review` (modo `adr`) quando aplicável).
 - **Auditoria Obrigatória em 3 Níveis (N1 / N2 / N3)**:
   1. **N1 (Escopo Territorial e Frontmatter R-064)**: Audita o `git diff` contra `allowed_files` do plano aprovado (bloqueando *scope creep*).
   2. **N2 (Completude 1:1 da Matriz De-Para e Requisitos EARS)**: Verifica que 100% das tarefas planejadas e requisitos `REQ-NN` foram implementados e testados sem stubs ou omissões silenciosas.

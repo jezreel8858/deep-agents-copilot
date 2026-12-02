@@ -70,7 +70,7 @@ def test_toolsmith_cli_json_help_and_module_entrypoint() -> None:
 
 
 def test_governance_contracts_reference_toolsmith_verify() -> None:
-    factory_text = (REPO_ROOT / ".github" / "agents" / "governance-factory.agent.md").read_text(encoding="utf-8")
+    factory_text = (REPO_ROOT / ".github" / "agents" / "governance-maintainer.agent.md").read_text(encoding="utf-8")
     maintainer_text = (REPO_ROOT / ".github" / "agents" / "governance-maintainer.agent.md").read_text(encoding="utf-8")
     workflows_text = (REPO_ROOT / ".github" / "agents" / "workflows.md").read_text(encoding="utf-8")
 

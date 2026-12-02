@@ -11,7 +11,7 @@ consulted:
   - agent-auditor
   - codegraph-engine
 informed:
-  - adr-sentinel
+  - code-review
   - pr-gatekeeper
 type: architectural-decision
 diataxis: explanation

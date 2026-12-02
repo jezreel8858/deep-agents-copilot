@@ -8,7 +8,7 @@ decision-makers:
   - tech-solution-architect
 consulted:
   - agent-auditor
-  - adr-sentinel
+  - code-review
   - plan-critic
 informed:
   - pr-gatekeeper

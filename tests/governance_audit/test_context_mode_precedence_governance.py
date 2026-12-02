@@ -11,7 +11,7 @@ Garante que:
    e Nível 2 (Fallback Exclusivo quando Context-Mode Indisponível).
 5. Templates operacionais (operational-agent.md e agent-template.md) incluem a cláusula de uso 100% obrigatório
    e proibição de editor tools / fallback exclusivo.
-6. governance-factory.agent.md valida a regra R-056 e Smell 2.24 em seu checklist para novos agentes.
+6. governance-maintainer.agent.md valida a regra R-056 e Smell 2.24 em seu checklist para novos agentes.
 7. governance-maintainer.agent.md e agentes pares aplicam a precedência mandatória de context-mode.
 """
 from __future__ import annotations
@@ -134,18 +134,18 @@ def test_operational_and_general_templates_declare_context_mode_precedence():
 
 
 def test_governance_factory_enforces_context_mode_precedence_for_mutating_agents():
-    """Valida se governance-factory.agent.md valida a regra R-056 e fallback exclusivo em seu checklist."""
-    gf_file = AGENTS_DIR / "governance-factory.agent.md"
+    """Valida se governance-maintainer.agent.md valida a regra R-056 e fallback exclusivo em seu checklist."""
+    gf_file = AGENTS_DIR / "governance-maintainer.agent.md"
     assert gf_file.exists()
     content = gf_file.read_text(encoding="utf-8")
 
-    assert "R-056" in content, "governance-factory.agent.md DEVE referenciar R-056 em seu checklist"
-    assert "Smell 2.24" in content, "governance-factory.agent.md DEVE mencionar a prevenção do Smell 2.24"
+    assert "R-056" in content, "governance-maintainer.agent.md DEVE referenciar R-056 em seu checklist"
+    assert "Smell 2.24" in content, "governance-maintainer.agent.md DEVE mencionar a prevenção do Smell 2.24"
     assert "100% obrigatório" in content, (
-        "governance-factory.agent.md DEVE exigir o uso 100% obrigatório de context-mode"
+        "governance-maintainer.agent.md DEVE exigir o uso 100% obrigatório de context-mode"
     )
     assert "fallback exclusivo" in content, (
-        "governance-factory.agent.md DEVE mencionar o fallback exclusivo de ferramentas de editor"
+        "governance-maintainer.agent.md DEVE mencionar o fallback exclusivo de ferramentas de editor"
     )
 
 
@@ -181,7 +181,7 @@ EXECUTOR_AGENT_NAMES = {
     "database-specialist.agent.md",
     "developer.agent.md",
     "docs-engineer.agent.md",
-    "governance-factory.agent.md",
+    "governance-maintainer.agent.md",
     "governance-maintainer.agent.md",
     "pr-gatekeeper.agent.md",
     "requirements-analyst.agent.md",

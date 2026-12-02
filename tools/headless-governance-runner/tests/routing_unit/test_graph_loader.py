@@ -159,7 +159,7 @@ class TestGrafoRealDoRepositorio:
 
         grafo = carregar_grafo(caminho_real, SCHEMA_PATH)
 
-        assert len(grafo.nos_por_id) >= 30
+        assert len(grafo.nos_por_id) >= 14  # piso da consolidação (meta: 14 agents)
         assert len(grafo.arestas) >= 30
         entry_points = [n for n in grafo.nos_por_id if n.tipo is TipoNo.ENTRY_POINT]
         assert len(entry_points) == 1

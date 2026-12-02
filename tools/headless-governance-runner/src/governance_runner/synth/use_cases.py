@@ -184,7 +184,7 @@ def validar_orcamento_synth(
 ) -> int | None:
     """Valida --max-premium-requests antes de qualquer chamada ao SDK (§4.1 / B1 / P5)."""
     exige = (comando == "synth-eval") or (
-            comando in ("synth-generate", "synth-skill-ab") and generator_mode == "sdk"
+            comando in ("synth-generate", "synth-skill-ab", "synth-agent-parity") and generator_mode == "sdk"
     )
     if not exige and max_premium_requests is None:
         return None

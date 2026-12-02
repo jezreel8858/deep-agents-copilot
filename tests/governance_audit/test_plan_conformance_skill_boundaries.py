@@ -7,9 +7,7 @@ Garante que:
    (name, version, tier 2, category process, triggers em PT-BR).
 2. .github/skills/.index.json registra formalmente a skill plan-conformance-patterns.
 3. .github/skills/README.md referencia a skill plan-conformance-patterns em sua listagem.
-4. @adr-sentinel NÃO possui nenhum vínculo com a skill (blindagem contra Smell 2.12 —
-   escopo de @adr-sentinel permanece estritamente restrito a docs/adr/*.md).
-5. A skill segue a estrutura canônica de .github/skills/templates/skill-template.md
+4. A skill segue a estrutura canônica de .github/skills/templates/skill-template.md
    (seções 0 a 4 presentes).
 """
 
@@ -26,7 +24,6 @@ INDEX_PATH = WORKSPACE_ROOT / ".github" / "skills" / ".index.json"
 README_PATH = WORKSPACE_ROOT / ".github" / "skills" / "README.md"
 CODE_REVIEW_PATH = WORKSPACE_ROOT / ".github" / "agents" / "code-review.agent.md"
 PR_GATEKEEPER_PATH = WORKSPACE_ROOT / ".github" / "agents" / "pr-gatekeeper.agent.md"
-ADR_SENTINEL_PATH = WORKSPACE_ROOT / ".github" / "agents" / "adr-sentinel.agent.md"
 
 
 def test_skill_file_exists():
@@ -129,15 +126,3 @@ def test_skills_readme_references_plan_conformance():
         fix_hint="Adicionar linha na tabela de catálogo de skills referenciando 'plan-conformance-patterns'."
     )
 
-
-def test_adr_sentinel_has_no_plan_conformance_link():
-    """Blindagem contra Smell 2.12: @adr-sentinel deve permanecer estritamente restrito a docs/adr/*.md."""
-    assert ADR_SENTINEL_PATH.exists(), remediation(
-        f"Arquivo {ADR_SENTINEL_PATH} não encontrado.",
-        fix_hint="Restaurar .github/agents/adr-sentinel.agent.md."
-    )
-    content = ADR_SENTINEL_PATH.read_text(encoding="utf-8")
-    assert "plan-conformance-patterns" not in content, remediation(
-        "@adr-sentinel não deve referenciar a skill plan-conformance-patterns (escopo deve permanecer restrito a docs/adr/*.md).",
-        fix_hint="Remover qualquer referência a 'plan-conformance-patterns' de .github/agents/adr-sentinel.agent.md."
-    )

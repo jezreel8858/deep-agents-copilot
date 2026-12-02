@@ -67,7 +67,7 @@ Gap de mercado identificado em `docs/plans/20260830-090100-categorizacao-agents-
 
 - `docs-engineer` — reexamina o `.md` gerado contra `documentation-writing-patterns` + fonte real antes de reportar (1 round).
 - `test-engineer` — reexamina cobertura/resultado do comando de teste executado antes de reportar `SUCESSO` (grounded — já é comportamento parcialmente presente na "Regra de Ouro: Bloqueia Teste Falhando"; esta skill formaliza como passo de Reflection nomeado).
-- `governance-factory` — aplica o gate de autocrítica semântica de [`governance-factory-patterns/SKILL.md`](../../governance-factory-patterns/SKILL.md) § 3.1 antes do checklist estrutural: confirma que toda referência cruzada a outro artefato (ex.: "agent X consome skill Y") é dependência funcional real, não rótulo. Caso concreto que motivou o gate: `deep-search` registrado incorretamente como consumidor desta própria skill (corrigido — ver § 5 anti-padrões, item de scope-creep).
+- `governance-maintainer` (modo `create`) — aplica o gate de autocrítica semântica de [`governance-factory-patterns/SKILL.md`](../../governance-factory-patterns/SKILL.md) § 3.1 antes do checklist estrutural: confirma que toda referência cruzada a outro artefato (ex.: "agent X consome skill Y") é dependência funcional real, não rótulo. Caso concreto que motivou o gate: `deep-search` registrado incorretamente como consumidor desta própria skill (corrigido — ver § 5 anti-padrões, item de scope-creep).
 - **Futuro:** qualquer novo agent Executor que produza artefato revisável antes de reportar sucesso.
 
 ## 7) Referências

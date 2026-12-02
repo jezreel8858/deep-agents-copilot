@@ -18,7 +18,7 @@ flowchart TD
     CheckContract -- "Sim" --> DBRollout["<b>2. Database Rollout Pre-Flight</b><br/>Agente: @database-specialist<br/>Ação: Confirmação de DDL idempotente e scripts de rollback testados"]
     DBRollout --> CheckDB{"DDL idempotente<br/>e reversível?"}
     CheckDB -- "Não" --> BlockDB["🛑 Bloqueio: Script DDL não possui rollback idempotente"]
-    CheckDB -- "Sim" --> SecScan["<b>3. Security, Secrets & Repository Hygiene Scan</b><br/>Agente: @security-reviewer + @repo-hygiene-auditor<br/>Ação: Varredura de credenciais expostas, .env commitado, CVEs, licenças e higiene do repositório"]
+    CheckDB -- "Sim" --> SecScan["<b>3. Security, Secrets & Repository Hygiene Scan</b><br/>Agente: @security-reviewer + @agent-auditor (modo repo_hygiene)<br/>Ação: Varredura de credenciais expostas, .env commitado, CVEs, licenças e higiene do repositório"]
     SecScan --> CheckSec{"Segredos ou CVEs<br/>detectados?"}
     CheckSec -- "Sim" --> BlockSec["🛑 Bloqueio: Segredos expostos ou CVE crítica não tratada"]
     CheckSec -- "Não" --> Packaging["<b>4. Changelog, SemVer, Docs & Release Packaging</b><br/>Agente: @pr-gatekeeper + @docs-engineer<br/>Ação: Validação SemVer, documentação técnica, compilação de changelog e draft de release"]
@@ -49,7 +49,7 @@ flowchart TD
    <!-- workflow-sync:end workflow-release-readiness-estado-2 -->
    - *Ação*: Auditoria de scripts Flyway/DDL pendentes: confirmação de idempotência, ausência de `DROP` destrutivo sem fase de deprecação e existência de scripts de reversão (rollback) testados.
 <!-- workflow-sync:begin workflow-release-readiness-estado-3 -->
-3. **Estado 3 — Security, Secrets & Repository Hygiene Scan (`@security-reviewer` + `@repo-hygiene-auditor`)**:
+3. **Estado 3 — Security, Secrets & Repository Hygiene Scan (`@security-reviewer` + `@agent-auditor` (modo `repo_hygiene`))**:
    <!-- workflow-sync:end workflow-release-readiness-estado-3 -->
    - *Ação*: Varredura de diffs contra credenciais vazadas, variáveis `.env` expostas, pacotes de licença incompatível, CVEs nos pacotes e conformidade de arquivos essenciais (`README`, `CHANGELOG`, `.gitignore`).
 <!-- workflow-sync:begin workflow-release-readiness-estado-4 -->

@@ -102,7 +102,7 @@ class TestTC01DirectMatch:
         ("Refatore este serviço sem alterar comportamento.", "refactor-planner"),
         ("Quero montar um plano de testes para o checkout.", "test-strategy"),
         ("Pode avaliar o diff do PR antes do almoço?", "code-review"),
-        ("Ajude a diagnosticar a lentidão na importação.", "performance-agent"),
+        ("Ajude a diagnosticar a lentidão na importação.", "code-review"),
         ("Vamos mapear as regras de negócio dos descontos.", "business-rules-extractor"),
     ],
 )

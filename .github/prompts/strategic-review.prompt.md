@@ -5,8 +5,7 @@ description: >-
   (deep-agents-copilot) via prompt chaining aprovado item a item (R-033):
   pesquisa de mercado (@deep-search) → diagnóstico read-only de smells
   (@agent-auditor) → plano de simplificação sem execução (@refactor-planner) →
-  handoff condicional pós-aprovação humana (@governance-factory /
-  @governance-maintainer). NÃO cria agent novo, NÃO fixa model premium
+  handoff condicional pós-aprovação humana (@governance-maintainer, incl. modo create). NÃO cria agent novo, NÃO fixa model premium
   permanente (R-021) e NÃO executa nenhuma mutação sem aprovação explícita.
 agent: 'agent'
 router_bypass: slash_workflow
@@ -39,7 +38,7 @@ Invocação via comando slash `/strategic-review` (argumento: `[tema-de-pesquisa
 - ❌ **NÃO cria nenhum agent novo.** A necessidade de um "arquiteto do
   projeto" persistente foi avaliada e rejeitada por `@agent-auditor` +
   `@deep-search` — é redundante com `deep-search` + `agent-auditor` +
-  `refactor-planner` + `governance-factory`/`governance-maintainer`.
+  `refactor-planner` + `governance-maintainer` (incl. modo `create`).
   Não reabrir essa discussão.
 - ❌ **NÃO fixa `model:` permanente em tier premium (Opus) em nenhum
   catálogo (R-021).** Este prompt roda em tier padrão (Sonnet); qualquer
@@ -133,7 +132,7 @@ Delegar via `run_subagent` **somente após o usuário confirmar prosseguir**:
   perguntando explicitamente: aprovar integralmente, aprovar parcialmente
   (selecionar fases) ou rejeitar.
 - **Só em caso de aprovação explícita**, delegar via `run_subagent`:
-  - `@governance-factory` — para fases que envolvam criação/revisão de
+  - `@governance-maintainer` (modo `create`) — para fases que envolvam criação/revisão de
     artefato de governança (agent, skill, prompt, stack).
   - `@governance-maintainer` — para fases que envolvam execução em lote
     de mudanças já aprovadas via context-mode.
@@ -160,7 +159,7 @@ Delegar via `run_subagent` **somente após o usuário confirmar prosseguir**:
 - `/deep-search` → pesquisa avulsa sem o encadeamento completo.
 - `/plan` + `/implement` + `/validate` → ciclo de execução após aprovação
   do plano gerado na etapa 3.
-- `@governance-factory` → criação/revisão pontual de um único artefato
+- `@governance-maintainer` (modo `create`) → criação/revisão pontual de um único artefato
   (sem necessidade do fluxo estratégico completo).
 
 ---

@@ -41,7 +41,7 @@ Durante o interrogatório, registrar **concorrentemente** (nunca apenas ao final
 - **Decisões arquiteturais tomadas**: decisão + racional + responsável pela resposta.
 - **Glossário ubíquo**: termos de domínio definidos durante a conversa, evitando deriva semântica em artefatos subsequentes.
 
-Este registro concorrente alimenta diretamente `docs/plans/requirements/<AAAAMMDD-HHMMSS>-<modulo>.md`, ADRs (`@adr-sentinel`) ou o Blueprint Técnico (`@tech-solution-architect`).
+Este registro concorrente alimenta diretamente `docs/plans/requirements/<AAAAMMDD-HHMMSS>-<modulo>.md`, ADRs (`@code-review`, modo `adr`) ou o Blueprint Técnico (`@tech-solution-architect`).
 
 ---
 

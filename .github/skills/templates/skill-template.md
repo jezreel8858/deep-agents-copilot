@@ -31,7 +31,7 @@ Esta skill formaliza as práticas recomendadas e diretrizes operacionais para `<
 
 > **Skills Importadas/Adaptadas de Fontes Externas**: Quando esta skill for derivada total ou parcialmente de um repositório/pacote externo (ex.: catálogos de skills de mercado), preencher obrigatoriamente os campos opcionais `license:`, `source_attribution:` e `imported_from:` no frontmatter. Skills sob licença permissiva (ex.: CC-BY-4.0) exigem atribuição explícita de autoria na origem — nunca omitir a procedência nem apresentar conteúdo adaptado como criação original do repositório.
 >
-> **Pré-requisito Obrigatório (R-067)**: Antes de preencher os campos acima, o `@governance-factory` DEVE ter executado o Protocolo de Avaliação de Pertinência de Importação de Skills (`governance-factory-patterns/SKILL.md` § 3.4) — pertinência, ausência de duplicidade, aderência estrutural e conformidade com guardrails. Resultado não pertinente ou importação literal inadequada interrompe a materialização deste arquivo até reporte/decisão do usuário.
+> **Pré-requisito Obrigatório (R-067)**: Antes de preencher os campos acima, o `@governance-maintainer` (modo `create`) DEVE ter executado o Protocolo de Avaliação de Pertinência de Importação de Skills (`governance-factory-patterns/SKILL.md` § 3.4) — pertinência, ausência de duplicidade, aderência estrutural e conformidade com guardrails. Resultado não pertinente ou importação literal inadequada interrompe a materialização deste arquivo até reporte/decisão do usuário.
 
 ---
 
@@ -110,7 +110,7 @@ Utilize este checklist para auditar artefatos produzidos com base nesta skill:
 |---|---|---|
 | `@agent-router` | Descoberta e roteamento | Triagem inicial de solicitações compatíveis |
 | `@<especialista-alvo>` | Executor / Implementador | Aplicação direta das regras operacionais |
-| `governance-factory` | Auditoria e evolução | Validação estrutural e integridade do catálogo |
+| `governance-maintainer` (modo `create`) | Auditoria e evolução | Validação estrutural e integridade do catálogo |
 
 ---
 

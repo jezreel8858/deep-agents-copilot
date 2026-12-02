@@ -12,21 +12,16 @@ tier_map:
     - prompt:implement
   standard:
     - arch-advisor
-    - adr-sentinel
     - agent-auditor
     - bug-triage
     - business-rules-extractor
     - code-review
-    - compliance-guardrails
     - database-specialist
     - ddd-bounded-context-mapper
     - deep-search
     - feature-planner
-    - governance-factory
-    - performance-agent
     - plan-critic
     - refactor-planner
-    - repo-hygiene-auditor
     - requirements-analyst
     - security-reviewer
     - test-strategy
@@ -39,7 +34,6 @@ tier_map:
     - binding-initializer
     - codegraph-engine
     - developer
-    - devops-engineer
     - docs-engineer
     - governance-maintainer
     - runtime-verifier

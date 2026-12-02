@@ -21,6 +21,7 @@ import importlib
 import inspect
 import json
 import logging
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path, PureWindowsPath
 from typing import Any, Callable, Mapping, Protocol, Sequence
@@ -42,6 +43,7 @@ __all__ = [
     "CopilotSDKClient",
     "SDKAuthenticationError",
     "SDKAdapterUnavailableError",
+    "SessaoLimiteExcedidoError",
     "PermissaoDecisao",
     "DelegacaoResultado",
     "DelegacaoNaoAutorizadaError",
@@ -78,6 +80,16 @@ def _parece_erro_autenticacao(exc: BaseException) -> bool:
 
 class SDKAuthenticationError(Exception):
     """Levantada quando a autenticação do Copilot SDK falha (401/403/token expirado)."""
+
+
+class SessaoLimiteExcedidoError(RuntimeError):
+    """Sessão isolada excedeu o teto de chamadas ao modelo e foi abortada (proteção de custo)."""
+
+
+# Opções de `create_session` que isolam uma sessão de avaliação do ambiente local:
+# sem ferramentas, sem MCP do usuário, sem instruções/skills/agents do repositório
+# e com diretório de trabalho temporário. `available_tools` é obrigatória (fail-closed).
+_OPCOES_ISOLAMENTO_OBRIGATORIAS: tuple[str, ...] = ("available_tools",)
 
 
 class SDKAdapterUnavailableError(RuntimeError):
@@ -137,6 +149,10 @@ class SDKRequest:
     modelo: str | None = None
     system_prompt: str | None = None
     delegar: Callable[[str, Mapping[str, Any]], DelegacaoResultado] | None = None
+    # Sessão isolada: sem tools/MCP/instruções locais; system_prompt vira system message nativa.
+    sessao_isolada: bool = False
+    # Teto de chamadas ao modelo por sessão (eventos de uso); excedido => sessão abortada.
+    max_chamadas_modelo: int | None = None
 
 
 @dataclass(frozen=True)
@@ -329,7 +345,7 @@ class _ClienteSDKReal:
     def invoke(self, request: SDKRequest) -> SDKResponse:
         try:
             return asyncio.run(self._invoke_async(request))
-        except SDKAuthenticationError:
+        except (SDKAuthenticationError, SessaoLimiteExcedidoError):
             raise
         except Exception as exc:  # noqa: BLE001 - reclassifica ou repropaga
             if _parece_erro_autenticacao(exc):
@@ -340,9 +356,19 @@ class _ClienteSDKReal:
         return self.avaliar_com_instrucoes(prompt, modelo=modelo)
 
     def avaliar_com_instrucoes(
-        self, prompt: str, *, instrucoes: str | None = None, modelo: str | None = None,
+        self,
+        prompt: str,
+        *,
+        instrucoes: str | None = None,
+        modelo: str | None = None,
+        isolado: bool = False,
+        max_chamadas_modelo: int | None = None,
     ) -> SDKResponse:
-        """Evaluate a routing decision without authorizing repository operations."""
+        """Evaluate a routing decision without authorizing repository operations.
+
+        `isolado=True` remove ferramentas, MCP e instruções locais da sessão e usa
+        `instrucoes` como system message nativa (avaliação de agents/paridade).
+        """
         def negar_operacoes(_tool: str, _params: Mapping[str, Any]) -> PermissaoDecisao:
             return PermissaoDecisao(False, "avaliacao_sintetica_sem_operacoes")
 
@@ -352,6 +378,8 @@ class _ClienteSDKReal:
             permission_handler=negar_operacoes,
             modelo=modelo,
             system_prompt=instrucoes,
+            sessao_isolada=isolado,
+            max_chamadas_modelo=max_chamadas_modelo,
         ))
 
     async def _invoke_async(self, request: SDKRequest) -> SDKResponse:
@@ -391,6 +419,8 @@ class _ClienteSDKReal:
         fragmentos_resposta: list[str] = []
         eventos_ferramenta: list[dict[str, Any]] = []
         concluido = asyncio.Event()
+        tipo_uso = getattr(session_events, "AssistantUsageData", None)
+        contagem = {"chamadas_modelo": 0, "limite_excedido": 0}
 
         def _on_event(event: Any) -> None:
             dado = getattr(event, "data", None)
@@ -398,6 +428,12 @@ class _ClienteSDKReal:
                 fragmentos_resposta.append(str(dado.content))
             elif isinstance(dado, idle_types):
                 concluido.set()
+            elif isinstance(tipo_uso, type) and isinstance(dado, tipo_uso):
+                contagem["chamadas_modelo"] += 1
+                limite = request.max_chamadas_modelo
+                if limite is not None and contagem["chamadas_modelo"] > limite:
+                    contagem["limite_excedido"] = 1
+                    concluido.set()
             elif dado is not None and "tool" in type(dado).__name__.lower():
                 # Best-effort: API de eventos de ferramenta nao documentada; se
                 # ausente, tool_events fica vazio (fallback text_banner no evaluator).
@@ -412,7 +448,33 @@ class _ClienteSDKReal:
         delegacao_indisponivel = None
         if not request.ferramentas_permitidas or request.delegar is not None:
             opcoes_tools["excluded_tools"] = ["task"]
-        async with copilot.CopilotClient(github_token=self._token) as client:
+        with tempfile.TemporaryDirectory(prefix="gov-eval-") as dir_isolado:
+            return await self._executar_sessao(
+                copilot, request, _bridge_permissao, _on_event, opcoes_tools, concluido,
+                contagem, fragmentos_resposta, eventos_ferramenta, delegacao_indisponivel,
+                dir_isolado,
+            )
+
+    async def _executar_sessao(
+        self,
+        copilot: Any,
+        request: SDKRequest,
+        bridge_permissao: Callable[..., Any],
+        on_event: Callable[[Any], None],
+        opcoes_tools: dict[str, Any],
+        concluido: asyncio.Event,
+        contagem: dict[str, int],
+        fragmentos_resposta: list[str],
+        eventos_ferramenta: list[dict[str, Any]],
+        delegacao_indisponivel: GovernanceDecision | None,
+        dir_isolado: str,
+    ) -> SDKResponse:
+        opcoes_cliente: dict[str, Any] = {"github_token": self._token}
+        if request.sessao_isolada:
+            opcoes_cliente["working_directory"] = dir_isolado
+        async with copilot.CopilotClient(
+            **_filtrar_opcoes(copilot.CopilotClient, opcoes_cliente, obrigatorias=("github_token",))
+        ) as client:
             if request.delegar is not None and "delegar" in request.ferramentas_permitidas:
                 tool = _registrar_delegacao(copilot, request, client.create_session)
                 if tool is None:
@@ -420,31 +482,93 @@ class _ClienteSDKReal:
                     logger.warning("runtime_delegacao_indisponivel: %s", delegacao_indisponivel.reason_code)
                 else:
                     opcoes_tools["tools"] = [tool]
-            async with await client.create_session(
-                on_permission_request=_bridge_permissao,
-                model=request.modelo or self._modelo,
+            opcoes_sessao: dict[str, Any] = {
+                "on_permission_request": bridge_permissao,
+                "model": request.modelo or self._modelo,
                 **opcoes_tools,
+            }
+            obrigatorias: tuple[str, ...] = ("on_permission_request",)
+            if request.sessao_isolada:
+                opcoes_sessao.pop("excluded_tools", None)
+                opcoes_sessao.update(_opcoes_sessao_isolada(request, dir_isolado))
+                obrigatorias = (*obrigatorias, *_OPCOES_ISOLAMENTO_OBRIGATORIAS)
+            async with await client.create_session(
+                **_filtrar_opcoes(client.create_session, opcoes_sessao, obrigatorias=obrigatorias)
             ) as session:
-                session.on(_on_event)
+                session.on(on_event)
                 await session.send(_compor_prompt(request))
                 try:
                     await asyncio.wait_for(concluido.wait(), timeout=_TIMEOUT_SESSAO_SEGUNDOS)
                 except asyncio.TimeoutError as exc:
+                    await _abortar_silenciosamente(session)
                     raise RuntimeError(
                         f"Sessao do Copilot SDK nao concluiu em {_TIMEOUT_SESSAO_SEGUNDOS}s "
                         "(timeout de seguranca — possivel travamento de rede/runtime)."
                     ) from exc
+                if contagem["limite_excedido"]:
+                    await _abortar_silenciosamente(session)
+                    raise SessaoLimiteExcedidoError(
+                        f"sessao abortada: {contagem['chamadas_modelo']} chamadas ao modelo "
+                        f"(limite {request.max_chamadas_modelo})"
+                    )
 
         texto_resposta = "\n".join(fragmentos_resposta)
         return SDKResponse(
             achados=_parsear_achados(texto_resposta),
-            premium_requests_consumidos=1,
-            turnos_consumidos=1,
+            premium_requests_consumidos=max(1, contagem["chamadas_modelo"]),
+            turnos_consumidos=max(1, contagem["chamadas_modelo"]),
             texto=texto_resposta,
             tool_events=tuple(eventos_ferramenta),
             _delegation_decision=delegacao_indisponivel,
         )
 
+
+
+def _opcoes_sessao_isolada(request: SDKRequest, dir_isolado: str) -> dict[str, Any]:
+    """Opções que impedem a sessão de herdar ferramentas, MCP, instruções e skills locais."""
+    opcoes: dict[str, Any] = {
+        "available_tools": [],
+        "mcp_servers": {},
+        "enable_config_discovery": False,
+        "skip_custom_instructions": True,
+        "enable_skills": False,
+        "custom_agents_local_only": True,
+        "working_directory": dir_isolado,
+    }
+    if request.system_prompt:
+        opcoes["system_message"] = {"mode": "replace", "content": request.system_prompt}
+    return opcoes
+
+
+def _filtrar_opcoes(
+    alvo: Callable[..., Any], opcoes: Mapping[str, Any], *, obrigatorias: Sequence[str] = ()
+) -> dict[str, Any]:
+    """Mantém só as opções aceitas pela versão instalada do SDK; falha se faltar uma obrigatória."""
+    try:
+        parametros = inspect.signature(alvo).parameters
+    except (TypeError, ValueError):
+        return dict(opcoes)
+    if any(p.kind == inspect.Parameter.VAR_KEYWORD for p in parametros.values()):
+        return dict(opcoes)
+    aceitas = {k: v for k, v in opcoes.items() if k in parametros}
+    ignoradas = sorted(set(opcoes) - set(aceitas))
+    faltando = [k for k in obrigatorias if k in opcoes and k not in aceitas]
+    if faltando:
+        raise RuntimeError(f"SDK instalado nao suporta opcoes obrigatorias: {faltando}")
+    if ignoradas:
+        logger.warning("opcoes de sessao nao suportadas pelo SDK instalado: %s", ignoradas)
+    return aceitas
+
+
+async def _abortar_silenciosamente(session: Any) -> None:
+    abortar = getattr(session, "abort", None)
+    if callable(abortar):
+        try:
+            resultado = abortar()
+            if inspect.isawaitable(resultado):
+                await resultado
+        except Exception:  # noqa: BLE001 - abort é best-effort
+            logger.warning("falha ao abortar sessao do SDK", exc_info=True)
 
 
 def _registrar_delegacao(
@@ -506,7 +630,7 @@ def _compor_prompt(request: SDKRequest) -> str:
     no SDK; `system_prompt` vai como prefixo delimitado deterministico.
     Sem `system_prompt`, retorna `request.prompt` inalterado (retrocompativel).
     """
-    if not request.system_prompt:
+    if not request.system_prompt or request.sessao_isolada:
         return request.prompt
     return f"{_DELIM_SYSTEM_INICIO}\n{request.system_prompt}\n{_DELIM_SYSTEM_FIM}\n\n{request.prompt}"
 

@@ -10,7 +10,7 @@ consulted:
   - codegraph-engine
   - deep-search
 informed:
-  - adr-sentinel
+  - code-review
   - pr-gatekeeper
 type: explanation
 diataxis: explanation

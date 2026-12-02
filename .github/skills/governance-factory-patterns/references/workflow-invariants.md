@@ -1,7 +1,7 @@
 # Invariantes de Origem e Evolução de Workflows Canônicos (W-01 a W-08)
 
 > **Escopo e Carregamento Lazy (R-050 / R-055 Q2 / R-064 / R-065)**:
-> Referência normativa obrigatória para `@governance-factory`, `@governance-maintainer` e `@agent-auditor` sempre que qualquer arquivo de workflow (`.github/agents/workflows.md`, `.github/agents/workflows/*.md` ou seção `workflows:` de `.github/agents/routing-graph.yaml`) for criado, refatorado ou auditado. Mantida como referência lazy (`< 150 linhas`) para preservar a economia de contexto estático sem introduzir um tipo `type: workflow` redundante.
+> Referência normativa obrigatória para `@governance-maintainer` (incl. modo `create`) e `@agent-auditor` sempre que qualquer arquivo de workflow (`.github/agents/workflows.md`, `.github/agents/workflows/*.md` ou seção `workflows:` de `.github/agents/routing-graph.yaml`) for criado, refatorado ou auditado. Mantida como referência lazy (`< 150 linhas`) para preservar a economia de contexto estático sem introduzir um tipo `type: workflow` redundante.
 
 ---
 
@@ -24,7 +24,7 @@ Caminhos de artefatos em `docs/plans/<tipo>/` citados dentro de workflows devem 
 
 ### W-06 (Invariante 6) — Segregação de Execução Pós-HITL por Extensão de Arquivo
 Quando um plano de manutenção ou evolução abranger simultaneamente arquivos declarativos de governança (`.md`, `.yaml`, `.json`) e testes automatizados (`.py`), o workflow deve particionar a execução pós-HITL em ondas separadas:
-- **Onda 4A (Declarativa)**: `@governance-maintainer` / `@governance-factory` restritos a artefatos declarativos (veto absoluto a tocar em `*.py`);
+- **Onda 4A (Declarativa)**: `@governance-maintainer` (incl. modo `create`) restritos a artefatos declarativos (veto absoluto a tocar em `*.py`);
 - **Onda 4B (Python/Pytest)**: handoff para `@python-router` → `@python-arch-advisor` → `@python-test-engineer` para criar/editar e executar `tests/**/*.py`.
 
 ### W-07 (Invariante 7) — Atualização Atômica de Contadores e Ranges de Catálogo
@@ -37,7 +37,7 @@ Toda regra estrutural de workflow deve possuir cobertura automatizada correspond
 
 
 ### W-09 (Invariante 9) — Quality Gate Pós-Execução de Conformidade com o Plano Obrigatório (R-064 / § 10.9)
-Todo workflow que execute planos físicos R-064 (`active_plan_ref` em `docs/plans/<tipo>/`) deve exigir transição pós-escrita para `status: "REVIEW_PENDING"` e handoff `motivo: "revisao_conformidade_pos_execucao"` para auditoria Read-Only (Agency Score 0) sob `plan-conformance-patterns` (N1/N2/N3) pelo revisor canônico do `plan_type` (`@agent-auditor` na Subetapa 5b de `governance`, após Tier 1 `pytest` + `governance_sync` em 5a; `@code-review` nos workflows de código, co-revisado por `@security-reviewer` / `@adr-sentinel` quando aplicável), vedando `status: "COMPLETED"` sem `post_exec_review_verdict` (`PASS` ou `PASS_WITH_WARNINGS`) e limitando o retorno corretivo (`motivo: "conformidade_reprovada_retorno_execucao"`) a no máximo 2 rodadas antes de escalonamento HITL.
+Todo workflow que execute planos físicos R-064 (`active_plan_ref` em `docs/plans/<tipo>/`) deve exigir transição pós-escrita para `status: "REVIEW_PENDING"` e handoff `motivo: "revisao_conformidade_pos_execucao"` para auditoria Read-Only (Agency Score 0) sob `plan-conformance-patterns` (N1/N2/N3) pelo revisor canônico do `plan_type` (`@agent-auditor` na Subetapa 5b de `governance`, após Tier 1 `pytest` + `governance_sync` em 5a; `@code-review` nos workflows de código, co-revisado por `@security-reviewer` / `@code-review` (modo `adr`) quando aplicável), vedando `status: "COMPLETED"` sem `post_exec_review_verdict` (`PASS` ou `PASS_WITH_WARNINGS`) e limitando o retorno corretivo (`motivo: "conformidade_reprovada_retorno_execucao"`) a no máximo 2 rodadas antes de escalonamento HITL.
 
 ---
 

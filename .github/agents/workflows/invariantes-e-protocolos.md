@@ -236,10 +236,10 @@ Para que o usuário nunca fique no escuro quanto ao fluxo em andamento, o `@agen
 #### WORKFLOW 5: `WORKFLOW-GOVERNANCE-MAINTENANCE` (5 etapas)
 ```markdown
 ### 🗺️ Pipeline de Execução: WORKFLOW-GOVERNANCE-MAINTENANCE (5 etapas)
-- [▶] **Etapa 1: Diagnóstico Read-Only ou Pesquisa Prévia (+ RCA Upstream Q0 se corretivo)** → `@agent-auditor` / `@repo-hygiene-auditor` / `@docs-engineer` / `@deep-search` *(Em Andamento: auditoria estrutural, documental e pesquisa prévia)*
+- [▶] **Etapa 1: Diagnóstico Read-Only ou Pesquisa Prévia (+ RCA Upstream Q0 se corretivo)** → `@agent-auditor` (incl. modo `repo_hygiene`) / `@docs-engineer` / `@deep-search` *(Em Andamento: auditoria estrutural, documental e pesquisa prévia)*
 - [⏳] **Etapa 2: Materialização Física do Plano R-064 & Revisão Cética Pré-HITL (§ 10.7)** → `@docs-engineer` / `@governance-maintainer` (`status: DRAFT` em `docs/plans/governance/`) + `@plan-critic` (`Two-Tier Hybrid Gate`) *(Pendente: persistência do plano e revisão cética pré-HITL)*
 - [⏳] **Etapa 3: Checkpoint Humano R-064** → `ask_questions` *(Pendente: aprovação humana explícita sobre `plan_ref`)*
-- [⏳] **Etapa 4: Execução Governada em Lote** → `@governance-maintainer` / `@governance-factory` / `@docs-engineer` *(Pendente: sincronização atômica SSOT R-015/R-046 e documentação técnica com `status: APPROVED`)*
+- [⏳] **Etapa 4: Execução Governada em Lote** → `@governance-maintainer` (incl. modo `create`) / `@docs-engineer` *(Pendente: sincronização atômica SSOT R-015/R-046 e documentação técnica com `status: APPROVED`)*
 - [⏳] **Etapa 5: Quality Gate de Governança & Quality Review Loop (§ 1.5)** → `pytest (Tier 1)` / `@agent-auditor` *(Pendente: validação determinística de smells, routing, isolamento e loop de qualidade até 3x)*
 ```
 <!-- workflow-sync:end pipeline-governance-maintenance -->
@@ -287,7 +287,7 @@ Para que o usuário nunca fique no escuro quanto ao fluxo em andamento, o `@agen
 ### 🗺️ Pipeline de Execução: WORKFLOW-RELEASE-READINESS (5 etapas)
 - [▶] **Etapa 1: Contract & API Compatibility Audit** → `@tech-solution-architect` *(Em Andamento: diff OpenAPI v3 contra breaking changes)*
 - [⏳] **Etapa 2: Database Rollout Pre-Flight** → `@database-specialist` *(Pendente: DDL idempotente e scripts de rollback testados)*
-- [⏳] **Etapa 3: Security, Secrets & Repository Hygiene Scan** → `@security-reviewer` + `@repo-hygiene-auditor` *(Pendente: varredura de credenciais, .env, CVEs, licenças e higiene do repositório)*
+- [⏳] **Etapa 3: Security, Secrets & Repository Hygiene Scan** → `@security-reviewer` + `@agent-auditor` (modo `repo_hygiene`) *(Pendente: varredura de credenciais, .env, CVEs, licenças e higiene do repositório)*
 - [⏳] **Etapa 4: Changelog, SemVer, Docs & Release Packaging** → `@pr-gatekeeper` + `@docs-engineer` *(Pendente: validação SemVer, documentação, compilação de changelog e draft de release)*
 - [⏳] **Etapa 5: Release Verdict & Executive Summary** → `@code-review` + `ask_questions` *(Pendente: parecer único com convenções, matriz de risco e decisão Go/No-Go)*
 ```
@@ -496,7 +496,7 @@ Etapa de Execução / Mutação de Código (Batch Execution R-046 / R-059)
 | **WORKFLOW-BUG-FIX** | `@bug-triage` (RCA, evidências e escopo como insumo em `docs/plans/`) | `arch-advisor` (SEMPRE emite o plano em `docs/plans/implementation/`, podendo ser delta enxuto referenciando o plano do bug-triage) |
 | **WORKFLOW-REFACTORING** | `@refactor-planner` (diagnóstico e Mikado DAG) | `arch-advisor` (detalhamento técnico de blast radius e allowlist de arquivos) |
 | **WORKFLOW-FEATURE-DEVELOPMENT** | `@requirements-analyst` / `@tech-solution-architect` | `arch-advisor` (arquitetura e etapas técnicas) |
-| **WORKFLOW-GOVERNANCE-MAINTENANCE** | `@agent-auditor` / `@repo-hygiene-auditor` | Especialista analítico do lote (`@governance-maintainer` ou `@agent-auditor` — plano tipo `governance`) |
+| **WORKFLOW-GOVERNANCE-MAINTENANCE** | `@agent-auditor` (incl. modo `repo_hygiene`) | Especialista analítico do lote (`@governance-maintainer` ou `@agent-auditor` — plano tipo `governance`) |
 | **WORKFLOW-DEPENDENCY-VULNERABILITY** | Especialista de segurança / scan (`@security-reviewer`) | `arch-advisor` (estratégia técnica de adaptação de breaking changes) |
 | **WORKFLOW-FRAMEWORK-MIGRATION** | `@tech-solution-architect` (5D Assessment e De-Para) | `arch-advisor` (estratégia técnica de paridade e codemod) |
 <!-- workflow-sync:end autoria-r064 -->
@@ -615,9 +615,9 @@ Todo workflow regido por um plano físico R-064 (`active_plan_ref` em `docs/plan
 <!-- workflow-sync:begin revisores-r064 -->
 | `plan_type` | Diretório Canônico | Agente Executor Primário | Revisor Pós-Execução Canônico (Read-Only, Agency Score 0) | Co-Revisores Especializados (Quando Aplicável) |
 | :--- | :--- | :--- | :--- | :--- |
-| `governance` | `docs/plans/governance/` | `@governance-maintainer` / `@governance-factory` | `@agent-auditor` | `@test-engineer` (Tier 1 determinístico `pytest` em 5a) |
-| `implementation` | `docs/plans/implementation/` | Developers de stack (`@developer`, `@java-developer`, `@developer`, etc.) | `@code-review` | `@security-reviewer` (superfície de segurança/auth/CWE), `@adr-sentinel` (invariantes de ADRs) |
-| `architecture` | `docs/plans/architecture/` | Developers de stack / `@docs-engineer` | `@code-review` | `@adr-sentinel` (obrigatório), `@security-reviewer` |
+| `governance` | `docs/plans/governance/` | `@governance-maintainer` (incl. modo `create`) | `@agent-auditor` | `@test-engineer` (Tier 1 determinístico `pytest` em 5a) |
+| `implementation` | `docs/plans/implementation/` | Developers de stack (`@developer`, `@java-developer`, `@developer`, etc.) | `@code-review` | `@security-reviewer` (superfície de segurança/auth/CWE), `@code-review` (modo `adr`) (invariantes de ADRs) |
+| `architecture` | `docs/plans/architecture/` | Developers de stack / `@docs-engineer` | `@code-review` | `@code-review` (modo `adr`) (obrigatório), `@security-reviewer` |
 | `requirements` | `docs/plans/requirements/` | Developers de stack | `@code-review` | `@requirements-analyst` (rastreabilidade EARS `REQ-NN`) |
 | `test-strategy` | `docs/plans/test-strategy/` | Test Engineers (`@test-engineer`, `@java-test-engineer`, `@qa-automation`) | `@code-review` | `@agent-auditor` (quando envolver `tests/governance_audit/`) |
 <!-- workflow-sync:end revisores-r064 -->

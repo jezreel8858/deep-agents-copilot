@@ -34,7 +34,7 @@ Estrutura real: `version`, `nos` (37: 1 `entry_point`, 1 `health_check`, 1 `mand
 
 ## 2. Contexto
 
-Hoje `WORKFLOW-GOVERNANCE-MAINTENANCE`, os evals (`tests/evals/`, skill `agent-evals-lab`) e as auditorias (`repo-hygiene-auditor`, `agent-auditor`) só executam dentro de sessão interativa na IDE. O roteamento (R-037 agent-router first, R-042 anti sticky-session, R-050 workflows canônicos) é imposto por instruções em Markdown, seguido por convenção do LLM; violações só são detectadas *a posteriori* (suíte `regressao` de `casos-roteamento.yaml`, 35 casos — muitos nasceram de desvios reais, ex.: `regr-028`).
+Hoje `WORKFLOW-GOVERNANCE-MAINTENANCE`, os evals (`tests/evals/`, skill `agent-evals-lab`) e as auditorias (`agent-auditor` (incl. modo `repo_hygiene`)) só executam dentro de sessão interativa na IDE. O roteamento (R-037 agent-router first, R-042 anti sticky-session, R-050 workflows canônicos) é imposto por instruções em Markdown, seguido por convenção do LLM; violações só são detectadas *a posteriori* (suíte `regressao` de `casos-roteamento.yaml`, 35 casos — muitos nasceram de desvios reais, ex.: `regr-028`).
 
 O Copilot SDK expõe o mesmo runtime de orquestração do Copilot CLI (planejamento, tool invocation, multi-turno, MCP nativo, BYOK) como biblioteca, permitindo: (1) executar agents fora da IDE; (2) interpor **código** entre a decisão do LLM e a execução de tools/delegações.
 
@@ -91,7 +91,7 @@ flowchart LR
   end
   subgraph AG["Agents (.github/agents/*.agent.md)"]
     AR["agent-router<br/>(somente níveis 2/3, candidatos restritos)"]
-    DS["downstream<br/>agent-auditor · code-review · repo-hygiene-auditor"]
+    DS["downstream<br/>agent-auditor · code-review · agent-auditor (modo repo_hygiene)"]
   end
   subgraph OUT["Resultado"]
     CK["Checks API<br/>(status check)"]
@@ -214,7 +214,7 @@ jobs:
           GOV_SKIP_IF_DIFF_LINES_LT: '5'
 ```
 
-**(c) `repo-hygiene-auditor` semanal** — `.github/workflows/governance-hygiene-schedule.yml`
+**(c) `agent-auditor` (modo `repo_hygiene`) semanal** — `.github/workflows/governance-hygiene-schedule.yml`
 
 ```yaml
 name: Governance · Repo Hygiene (weekly)
@@ -604,7 +604,7 @@ Os testes determinísticos provam que, **no runner**, a governança é estrutura
 |---|---|---|---|
 | **PoC** | Workflow (a) `agent-auditor` read-only em PR (opt-in por label `governance-audit`); motor `routing/` + `graph_loader` + invariantes; sticky comment | **Nenhum** (check `neutral`) | 10 PRs auditados; custo médio medido; 0 violação de guard em trilha; Q-01 (token/billing) resolvida |
 | **Piloto** | + workflow (b) `code-review` em push; `tests/routing_unit/` completo (matriz §7.3) no `routing-quality-gate.yml`; spans `deep_agents.*` no Langfuse; convergência do `workflow_eval_simulator.py` | **Soft**: `routing_unit` obrigatório (determinístico); auditoria LLM não bloqueia | Cobertura ≥95% em `routing/`; taxa de falso positivo do auditor < 10% (amostragem humana) |
-| **Produção** | + workflow (c) `repo-hygiene-auditor` semanal; gate **hard** (branch protection) para achados `critical`; dashboard de custo de premium requests + alerta 80% | **Hard** | 4 semanas estáveis; orçamento mensal dentro do limite; runbook de rollback publicado |
+| **Produção** | + workflow (c) `agent-auditor` (modo `repo_hygiene`) semanal; gate **hard** (branch protection) para achados `critical`; dashboard de custo de premium requests + alerta 80% | **Hard** | 4 semanas estáveis; orçamento mensal dentro do limite; runbook de rollback publicado |
 
 ---
 

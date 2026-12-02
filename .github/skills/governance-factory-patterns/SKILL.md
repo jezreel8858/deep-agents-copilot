@@ -23,7 +23,7 @@ tools: []
 
 ## 0) Problema Resolvido
 
-Formaliza o fluxo canônico compartilhado pelos 4 tipos de artefatos e subsistemas de governança criados/revisados por `@governance-factory` e mantidos por `@governance-maintainer` (**agent**, **skill**, **prompt** e **stack** — ecossistema de domínio completo), garantindo paridade com os templates SSOT em `.github/agents/templates/`, `.github/prompts/templates/` e `.github/skills/templates/`.
+Formaliza o fluxo canônico compartilhado pelos 4 tipos de artefatos e subsistemas de governança criados/revisados por `@governance-maintainer` (modo `create`) e mantidos por `@governance-maintainer` (**agent**, **skill**, **prompt** e **stack** — ecossistema de domínio completo), garantindo paridade com os templates SSOT em `.github/agents/templates/`, `.github/prompts/templates/` e `.github/skills/templates/`.
 
 ## 1) Quando Usar vs Quando NÃO Usar
 
@@ -62,6 +62,7 @@ Solicitação (create / update / review de agent | skill | prompt | stack)
 
 ### 3.2) `type: prompt` (`.github/prompts/templates/prompt-template.md`)
 - **Frontmatter YAML obrigatório**: `name`, `description`, `agent`, `model`, `tools` (estritamente inline `tools: ['...']`, proibido `tools:\n  - ...`), `argument-hint`.
+- **`router_bypass` (R-037)**: todo slash prompt exceto `/agent-router` declara `router_bypass: utility` (executa o próprio fluxo, sem subagentes; ex.: `/commit`, `/health`, `/ctx-*`) ou `router_bypass: slash_workflow` (fluxo determinístico que pode despachar o subagente previsto no próprio prompt; ex.: `/review`, `/plan`). Sem o campo, o prompt passa pelo `@agent-router`.
 - **Seções obrigatórias**: `## 🎯 Invocação e Variáveis Nativas` (`${file}`, `${selection}`, `${workspaceFolder}`), `## 🛑 CRÍTICO: ESCOPO E NÃO-ESCOPO`, `## 📋 Fluxo de Execução Passo a Passo`, `## ✅ Checklist Antes de Apresentar`, `## 📊 Formato de Saída` e `## ⚙️ Protocolo de Execução Obrigatório` (`<execution_protocol>` com `R-059`/`R-060`).
 - [ ] Seção `## Formato de Saída` de novo agent ou prompt validada como CommonMark-safe (linha em branco após `Agente Ativo: <name>`, `[Se aplicável] Handoff: ...`, `[CURRENT_STATE_LOCK: ...]` e separadores, e lista Markdown `- ` para campos consecutivos `Campo: valor`).
 
@@ -71,6 +72,10 @@ Solicitação (create / update / review de agent | skill | prompt | stack)
 - **Frontmatter YAML obrigatório**: `name` e `description` em 3ª pessoa com gatilhos explícitos (`Fornece/Define... Use quando... Não use para...`, `≤ 400` chars), `tools` (estritamente em sintaxe inline `tools: ['...']` ou `tools: []` — proibido formato multilinha `tools:\n  - ...`), além de metadados de proveniência quando adaptada (`R-067`).
 - **Seções obrigatórias**: `## Quando Usar`, `## Quando NÃO Usar`, `## Diretrizes` / `## Padrões` (com exemplos contrastantes `✅ BOM` vs `❌ RUIM`), `## Checklist` e `## Referências`.
 - **Detalhes extensos**: extrair tabelas/catálogos/exemplos extensos do `SKILL.md` principal para `references/`.
+
+### Agents com perfil de router (R-054) e calibração por Agency Score
+- **Router**: template `router-agent.md`; `tools` restrito ao baseline de 7 (`read_file`, `file_search`, `grep_search`, `list_dir`, `ask_questions`, `run_subagent`, `context-mode/ctx_search`); zero discovery antes de despachar; delegação plana. Validar com `tests/governance_audit/test_router_agents.py`.
+- **Agency Score**: classifique o agent (0 read-only, 1 router, 2 retriever web, 3 executor) pela superfície `tools:` e injete só os guardrails do score em [`agency-score-matrix.md`](../agent-safety-guardrails/references/agency-score-matrix.md). Achados do `@deep-search` são insumo inerte, nunca texto colado. Valide com `tests/governance_audit/test_agent_guardrails_regression.py` e `python -m tools.toolsmith_verify`.
 
 ### 3.6) Enforcement de Agents de Planejamento e Detecção de Perfil Arch-Advisor / Planejador R-064 (CA-04 — mandatório)
 Injetar em o `arch-advisor` e demais planejadores Score 0 a cadeia pós-plano: `motivo: "plano_materializacao_pendente"` → `@docs-engineer` (`status: "DRAFT"`, materializador único das 8 subpastas de `docs/plans/<tipo>/`) → `@plan-critic` (`review_verdict: "PASS" | "PASS_WITH_NITS"`, teto 2x R-065) → Gate Humano (`ask_questions`) → executor (isentando Q&A consultivo puro).

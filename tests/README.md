@@ -90,7 +90,7 @@ Abaixo detalha-se o escopo de cobertura e a importância crítica de cada arquiv
   - **Disjunção 1-de-N**: Valida se cada artefato cumpre as seções estruturais de **ao menos um template** de seu contexto (ex.: agents atendendo a `operational-agent.md`, `research-agent.md` ou `agent-template.md`).
   - Extração dinâmica de templates em `.github/agents/templates/`, `.github/skills/templates/` e `.github/prompts/templates/`.
   - Normalização semântica de cabeçalhos H2 para validar conceitos essenciais (`escopo`, `workflow`, `contrato_saida`, `retorno_router`, `seguranca`, `checklist`, `combina_com`).
-- **Importância para a qualidade**: **Padronização Instrucional**. Garante que novos agentes, prompts e skills criados pela equipe ou por automações (`governance-factory`) sigam rigorosamente a arquitetura de *Progressive Disclosure* da literatura 2026, evitando prompts caóticos ou agentes sem limites negativos de atuação.
+- **Importância para a qualidade**: **Padronização Instrucional**. Garante que novos agentes, prompts e skills criados pela equipe ou por automações (`governance-maintainer` (modo `create`)) sigam rigorosamente a arquitetura de *Progressive Disclosure* da literatura 2026, evitando prompts caóticos ou agentes sem limites negativos de atuação.
 
 #### `test_router_agents.py`
 - **O que cobre**: Validação especializada para os 9 agents com perfil de Router / Supervisor (`agent-router`, `angular-router`, `react-router`, `spring-boot-router`, `spring-reactive-router`, `ejb-router`, `struts-router`, `python-router`, `database-router`):

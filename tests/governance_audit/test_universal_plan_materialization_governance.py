@@ -19,7 +19,7 @@ Valida:
   permanecem 100% Read-Only (sem create_file/replace_string_in_file no frontmatter tools:),
   referenciam o contrato de materialização em docs/plans/<tipo>/ + template de skill, e delegam a
   escrita física para @docs-engineer / @governance-maintainer.
-- CA-04: @governance-factory, governance-factory-patterns e os templates .github/agents/templates/*.md
+- CA-04: @governance-maintainer (modo create), governance-factory-patterns e os templates .github/agents/templates/*.md
   contêm as regras de enforcement de materialização de planos em docs/plans/<tipo>/.
 - CA-05: CLAUDE.md, .github/copilot-instructions.md, .github/agents/workflows.md e
   .github/agents/workflows/invariantes-e-protocolos.md (§ 10) refletem docs/plans/<tipo>/ e o Gate R-064.
@@ -244,13 +244,13 @@ def test_ca03_planning_agents_are_read_only_and_delegate_materialization(agent_n
 
 
 # ─────────────────────────────────────────────────────────────
-# CA-04: @governance-factory, governance-factory-patterns e templates .github/agents/templates/*.md
+# CA-04: @governance-maintainer (modo create), governance-factory-patterns e templates .github/agents/templates/*.md
 # ─────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize(
     "rel_path",
     [
-        ".github/agents/governance-factory.agent.md",
+        ".github/agents/governance-maintainer.agent.md",
         ".github/skills/governance-factory-patterns/SKILL.md",
         ".github/agents/templates/agent-template.md",
         ".github/agents/templates/operational-agent.md",
@@ -259,7 +259,7 @@ def test_ca03_planning_agents_are_read_only_and_delegate_materialization(agent_n
     ],
 )
 def test_ca04_factory_and_agent_templates_enforce_plan_materialization(rel_path: str):
-    """CA-04: @governance-factory, governance-factory-patterns e templates de agent contêm enforcement de docs/plans/<tipo>/ e R-064."""
+    """CA-04: @governance-maintainer (modo create), governance-factory-patterns e templates de agent contêm enforcement de docs/plans/<tipo>/ e R-064."""
     path = REPO_ROOT / rel_path
     assert path.is_file(), f"Arquivo obrigatório ausente: {rel_path}"
     content = path.read_text(encoding="utf-8")

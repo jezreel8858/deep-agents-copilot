@@ -7,7 +7,7 @@ Quality Gate que garante:
 3. governance-audit-patterns/SKILL.md cataloga o Smell 2.25 (Anti-Manual User Delegation & Dead-End Analysis).
 4. Templates canônicos (research-agent.md, agent-template.md, router-agent.md) proíbem instrução de edição manual ao usuário.
 5. Agentes analíticos e read-only declaram a proibição de terceirização manual ao usuário no bloco CRÍTICO de Não-Escopo.
-6. governance-factory.agent.md impõe a verificação de R-057 para agentes analíticos/read-only.
+6. governance-maintainer.agent.md impõe a verificação de R-057 para agentes analíticos/read-only.
 7. workflows.md formaliza o Invariante 16 proibindo a terceirização de execução ao usuário em etapas analíticas/diagnósticas.
 """
 from __future__ import annotations
@@ -24,7 +24,7 @@ GOVERNANCE_SKILL_PATH = REPO_ROOT / ".github" / "skills" / "governance-audit-pat
 TEMPLATES_DIR = REPO_ROOT / ".github" / "agents" / "templates"
 AGENTS_DIR = REPO_ROOT / ".github" / "agents"
 WORKFLOWS_PATH = AGENTS_DIR / "workflows.md"
-GOVERNANCE_FACTORY_PATH = AGENTS_DIR / "governance-factory.agent.md"
+GOVERNANCE_FACTORY_PATH = AGENTS_DIR / "governance-maintainer.agent.md"
 
 
 def test_r057_declared_in_claude_md():
@@ -80,8 +80,6 @@ def test_canonical_analytical_agents_declare_anti_manual_user_delegation():
     key_analytical_agents = [
         "agent-auditor.agent.md",
         "code-review.agent.md",
-        "adr-sentinel.agent.md",
-        "repo-hygiene-auditor.agent.md",
         "requirements-analyst.agent.md",
         "test-strategy.agent.md",
         "bug-triage.agent.md",
@@ -101,10 +99,10 @@ def test_canonical_analytical_agents_declare_anti_manual_user_delegation():
 
 
 def test_governance_factory_enforces_anti_manual_user_delegation():
-    """Valida se o governance-factory impõe a cláusula R-057 para agentes analíticos/read-only."""
+    """Valida se o governance-maintainer impõe a cláusula R-057 para agentes analíticos/read-only."""
     content = GOVERNANCE_FACTORY_PATH.read_text(encoding="utf-8")
     assert "R-057" in content or "Smell 2.25" in content, (
-        "governance-factory.agent.md DEVE validar a inclusão de R-057 / Smell 2.25 para agentes analíticos"
+        "governance-maintainer.agent.md DEVE validar a inclusão de R-057 / Smell 2.25 para agentes analíticos"
     )
 
 

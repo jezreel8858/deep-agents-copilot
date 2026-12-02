@@ -46,7 +46,7 @@ LIST_B_FILES: tuple[str, ...] = (
 LIST_A_FILES: tuple[str, ...] = (
     *LIST_B_FILES,
     ".github/agents/agent-auditor.agent.md",
-    ".github/agents/governance-factory.agent.md",
+    ".github/agents/governance-maintainer.agent.md",
 )
 
 MOTIVO_TARGET_FILES: tuple[str, ...] = (

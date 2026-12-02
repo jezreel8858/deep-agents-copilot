@@ -237,10 +237,10 @@ def test_origin_workflow_invariants_and_smell_2_35_exist() -> None:
         fix_hint="Adicionar ponteiro enxuto para references/workflow-invariants.md em governance-factory-patterns/SKILL.md.",
     )
 
-    factory_agent = (AGENTS_DIR / "governance-factory.agent.md").read_text(encoding="utf-8")
+    factory_agent = (AGENTS_DIR / "governance-maintainer.agent.md").read_text(encoding="utf-8")
     assert "workflow-invariants.md" in factory_agent, remediation(
-        "Ponteiro para workflow-invariants.md ausente em .github/agents/governance-factory.agent.md.",
-        fix_hint="Adicionar ponteiro enxuto para workflow-invariants.md nas diretrizes de sincronização de governance-factory.agent.md.",
+        "Ponteiro para workflow-invariants.md ausente em .github/agents/governance-maintainer.agent.md.",
+        fix_hint="Adicionar ponteiro enxuto para workflow-invariants.md nas diretrizes de sincronização de governance-maintainer.agent.md.",
     )
 
     maintainer_agent = (AGENTS_DIR / "governance-maintainer.agent.md").read_text(encoding="utf-8")

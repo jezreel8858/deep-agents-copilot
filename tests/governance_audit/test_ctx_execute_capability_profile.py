@@ -37,17 +37,13 @@ PROMPTS_DIR = BASE_DIR / ".github" / "prompts"
 # aprovada no WORKFLOW-GOVERNANCE-MAINTENANCE (R-064)
 GATHER_ONLY_AGENTS = [
     "arch-advisor",
-    "adr-sentinel",
     "bug-triage",
     "code-review",
-    "compliance-guardrails",
     "debugger",
     "deep-search",
-    "devops-engineer",
     "feature-planner",
     "plan-critic",
     "pr-gatekeeper",
-    "repo-hygiene-auditor",
     "requirements-analyst",
     "runtime-verifier",
     "security-reviewer",
@@ -60,20 +56,18 @@ GATHER_ONLY_AGENT_FILES = {f"{name}.agent.md" for name in GATHER_ONLY_AGENTS}
 COMPUTE_READONLY_AGENTS = [
     "agent-auditor",
     "tech-solution-architect",
-    "performance-agent",
     "refactor-planner",
     "business-rules-extractor",
     "codegraph-engine",
     "ddd-bounded-context-mapper",
 ]
 
-# Agentes que obrigatoriamente possuem context-mode/ctx_execute (inclui database-specialist e os 7 COMPUTE_READONLY_AGENTS)
+# Agentes que obrigatoriamente possuem context-mode/ctx_execute (inclui database-specialist e os 6 COMPUTE_READONLY_AGENTS)
 EXPECTED_CTX_EXECUTE_AGENTS = [
     "developer",
     "test-engineer",
     "database-specialist",
     "governance-maintainer",
-    "governance-factory",
     "docs-engineer",
     *COMPUTE_READONLY_AGENTS,
 ]
@@ -108,15 +102,15 @@ def all_agent_files():
 
 def test_gather_only_agents_do_not_have_ctx_execute(all_agent_files):
     """
-    Garante que os 16 agentes Gather-only:
+    Garante que os 12 agentes Gather-only:
     - NÃO possuem 'context-mode/ctx_execute' no frontmatter;
     - possuem 'context-mode/ctx_batch' no frontmatter;
     - NÃO contêm instrução contraditória de 'ctx_execute (com file)' na seção
       '## CRÍTICO: ESCOPO E NÃO-ESCOPO' nem na cláusula CONSOLIDAR;
     - usam CLAUSE_BATCH_ONLY no bloco <execution_protocol>.
     """
-    assert len(GATHER_ONLY_AGENTS) == 16, (
-        f"Esperados 16 agentes em GATHER_ONLY_AGENTS, encontrados {len(GATHER_ONLY_AGENTS)}"
+    assert len(GATHER_ONLY_AGENTS) == 12, (
+        f"Esperados 12 agentes em GATHER_ONLY_AGENTS, encontrados {len(GATHER_ONLY_AGENTS)}"
     )
     assert "database-specialist" not in GATHER_ONLY_AGENTS, (
         "'database-specialist' é executor DDL/DML e NÃO deve pertencer a GATHER_ONLY_AGENTS"
@@ -177,8 +171,8 @@ def test_compute_readonly_agents_have_ctx_execute_and_readonly_guardrail(all_age
     Garante que os 7 COMPUTE_READONLY_AGENTS possuem 'context-mode/ctx_execute' no frontmatter
     e contêm o guardrail anti-mutação (CLAUSE_BATCH_OR_EXEC_READONLY / vedação de fs.writeFileSync).
     """
-    assert len(COMPUTE_READONLY_AGENTS) == 7, (
-        f"Esperados 7 agentes em COMPUTE_READONLY_AGENTS, encontrados {len(COMPUTE_READONLY_AGENTS)}"
+    assert len(COMPUTE_READONLY_AGENTS) == 6, (
+        f"Esperados 6 agentes em COMPUTE_READONLY_AGENTS, encontrados {len(COMPUTE_READONLY_AGENTS)}"
     )
 
     missing_tool = []

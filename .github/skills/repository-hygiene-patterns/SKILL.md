@@ -1,6 +1,6 @@
 ---
 name: repository-hygiene-patterns
-description: "Define diretrizes e padrões para diretrizes e matriz canônica para auditoria e garantia de higiene de repositório, documentação essencial (README, CONTRIBUTING, LICENSE), segurança de versionamento (.gitignore, prevenção de .env commitado) e práticas de engenharia CI/CD. Base de conhecimento do repo-hygiene-auditor. Use quando atuar em higiene de repositório, repo hygiene, boas práticas de repositório. Não use para tarefas fora do escopo de repository-hygiene-patterns ou implementação direta de código de negócio não relacionado."
+description: "Define diretrizes e padrões para diretrizes e matriz canônica para auditoria e garantia de higiene de repositório, documentação essencial (README, CONTRIBUTING, LICENSE), segurança de versionamento (.gitignore, prevenção de .env commitado) e práticas de engenharia CI/CD. Base de conhecimento do agent-auditor (modo repo_hygiene). Use quando atuar em higiene de repositório, repo hygiene, boas práticas de repositório. Não use para tarefas fora do escopo de repository-hygiene-patterns ou implementação direta de código de negócio não relacionado."
 tier: 2
 category: process
 triggers:

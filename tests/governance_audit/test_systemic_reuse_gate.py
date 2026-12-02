@@ -5,7 +5,7 @@ Garante que:
 1. CLAUDE.md e copilot-instructions.md formalizam a regra normativa R-055.
 2. workflows.md (WORKFLOW-GOVERNANCE-MAINTENANCE) institui a análise obrigatória Q1/Q2/Q3.
 3. governance-factory-patterns/SKILL.md documenta o gate em sua Decision Tree, Checklist e Formato de Saída.
-4. Os 3 agentes de governança (agent-auditor, governance-factory, governance-maintainer) incorporam
+4. Os 2 agentes de governança (agent-auditor, governance-maintainer) incorporam
    compulsoriamente a autorreflexão de reúso sistêmico em seus contratos operacionais.
 5. O @governance-maintainer possui Veto Fail-Closed explícito para *.py, conftest.py e pyproject.toml
    e delega R-055 Q3 para a Tríade Python (@python-router -> @python-arch-advisor -> @python-test-engineer).
@@ -92,11 +92,10 @@ def test_governance_factory_patterns_skill_declares_systemic_reuse_gate():
 
 
 def test_governance_agents_declare_systemic_reuse_gate():
-    """Valida se os 3 agentes de governança (agent-auditor, governance-factory, governance-maintainer)
+    """Valida se os 2 agentes de governança (agent-auditor, governance-maintainer)
     incorporam formalmente a regra R-055 e o Portão de Reúso Sistêmico."""
     expected_agents = [
         "agent-auditor.agent.md",
-        "governance-factory.agent.md",
         "governance-maintainer.agent.md",
     ]
 

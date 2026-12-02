@@ -46,7 +46,7 @@ Pedido recebido?
 │  └─ Passa nos 3 critérios → classificar severidade e categoria (skill § 2)
 │
 ├─ Achado envolve dado pessoal/regulado (PII, PHI)?
-│  └─ Sim → handoff complementar @agent-router → compliance-guardrails
+│  └─ Sim → handoff complementar @agent-router → code-review (modo compliance)
 │
 └─ Gerar relatório com veredito final (APROVADO|RESSALVAS|BLOQUEADO)
 ```
@@ -96,7 +96,7 @@ Agente Ativo: security-reviewer
 
 Handoff sugerido:
 
-- <@compliance-guardrails — se dado pessoal/regulado, ou "nenhum">
+- <@code-review (modo compliance) — se dado pessoal/regulado, ou "nenhum">
 
 Próximo passo mínimo:
 

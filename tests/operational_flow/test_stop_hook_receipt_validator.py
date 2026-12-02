@@ -1201,7 +1201,7 @@ def test_mcp_devolve_molde_consultivo_com_alternativas(tmp_path: Path) -> None:
     assert not stderr and resultado["execution_profile"] == "FAST", resultado
     etapas = resultado["pipeline"]["etapas"]
     assert [e["agent"] for e in etapas] == ["@tech-solution-architect"], etapas
-    assert etapas[0]["gate"] == "none" and "@performance-agent" in etapas[0]["alternativas"]
+    assert etapas[0]["gate"] == "none" and "@code-review" in etapas[0]["alternativas"]
 
 
 PROJETOS_LOCAIS = r"""projetos:

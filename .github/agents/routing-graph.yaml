@@ -68,14 +68,6 @@ nos:
     tipo: fallback
     descricao: "Arquiteto de solução técnica, blueprint, contratos de integração e divisão por stack; absorve impacto local via tier B1"
 
-  - id: governance-factory
-    tipo: downstream
-    descricao: >
-      Fusão de agent-factory + skill-factory + prompt-factory: cria/revisa
-      agent (.agent.md), skill (SKILL.md) ou prompt (.prompt.md) via
-      parâmetro type, com atualização atômica do catálogo correspondente.
-      Toda importação de skill externa passa compulsoriamente pelo Protocolo
-      de Avaliação de Pertinência (R-067) antes de qualquer mutação de arquivo.
 
   - id: governance-maintainer
     tipo: downstream
@@ -83,6 +75,8 @@ nos:
       Especialista executor em manutenção atômica, refatoração estrutural e sincronização
       em lote de artefatos de governança (.github/agents, .github/skills, .github/prompts,
       catálogos e grafo de roteamento) com single-turn batching e context-mode.
+      Modo create: cria ou revisa agent, skill, prompt ou stack (Factory Pattern,
+      pesquisa prévia via deep-search; importação de skill externa exige R-067).
 
   - id: binding-initializer
     tipo: health_check
@@ -105,22 +99,13 @@ nos:
     tipo: downstream
     descricao: "Revisão especializada de segurança de aplicação (OWASP Top 10:2025, ASVS 5.0, SCA/CVE, secrets) — read-only; distinto de agent-safety-guardrails (segurança do próprio agent de IA)"
 
-  - id: performance-agent
-    tipo: downstream
-    descricao: "Revisão especializada de performance (Core Web Vitals frontend, N+1/latência backend, otimização de query banco) — read-only"
 
-  - id: compliance-guardrails
-    tipo: downstream
-    descricao: "Avaliação de conformidade regulatória de aplicação (SOC 2, GDPR/LGPD, HIPAA, ISO 27001) — audit trails, least privilege; read-only; distinto de agent-safety-guardrails"
 
   - id: feature-planner
     tipo: downstream
     descricao: "Decomposição de requisito de feature nova em subtasks executáveis com dependências e paralelização; distinto de refactor-planner (refatoração de código existente)"
 
 
-  - id: devops-engineer
-    tipo: downstream
-    descricao: "Revisão de artefatos DevOps (Dockerfile/Kubernetes/CI-CD/IaC) por segurança/resiliência/boas práticas — read-only"
 
   - id: debugger
     tipo: downstream
@@ -144,16 +129,10 @@ nos:
   - id: ddd-bounded-context-mapper
     tipo: downstream
     descricao: "Mapeamento semântico de Bounded Contexts (DDD), domínios de negócio e God Classes a partir de nomenclatura e pacotes; contraparte semântica do codegraph-engine; read-only"
-  - id: adr-sentinel
-    tipo: downstream
-    descricao: "Auditoria de conformidade arquitetural contra Architectural Decision Records (ADRs) documentados no projeto, identificando violações, decisões obsoletas e ADRs ausentes; read-only"
 
   - id: plan-critic
     tipo: downstream
     descricao: "Revisor Cético Universal Pré-HITL dos planos R-064 (Two-Tier Hybrid: Tier 1 determinístico + Tier 2 semântico isolado; Dupla Lente Gate 1/Gate 2); read-only"
-  - id: repo-hygiene-auditor
-    tipo: downstream
-    descricao: "Auditoria de higiene estrutural, documentação essencial (README/CONTRIBUTING/LICENSE), segurança de versionamento (.gitignore, .env) e práticas de CI/CD agnóstica de stack; read-only"
 
 # ─────────────────────────────────────────────
 # WORKFLOWS — Máquinas de Estado Canônicas (R-050)
@@ -340,13 +319,9 @@ workflows:
         agents_permitidos:
           - "codegraph-engine"
           - "ddd-bounded-context-mapper"
-          - "adr-sentinel"
           - "security-reviewer"
-          - "performance-agent"
-          - "compliance-guardrails"
           - "tech-solution-architect"
           - "arch-advisor"
-          - "devops-engineer"
           - "code-review"
         suporte_fan_out: "handoff-governance/SKILL.md § 5.1 se [P] R-018 e 2+ categorias independentes"
       - etapa: 2
@@ -464,7 +439,7 @@ workflows:
       - etapa: 1
         nome: "read_only_audit_and_diagnosis"
         gate: none
-        agents_permitidos: ["agent-auditor", "repo-hygiene-auditor", "governance-factory"]
+        agents_permitidos: ["agent-auditor", "governance-maintainer"]
         sub_rotinas_permitidas: ["deep-search"]
       - etapa: 2
         nome: "governance_plan_materialization_and_implementation_plan_authoring"
@@ -484,7 +459,7 @@ workflows:
       - etapa: 4
         nome: "governed_batch_execution"
         gate: none
-        agents_permitidos: ["governance-maintainer", "governance-factory"]
+        agents_permitidos: ["governance-maintainer"]
         requires_plan: true
         protocolo: "efficient-batch-code-modification"
         sincronizacao_quadrupla_r015: true
@@ -666,7 +641,7 @@ workflows:
         nome: "security_secrets_and_hygiene_scan"
         gate: none
         agent: "security-reviewer"
-        co_agentes: ["repo-hygiene-auditor"]
+        co_agentes: ["agent-auditor"]
         verificacoes: ["segredos", "cves", "licencas", "higiene_do_repositorio"]
       - etapa: 4
         nome: "changelog_semver_and_packaging"
@@ -889,7 +864,8 @@ arestas:
 
   # Revisão especializada de performance (CWV/N+1/query)
   - de: agent-router
-    para: performance-agent
+    para: code-review
+    modo_revisao: performance
     prioridade: 1.56
     threshold_score: 0.90
     nivel_routing: rule-based
@@ -914,7 +890,8 @@ arestas:
 
   # Avaliação de compliance/conformidade regulatória
   - de: agent-router
-    para: compliance-guardrails
+    para: code-review
+    modo_revisao: compliance
     prioridade: 1.57
     threshold_score: 0.90
     nivel_routing: rule-based
@@ -957,7 +934,8 @@ arestas:
 
   # Revisão de artefatos DevOps
   - de: agent-router
-    para: devops-engineer
+    para: code-review
+    modo_revisao: devops
     prioridade: 1.7
     threshold_score: 0.90
     nivel_routing: rule-based
@@ -1177,7 +1155,8 @@ arestas:
 
   # Governance factory (fusão agent-factory + skill-factory + prompt-factory + stack-ecosystem)
   - de: agent-router
-    para: governance-factory
+    para: governance-maintainer
+    modo: create
     prioridade: 6
     threshold_score: 0.90
     nivel_routing: rule-based
@@ -1220,7 +1199,6 @@ arestas:
         - "alterar governança"
       sinal_r006: "É manutenção/sincronização/refatoração em lote de artefatos existentes de governança (não criação de novo artefato do zero)?"
       nao_confundir_com:
-        - "criar novo agent/skill/prompt/stack do zero"  # → governance-factory
         - "auditar semântica do catálogo sem alterar"    # → agent-auditor
 
   # Auditoria de governança, smells e conformidade (agent-auditor)
@@ -1243,7 +1221,7 @@ arestas:
       sinal_r006: "É auditoria semântica/estrutural do catálogo em meta-nível (read-only, sem mutação direta)?"
       nao_confundir_com:
         - "manutenção/sincronização em lote"             # → governance-maintainer (executor mutativo)
-        - "criar novo agent/skill/prompt/stack"           # → governance-factory (autor do zero)
+        - "criar novo agent/skill/prompt/stack"           # → governance-maintainer (modo create) (autor do zero)
 
   # Análise de integração cross-sistema, contratos e Technical Blueprint (tech-solution-architect)
   - de: agent-router
@@ -1395,7 +1373,8 @@ arestas:
         - "planejamento de refatoração estrutural"     # → refactor-planner
   # Auditoria de conformidade arquitetural contra Architectural Decision Records (ADRs)
   - de: agent-router
-    para: adr-sentinel
+    para: code-review
+    modo_revisao: adr
     prioridade: 4.7
     threshold_score: 0.90
     nivel_routing: rule-based
@@ -1429,13 +1408,14 @@ arestas:
         - "revisar plano antes do gate"
       sinal_r006: "É revisão cética independente (pré-HITL) de um plano R-064 persistido em docs/plans/<tipo>/?"
       nao_confundir_com:
-        - "auditoria de conformidade contra ADRs"   # → adr-sentinel
+        - "auditoria de conformidade contra ADRs"   # → code-review (modo adr)
         - "revisão de código/PR"                    # → code-review
         - "persistir o parecer no plano"            # → docs-engineer
 
   # Auditoria de higiene de repositório, documentação essencial e padrões de engenharia
   - de: agent-router
-    para: repo-hygiene-auditor
+    para: agent-auditor
+    modo: repo_hygiene
     prioridade: 4.85
     threshold_score: 0.90
     nivel_routing: rule-based
@@ -1452,7 +1432,7 @@ arestas:
         - "maturidade do repositório"
       sinal_r006: "É auditoria de higiene de repositório, presença de documentação essencial (README/CONTRIBUTING/LICENSE) ou segurança de versionamento (.gitignore/.env)?"
       nao_confundir_com:
-        - "governança interna de agentes de ia"  # → agent-auditor
+        - "governança interna de agentes de ia"  # → agent-auditor (modo padrão)
         - "revisão de diff de código"            # → code-review
         - "redação de documentação"              # → docs-engineer
 
@@ -1565,7 +1545,7 @@ politica_cascata:
   out_of_domain:
     descricao: "Pedido de implementação de código em stack/linguagem não suportada no catálogo ou adapters"
     threshold: 0.20
-    acao: "Fallback determinístico — emitir recusa estruturada sem acionar executores técnicos; oferecer @deep-search para pesquisa conceitual ou sugerir @governance-factory para expansão do catálogo"
+    acao: "Fallback determinístico — emitir recusa estruturada sem acionar executores técnicos; oferecer @deep-search para pesquisa conceitual ou sugerir @governance-maintainer (modo create) para expansão do catálogo"
     proibido: "Criar ou invocar agente inline de gap detection ou delegar para especialista de stack divergente"
 
 # Projeções documentais geradas de workflows (R-040/R-050).
@@ -2678,7 +2658,7 @@ documentacao_workflows:
           partes:
           - <b>
           - *id001
-          - '.2 Executor de Fábrica</b><br/>Agente: @governance-factory<br/>Ação: Materialização de agente/skill + sincronização
+          - '.2 Executor de Fábrica</b><br/>Agente: @governance-maintainer (modo create)<br/>Ação: Materialização de agente/skill + sincronização
             R-015/R-040'
       PyRouter:
         forma: processo
@@ -3117,7 +3097,7 @@ documentacao_workflows:
           etapa: 3
         campo: agent
         prefixo: '<b>3. Security, Secrets & Repository Hygiene Scan</b><br/>Agente: @'
-        sufixo: ' + @repo-hygiene-auditor<br/>Ação: Varredura de credenciais expostas, .env commitado, CVEs, licenças e higiene
+        sufixo: ' + @agent-auditor (modo repo_hygiene)<br/>Ação: Varredura de credenciais expostas, .env commitado, CVEs, licenças e higiene
           do repositório'
       CheckSec:
         forma: decisao
@@ -3206,13 +3186,13 @@ documentacao_workflows:
         rotulo: Categoria de Análise
       A1:
         forma: processo
-        rotulo: '@codegraph-engine / @ddd-bounded-context-mapper / @adr-sentinel'
+        rotulo: '@codegraph-engine / @ddd-bounded-context-mapper / @code-review (modo adr)'
       A2:
         forma: processo
-        rotulo: '@security-reviewer / @compliance-guardrails'
+        rotulo: '@security-reviewer / @code-review (modo compliance)'
       A3:
         forma: processo
-        rotulo: '@performance-agent / @arch-advisor'
+        rotulo: '@code-review (modo performance) / @arch-advisor'
       A4:
         forma: processo
         rotulo: '@agent-router → @arch-advisor (Read-Only)'
@@ -3224,7 +3204,7 @@ documentacao_workflows:
         rotulo: '@tech-solution-architect'
       A7:
         forma: processo
-        rotulo: '@devops-engineer (Read-Only)'
+        rotulo: '@code-review (modo devops) (Read-Only)'
       FanOut:
         forma: processo
         rotulo: '<b>1d. Fan-out Multidimensional</b><br/>Fan-out/Fan-in (handoff-governance § 5.1)<br/>Ação: Dispara N especialistas
@@ -3743,7 +3723,7 @@ documentacao_workflows:
         etapa: 3
       campo: agent
       prefixo: 3. **Estado 3 — Security, Secrets & Repository Hygiene Scan (`@
-      sufixo: '` + `@repo-hygiene-auditor`)**:'
+      sufixo: '` + `@agent-auditor` (modo `repo_hygiene`))**:'
   - id: workflow-release-readiness-estado-4
     arquivo: .github/agents/workflows/workflow-release-readiness.md
     tipo: linhas
@@ -3831,7 +3811,7 @@ documentacao_workflows:
         - . Checkpoint Humano R-064 (ask_questions sobre plan_ref)
       - partes:
         - *id001
-        - '. Execução em Lote (@governance-maintainer / @governance-factory, status: APPROVED)'
+        - '. Execução em Lote (@governance-maintainer (incl. modo create), status: APPROVED)'
       - partes:
         - '[QG Pós-Execução: '
         - *id001
@@ -3927,7 +3907,7 @@ documentacao_workflows:
       - '`@requirements-analyst` / `@tech-solution-architect`'
       - '`arch-advisor` (arquitetura e etapas técnicas)'
     - - '**WORKFLOW-GOVERNANCE-MAINTENANCE**'
-      - '`@agent-auditor` / `@repo-hygiene-auditor`'
+      - '`@agent-auditor` (incl. modo `repo_hygiene`)'
       - Especialista analítico do lote (`@governance-maintainer` ou `@agent-auditor` — plano tipo `governance`)
     - - '**WORKFLOW-DEPENDENCY-VULNERABILITY**'
       - Especialista de segurança / scan (`@security-reviewer`)
@@ -3947,7 +3927,7 @@ documentacao_workflows:
     linhas:
     - - '`governance`'
       - '`docs/plans/governance/`'
-      - '`@governance-maintainer` / `@governance-factory`'
+      - '`@governance-maintainer` (incl. modo `create`)'
       - valor: revisor-pos-governanca
         prefixo: '`@'
         sufixo: '`'
@@ -3958,14 +3938,14 @@ documentacao_workflows:
       - valor: revisor-pos-codigo
         prefixo: '`@'
         sufixo: '`'
-      - '`@security-reviewer` (superfície de segurança/auth/CWE), `@adr-sentinel` (invariantes de ADRs)'
+      - '`@security-reviewer` (superfície de segurança/auth/CWE), `@code-review` (modo `adr`) (invariantes de ADRs)'
     - - '`architecture`'
       - '`docs/plans/architecture/`'
       - Developers de stack / `@docs-engineer`
       - valor: revisor-pos-codigo
         prefixo: '`@'
         sufixo: '`'
-      - '`@adr-sentinel` (obrigatório), `@security-reviewer`'
+      - '`@code-review` (modo `adr`) (obrigatório), `@security-reviewer`'
     - - '`requirements`'
       - '`docs/plans/requirements/`'
       - Developers de stack
@@ -4212,7 +4192,7 @@ documentacao_workflows:
       passos:
       - numero: 1
         titulo: Diagnóstico Read-Only ou Pesquisa Prévia (+ RCA Upstream Q0 se corretivo)
-        responsaveis: '`@agent-auditor` / `@repo-hygiene-auditor` / `@docs-engineer` / `@deep-search`'
+        responsaveis: '`@agent-auditor` (incl. modo `repo_hygiene`) / `@docs-engineer` / `@deep-search`'
         status: ▶
         detalhe: 'Em Andamento: auditoria estrutural, documental e pesquisa prévia'
       - numero: 2
@@ -4233,7 +4213,7 @@ documentacao_workflows:
             campo: etapa
           - ': '
           - Checkpoint Humano R-064
-      - responsaveis: '`@governance-maintainer` / `@governance-factory` / `@docs-engineer`'
+      - responsaveis: '`@governance-maintainer` (incl. modo `create`) / `@docs-engineer`'
         status: ⏳
         detalhe: 'Pendente: sincronização atômica SSOT R-015/R-046 e documentação técnica com `status: APPROVED`'
         cabecalho:
@@ -4442,7 +4422,7 @@ documentacao_workflows:
             etapa: 3
           campo: agent
           prefixo: '`@'
-          sufixo: '` + `@repo-hygiene-auditor`'
+          sufixo: '` + `@agent-auditor` (modo `repo_hygiene`)'
         status: ⏳
         detalhe: 'Pendente: varredura de credenciais, .env, CVEs, licenças e higiene do repositório'
       - numero: 4
@@ -4541,7 +4521,7 @@ documentacao_workflows:
       sufixo: '` (Estado 5b do `WORKFLOW-GOVERNANCE-MAINTENANCE`, após Tier 1 `pytest` + `governance_sync` em 5a);'
     - valor: revisor-pos-codigo
       prefixo: '  - `plan_type: "implementation" | "architecture" | "requirements" | "test-strategy"` → `@'
-      sufixo: '` (em conjunto com `@security-reviewer` e `@adr-sentinel` quando aplicável).'
+      sufixo: '` (em conjunto com `@security-reviewer` e `@code-review` (modo `adr`) quando aplicável).'
   - id: router-fast-path
     arquivo: .github/agents/agent-router.agent.md
     tipo: linhas

@@ -22,9 +22,7 @@ AGNOSTIC_GOVERNANCE_FILES = [
     Path(".github/agents/business-rules-extractor.agent.md"),
     Path(".github/agents/refactor-planner.agent.md"),
     Path(".github/agents/test-strategy.agent.md"),
-    Path(".github/agents/agent-auditor.agent.md"),
-    Path(".github/agents/repo-hygiene-auditor.agent.md"),
-    Path("docs/architecture/ARCHITECTURE_AND_GOVERNANCE_GUIDE.md"),
+    Path(".github/agents/agent-auditor.agent.md"),    Path("docs/architecture/ARCHITECTURE_AND_GOVERNANCE_GUIDE.md"),
 ]
 
 # Dicionário de termos tecnológicos concretos proibidos nos arquivos agnósticos

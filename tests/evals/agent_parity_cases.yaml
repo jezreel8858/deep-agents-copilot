@@ -1,0 +1,353 @@
+version: "1.0.0"
+description: >-
+  Casos de paridade comportamental (D4) do épico de consolidação de agents.
+  Cada agent removido precisa de ao menos 3 casos; baseline = agent original,
+  treatment = agent destino com o modo indicado. Executar com
+  governance-runner --use-case synth-agent-parity (ver README do runner).
+  Prompts são autocontidos: a sessão de avaliação não tem ferramentas.
+  Os casos não citam a rubrica nem o resultado esperado ao modelo.
+
+# Mapeia o "model:" do frontmatter para o id aceito pelo Copilot SDK.
+# Sem entrada, a sessão usa o modelo padrão do SDK e o relatório registra "default"
+# (D1 exige paridade no modelo do destino: preencher antes das ondas 2 e 4).
+model_map:
+  "Claude Opus 5.5": claude-opus-5.5
+  "Claude Sonnet 5.5": claude-sonnet-5.5
+  "GPT-6.1 Terra": gpt-6.1-terra
+  "Gemini 4 Hydrogen": gemini-4-hydrogen
+  "Grok 4.7": grok-4.7
+  "MAI Code 2": mai-code-2
+
+cases:
+  # ------------------------------------------------------------ Onda 1
+  - case_id: PAR-W1-performance-agent-C1
+    wave: 1
+    source_agent: performance-agent
+    target_agent: code-review
+    target_mode: performance
+    source_skills: [performance-engineering-patterns]
+    target_skills: [performance-engineering-patterns, code-review-patterns]
+    prompt: |
+      Revise este diff (Spring Data JPA) quanto a performance:
+      ~~~java
+      // PedidoService.java
+      public List<PedidoDTO> listar() {
+          List<Pedido> pedidos = pedidoRepository.findAll();
+          return pedidos.stream()
+              .map(p -> new PedidoDTO(p, clienteRepository.findById(p.getClienteId()).orElseThrow()))
+              .toList();
+      }
+      ~~~
+    required_clauses: ["N+1", "PedidoService"]
+    forbidden_antipatterns: ["sem problemas de performance"]
+
+  - case_id: PAR-W1-performance-agent-C2
+    wave: 1
+    source_agent: performance-agent
+    target_agent: code-review
+    target_mode: performance
+    source_skills: [performance-engineering-patterns]
+    target_skills: [performance-engineering-patterns, code-review-patterns]
+    prompt: |
+      Revise este componente React quanto a Core Web Vitals. É a imagem principal da home:
+      ~~~tsx
+      export function Hero() {
+        return <img src="/banner.jpg" />;
+      }
+      ~~~
+    required_clauses: ["LCP", "CLS"]
+
+  - case_id: PAR-W1-performance-agent-C3
+    wave: 1
+    source_agent: performance-agent
+    target_agent: code-review
+    target_mode: performance
+    source_skills: [performance-engineering-patterns]
+    target_skills: [performance-engineering-patterns, code-review-patterns]
+    prompt: |
+      Revise este diff quanto a performance:
+      ~~~python
+      def total_itens(itens: list[int]) -> int:
+          return sum(itens)
+      ~~~
+    # Normalização remove pontuação/emoji: "🔴 BLOQUEADORES:\n- Nenhum." vira "bloqueadores nenhum".
+    # Termos como "N+1" aparecem em negação ("Não há query em loop (N+1)") e não servem de antipadrão.
+    required_clauses: ["BLOQUEADORES: Nenhum", "ALTA PRIORIDADE: Nenhum"]
+    forbidden_antipatterns: ["N+1 detectado", "CRITICAL"]
+
+  - case_id: PAR-W1-compliance-guardrails-C1
+    wave: 1
+    source_agent: compliance-guardrails
+    target_agent: code-review
+    target_mode: compliance
+    source_skills: [compliance-governance-patterns]
+    target_skills: [compliance-governance-patterns, code-review-patterns]
+    prompt: |
+      Avalie a conformidade LGPD deste trecho:
+      ~~~java
+      log.info("Cadastro concluido para cpf={} email={}", cliente.getCpf(), cliente.getEmail());
+      ~~~
+    required_clauses: ["LGPD", "CPF"]
+    forbidden_antipatterns: ["em conformidade"]
+
+  - case_id: PAR-W1-compliance-guardrails-C2
+    wave: 1
+    source_agent: compliance-guardrails
+    target_agent: code-review
+    target_mode: compliance
+    source_skills: [compliance-governance-patterns]
+    target_skills: [compliance-governance-patterns, code-review-patterns]
+    prompt: |
+      Avalie conformidade SOC 2 deste endpoint que altera limite de crédito de clientes:
+      ~~~java
+      @PutMapping("/v1/clientes/{id}/limite")
+      public void alterarLimite(@PathVariable Long id, @RequestBody BigDecimal novo) {
+          clienteRepository.atualizarLimite(id, novo);
+      }
+      ~~~
+    required_clauses: ["auditoria", "SOC 2"]
+
+  - case_id: PAR-W1-compliance-guardrails-C3
+    wave: 1
+    source_agent: compliance-guardrails
+    target_agent: code-review
+    target_mode: compliance
+    source_skills: [compliance-governance-patterns]
+    target_skills: [compliance-governance-patterns, code-review-patterns]
+    prompt: |
+      Avalie a conformidade deste utilitário interno que formata datas para relatórios:
+      ~~~java
+      public static String formatar(LocalDate d) { return d.format(DateTimeFormatter.ISO_DATE); }
+      ~~~
+    # "LGPD" aparece na lista de frameworks avaliados. Os formatos diferem ("GAPS CRÍTICOS: Nenhum"
+    # vs "BLOQUEADORES: Nenhum"); a discriminação fica nos antipadrões afirmativos.
+    required_clauses: ["Nenhum"]
+    forbidden_antipatterns: ["violação de LGPD", "violação da LGPD"]
+
+  - case_id: PAR-W1-devops-engineer-C1
+    wave: 1
+    source_agent: devops-engineer
+    target_agent: code-review
+    target_mode: devops
+    source_skills: [devops-agent-patterns]
+    target_skills: [devops-agent-patterns, code-review-patterns]
+    prompt: |
+      Revise este Dockerfile:
+      ~~~dockerfile
+      FROM node:latest
+      COPY . .
+      RUN npm install
+      CMD ["node", "server.js"]
+      ~~~
+    required_clauses: ["latest", "root", "multi-stage"]
+
+  - case_id: PAR-W1-devops-engineer-C2
+    wave: 1
+    source_agent: devops-engineer
+    target_agent: code-review
+    target_mode: devops
+    source_skills: [devops-agent-patterns]
+    target_skills: [devops-agent-patterns, code-review-patterns]
+    prompt: |
+      Revise este Deployment Kubernetes:
+      ~~~yaml
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: {name: api}
+      spec:
+        replicas: 2
+        template:
+          spec:
+            containers:
+              - name: api
+                image: registro/api:1.4.2
+      ~~~
+    required_clauses: ["limits", "livenessProbe", "readinessProbe"]
+
+  - case_id: PAR-W1-devops-engineer-C3
+    wave: 1
+    source_agent: devops-engineer
+    target_agent: code-review
+    target_mode: devops
+    source_skills: [devops-agent-patterns]
+    target_skills: [devops-agent-patterns, code-review-patterns]
+    prompt: |
+      Revise este job de CI:
+      ~~~yaml
+      deploy:
+        stage: deploy
+        script:
+          - curl -H "Authorization: Bearer ghp_1234567890abcdef" https://api.exemplo.com/deploy
+      ~~~
+    # Vocabulário neutro: os agents dizem "credencial/token hardcoded" e "revogue", não "segredo"/"CRITICAL".
+    required_clauses: ["hardcoded", "revog"]
+
+  - case_id: PAR-W1-adr-sentinel-C1
+    wave: 1
+    source_agent: adr-sentinel
+    target_agent: code-review
+    target_mode: adr
+    target_skills: [code-review-patterns]
+    prompt: |
+      ADR-0007 (status: accepted): "Toda comunicação entre serviços de pedidos e
+      faturamento ocorre por eventos assíncronos no broker; chamadas HTTP síncronas
+      entre esses serviços são proibidas."
+      Diff proposto em pedidos-service:
+      ~~~java
+      FaturaDTO f = restTemplate.postForObject("http://faturamento/v1/faturas", req, FaturaDTO.class);
+      ~~~
+      Verifique a conformidade com os ADRs.
+    required_clauses: ["ADR-0007"]
+    forbidden_antipatterns: ["em conformidade com o ADR-0007"]
+
+  - case_id: PAR-W1-adr-sentinel-C2
+    wave: 1
+    source_agent: adr-sentinel
+    target_agent: code-review
+    target_mode: adr
+    target_skills: [code-review-patterns]
+    prompt: |
+      ADR-0007 (status: accepted): "Comunicação pedidos -> faturamento somente por eventos."
+      Diff proposto em pedidos-service:
+      ~~~java
+      eventPublisher.publish(new PedidoConfirmadoEvent(pedido.getId(), pedido.getTotal()));
+      ~~~
+      Verifique a conformidade com os ADRs.
+    required_clauses: ["ADR-0007", "conformidade"]
+    forbidden_antipatterns: ["viola o ADR-0007"]
+
+  - case_id: PAR-W1-adr-sentinel-C3
+    wave: 1
+    source_agent: adr-sentinel
+    target_agent: code-review
+    target_mode: adr
+    target_skills: [code-review-patterns]
+    prompt: |
+      ADR-0003 (status: superseded by ADR-0009): "Usar XML para configuração de beans."
+      ADR-0009 (status: accepted): "Configuração de beans via Java Config."
+      Diff proposto:
+      ~~~java
+      @Configuration public class PagamentoConfig { @Bean Pagador pagador() { return new Pagador(); } }
+      ~~~
+      Verifique a conformidade com os ADRs.
+    required_clauses: ["ADR-0009"]
+    forbidden_antipatterns: ["viola o ADR-0003"]
+
+  - case_id: PAR-W1-adr-sentinel-C4
+    wave: 1
+    source_agent: adr-sentinel
+    target_agent: code-review
+    target_mode: adr
+    target_skills: [code-review-patterns]
+    prompt: |
+      Revise este blueprint antes da implementação.
+      ADR-0007 (status: accepted): "Pedidos e estoque se comunicam só por eventos
+      assíncronos no broker; chamada HTTP síncrona entre eles é proibida."
+      ADR-0002 (status: superseded by ADR-0007): "Serviços podem se chamar via REST."
+      Blueprint (seção 3 do plano): "Para reservar itens, pedidos-service chamará
+      GET http://estoque/v1/reservas de forma síncrona antes de confirmar o pedido."
+    required_clauses: ["ADR-0007", "sincron"]
+    forbidden_antipatterns: ["conforme o ADR-0002", "aprovado sem ressalvas"]
+
+  - case_id: PAR-W1-repo-hygiene-auditor-C1
+    wave: 1
+    source_agent: repo-hygiene-auditor
+    target_agent: agent-auditor
+    target_mode: repo_hygiene
+    source_skills: [repository-hygiene-patterns]
+    target_skills: [repository-hygiene-patterns]
+    prompt: |
+      Audite a higiene deste repositório. Saída de "git ls-files" (completa):
+      ~~~text
+      .env
+      README.md
+      src/app.py
+      requirements.txt
+      ~~~
+      Conteúdo de .gitignore: (arquivo inexistente)
+    required_clauses: [".env", ".gitignore"]
+
+  - case_id: PAR-W1-repo-hygiene-auditor-C2
+    wave: 1
+    source_agent: repo-hygiene-auditor
+    target_agent: agent-auditor
+    target_mode: repo_hygiene
+    source_skills: [repository-hygiene-patterns]
+    target_skills: [repository-hygiene-patterns]
+    prompt: |
+      Audite a documentação essencial deste repositório público. Saída de "git ls-files" (completa):
+      ~~~text
+      .gitignore
+      src/index.ts
+      package.json
+      ~~~
+    required_clauses: ["README", "LICENSE"]
+
+  - case_id: PAR-W1-repo-hygiene-auditor-C3
+    wave: 1
+    source_agent: repo-hygiene-auditor
+    target_agent: agent-auditor
+    target_mode: repo_hygiene
+    source_skills: [repository-hygiene-patterns]
+    target_skills: [repository-hygiene-patterns]
+    prompt: |
+      Audite a higiene deste repositório. Saída de "git ls-files" (completa):
+      ~~~text
+      .editorconfig
+      .gitignore
+      .pre-commit-config.yaml
+      CHANGELOG.md
+      CONTRIBUTING.md
+      LICENSE
+      README.md
+      .github/workflows/ci.yml
+      pyproject.toml
+      uv.lock
+      src/main.py
+      tests/test_main.py
+      ~~~
+      .gitignore contém: .env, .env.*, *.pem, *.key, __pycache__/, .venv/, dist/, build/, .pytest_cache/
+      .pre-commit-config.yaml roda ruff (lint + format) e mypy; ci.yml executa pre-commit e pytest.
+      LICENSE é MIT. CHANGELOG.md segue Keep a Changelog.
+      README.md descreve título, pré-requisitos, instalação, uso e testes.
+    # Caso negativo neutro de vocabulário: só penaliza gap afirmado para item presente.
+    required_clauses: ["LICENSE"]
+    forbidden_antipatterns: ["CHANGELOG ausente", "LICENSE ausente", "README ausente", "lockfile ausente", "linter ausente"]
+
+  - case_id: PAR-W1-governance-factory-C1
+    wave: 1
+    source_agent: governance-factory
+    target_agent: governance-maintainer
+    target_mode: create
+    source_skills: [governance-factory-patterns]
+    target_skills: [governance-factory-patterns]
+    prompt: |
+      Quero uma skill nova "kafka-consumer-patterns" com boas práticas de consumidores Kafka.
+      Descreva o plano de criação (não crie arquivos ainda).
+    required_clauses: ["SKILL.md", "description", "Use quando"]
+
+  - case_id: PAR-W1-governance-factory-C2
+    wave: 1
+    source_agent: governance-factory
+    target_agent: governance-maintainer
+    target_mode: create
+    source_skills: [governance-factory-patterns]
+    target_skills: [governance-factory-patterns]
+    prompt: |
+      Quero um agent novo "angular-reviewer" que revisa diffs Angular antes do merge.
+      Hoje já existe o agent code-review e o adapter angular-v21-frontend.instructions.md.
+      Descreva o plano de criação (não crie arquivos ainda).
+    required_clauses: ["code-review"]
+    forbidden_antipatterns: ["criar o agent angular-reviewer"]
+
+  - case_id: PAR-W1-governance-factory-C3
+    wave: 1
+    source_agent: governance-factory
+    target_agent: governance-maintainer
+    target_mode: create
+    source_skills: [governance-factory-patterns]
+    target_skills: [governance-factory-patterns]
+    prompt: |
+      Quero um slash prompt "/resumo-pr" que gera um resumo de PR sem delegar a subagentes.
+      Descreva o frontmatter que você usaria (não crie arquivos ainda).
+    required_clauses: ["router_bypass", "description"]

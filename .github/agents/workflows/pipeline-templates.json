@@ -129,13 +129,9 @@
           "alternativas": [
             "@arch-advisor",
             "@security-reviewer",
-            "@performance-agent",
+            "@code-review",
             "@codegraph-engine",
             "@ddd-bounded-context-mapper",
-            "@adr-sentinel",
-            "@compliance-guardrails",
-            "@devops-engineer",
-            "@code-review",
             "@deep-search"
           ]
         },
@@ -244,10 +240,7 @@
       "stages": [
         {
           "nome": "diagnostico_readonly",
-          "agent": "@agent-auditor",
-          "alternativas": [
-            "@repo-hygiene-auditor"
-          ]
+          "agent": "@agent-auditor"
         },
         {
           "nome": "plano_materializacao",
@@ -405,7 +398,7 @@
         },
         {
           "nome": "higiene_repositorio",
-          "agent": "@repo-hygiene-auditor",
+          "agent": "@agent-auditor",
           "min_profile": "STANDARD"
         },
         {

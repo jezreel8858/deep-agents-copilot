@@ -10,7 +10,7 @@ consulted:
   - agent-auditor
   - deep-search
 informed:
-  - adr-sentinel
+  - code-review
   - pr-gatekeeper
 type: architectural-decision
 diataxis: explanation

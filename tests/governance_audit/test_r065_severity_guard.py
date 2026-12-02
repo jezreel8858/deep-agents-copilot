@@ -7,7 +7,7 @@ Garante que:
    - Contract Testing / API pública (WORKFLOW-REFACTORING)
    - blueprint / Sprint Contract do tech-solution-architect ou <stack>-arch-advisor (WORKFLOW-FEATURE-DEVELOPMENT)
    - Matriz De-Para / Symbol Exhaustion Gate (WORKFLOW-FRAMEWORK-MIGRATION)
-3. Os 3 avaliadores céticos canônicos (code-review.agent.md, adr-sentinel.agent.md, security-reviewer.agent.md)
+3. Os avaliadores céticos canônicos (code-review.agent.md, incluindo o modo adr, e security-reviewer.agent.md)
    mantêm isolamento estrito contra especialistas de implementação nominal (@<stack>-developer),
    preservando o padrão-ouro de roteamento via domain-router / tech-solution-architect.
 """
@@ -74,7 +74,6 @@ def test_r065_covers_three_architectural_categories():
 
 @pytest.mark.parametrize("evaluator_file", [
     "code-review.agent.md",
-    "adr-sentinel.agent.md",
     "security-reviewer.agent.md",
 ])
 def test_skeptical_evaluators_isolate_from_stack_specialists(evaluator_file: str):

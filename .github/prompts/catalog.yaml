@@ -98,7 +98,7 @@ prompts:
     router_bypass: slash_workflow
   - name: "strategic-review"
     path: ".github/prompts/strategic-review.prompt.md"
-    description: "Executa revisão estratégica sob demanda do próprio framework de governança (deep-agents-copilot) via prompt chaining aprovado item a item (R-033): pesquisa de mercado (@deep-search) → diagnóstico read-only de smells (@agent-auditor) → plano de simplificação sem execução (@refactor-planner) → handoff condicional pós-aprovação humana (@governance-factory / @governance-maintainer). NÃO cria agent novo, NÃO fixa model premium permanente (R-021) e NÃO executa nenhuma mutação sem aprovação explícita."
+    description: "Executa revisão estratégica sob demanda do próprio framework de governança (deep-agents-copilot) via prompt chaining aprovado item a item (R-033): pesquisa de mercado (@deep-search) → diagnóstico read-only de smells (@agent-auditor) → plano de simplificação sem execução (@refactor-planner) → handoff condicional pós-aprovação humana (@governance-maintainer, incl. modo create). NÃO cria agent novo, NÃO fixa model premium permanente (R-021) e NÃO executa nenhuma mutação sem aprovação explícita."
     model: "Claude Sonnet 5.5"
     router_bypass: slash_workflow
   - name: "synth-waves"

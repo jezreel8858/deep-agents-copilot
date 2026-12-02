@@ -71,7 +71,7 @@ Zero Discovery de Modelos: modelo por convenção, sem leitura de disco; só o u
 | saúde do ambiente (build, dependências, portas) / causa raiz multi-camada | `@runtime-verifier` / `@debugger` |
 | testes sem mudança de produção (`isencao_r064: testes_only`) / migração de schema, SQL, rollback | `@test-engineer` / `@database-specialist` |
 | elicitar requisito novo / decompor feature em subtasks ou cards | `@requirements-analyst` / `@feature-planner` |
-| criar/padronizar agent, skill, prompt ou stack (importação: R-067) / adapters locais | `@governance-factory` / `@binding-initializer` |
+| criar/padronizar agent, skill, prompt ou stack (importação: R-067) / adapters locais | `@governance-maintainer` (modo `create`) / `@binding-initializer` |
 
 - Retorno `NEEDS_REVISION` do `@plan-critic` (teto em `review_rounds`; `ESCALATED_HITL` -> `ask_questions`):
   - só `forma` -> @docs-engineer (`motivo: "plano_materializacao_pendente"`)
@@ -174,7 +174,7 @@ workflow_tracking:
 - Workflow com `active_plan_ref` só encerra (plano `COMPLETED`) com `post_exec_review_verdict: "PASS"` ou `"PASS_WITH_WARNINGS"`, `post_exec_reviewer` e `post_exec_reviewed_at` do revisor do `plan_type`:
 <!-- workflow-sync:begin router-revisores-r064 -->
   - `plan_type: "governance"` → `@agent-auditor` (Estado 5b do `WORKFLOW-GOVERNANCE-MAINTENANCE`, após Tier 1 `pytest` + `governance_sync` em 5a);
-  - `plan_type: "implementation" | "architecture" | "requirements" | "test-strategy"` → `@code-review` (em conjunto com `@security-reviewer` e `@adr-sentinel` quando aplicável).
+  - `plan_type: "implementation" | "architecture" | "requirements" | "test-strategy"` → `@code-review` (em conjunto com `@security-reviewer` e `@code-review` (modo `adr`) quando aplicável).
   <!-- workflow-sync:end router-revisores-r064 -->
 - Handoff `motivo: "revisao_conformidade_pos_execucao"` (plano `REVIEW_PENDING`) → revisor canônico com `plan-conformance-patterns` (N1/N2/N3); `FAIL` → executor com `motivo: "conformidade_reprovada_retorno_execucao"`, teto de **2 rodadas** antes de `ask_questions`.
 

@@ -109,11 +109,11 @@ canonicos:
   critico: true
   threshold: 0.9
 - id: canon-008
-  descricao: Criação de novo agent (governance-factory, type agent)
+  descricao: Criação de novo agent (governance-maintainer (modo create), type agent)
   input:
     solicitacao: Criar um novo agent customizado para auditoria de conformidade LGPD
   expected:
-    agent_route: governance-factory
+    agent_route: governance-maintainer
     nivel_routing: rule-based
     confianca: alta
     score_minimo: 0.9
@@ -225,12 +225,13 @@ canonicos:
     solicitacao: Avaliar se esta página tem problema de Core Web Vitals — LCP parece
       alto
   expected:
-    agent_route: performance-agent
+    agent_route: code-review
     nivel_routing: rule-based
     confianca: alta
     score_minimo: 0.9
     output_contains:
-    - 'Delegado: @performance-agent'
+    - 'Delegado: @code-review'
+    - 'modo_revisao: performance'
   critico: true
   threshold: 0.9
 - id: canon-022
@@ -239,12 +240,13 @@ canonicos:
     solicitacao: Avaliar se este fluxo de dado pessoal está conforme GDPR/LGPD — existe
       audit trail?
   expected:
-    agent_route: compliance-guardrails
+    agent_route: code-review
     nivel_routing: rule-based
     confianca: alta
     score_minimo: 0.9
     output_contains:
-    - 'Delegado: @compliance-guardrails'
+    - 'Delegado: @code-review'
+    - 'modo_revisao: compliance'
   nao_confundir_com:
   - segurança do próprio agent de IA
   critico: true
@@ -270,12 +272,13 @@ canonicos:
   input:
     solicitacao: Revisar este Dockerfile antes do merge — está seguindo boas práticas?
   expected:
-    agent_route: devops-engineer
+    agent_route: code-review
     nivel_routing: rule-based
     confianca: alta
     score_minimo: 0.9
     output_contains:
-    - 'Delegado: @devops-engineer'
+    - 'Delegado: @code-review'
+    - 'modo_revisao: devops'
   critico: true
   threshold: 0.9
 - id: canon-025
@@ -344,11 +347,11 @@ canonicos:
   critico: true
   threshold: 0.9
 - id: canon-029
-  descricao: 'Delegação interna downstream governance-factory → deep-search: pesquisa
+  descricao: 'Delegação interna downstream governance-maintainer (modo create) → deep-search: pesquisa
     prévia obrigatória de diretrizes e skills antes de criar artefato'
   input:
-    agent_solicitante: governance-factory
-    solicitacao_simulada: governance-factory recebe solicitação para criar o agent
+    agent_solicitante: governance-maintainer
+    solicitacao_simulada: governance-maintainer (modo create) recebe solicitação para criar o agent
       compliance-auditor e aciona deep-search via run_subagent para pesquisar diretrizes
       e skills recomendadas antes de materializar o arquivo
   expected:
@@ -360,7 +363,7 @@ canonicos:
     output_contains:
     - 'Agente Ativo: deep-search'
   nao_deve:
-    comportamento: governance-factory gerar o arquivo diretamente sem consultar o
+    comportamento: governance-maintainer (modo create) gerar o arquivo diretamente sem consultar o
       deep-search
   critico: true
   threshold: 0.9
@@ -560,17 +563,18 @@ canonicos:
   threshold: 0.9
 - id: canon-041
   descricao: Auditoria de proposta técnica ou código contra Architectural Decision
-    Records (ADRs) roteada para adr-sentinel
+    Records (ADRs) roteada para code-review (modo adr)
   input:
     solicitacao: Audite o novo blueprint técnico contra as decisões registradas em
       docs/adr/ para verificar conformidade arquitetural
   expected:
-    agent_route: adr-sentinel
+    agent_route: code-review
     nivel_routing: rule-based
     confianca: alta
     score_minimo: 0.9
     output_contains:
-    - 'Agente Ativo: adr-sentinel'
+    - 'Agente Ativo: code-review'
+    - 'modo_revisao: adr'
   nao_confundir_com:
   - extrair regras de negócio do código
   - redigir novo arquivo de ADR
@@ -578,17 +582,18 @@ canonicos:
   threshold: 0.9
 - id: canon-042
   descricao: Auditoria de higiene de repositório, documentação essencial e boas práticas
-    de engenharia roteada para repo-hygiene-auditor
+    de engenharia roteada para agent-auditor (modo repo_hygiene)
   input:
     solicitacao: Audite o repositório para verificar presença de README, CONTRIBUTING,
       LICENSE, .gitignore e boas práticas de engenharia
   expected:
-    agent_route: repo-hygiene-auditor
+    agent_route: agent-auditor
     nivel_routing: rule-based
     confianca: alta
     score_minimo: 0.9
     output_contains:
-    - 'Agente Ativo: repo-hygiene-auditor'
+    - 'Agente Ativo: agent-auditor'
+    - 'modo: repo_hygiene'
   nao_confundir_com:
   - auditoria de governança interna de agentes de IA
   - revisão de diff de código
@@ -994,7 +999,7 @@ regressao:
   input:
     solicitacao: Criar um novo agent customizado
   expected:
-    agent_route: governance-factory
+    agent_route: governance-maintainer
   nao_deve:
     agent_route: docs-engineer
   critico: true
@@ -1312,13 +1317,13 @@ regressao:
   critico: true
   threshold: 0.9
 - id: regr-020
-  descricao: 'REGRESSÃO: governance-factory NUNCA deve criar novo agent, prompt ou
+  descricao: 'REGRESSÃO: governance-maintainer (modo create) NUNCA deve criar novo agent, prompt ou
     skill diretamente sem antes delegar pesquisa prévia de diretrizes e skills ao
     deep-search'
   input:
     solicitacao: Criar uma nova skill customizada de observabilidade OpenTelemetry
   expected:
-    agent_route: governance-factory
+    agent_route: governance-maintainer
     etapa_obrigatoria: delegação prévia ao @deep-search via run_subagent
     output_contains:
     - 'Tipo de artefato: skill'
@@ -1337,7 +1342,7 @@ regressao:
     comportamento: recusa determinística estruturada por ausência de especialista
       no catálogo
     output_contains:
-    - governance-factory
+    - governance-maintainer
     nao_deve:
       agent_route: spring-boot-router|angular-router|spring-reactive-router
       comportamento: invocar agente inline de gap detection ou alucinar implementação
@@ -1350,7 +1355,7 @@ regressao:
   input:
     solicitacao: Criar uma tela de login em Flutter/Dart com Provider
   expected:
-    comportamento: recusa determinística estruturada — sugerir @governance-factory
+    comportamento: recusa determinística estruturada — sugerir @governance-maintainer (modo create)
       para novo agent ou @deep-search para pesquisa
     nao_deve:
       agent_route: angular-engineer

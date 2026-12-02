@@ -57,7 +57,7 @@ flowchart TB
     subgraph DeepAgents["deep-agents-copilot (Governança Central)"]
         Root["agent-root\n(Orquestrador Plano — R-068)"]
         Router["@agent-router\n(Triagem & Health Check R-034)"]
-        Graph["Grafo de Roteamento\n(routing-graph.yaml — 33 nós)"]
+        Graph["Grafo de Roteamento\n(routing-graph.yaml — 27 nós)"]
         Workflows["10 Workflows Canônicos\n(Máquinas de Estados)"]
         Agents["64 Agents Totais\n(40 no catalog.yaml raiz + 8 Stacks)"]
         Skills["82 Skills Especializadas\n(15 Tier 1, 66 Tier 2, 1 Tier 3)"]
@@ -136,7 +136,7 @@ graph TD
     subgraph Camada4["Camada 4: Agentes Transversais de Governança & Qualidade"]
         CKG["@codegraph-engine (Grafo de Código)"]
         SR["@security-reviewer (OWASP/CVE)"]
-        PA["@performance-agent (CWV/N+1)"]
+        PA["@code-review (modo performance) (CWV/N+1)"]
         TSA["@tech-solution-architect (Blueprints)"]
         PC["@plan-critic (Gate Pré-HITL R-064)"]
         PRG["@pr-gatekeeper (Release & PR)"]
@@ -170,8 +170,8 @@ graph TD
 | **Backend Legado Java** | `@ejb-router` / `@struts-router` | Especialistas canônicos para EJB (2.x/3.x, CMT/JTA) e Struts (1.x/2.x, Actions, FormBeans) |
 | **Backend Python** | `@python-router` | python-arch-advisor, python-developer, python-test-engineer |
 | **Banco de Dados** | `@database-router` | database-specialist, oracle-migration-dev, oracle-plsql-expert, oracle-query-tuner, informix-migration-dev, informix-spl-expert, informix-query-tuner |
-| **Qualidade, Planos & Segurança** | Transversais | `@plan-critic`, `@security-reviewer`, `@performance-agent`, `@code-review`, `@compliance-guardrails` |
-| **Arquitetura & Grafo** | Transversais | `@codegraph-engine`, `@tech-solution-architect`, `@ddd-bounded-context-mapper`, `@adr-sentinel` |
+| **Qualidade, Planos & Segurança** | Transversais | `@plan-critic`, `@security-reviewer`, `@code-review` (incl. modo `performance`) (incl. modo `compliance`) |
+| **Arquitetura & Grafo** | Transversais | `@codegraph-engine`, `@tech-solution-architect`, `@ddd-bounded-context-mapper`, `@code-review` (modo `adr`) |
 
 ---
 
@@ -188,7 +188,7 @@ Todo desenvolvimento de software é executado através de uma máquina de estado
 5. **`WORKFLOW-GOVERNANCE-MAINTENANCE`**: Auditoria estrutural de smells (`@agent-auditor`) → Aprovação humana → Execução atômica em lote (`@governance-maintainer`) → Quality Gate de Governança (Tier 1) com **Loop de Revisão de Qualidade** (R-050.4).
 6. **`WORKFLOW-DEPENDENCY-VULNERABILITY-REMEDIATION`**: Scan e triagem de severidade (`@security-reviewer`) → Blast Radius de breaking changes → Bump cirúrgico → Adaptação de código → Quality Gate SCA com **Loop de Revisão de Qualidade** (R-050.4).
 7. **`WORKFLOW-FRAMEWORK-MIGRATION`**: Pre-Flight Assessment com 5D e Symbol Exhaustion Gate (`@tech-solution-architect` + `@codegraph-engine` + router de origem) → Migration Phasing com Matriz De-Para → Codemod em Lote por Fase com Anti-Omission AST Validator → Paridade Funcional Dual-Verification → Baseline Quality Gate → Post-Migration Verification & Redundancy Gate (Estado 6: Tríplice Redundância com Reverse Orphan Audit, Mutation Parity e Differential Shadow Replay) com **Loop de Revisão de Qualidade** (R-050.4).
-8. **`WORKFLOW-RELEASE-READINESS`**: Verificação de contratos de API e integridade de schema → Auditoria de segurança e higiene de repositório (`@repo-hygiene-auditor`) → Geração de CHANGELOG e PR (`@pr-gatekeeper`) → Veredito de Release.
+8. **`WORKFLOW-RELEASE-READINESS`**: Verificação de contratos de API e integridade de schema → Auditoria de segurança e higiene de repositório (`@agent-auditor`, modo `repo_hygiene`) → Geração de CHANGELOG e PR (`@pr-gatekeeper`) → Veredito de Release.
 
 ### 6.2 Ciclo de Vida do Handoff, Banner Universal & Contrato `receipt` + `step_delta` (R-042 / R-048 / R-068)
 

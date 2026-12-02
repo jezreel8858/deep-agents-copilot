@@ -6,7 +6,7 @@
 
 ## 0) Problema Resolvido
 
-Esta skill formaliza o fluxo compartilhado pelos 4 tipos de artefatos e subsistemas de governança criados/revisados por `governance-factory` (**agent**, **skill**, **prompt** e **stack** — ecossistema de domínio completo). Os 3 primeiros unificam a governança atômica (que antes eram `agent-factory`, `skill-factory`, `prompt-factory`), enquanto o tipo `stack` padroniza a criação de novos subsistemas tecnológicos hierárquicos isolados (como Angular, Spring Boot e Spring Reactive), evitando a proliferação desordenada de nós no catálogo central. Sem esta skill, cada `type` reimplementaria o mesmo fluxo com variações e risco de drift (R-015, R-040, R-042).
+Esta skill formaliza o fluxo compartilhado pelos 4 tipos de artefatos e subsistemas de governança criados/revisados por `governance-maintainer` (modo `create`) (**agent**, **skill**, **prompt** e **stack** — ecossistema de domínio completo). Os 3 primeiros unificam a governança atômica (que antes eram `agent-factory`, `skill-factory`, `prompt-factory`), enquanto o tipo `stack` padroniza a criação de novos subsistemas tecnológicos hierárquicos isolados (como Angular, Spring Boot e Spring Reactive), evitando a proliferação desordenada de nós no catálogo central. Sem esta skill, cada `type` reimplementaria o mesmo fluxo com variações e risco de drift (R-015, R-040, R-042).
 
 ## 1) Decision Tree Canônica (Factory Pattern)
 
@@ -130,7 +130,7 @@ Se qualquer resposta indicar inconsistência: corrigir o conteúdo (remover refe
 Toda revisão de agent, prompt ou skill DEVE obrigatoriamente passar pelo crivo do *Systemic Reuse Gate* antes de aplicar qualquer alteração, eliminando o anti-padrão de correções em silo (*one-off fixes*):
 
 1. **Q1 (Impacto Horizontal / Peers)**: *Esta melhoria ou correção se aplica a outros artefatos do mesmo perfil, camada ou família (ex.: outros routers, outros testers, outros advisors)?* Se sim, expandir compulsoriamente o lote de alteração para cobrir todos os artefatos análogos na mesma entrega (R-046).
-2. **Q2 (Prevenção Futura / Templates)**: *O template canônico em `templates/` (`router-agent.md`, `operational-agent.md`, etc.) reflete essa nova regra?* Se não, atualizar o template correspondente na mesma entrega para que futuros artefatos gerados pelo `@governance-factory` já nasçam em conformidade.
+2. **Q2 (Prevenção Futura / Templates)**: *O template canônico em `templates/` (`router-agent.md`, `operational-agent.md`, etc.) reflete essa nova regra?* Se não, atualizar o template correspondente na mesma entrega para que futuros artefatos gerados pelo `@governance-maintainer` (modo `create`) já nasçam em conformidade.
 3. **Q3 (Blindagem por Teste / Quality Gate)**: *A suíte determinística em `tests/governance_audit/` já valida essa regra?* Se não, criar asserção no pytest para impedir regressões futuras.
 
 ### 3.3) Retrofit e Descoberta de Consumidores Pós-Criação de Skill (obrigatório)
@@ -232,7 +232,7 @@ Nenhuma criação/revisão de artefato de governança é considerada completa se
 - ❌ Agent criado sem `run_subagent` no frontmatter (estruturalmente incapaz de cumprir R-042).
 - ❌ Declarar a ferramenta `run_in_terminal` em `tools:` de agent, prompt ou especialista de stack sem vincular compulsoriamente `.github/skills/terminal-governance/SKILL.md` em `skills:` (viola R-049).
 - ❌ Skill criada sem `triggers` em PT-BR.
-- ❌ Reinventar o fluxo de Decision Tree em vez de referenciar esta skill — risco de drift entre os 4 `type` (agent/skill/prompt/stack) do `governance-factory`.
+- ❌ Reinventar o fluxo de Decision Tree em vez de referenciar esta skill — risco de drift entre os 4 `type` (agent/skill/prompt/stack) do `governance-maintainer` (modo `create`).
 - ❌ Registrar referência cruzada a outra skill/agent (ex.: "consumidor de X") sem confirmar dependência funcional real — pular o gate §3.1 e validar só a estrutura (achado real: `deep-search` registrado como consumidor de `reflection-self-critique-patterns` sem uso funcional).
 - ❌ Definir `model:` como array ou como slug kebab-case sem rodar `get_errors` (§9) — achado real: 15+ agents/prompts com `Unknown model` por usar `["a","b"]` ou `claude-haiku-4.5` em vez do display name oficial.
 - ❌ `description` do frontmatter virar resumo de changelog/RF-ID (§10) — achado real: `codegraph-engine` v2.1.0 com description de +1300 caracteres misturando função do agent com histórico de correções.
@@ -241,7 +241,7 @@ Nenhuma criação/revisão de artefato de governança é considerada completa se
 
 ## 7) Consumidores Mapeados
 
-- `governance-factory` — único consumidor; mantém especificidade por `type` (templates `operational-agent.md`, `research-agent.md` e `agent-template.md` para `type: agent`, template `skill-template.md` para `type: skill`, template `prompt-template.md` para `type: prompt`, e topologia hierárquica §11 para `type: stack`), referencia esta skill para o fluxo genérico e checklist comum a todos os tipos.
+- `governance-maintainer` (modo `create`) — único consumidor; mantém especificidade por `type` (templates `operational-agent.md`, `research-agent.md` e `agent-template.md` para `type: agent`, template `skill-template.md` para `type: skill`, template `prompt-template.md` para `type: prompt`, e topologia hierárquica §11 para `type: stack`), referencia esta skill para o fluxo genérico e checklist comum a todos os tipos.
 - **Futuro:** qualquer novo tipo de artefato de governança (ex.: `instructions-factory`, se vier a existir) herda o padrão sem reinventar o fluxo.
 
 ## 8) Referências
@@ -256,7 +256,7 @@ Nenhuma criação/revisão de artefato de governança é considerada completa se
 
 ## 9) Seleção e Validação de Modelo (`model:` — obrigatório para `agent`/`prompt`)
 
-> Aplica-se quando `governance-factory` cria `type: agent` ou `type: prompt` (skills não têm campo `model:` — ver tabela §2). Fecha 2 gaps reais encontrados em auditoria (2026-09-01): (a) 15+ artefatos usavam array `["a","b"]` — campo não suporta lista, sempre falha; (b) slugs kebab-case (`claude-haiku-4.5`) não são reconhecidos pelo validador do IDE — o nome correto é o **display name oficial** (Title Case).
+> Aplica-se quando `governance-maintainer` (modo `create`) cria `type: agent` ou `type: prompt` (skills não têm campo `model:` — ver tabela §2). Fecha 2 gaps reais encontrados em auditoria (2026-09-01): (a) 15+ artefatos usavam array `["a","b"]` — campo não suporta lista, sempre falha; (b) slugs kebab-case (`claude-haiku-4.5`) não são reconhecidos pelo validador do IDE — o nome correto é o **display name oficial** (Title Case).
 
 ### 9.1) Classificação de Perfil (escolha do modelo — antes de qualquer validação técnica)
 

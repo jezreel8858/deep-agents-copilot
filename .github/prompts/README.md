@@ -75,7 +75,7 @@ Prompts operacionais para workflow de execução no chat.
 
 ---
 
-| `/strategic-review` | `.github/prompts/strategic-review.prompt.md` | ⭐ **(NEW)** Revisão estratégica sob demanda do próprio framework (prompt chaining R-033): pesquisa de mercado (`@deep-search`) → diagnóstico read-only (`@agent-auditor`) → plano de simplificação sem execução (`@refactor-planner`) → handoff condicional pós-aprovação humana (`@governance-factory`/`@governance-maintainer`). Nunca fixa model premium permanente (R-021). |
+| `/strategic-review` | `.github/prompts/strategic-review.prompt.md` | ⭐ **(NEW)** Revisão estratégica sob demanda do próprio framework (prompt chaining R-033): pesquisa de mercado (`@deep-search`) → diagnóstico read-only (`@agent-auditor`) → plano de simplificação sem execução (`@refactor-planner`) → handoff condicional pós-aprovação humana (`@governance-maintainer` (incl. modo `create`)). Nunca fixa model premium permanente (R-021). |
 
 ## Prompts de Context Mode
 
@@ -121,7 +121,7 @@ Use esta lista para revisar qualquer prompt `.prompt.md` antes de publicar:
 
 ## ✅ Checklist de Conformidade de Frontmatter (padrão Copilot 2026)
 
-Use `@governance-factory` para auditar e corrigir automaticamente:
+Use `@governance-maintainer` (modo `create`) para auditar e corrigir automaticamente:
 
 | Campo | Status | Significado |
 |---|---|---|
@@ -132,4 +132,4 @@ Use `@governance-factory` para auditar e corrigir automaticamente:
 
 **Template de referência**: `.github/prompts/templates/prompt-template.md`
 
-**Para criar ou auditar prompts**: use `@governance-factory`
+**Para criar ou auditar prompts**: use `@governance-maintainer` (modo `create`)

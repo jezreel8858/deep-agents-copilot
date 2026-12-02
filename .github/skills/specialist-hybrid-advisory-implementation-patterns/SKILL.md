@@ -147,7 +147,7 @@ O workflow e o plano determinam a sequência. Use RED/GREEN quando a etapa espec
 ## 7) Consumidores Mapeados
 
 - `angular`, `spring-boot`, `spring-reactive` — os 3 specialists híbridos atuais.
-- **Futuro:** qualquer novo specialist híbrido (ex.: `python-django`, `nodejs-nestjs`, `react`) herda o padrão via `@governance-factory`, que deve referenciar esta skill como template adicional ao criar novos specialists de stack.
+- **Futuro:** qualquer novo specialist híbrido (ex.: `python-django`, `nodejs-nestjs`, `react`) herda o padrão via `@governance-maintainer` (modo `create`), que deve referenciar esta skill como template adicional ao criar novos specialists de stack.
 
 ## 8) Referências
 

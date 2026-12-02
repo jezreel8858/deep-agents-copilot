@@ -282,7 +282,7 @@ agents:
     related_agents:
     - agent-router
     - tech-solution-architect
-    - governance-factory
+    - governance-maintainer
     tools:
     - grep_search
     - file_search
@@ -411,7 +411,7 @@ agents:
     - .github/skills/agent-evals-lab/references/avaliacao-de-harness.md
     related_agents:
     - agent-router
-    - governance-factory
+    - governance-maintainer
     - docs-engineer
     - tech-solution-architect
     tools:
@@ -431,56 +431,18 @@ agents:
     - context-mode
     - handoff-governance
     estimated_time_minutes: 30
-  governance-factory:
-    id: governance-factory
-    model: Claude Sonnet 5.5
-    priority: 9
-    version: 1.3.0
-    domain: Governanca e autoria de artefatos e stacks (agent/skill/prompt/stack)
-    description: 'Fusao de agent-factory + skill-factory + prompt-factory: cria/revisa
-      agent (.agent.md), skill (SKILL.md), prompt (.prompt.md) ou stack (ecossistema
-      completo com router e especialistas) via parametro type; na criacao, delega
-      compulsoriamente pesquisa previa de melhores diretrizes e skills ao deep-search,
-      com atualizacao atomica de catalogo (R-015).'
-    keywords:
-    - criar agent
-    - criar skill
-    - criar prompt
-    - criar stack
-    - nova stack
-    - governanca
-    - padronizar
-    prerequisite_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/README.md
-    - .github/skills/governance-factory-patterns/SKILL.md
-    - .github/skills/agent-evals-lab/references/avaliacao-de-harness.md
-    related_agents:
-    - deep-search
-    - tech-solution-architect
-    - agent-router
-    - docs-engineer
-    tools:
-    - grep_search
-    - file_search
-    - list_dir
-    - get_errors
-    - ask_questions
-    - run_subagent
-    - context-mode/ctx_search
-    - context-mode/ctx_batch
-    - context-mode/ctx_execute
-    - context-mode/ctx_index
-    - context-mode/ctx_execute
-    related_skills:
-    - context-mode
-    - agent-contracts
-    - handoff-governance
-    - agent-evals-lab
-    - agent-safety-guardrails
-    - governance-factory-patterns
-    estimated_time_minutes: 30
+    modes:
+      repo_hygiene:
+        objetivo: Auditar higiene do repositório (documentação essencial, versionamento seguro, automação de engenharia).
+        ativacao: Pedido de auditoria de README, LICENSE, CONTRIBUTING, .gitignore, lockfile, CI ou higiene de repo.
+        escopo: Arquivos de raiz, .gitignore, manifestos e pipelines do repositório.
+        nao_escopo: Redigir a documentação faltante; criar pipeline ou Dockerfile; governança de agents.
+        skills: [repository-hygiene-patterns]
+        entrada: Repositório ou caminho alvo.
+        saida: Diagnóstico de maturidade por categoria, tabela de gaps com severidade e handoffs priorizados.
+        conclusao: Relatório emitido; remediação vai a docs-engineer ou code-review modo devops.
+    aliases:
+      repo-hygiene-auditor: repo_hygiene
   governance-maintainer:
     id: governance-maintainer
     model: MAI Code 2
@@ -509,7 +471,6 @@ agents:
     - .github/skills/agent-evals-lab/references/avaliacao-de-harness.md
     related_agents:
     - agent-router
-    - governance-factory
     - agent-auditor
     - docs-engineer
     tools:
@@ -532,6 +493,18 @@ agents:
     - handoff-governance
     - yaml-governance
     estimated_time_minutes: 20
+    modes:
+      create:
+        objetivo: Criar ou revisar agent, skill, prompt ou stack pelo fluxo Factory Pattern.
+        ativacao: Pedido de criar ou revisar artefato de governança (agent, skill, prompt, stack).
+        escopo: Decision Tree, templates SSOT, catálogos e validação do artefato.
+        nao_escopo: Código Python e testes pytest; pesquisa web própria (vem da etapa deep-search do pipeline).
+        skills: [governance-factory-patterns]
+        entrada: Tipo, nome, domínio e síntese da etapa deep-search anterior (obrigatória para materializar).
+        saida: Artefato materializado, catálogos atualizados e bloco de validações.
+        conclusao: Validações verdes; sem pesquisa prévia entrega só o plano de criação ou retorna blocked (pesquisa_previa_ausente) se pedida a materialização.
+    aliases:
+      governance-factory: create
   runtime-verifier:
     id: runtime-verifier
     model: MAI Code 2
@@ -555,7 +528,7 @@ agents:
     related_agents:
     - agent-router
     - test-strategy
-    - devops-engineer
+    - code-review
     tools:
     - list_dir
     - grep_search
@@ -715,52 +688,6 @@ agents:
     - handoff-governance
     - refactoring-planning-patterns
     estimated_time_minutes: 25
-  adr-sentinel:
-    id: adr-sentinel
-    model: Claude Sonnet 5.5
-    priority: 4.7
-    version: 1.0.0
-    domain: Auditoria de conformidade arquitetural contra Architectural Decision Records
-      (ADRs)
-    description: Audita propostas tecnicas, blueprints e diffs contra o repositorio
-      de Architectural Decision Records (ADRs) e politicas corporativas do projeto,
-      identificando violacoes, decisoes obsoletas e ausencia de ADR para mudancas
-      estruturais relevantes. Estritamente read-only — nunca implementa codigo.
-    keywords:
-    - adr
-    - architectural decision record
-    - decisao arquitetural
-    - conformidade arquitetural
-    - adr obsoleto
-    - auditoria de adr
-    prerequisite_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/README.md
-    - .github/agents/catalog.yaml
-    related_agents:
-    - agent-router
-    - tech-solution-architect
-    - docs-engineer
-    - codegraph-engine
-    - business-rules-extractor
-    tools:
-    - grep_search
-    - file_search
-    - list_dir
-    - ask_questions
-    - run_subagent
-    - context-mode/ctx_search
-    - context-mode/ctx_execute
-    - context-mode/ctx_batch
-    - context-mode/ctx_execute
-    - context-mode/ctx_index
-    related_skills:
-    - context-mode
-    - agent-contracts
-    - handoff-governance
-    - documentation-writing-patterns
-    estimated_time_minutes: 20
   plan-critic:
     id: plan-critic
     model: GPT-6.1 Terra
@@ -784,7 +711,7 @@ agents:
     - agent-router
     - docs-engineer
     - governance-maintainer
-    - adr-sentinel
+    - code-review
     - agent-auditor
     tools:
     - grep_search
@@ -806,54 +733,6 @@ agents:
     - code-review-patterns
     - confidence-fallback-policy
     - governance-audit-patterns
-    estimated_time_minutes: 15
-  repo-hygiene-auditor:
-    id: repo-hygiene-auditor
-    model: Claude Sonnet 5.5
-    priority: 4.8
-    version: 1.0.0
-    domain: Auditoria de higiene estrutural, documentação essencial e padrões de repositório
-    description: Audita a higiene estrutural, documentacao essencial, seguranca de
-      versionamento e praticas de engenharia em qualquer repositorio de software (agnostico
-      de stack), identificando ausencia de README/CONTRIBUTING/LICENSE, vazamentos
-      de .env, gaps de CI/CD e linters. Estritamente read-only — nunca implementa
-      ou altera arquivos.
-    keywords:
-    - higiene de repositorio
-    - boas praticas
-    - documentacao essencial
-    - readme
-    - contributing
-    - license
-    - gitignore
-    - ci-cd
-    - padroes de engenharia
-    prerequisite_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/README.md
-    - .github/agents/catalog.yaml
-    related_agents:
-    - agent-router
-    - docs-engineer
-    - devops-engineer
-    - runtime-verifier
-    - agent-auditor
-    tools:
-    - grep_search
-    - file_search
-    - list_dir
-    - ask_questions
-    - run_subagent
-    - context-mode/ctx_search
-    - context-mode/ctx_execute
-    - context-mode/ctx_batch
-    - context-mode/ctx_execute
-    - context-mode/ctx_index
-    related_skills:
-    - agent-contracts
-    - handoff-governance
-    - repository-hygiene-patterns
     estimated_time_minutes: 15
   binding-initializer:
     id: binding-initializer
@@ -975,7 +854,6 @@ agents:
     - bug-triage
     - debugger
     - code-review
-    - performance-agent
     - security-reviewer
     - test-engineer
     - angular-engineer
@@ -1054,52 +932,66 @@ agents:
     - context-mode
     estimated_time_minutes: 20
     version: 1.0.0
-  compliance-guardrails:
-    id: compliance-guardrails
-    model: Claude Sonnet 5.5
-    priority: 4.65
-    version: 1.0.0
-    domain: Avaliacao de conformidade regulatoria de aplicacao (read-only)
-    description: Avalia conformidade regulatória de código de aplicação (SOC 2, GDPR/LGPD,
-      HIPAA, ISO 27001) — audit trails, least privilege, retenção de dados pessoais.
-      Distinto de agent-safety-guardrails (segurança do próprio agent de IA). Nunca
-      corrige, apenas analisa e reporta. Read-only.
-    keywords:
-    - compliance
-    - auditoria
-    - soc 2
-    - gdpr
-    - lgpd
-    - hipaa
-    - audit trail
-    - least privilege
-    prerequisite_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/README.md
-    - .github/agents/catalog.yaml
-    - .github/skills/compliance-governance-patterns/SKILL.md
-    related_agents:
-    - agent-router
-    - security-reviewer
-    - docs-engineer
-    tools:
-    - list_dir
-    - grep_search
-    - file_search
-    - run_subagent
-    - context-mode/ctx_search
-    - context-mode/ctx_execute
-    - context-mode/ctx_batch
-    - context-mode/ctx_execute
-    - context-mode/ctx_index
-    related_skills:
-    - compliance-governance-patterns
-    - security-review-patterns
-    - agent-contracts
-    - confidence-fallback-policy
-    - context-mode
-    estimated_time_minutes: 30
+    modes:
+      geral:
+        objetivo: Revisar o diff em todas as dimensões (correção, segurança, convenções, impacto, testes, performance, escopo).
+        ativacao: Padrão nos gates de workflow e em chamadas sem modo_revisao.
+        escopo: Diff, PR ou arquivos indicados, com convenções no mesmo parecer.
+        nao_escopo: Corrigir o código; aprovar merge sem evidência arquivo:linha.
+        skills: [code-review-patterns, plan-conformance-patterns]
+        entrada: Diff, PR ou caminho do arquivo e stack.
+        saida: Parecer por severidade (bloqueador, alta, sugestão, aprovação) com arquivo:linha e veredito.
+        conclusao: Parecer emitido com veredito e handoffs sugeridos.
+      somente_estilo:
+        objetivo: Verificar apenas convenções documentadas de nomenclatura, formatação e estilo.
+        ativacao: modo_revisao somente_estilo ou pedido restrito a estilo e convenções.
+        escopo: Regras escritas no adapter da stack e linter configurado.
+        nao_escopo: Achados funcionais, de segurança ou de contrato; convenções não documentadas.
+        skills: [code-review-patterns]
+        entrada: Diff ou arquivo e stack.
+        saida: Achados com adapter, regra, evidência e arquivo:linha; cosméticos como sugestão.
+        conclusao: Parecer de estilo emitido ou lacuna de convenção declarada.
+      performance:
+        objetivo: Revisar degradação de performance com evidência (Core Web Vitals, N+1, latência, plano de query).
+        ativacao: modo_revisao performance ou pedido restrito a performance.
+        escopo: Frontend, backend e banco no alvo, com métrica-alvo declarada quando aplicável.
+        nao_escopo: Bloquear por otimização especulativa sem medição; teste de carga real; corrigir o código.
+        skills: [performance-engineering-patterns, code-review-patterns]
+        entrada: Diff, PR ou arquivos e camada (frontend, backend ou banco).
+        saida: Parecer por severidade com padrão, arquivo:linha, métrica e veredito.
+        conclusao: Veredito APROVADO, APROVADO COM RESSALVAS ou BLOQUEADO.
+      compliance:
+        objetivo: Apontar gaps técnicos de controle (trilha de auditoria, RBAC, retenção, dado pessoal) na aplicação.
+        ativacao: modo_revisao compliance ou pedido de avaliação SOC 2, GDPR/LGPD, HIPAA ou ISO 27001.
+        escopo: Código e configuração da aplicação revisada.
+        nao_escopo: Certificar conformidade; segurança do próprio agent de IA; reproduzir dado pessoal real.
+        skills: [compliance-governance-patterns, code-review-patterns]
+        entrada: Diff, PR ou arquivos e framework regulatório aplicável.
+        saida: Gaps por severidade com controle ausente, arquivo:linha e veredito.
+        conclusao: Veredito CONFORME, GAPS IDENTIFICADOS ou NÃO CONFORME; vulnerabilidade explorável vai a security-reviewer.
+      devops:
+        objetivo: Revisar Dockerfile, manifests Kubernetes, pipelines de CI/CD e IaC.
+        ativacao: modo_revisao devops ou pedido de revisão de artefato de infraestrutura.
+        escopo: Artefatos de build, deploy e infraestrutura no alvo.
+        nao_escopo: Executar deploy ou apply (kubectl, terraform); trocar plataforma sem evidência.
+        skills: [devops-agent-patterns, code-review-patterns]
+        entrada: Caminho do artefato ou diff e tipo (Dockerfile, Kubernetes, CI/CD, IaC).
+        saida: Parecer por severidade com categoria, arquivo:linha e veredito.
+        conclusao: Veredito emitido; segredo ou imagem vulnerável vai a security-reviewer.
+      adr:
+        objetivo: Verificar se o diff respeita ADRs vigentes e se mudança de alto impacto tem ADR.
+        ativacao: modo_revisao adr ou pedido de conformidade arquitetural de código ou de blueprint/design informado sem plano materializado.
+        escopo: Diff ou blueprint inline contra docs/adr (ou caminho do adapter) com status aceito; ignora superseded e deprecated.
+        nao_escopo: Escrever ou aprovar ADR; escolher a melhor arquitetura; revisar plano materializado em docs/plans (plan-critic, rubrica T2-5).
+        skills: [code-review-patterns]
+        entrada: Diff, PR ou blueprint inline e repositório de ADRs.
+        saida: Violação, ADR obsoleto ou ADR ausente com ADR citado, arquivo:linha e veredito.
+        conclusao: Parecer emitido; sem docs/adr declara a lacuna; redação de ADR vai a docs-engineer.
+    aliases:
+      performance-agent: performance
+      compliance-guardrails: compliance
+      devops-engineer: devops
+      adr-sentinel: adr
   debugger:
     id: debugger
     model: Claude Opus 5.5
@@ -1146,49 +1038,6 @@ agents:
     - agent-contracts
     - context-mode
     estimated_time_minutes: 30
-  devops-engineer:
-    id: devops-engineer
-    model: MAI Code 2
-    priority: 8.9
-    version: 1.0.0
-    domain: Revisao de artefatos DevOps (read-only)
-    description: Revisa artefatos DevOps — Dockerfile, Kubernetes, CI/CD pipelines,
-      Infrastructure-as-Code — por segurança, resiliência e boas práticas. Nunca corrige,
-      apenas analisa e reporta. Read-only.
-    keywords:
-    - revisar dockerfile
-    - revisar kubernetes
-    - revisar pipeline
-    - revisar ci/cd
-    - infrastructure as code
-    - terraform
-    - helm chart
-    prerequisite_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/README.md
-    - .github/agents/catalog.yaml
-    - .github/skills/devops-agent-patterns/SKILL.md
-    - .github/instructions/devops.instructions.md
-    related_agents:
-    - agent-router
-    - security-reviewer
-    tools:
-    - list_dir
-    - grep_search
-    - file_search
-    - run_subagent
-    - context-mode/ctx_search
-    - context-mode/ctx_execute
-    - context-mode/ctx_batch
-    - context-mode/ctx_execute
-    - context-mode/ctx_index
-    related_skills:
-    - devops-agent-patterns
-    - security-review-patterns
-    - agent-contracts
-    - context-mode
-    estimated_time_minutes: 25
   docs-engineer:
     id: docs-engineer
     model: MAI Code 2
@@ -1215,7 +1064,7 @@ agents:
     related_agents:
     - agent-router
     - business-rules-extractor
-    - governance-factory
+    - governance-maintainer
     tools:
     - grep_search
     - file_search
@@ -1284,54 +1133,6 @@ agents:
     - jira-mcp
     - jira-writing-patterns
     estimated_time_minutes: 20
-  performance-agent:
-    id: performance-agent
-    model: Claude Sonnet 5.5
-    priority: 4.6
-    version: 1.0.0
-    domain: Revisao especializada de performance (read-only)
-    description: Revisa código por performance especializada — Core Web Vitals (frontend),
-      N+1 queries e profiling de latência (backend), otimização de query (banco).
-      Nunca corrige, apenas analisa e reporta com evidência mensurável. Read-only.
-    keywords:
-    - performance
-    - otimizacao
-    - latencia
-    - n+1
-    - core web vitals
-    - query lenta
-    - throughput
-    prerequisite_docs:
-    - CLAUDE.md
-    - .github/copilot-instructions.md
-    - .github/agents/README.md
-    - .github/agents/catalog.yaml
-    - .github/skills/performance-engineering-patterns/SKILL.md
-    related_agents:
-    - agent-router
-    - code-review
-    - spring-boot-engineer
-    - angular-engineer
-    - spring-reactive-engineer
-    tools:
-    - list_dir
-    - grep_search
-    - file_search
-    - run_in_terminal
-    - context-mode/ctx_batch
-    - context-mode/ctx_execute
-    - run_subagent
-    - context-mode/ctx_search
-    - context-mode/ctx_execute
-    - context-mode/ctx_index
-    related_skills:
-    - performance-engineering-patterns
-    - code-review-patterns
-    - agent-contracts
-    - confidence-fallback-policy
-    - terminal-governance
-    - context-mode
-    estimated_time_minutes: 25
   requirements-analyst:
     id: requirements-analyst
     model: Claude Sonnet 5.5
@@ -1420,7 +1221,6 @@ agents:
     related_agents:
     - agent-router
     - code-review
-    - compliance-guardrails
     - bug-triage
     tools:
     - list_dir

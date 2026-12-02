@@ -32,6 +32,7 @@ _USE_CASES_SUPORTADOS = (
     "synth-promote",
     "synth-diagnose",
     "synth-skill-ab",
+    "synth-agent-parity",
 )
 
 _SCHEMA_PADRAO = Path(__file__).parent / "routing" / "routing-graph.schema.json"
@@ -121,6 +122,16 @@ def construir_parser() -> argparse.ArgumentParser:
     sg.add_argument("--stdout", action="store_true")
     sg.add_argument("--confirm", action="store_true")
     sg.add_argument("--suite", default="regressao")
+    pg = parser.add_argument_group("synth-agent-parity")
+    pg.add_argument("--parity-cases", default=None, help="YAML de casos de paridade (default: tests/evals/agent_parity_cases.yaml).")
+    pg.add_argument("--wave", type=int, default=None, help="Filtra casos pela onda da consolidacao.")
+    pg.add_argument("--agents", default=None, help="Agents de origem separados por virgula.")
+    pg.add_argument("--case-ids", default=None, help="IDs de casos separados por virgula (reexecucao pontual).")
+    pg.add_argument(
+        "--parallel", type=int, default=1,
+        help="Casos avaliados ao mesmo tempo (1-8); com >1, baseline e treatment de cada caso tambem rodam em paralelo.",
+    )
+    pg.add_argument("--baseline-ref", default=None, help="Ref git para carregar o agent original (agents ja removidos).")
     return parser
 
 
@@ -197,15 +208,17 @@ def _executar_synth(args: argparse.Namespace) -> int:
     try:
         if uc == "synth-eval":
             validar_orcamento_synth(uc, args.max_premium_requests)
-        elif uc in ("synth-generate", "synth-skill-ab"):
+        elif uc in ("synth-generate", "synth-skill-ab", "synth-agent-parity"):
             validar_orcamento_synth(uc, args.max_premium_requests, args.generator_mode)
         token = os.environ.get(COPILOT_SDK_TOKEN_ENV)
         precisa_token = uc == "synth-eval" or (
-                uc in ("synth-generate", "synth-skill-ab") and args.generator_mode == "sdk"
+                uc in ("synth-generate", "synth-skill-ab", "synth-agent-parity") and args.generator_mode == "sdk"
         )
         if precisa_token and not token:
             print(f"ERRO: variavel de ambiente '{COPILOT_SDK_TOKEN_ENV}' ausente.", file=sys.stderr)
             return 2
+        if uc == "synth-agent-parity":
+            return _executar_agent_parity(args, token)
         if uc == "synth-promote":
             if not args.silver or not args.run_id:
                 print("ERRO: synth-promote exige --silver e --run-id.", file=sys.stderr)
@@ -315,6 +328,54 @@ def _executar_synth(args: argparse.Namespace) -> int:
     except GraphValidationError as exc:
         print(f"ERRO [governance-runner]: routing-graph invalido: {exc}", file=sys.stderr)
         return EXIT_ROUTING_GRAPH_INVALIDO
+
+
+def _executar_agent_parity(args: argparse.Namespace, token: str | None) -> int:
+    from typing import cast
+
+    from governance_runner.synth.agent_parity import (
+        CasosParidadeInvalidosError,
+        ClienteAvaliacao,
+        executar_synth_agent_parity,
+    )
+
+    try:
+        rel, arquivos, exit_code = executar_synth_agent_parity(
+            repo_root=_GRAFO_PADRAO.parents[2],
+            cases_path=args.parity_cases,
+            wave=args.wave,
+            agents=_csv(args.agents),
+            case_ids=_csv(args.case_ids),
+            baseline_ref=args.baseline_ref,
+            cliente_factory=(
+                (lambda: cast(ClienteAvaliacao, criar_cliente_sdk_real(str(token))))
+                if args.generator_mode == "sdk" and token
+                else None
+            ),
+            max_premium_requests=int(args.max_premium_requests) if args.max_premium_requests else None,
+            modelo_override=args.model,
+            out_dir=args.out,
+            formato="yaml" if args.format == "yaml" else ("md" if args.format == "md" else "both"),
+            run_id=args.run_id,
+            paralelismo=int(args.parallel),
+            progresso=lambda i, n, r: print(
+                f"[{i}/{n}] {r.case_id}: {r.verdict} premium={r.premium_requests}"
+                + (f" erro={r.error}" if r.error else ""),
+                file=sys.stderr,
+                flush=True,
+            ),
+        )
+    except CasosParidadeInvalidosError as exc:
+        print(f"ERRO [governance-runner]: casos de paridade invalidos: {exc}", file=sys.stderr)
+        return int(exc.exit_code)
+    contagem = " ".join(f"{k}={v}" for k, v in rel.verdicts.items() if v)
+    print(
+        f"synth-agent-parity: mode={rel.mode} casos={rel.total_cases} {contagem} "
+        f"aptos={','.join(rel.agentes_aptos) or '-'} premium={rel.premium_requests_used}"
+    )
+    for caminho in arquivos:
+        print(f"  relatorio: {caminho}")
+    return exit_code
 
 
 def main(argv: Sequence[str] | None = None) -> int:

@@ -1,7 +1,7 @@
 ---
 name: plan-conformance-patterns
 version: "1.0.0"
-description: "Fornece protocolo determinístico em 3 níveis (Allowlist, Blast Radius estrutural e Checagem Semântica de Escopo) para verificar se o diff de código permanece em conformidade com o Plano de Implementação Técnica aprovado (R-064) antes do merge. Use quando precisar validar se um PR extrapola o blast radius planejado, introduz arquivos ou tarefas não aprovadas, ou carece de testes para código planejado. Não use para auditoria de Architectural Decision Records (escopo exclusivo de `@adr-sentinel` sobre `docs/adr/*.md`) nem para planejamento macro de decomposição de refatoração (delegar para `refactoring-planning-patterns`)."
+description: "Fornece protocolo determinístico em 3 níveis (Allowlist, Blast Radius estrutural e Checagem Semântica de Escopo) para verificar se o diff de código permanece em conformidade com o Plano de Implementação Técnica aprovado (R-064) antes do merge. Use quando precisar validar se um PR extrapola o blast radius planejado, introduz arquivos ou tarefas não aprovadas, ou carece de testes para código planejado. Não use para auditoria de Architectural Decision Records (escopo exclusivo de `@code-review` (modo `adr`) sobre `docs/adr/*.md`) nem para planejamento macro de decomposição de refatoração (delegar para `refactoring-planning-patterns`)."
 tier: 2
 category: process
 triggers:
@@ -44,7 +44,7 @@ Esta skill materializa, no momento do merge, a garantia de que o Duplo Gate Docu
 - Quando o blast radius real do diff (via `@codegraph-engine`) precisa ser comparado contra o blast radius planejado.
 
 ### ❌ Quando NÃO Usar
-- Para auditar conformidade com Architectural Decision Records — delegar para `@adr-sentinel` (`docs/adr/*.md`).
+- Para auditar conformidade com Architectural Decision Records — delegar para `@code-review` (modo `adr`) (`docs/adr/*.md`).
 - Para planejar ou decompor uma refatoração estrutural antes da execução — usar `refactoring-planning-patterns`.
 - Quando o diff não possui nenhum Plano de Implementação Técnica associado (hotfix emergencial NÃO possui isenção: usa Tier light ou full sob R-064) — reportar a ausência do plano como bloqueio imediato antes de qualquer merge.
 
@@ -130,9 +130,9 @@ Todo plano regido por R-064 (`active_plan_ref`) exige auditoria pós-execução 
 
 | `plan_type` | Caminho Canônico | Agente Executor | Revisor Pós-Execução Canônico (Read-Only, Agency Score 0) | Co-Revisores Especializados | Handoff de Entrada / Retorno |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `governance` | `docs/plans/governance/` | `@governance-maintainer` / `@governance-factory` | `@agent-auditor` (Estado 5b, após Tier 1 `pytest` + `governance_sync` em 5a) | `@python-test-engineer` (validação de sensores Q3 em `tests/governance_audit/`) | `revisao_conformidade_pos_execucao` / `conformidade_reprovada_retorno_execucao` |
-| `implementation` | `docs/plans/implementation/` | Developers de linguagem (`@python-developer`, `@java-developer`, `@react-developer`, etc.) | `@code-review` | `@security-reviewer` (segurança/CWE), `@adr-sentinel` (ADRs) | `revisao_conformidade_pos_execucao` / `conformidade_reprovada_retorno_execucao` |
-| `architecture` | `docs/plans/architecture/` | Developers de linguagem / `@docs-engineer` | `@code-review` | `@adr-sentinel` (obrigatório), `@security-reviewer` | `revisao_conformidade_pos_execucao` / `conformidade_reprovada_retorno_execucao` |
+| `governance` | `docs/plans/governance/` | `@governance-maintainer` (incl. modo `create`) | `@agent-auditor` (Estado 5b, após Tier 1 `pytest` + `governance_sync` em 5a) | `@python-test-engineer` (validação de sensores Q3 em `tests/governance_audit/`) | `revisao_conformidade_pos_execucao` / `conformidade_reprovada_retorno_execucao` |
+| `implementation` | `docs/plans/implementation/` | Developers de linguagem (`@python-developer`, `@java-developer`, `@react-developer`, etc.) | `@code-review` | `@security-reviewer` (segurança/CWE), `@code-review` (modo `adr`) (ADRs) | `revisao_conformidade_pos_execucao` / `conformidade_reprovada_retorno_execucao` |
+| `architecture` | `docs/plans/architecture/` | Developers de linguagem / `@docs-engineer` | `@code-review` | `@code-review` (modo `adr`) (obrigatório), `@security-reviewer` | `revisao_conformidade_pos_execucao` / `conformidade_reprovada_retorno_execucao` |
 | `requirements` | `docs/plans/requirements/` | Developers de linguagem | `@code-review` | `@requirements-analyst` (rastreabilidade EARS `REQ-NN`) | `revisao_conformidade_pos_execucao` / `conformidade_reprovada_retorno_execucao` |
 | `test-strategy` | `docs/plans/test-strategy/` | Test Engineers (`@python-test-engineer`, `@java-test-engineer`, `@qa-automation`) | `@code-review` | `@agent-auditor` (se tocar `tests/governance_audit/`) | `revisao_conformidade_pos_execucao` / `conformidade_reprovada_retorno_execucao` |
 

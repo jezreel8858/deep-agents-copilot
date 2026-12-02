@@ -40,17 +40,13 @@ LEGACY_DEPRECATED_AGENTS = {
 
 READONLY_ADVISORY_AGENTS = {
     "agent-auditor",
-    "adr-sentinel",
     "ddd-bounded-context-mapper",
-    "compliance-guardrails",
     "security-reviewer",
-    "performance-agent",
     "code-review",
     "runtime-verifier",
     # Ampliação carry-forward (auditoria Workflow 3 — 2026-09): especialistas read-only
     # despachados por WORKFLOW-TECHNICAL-ANALYSIS sem cobertura de teste equivalente.
     "codegraph-engine",
-    "devops-engineer",
     "tech-solution-architect",
     "arch-advisor",
     "arch-advisor",
@@ -194,9 +190,9 @@ def test_operational_golden_path_refactor_requires_codegraph(all_existing_agents
     assert "codegraph-engine" in content
 
 
-def test_operational_golden_path_governance_factory_requires_deep_search(all_existing_agents):
-    """Golden Path 3: governance-factory deve delegar pesquisa prévia de mercado para deep-search"""
-    factory_file = all_existing_agents.get("governance-factory")
+def test_operational_golden_path_governance_maintainer_create_requires_deep_search(all_existing_agents):
+    """Golden Path 3: governance-maintainer (modo create) deve exigir pesquisa prévia do deep-search"""
+    factory_file = all_existing_agents.get("governance-maintainer")
     assert factory_file is not None
     content = factory_file.read_text(encoding="utf-8")
     assert "deep-search" in content

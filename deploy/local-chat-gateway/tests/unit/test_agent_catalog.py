@@ -287,7 +287,6 @@ _AUTORIZADOS_BASH = frozenset(
         "database-specialist",
         "debugger",
         "deep-search",
-        "performance-agent",
         "pr-gatekeeper",
         "runtime-verifier",
         "security-reviewer",
@@ -383,11 +382,10 @@ class TestCatalogoRealBashPorTools:
                 "agent-auditor",
                 "governance-maintainer",
                 "docs-engineer",
-                "devops-engineer",
             }
         }
         assert "agent-router" in esperados_negados
-        assert "devops-engineer" in esperados_negados
+        assert "plan-critic" in esperados_negados
         for nome in esperados_negados:
             assert _agent_autorizado_para_shell_nativo(frontmatters[nome]) is False, nome
             assert nome not in _AUTORIZADOS_BASH

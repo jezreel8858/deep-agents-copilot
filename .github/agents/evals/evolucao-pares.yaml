@@ -41,7 +41,7 @@ cases:
     stack: spring-reactive
     kind: route
     input: {text: "Medir desempenho Spring Reactive: performance, latência, profiling, gargalo, tempo de resposta e throughput."}
-    expected: {agent: performance-agent}
+    expected: {agent: code-review}
   - id: business-database
     category: business_rules
     stack: database

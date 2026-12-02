@@ -48,7 +48,7 @@ _PD_SKILL_TARGETS: tuple[tuple[str, str], ...] = (
     ("handoff-governance", "adapter-generator"),
     ("business-rules-governance", "business-rules-extractor"),
     ("project-context-builder", "binding-initializer"),
-    ("prompt-engineering-patterns", "governance-factory"),
+    ("prompt-engineering-patterns", "governance-maintainer"),
     ("documentation-writing-patterns", "tech-solution-architect"),
 )
 
