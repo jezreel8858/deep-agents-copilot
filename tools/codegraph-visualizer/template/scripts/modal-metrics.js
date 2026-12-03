@@ -50,7 +50,7 @@ function renderMetricsTable(filterTerm) {
     var barColor = m.instability > 0.7 ? '#ef4444' : (m.instability > 0.3 ? '#f59e0b' : '#10b981');
     var zoneBadge = '<span class="zone-tag-' + m.zoneType + '">' + m.zone + '</span>';
 
-    tr.innerHTML = '<td><b>' + m.project + '</b><br><small style="color:#64748b; font-family:monospace;">' + m.packagePath + '</small></td>' +
+    tr.innerHTML = '<td><b>' + graphText(m.project) + '</b><br><small style="color:#64748b; font-family:monospace;">' + graphText(m.packagePath) + '</small></td>' +
       '<td>' + m.totalNodes + '</td>' +
       '<td><b>' + m.ca + '</b></td>' +
       '<td><b>' + m.ce + '</b></td>' +
@@ -78,9 +78,10 @@ function renderCyclesList() {
 
     card.innerHTML = '<div style="display:flex; justify-content:space-between; align-items:center;">' +
       '<b>Ciclo #' + (idx + 1) + ' (' + cycle.length + ' nós interdependentes)</b>' +
-      '<button class="mat-btn mat-btn-outlined" style="height:24px; font-size:11px;" onclick="focusCycleNodes(' + JSON.stringify(cycle).replace(/"/g, '&quot;') + ')">🔍 Focar no Grafo</button>' +
+      '<button class="mat-btn mat-btn-outlined" style="height:24px; font-size:11px;">🔍 Focar no Grafo</button>' +
       '</div>' +
-      '<div class="cycle-flow-chain">' + chainStr + '</div>';
+      '<div class="cycle-flow-chain">' + graphText(chainStr) + '</div>';
+    card.querySelector('button').onclick = () => focusCycleNodes(cycle);
     container.appendChild(card);
   });
 }
@@ -112,9 +113,9 @@ function renderViolationsList() {
     card.className = 'cycle-card';
     card.style.background = '#fef2f2';
     card.style.borderColor = '#fca5a5';
-    card.innerHTML = '<b>Violação #' + (idx + 1) + ': ' + v.type + '</b><br>' +
-      '<span style="color:#991b1b; font-size:11.5px;">' + v.rule + '</span><br>' +
-      '<small style="color:#64748b; font-family:monospace;">Origem: ' + v.source_node + ' ➔ Destino: ' + v.target_node + '</small>';
+    card.innerHTML = '<b>Violação #' + (idx + 1) + ': ' + graphText(v.type) + '</b><br>' +
+      '<span style="color:#991b1b; font-size:11.5px;">' + graphText(v.rule) + '</span><br>' +
+      '<small style="color:#64748b; font-family:monospace;">Origem: ' + graphText(v.source_node) + ' ➔ Destino: ' + graphText(v.target_node) + '</small>';
     container.appendChild(card);
   });
 }

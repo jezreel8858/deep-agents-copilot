@@ -46,17 +46,20 @@ function openInspector(node) {
       hasBridge = true;
       div.className += ' bridge-item-card';
       div.innerHTML = '<span class="bridge-badge-label">⚡ ' + (isOut ? 'Chama Provedor REST ➔ ' : 'Recebe Chamada REST ⬅ ') + '</span>' +
-        '<a onclick="selectAndFocusNode(\'' + otherId + '\')">' + otherLabel + '</a>' +
-        '<small style="color:#db2777; font-weight:600; margin-top:2px;">' + (e.label || '') + '</small>' +
-        (e.description ? '<small style="color:#64748b;">' + e.description + '</small>' : '');
+        '<a href="#">' + graphText(otherLabel) + '</a>' +
+        '<small style="color:#db2777; font-weight:600; margin-top:2px;">' + graphText((e.label || '')) + '</small>' +
+        (e.description ? '<small style="color:#64748b;">' + graphText(e.description) + '</small>' : '');
+      div.querySelector('a').onclick = event => { event.preventDefault(); selectAndFocusNode(otherId); };
       bridgeList.appendChild(div);
     } else if (isOut) {
       calleeCount++;
-      div.innerHTML = '<span>➔ <a onclick="selectAndFocusNode(\'' + otherId + '\')">' + otherLabel + '</a></span><small style="color:#94a3b8;">' + e.kind + '</small>';
+      div.innerHTML = '<span>➔ <a href="#">' + graphText(otherLabel) + '</a></span><small style="color:#94a3b8;">' + graphText(e.kind) + '</small>';
+      div.querySelector('a').onclick = event => { event.preventDefault(); selectAndFocusNode(otherId); };
       calleeList.appendChild(div);
     } else {
       callerCount++;
-      div.innerHTML = '<span>⬅ <a onclick="selectAndFocusNode(\'' + otherId + '\')">' + otherLabel + '</a></span><small style="color:#94a3b8;">' + e.kind + '</small>';
+      div.innerHTML = '<span>⬅ <a href="#">' + graphText(otherLabel) + '</a></span><small style="color:#94a3b8;">' + graphText(e.kind) + '</small>';
+      div.querySelector('a').onclick = event => { event.preventDefault(); selectAndFocusNode(otherId); };
       callerList.appendChild(div);
     }
   });

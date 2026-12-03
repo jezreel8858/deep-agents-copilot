@@ -315,6 +315,7 @@ def export_bundle(
             "tools/headless-governance-runner/src/governance_runner/execution_profile.py",
             "tools/hooks/receipt_mcp.js",
             "tools/hooks/validate_step_receipt.js",
+            "deploy/local-chat-gateway/src/local_chat_gateway/project_overlay.py",
         ):
             _write_artifact(tool, tool, "skill_tool", _read_required(tool))
         for host in ("idea", "vscode"):

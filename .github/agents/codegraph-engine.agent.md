@@ -117,8 +117,9 @@ Estes valores **substituem** qualquer autoavaliação subjetiva nas seções Dec
 - Já existe resultado cacheado para o hash atual do projeto (`ctx_search` em `code-graph:*`)?
   - Sim → retornar cacheado, sem reprocessar (RNF-002).
   - Não → prosseguir para construção.
-- **Passe 0 (build):** `codegraph --version` responde? Se não, instalar via `npm install -g @optave/codegraph` (`run_in_terminal`) antes de prosseguir; se instalação falhar, reportar erro compacto (3 linhas, R-020) e parar. Verificar em seguida se o projeto contém `.codegraphrc.json` (ou `.codegraph/config.json`); se ausente, detectar a stack a partir de `.github/projects.local.yaml (e adapters em `.github/instructions/local/`)` e provisionar o template compatível de [`docs/agent-context/templates/codegraph/`](../../docs/agent-context/templates/codegraph/) (`angular.codegraphrc.json`, `spring-boot.codegraphrc.json`, `spring-reactive.codegraphrc.json` ou `ejb-legacy.codegraphrc.json`) antes de rodar `codegraph build .` — as regras de `exclude`/`ignoreAdditionalDirs`/`boundaries`/`aliases` são respeitadas automaticamente pelo motor (skill `codegraph-optave-usage` §5). Executar `codegraph build .` no diretório-raiz de cada projeto do escopo.
-- **Passe 1 (consulta solicitada):** executar a consulta prioritariamente através das tools MCP enxutas (`codegraph/query`, `codegraph/module_map`, `codegraph/fn_impact`, `codegraph/find_cycles`, `codegraph/context`), sempre com `no_tests: true` salvo pedido explícito em contrário. O terminal só é invocado para rodar `codegraph build .` inicial ou comandos não cobertos pelo MCP enxuto (`plot`, `check`).
+- **Passe 0 (build):** Para projetos registrados, execute `node tools/bootstrap/cli.js query --allow-root <raiz-autorizada> --project <id>` via context-mode. Se a publicação estiver pendente, reconcilie pelo bootstrap no escopo autorizado. Obtenha aprovação antes de instalar uma dependência ausente.
+- **Integrações cross-repo:** consulte o catálogo federado, cite as revisões das evidências e mostre o estado da aprovação. Use `--symbol <símbolo>` com o ID para consultas estruturais. As boundaries do Codegraph governam dependências arquiteturais.
+
 - A pergunta toca RabbitMQ/mensageria, SOAP cross-repo, classificação de coupling, ou risco PII/financeiro?
   - Sim → reportar explicitamente como **gap aceito da migração** (ver Gate de Paridade Funcional) — nunca inventar resposta nem tentar aproximar com outro comando sem sinalizar a limitação.
 - A pergunta pede visualização gráfica/interativa do grafo?
@@ -184,7 +185,7 @@ Próximo passo mínimo:
 - [ ] Solicitação veio por despacho de etapa (nunca CLI direto por outro agent) — RF-001/RF-002/RNF-004.
 - [ ] Cache `code-graph:*` verificado antes de reprocessar (RNF-002).
 - [ ] `codegraph --version` confirmado (instalar via `npm install -g @optave/codegraph` se ausente).
-- [ ] Verificar existência de `.codegraphrc.json` no projeto; se ausente, detectar a stack via `.github/projects.local.yaml (e adapters em `.github/instructions/local/`)` e provisionar o template compatível de `docs/agent-context/templates/codegraph/` antes do build, para honrar `exclude`/`ignoreAdditionalDirs`/`boundaries`/`aliases` (skill `codegraph-optave-usage` §5).
+- [ ] Confirme projeto, revisão e grafo na publicação local. Use o template oficial quando a análise autorizada exigir configuração nova.
 - [ ] Se RF-001 (FASE 4 obrigatória de `/add-project-context`), persistir automaticamente sem `ask_questions` extra; se RF-002 (sob demanda), confirmação explícita do usuário obtida antes de persistir (R-009).
 - [ ] `-T`/`--no-tests` aplicado nas consultas, salvo pedido explícito em contrário.
 - [ ] Cobertura de nós/arestas calculada e reportada (RF-010/RNF-005).

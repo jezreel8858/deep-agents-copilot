@@ -20,9 +20,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath, PureWindowsPath
-from typing import Any
-
-import yaml
+from .project_overlay import OverlayError, load_overlay
 
 logger = logging.getLogger(__name__)
 
@@ -84,14 +82,9 @@ def carregar_projetos(
         return []
 
     try:
-        with open(projects_yaml_path, encoding="utf-8") as arquivo:
-            dados: dict[str, Any] = yaml.safe_load(arquivo) or {}
-    except (OSError, yaml.YAMLError) as exc:
-        logger.warning(
-            "projects_local_yaml_indisponivel: path=%s erro=%s",
-            projects_yaml_path,
-            exc,
-        )
+        dados = load_overlay(Path(projects_yaml_path), skip_incomplete=True)
+    except (OSError, OverlayError, UnicodeError):
+        logger.warning("projects_local_yaml_indisponivel")
         return []
 
     raiz_posix = _normalizar_para_posix(projects_root_path_host).rstrip("/")
@@ -128,6 +121,9 @@ def carregar_projetos(
         path_container = (
             f"{mountpoint_normalizado}/{sufixo}" if sufixo else mountpoint_normalizado
         )
+        target = Path(path_container)
+        if target.exists() and not target.resolve().is_relative_to(Path(mountpoint).resolve()):
+            continue
         resultado.append(
             ProjetoRegistrado(
                 id=projeto_id,

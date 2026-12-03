@@ -11,7 +11,16 @@ import os
 import re
 import json
 from pathlib import Path
-from typing import List, Dict, Any, Optional, Tuple, Set
+from typing import List, Dict, Any, Optional, Tuple
+from urllib.parse import urlsplit
+
+import yaml
+
+
+def valid_route(value: object) -> bool:
+    return isinstance(value, str) and value.startswith("/") and len(value) <= 2048 and not any(
+        char.isspace() or char in ('"', "'", '<', '>', '\\') for char in value
+    )
 
 
 def normalize_route_path(path_str: str) -> str:
@@ -49,31 +58,38 @@ class OpenApiParser:
             with open(file_path, "r", encoding="utf-8") as f:
                 content = f.read()
                 if file_path.suffix.lower() in (".yaml", ".yml"):
-                    try:
-                        import yaml
-                        data = yaml.safe_load(content) or {}
-                    except ImportError:
-                        return []
+                    data = yaml.safe_load(content) or {}
                 else:
                     data = json.loads(content)
-        except Exception as e:
-            print(f"[WARN] Erro ao carregar especificação OpenAPI '{file_path}': {e}")
+        except (OSError, UnicodeError, ValueError):
+            return []
+        except yaml.YAMLError:
+            return []
+
+        if not isinstance(data, dict) or not isinstance(data.get("paths"), dict):
             return []
 
         endpoints = []
-        paths = data.get("paths", {})
-        base_path = data.get("basePath", "")  # Swagger 2.0
+        paths = data["paths"]
+        base_path = data.get("basePath", "")
+        if not isinstance(base_path, str):
+            base_path = ""
         servers = data.get("servers", [])
         server_prefix = ""
-        if servers and isinstance(servers, list) and "url" in servers[0]:
-            srv_url = servers[0]["url"]
-            if srv_url.startswith("/"):
-                server_prefix = srv_url
+        if isinstance(servers, list) and servers and isinstance(servers[0], dict):
+            server_url = servers[0].get("url")
+            if isinstance(server_url, str):
+                try:
+                    server_prefix = urlsplit(server_url).path.rstrip("/")
+                except ValueError:
+                    pass
 
         for raw_path, path_item in paths.items():
-            if not isinstance(path_item, dict):
+            if not valid_route(raw_path) or not isinstance(path_item, dict):
                 continue
             full_path = (server_prefix or base_path) + raw_path
+            if not valid_route(full_path):
+                continue
             norm_path = normalize_route_path(full_path)
 
             for method in ("get", "post", "put", "delete", "patch", "options", "head"):
@@ -169,24 +185,31 @@ class ContractCorrelator:
         if not source_dir.exists():
             return calls
 
-        # Padrões comuns de chamadas HTTP em TypeScript/JavaScript/Java/Python
-        http_patterns = [
-            # Angular / Axios / Fetch / HttpService: http.get('/v1/usuarios'), fetch('/api/...')
-            re.compile(r"""\b(?:get|post|put|delete|patch)\s*(?:<[^>]+>)?\s*\(\s*[`'"]([^`'"]+)[`'"]""", re.IGNORECASE),
-            # Angular URL concat: `${this.baseUrl}/v1/usuarios`
-            re.compile(r"""(?:baseUrl|apiUrl|endpoint|url)\s*\+\s*[`'"]([^`'"]+)[`'"]""", re.IGNORECASE),
-            # RestTemplate / WebClient Java: restTemplate.exchange("/v1/usuarios", ...)
-            re.compile(r"""(?:restTemplate|webClient|httpClient)\.(?:exchange|getForObject|postForObject|get|post)\s*\(\s*["']([^"']+)["']""", re.IGNORECASE),
-            # FeignClient: @GetMapping("/v1/usuarios") dentro de interfaces client
-            re.compile(r"""@(Get|Post|Put|Delete|Patch)Mapping\s*\(\s*(?:value\s*=\s*)?["']([^"']+)["']""", re.IGNORECASE)
-        ]
+        http_methods = re.compile(
+            r"""\b(?:[\w.]*(?:http(?:Client|Service)?|axios|restTemplate|webClient))\."""
+            r"""(?P<method>getForObject|postForObject|get|post|put|delete|patch|head|options)"""
+            r"""\s*(?:<[^>]+>)?\s*\(\s*["'\x60](?P<route>[^"'\x60]+)["'\x60]""",
+            re.IGNORECASE,
+        )
+        feign_methods = re.compile(
+            r"""@(?P<method>Get|Post|Put|Delete|Patch)Mapping\s*\("""
+            r"""\s*(?:(?:value|path)\s*=\s*)?["'](?P<route>[^"']+)["']""",
+            re.IGNORECASE,
+        )
+        exchange_methods = re.compile(
+            r"""\brestTemplate\.exchange\(\s*["'](?P<route>[^"']+)["']"""
+            r"""\s*,\s*HttpMethod\.(?P<method>GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS)\b"""
+        )
 
+        confined_root = source_dir.resolve()
         for root, dirs, files in os.walk(source_dir):
-            dirs[:] = [d for d in dirs if d not in EXCLUDED_SCAN_DIRS and not d.startswith(".")]
-            for file in files:
+            dirs[:] = sorted(d for d in dirs if d not in EXCLUDED_SCAN_DIRS and not d.startswith("."))
+            for file in sorted(files):
                 if file.endswith((".ts", ".js", ".java", ".py")):
                     file_path = Path(root) / file
                     try:
+                        if file_path.is_symlink() or not file_path.resolve().is_relative_to(confined_root):
+                            continue
                         with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
                             content = f.read()
 
@@ -194,23 +217,43 @@ class ContractCorrelator:
                         if not any(k in content for k in ("http", "fetch", "get", "post", "put", "delete", "patch", "Url", "url", "Mapping", "exchange")):
                             continue
 
-                        lines = content.splitlines()
-                        for line_num, line in enumerate(lines, 1):
-                            for pat in http_patterns:
-                                matches = pat.findall(line)
-                                for m in matches:
-                                    route = m if isinstance(m, str) else (m[1] if len(m) > 1 else m[0])
-                                    if "/" in route and len(route) > 2 and not route.startswith("//"):
-                                        norm = normalize_route_path(route)
-                                        calls.append({
-                                            "raw_route": route,
-                                            "normalized_route": norm,
-                                            "file": str(file_path),
-                                            "line": line_num,
-                                            "symbol": file_path.stem
-                                        })
-                    except Exception:
-                        pass
+                        patterns = [http_methods, exchange_methods]
+                        feign_url = ""
+                        annotation = re.search(r"@FeignClient\s*\(([^)]*)\)", content)
+                        if file_path.suffix == ".java" and annotation:
+                            patterns.append(feign_methods)
+                            url = re.search(r"""\burl\s*=\s*["'](https?://[^"']+)["']""", annotation[1])
+                            if url:
+                                feign_url = url[1].rstrip("/")
+                        for pattern in patterns:
+                            for match in pattern.finditer(content):
+                                route = match["route"]
+                                if pattern == feign_methods and route.startswith("/"):
+                                    route = feign_url + route
+                                if not route.startswith(("/", "https://", "http://")) or route.startswith("//"):
+                                    continue
+                                try:
+                                    parsed = urlsplit(route)
+                                    parsed.port
+                                except ValueError:
+                                    continue
+                                # URLs que interpolam a origem exigem evid?ncia de destino.
+                                if parsed.netloc and ("$" in parsed.netloc or not parsed.hostname or parsed.username is not None):
+                                    continue
+                                if not valid_route(parsed.path or "/"):
+                                    continue
+                                verb = match["method"].upper().removesuffix("FOROBJECT")
+                                calls.append({
+                                    "verb": verb,
+                                    "origin": f"{parsed.scheme}://{parsed.netloc.lower()}" if parsed.netloc else None,
+                                    "raw_route": parsed.path,
+                                    "normalized_route": normalize_route_path(parsed.path),
+                                    "file": str(file_path),
+                                    "line": content.count("\n", 0, match.start()) + 1,
+                                    "symbol": file_path.stem,
+                                })
+                    except OSError:
+                        continue
 
         return calls
 
@@ -225,17 +268,20 @@ class ContractCorrelator:
         spring_class_mapping = re.compile(r"""@RequestMapping\s*\(\s*(?:value\s*=\s*)?["']([^"']+)["']""", re.IGNORECASE)
         spring_method_mapping = re.compile(r"""@(GetMapping|PostMapping|PutMapping|DeleteMapping|PatchMapping)(?:\s*\(\s*(?:(?:value|path)\s*=\s*)?["']([^"']*)["']\s*\))?""", re.IGNORECASE)
 
+        confined_root = source_dir.resolve()
         for root, dirs, files in os.walk(source_dir):
-            dirs[:] = [d for d in dirs if d not in EXCLUDED_SCAN_DIRS and not d.startswith(".")]
-            for file in files:
+            dirs[:] = sorted(d for d in dirs if d not in EXCLUDED_SCAN_DIRS and not d.startswith("."))
+            for file in sorted(files):
                 if file.endswith((".java", ".ts", ".py", ".js")):
                     file_path = Path(root) / file
                     try:
+                        if file_path.is_symlink() or not file_path.resolve().is_relative_to(confined_root):
+                            continue
                         with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
                             content = f.read()
 
                         # Filtro rápido para ignorar arquivos que não definem mappings
-                        if "@" not in content or "Mapping" not in content:
+                        if "@FeignClient" in content or not re.search(r"@(?:RestController|Controller|RequestMapping)\b", content):
                             continue
 
                         class_prefix = ""
@@ -247,16 +293,19 @@ class ContractCorrelator:
                             http_verb = m_match.group(1).replace("Mapping", "").upper()
                             m_path = m_match.group(2) or ""
                             full_route = (class_prefix + ("/" if not class_prefix.endswith("/") and not m_path.startswith("/") and m_path else "") + m_path).rstrip("/")
+                            if not valid_route(full_route or "/"):
+                                continue
                             norm = normalize_route_path(full_route)
                             endpoints.append({
                                 "verb": http_verb,
                                 "raw_route": full_route,
                                 "normalized_route": norm,
                                 "file": str(file_path),
+                                "line": content.count("\n", 0, m_match.start()) + 1,
                                 "symbol": file_path.stem
                             })
-                    except Exception:
-                        pass
+                    except (OSError, ValueError):
+                        continue
 
         return endpoints
 
@@ -264,7 +313,8 @@ class ContractCorrelator:
     def correlate_projects(
         projects_cfg: List[Dict[str, Any]],
         openapi_specs: Optional[List[Any]] = None,
-        max_workers: Optional[int] = None
+        max_workers: Optional[int] = None,
+        *, include_candidates: bool = False,
     ) -> List[Dict[str, Any]]:
         """Correlaciona chamadores e provedores entre projetos e gera a lista de pontes automáticas."""
         from collections import defaultdict
@@ -277,10 +327,13 @@ class ContractCorrelator:
         # 1. Extração concorrente de endpoints e chamadas clientes por projeto (I/O paralelo)
         def _extract_project(p: Dict[str, Any]) -> Tuple[str, List[Dict[str, Any]], List[Dict[str, Any]]]:
             p_id = p["name"]
-            p_path = Path(p.get("path", ""))
+            if "observations" in p:
+                observed = p["observations"]
+                return p_id, observed["endpoints"], observed["calls"]
+            p_path = Path(p["path"]) if p.get("path") else None
             endpoints = []
             calls = []
-            if p_path.exists():
+            if p_path and p_path.is_dir():
                 endpoints = ContractCorrelator.extract_server_endpoints_from_source(p_path)
                 calls = ContractCorrelator.extract_http_calls_from_source(p_path)
             return p_id, endpoints, calls
@@ -293,111 +346,89 @@ class ContractCorrelator:
                 if calls:
                     project_clients[p_id] = calls
 
-        # 2. Ingestão de OpenAPI specs externas / locais
         if openapi_specs:
             for spec_file in openapi_specs:
-                spec_endpoints = OpenApiParser.parse_spec_file(spec_file)
-                # Tenta associar spec ao projeto pelo diretório
-                matched_proj = None
-                for p in projects_cfg:
-                    if str(spec_file).startswith(p.get("path", "")):
-                        matched_proj = p["name"]
-                        break
-                if not matched_proj and projects_cfg:
-                    matched_proj = projects_cfg[0]["name"]
+                spec_path = Path(spec_file).resolve()
+                owners = [
+                    p["name"] for p in projects_cfg
+                    if p.get("path") and spec_path.is_relative_to(Path(p["path"]).resolve())
+                ]
+                if len(owners) != 1:
+                    continue
+                for operation in OpenApiParser.parse_spec_file(spec_path):
+                    project_servers.setdefault(owners[0], []).append({
+                        "verb": operation["method"],
+                        "raw_route": operation["raw_path"],
+                        "normalized_route": operation["normalized_path"],
+                        "file": str(spec_path),
+                        "symbol": operation.get("operation_id") or "OpenAPIEndpoint",
+                    })
 
-                if matched_proj:
-                    server_list = project_servers.setdefault(matched_proj, [])
-                    for se in spec_endpoints:
-                        server_list.append({
-                            "verb": se["method"],
-                            "raw_route": se["raw_path"],
-                            "normalized_route": se["normalized_path"],
-                            "file": se["spec_file"],
-                            "symbol": se.get("operation_id") or "OpenAPIEndpoint"
+        origins = {p["name"]: p.get("origins", []) for p in projects_cfg}
+        rewrites = defaultdict(list)
+        for project in projects_cfg:
+            for rule in project.get("http_rewrites", []):
+                rewrites[rule["origin"]].append((project["name"], rule))
+        endpoints_by_operation = defaultdict(lambda: defaultdict(list))
+        for project, endpoints in project_servers.items():
+            for endpoint in endpoints:
+                operation = (endpoint["verb"], endpoint["normalized_route"])
+                endpoints_by_operation[operation][project].append(endpoint)
+
+        for consumer, calls in project_clients.items():
+            for call in calls:
+                operation = (call["verb"], call["normalized_route"])
+                providers = {
+                    project: [(ep, "direct") for ep in endpoints]
+                    for project, endpoints in endpoints_by_operation.get(operation, {}).items()
+                    if call["origin"] is None or call["origin"] in origins[project]
+                }
+                for project, rule in rewrites.get(call["origin"], []):
+                    prefix = rule["external_prefix"]
+                    path = call["normalized_route"]
+                    if path != prefix and not path.startswith(prefix + "/"):
+                        continue
+                    mapped = rule["service_prefix"] + path[len(prefix):] or "/"
+                    rewritten = endpoints_by_operation.get((call["verb"], mapped), {}).get(project, [])
+                    choices = providers.setdefault(project, []) if rewritten else []
+                    for endpoint in rewritten:
+                        if all(existing != endpoint for existing, _ in choices):
+                            choices.append((endpoint, "gateway"))
+                ambiguous = len(providers) > 1
+                if ambiguous and not include_candidates:
+                    continue
+                for provider, endpoints in providers.items():
+                    if provider == consumer:
+                        continue
+                    concrete = [(ep, routing) for ep, routing in endpoints if ep.get("line")]
+                    choices = concrete or endpoints
+                    if len(choices) > 1 and not include_candidates:
+                        continue
+                    for endpoint, routing in choices:
+                        observation = "candidate"
+                        if ambiguous or len(choices) > 1:
+                            observation = "ambiguous"
+                        elif call["origin"] is not None:
+                            observation = "confirmed"
+                        bridges.append({
+                            "src_proj": consumer,
+                            "src_symbol": call["symbol"],
+                            "tgt_proj": provider,
+                            "tgt_symbol": endpoint["symbol"],
+                            "method": call["verb"],
+                            "route": call["normalized_route"],
+                            "origin": call["origin"],
+                            "observation": observation,
+                            "routing": routing,
+                            "label": f"{call['verb']}: {endpoint['raw_route']}",
+                            "description": f"Call in {Path(call['file']).name}:{call['line']} to {Path(endpoint['file']).name}",
+                            "protocol": "HTTP REST",
+                            "status": "UNVERIFIED",
+                            "auto_detected": True,
+                            "evidence": [
+                                {"kind": "call", "file": call["file"], "line": call["line"]},
+                                {"kind": "endpoint", "file": endpoint["file"], "line": endpoint.get("line")},
+                            ],
                         })
 
-        # 3. Cruzamento e Match de Rotas Cross-Repo com Indexação O(1) em memória
-        matched_pairs: Set[Tuple[str, str, str, str]] = set()
-
-        # Índice de endpoints por normalized_route para resolução O(1) de rotas exatas
-        endpoints_by_norm = defaultdict(list)
-        all_endpoints_with_proj = []
-
-        for server_proj, endpoints in project_servers.items():
-            for ep in endpoints:
-                s_norm = ep.get("normalized_route")
-                if s_norm:
-                    endpoints_by_norm[s_norm].append((server_proj, ep))
-                all_endpoints_with_proj.append((server_proj, ep))
-
-        for client_proj, calls in project_clients.items():
-            for call in calls:
-                client_norm = call.get("normalized_route")
-                client_sym = call["symbol"]
-                if not client_norm:
-                    continue
-
-                # 3.1 Match exato direto via índice em memória
-                exact_candidates = endpoints_by_norm.get(client_norm)
-                matched_exact = False
-                if exact_candidates:
-                    for server_proj, ep in exact_candidates:
-                        if client_proj == server_proj:
-                            continue
-                        pair_key = (client_proj, client_sym, server_proj, ep["symbol"])
-                        if pair_key not in matched_pairs:
-                            matched_pairs.add(pair_key)
-                            bridges.append({
-                                "src_proj": client_proj,
-                                "src_symbol": client_sym,
-                                "tgt_proj": server_proj,
-                                "tgt_symbol": ep["symbol"],
-                                "label": f"{ep.get('verb', 'REST')}: {ep['raw_route']}",
-                                "description": f"Chamada detectada em {Path(call['file']).name}:{call['line']} ➔ {Path(ep['file']).name}",
-                                "protocol": "HTTP REST",
-                                "status": "COMPATIBLE",
-                                "auto_detected": True
-                            })
-                            matched_exact = True
-
-                # 3.2 Se já encontrou match exato, não precisa checar sufixo/prefixo
-                if matched_exact:
-                    continue
-
-                # 3.3 Fallback para correspondência por sufixo ou prefixo representativo
-                client_parts = client_norm.split("/")
-                client_prefix = client_parts[:3] if len(client_parts) >= 3 else None
-
-                for server_proj, ep in all_endpoints_with_proj:
-                    if client_proj == server_proj:
-                        continue  # Ignora intra-repo
-
-                    server_norm = ep.get("normalized_route")
-                    if not server_norm:
-                        continue
-
-                    is_match = False
-                    if client_norm.endswith(server_norm) or server_norm.endswith(client_norm):
-                        is_match = True
-                    elif client_prefix and len(server_norm.split("/")) >= 3 and client_prefix == server_norm.split("/")[:3]:
-                        is_match = True
-
-                    if is_match:
-                        pair_key = (client_proj, client_sym, server_proj, ep["symbol"])
-                        if pair_key not in matched_pairs:
-                            matched_pairs.add(pair_key)
-                            bridges.append({
-                                "src_proj": client_proj,
-                                "src_symbol": client_sym,
-                                "tgt_proj": server_proj,
-                                "tgt_symbol": ep["symbol"],
-                                "label": f"{ep.get('verb', 'REST')}: {ep['raw_route']}",
-                                "description": f"Chamada detectada em {Path(call['file']).name}:{call['line']} ➔ {Path(ep['file']).name}",
-                                "protocol": "HTTP REST",
-                                "status": "COMPATIBLE",
-                                "auto_detected": True
-                            })
-
         return bridges
-

@@ -17,12 +17,11 @@
       "command": "npx.cmd",
       "args": [
         "-y",
-        "tavily-mcp@latest"
+        "tavily-mcp@0.2.22"
       ],
       "env": {
         "TAVILY_API_KEY": "",
-        "PATH": "C:\\Program Files\\nodejs;%PATH%",
-        "NODE_TLS_REJECT_UNAUTHORIZED": "0"
+        "PATH": "C:\\Program Files\\nodejs;%PATH%"
       },
       "transportType": "stdio",
       "disabled": false,
@@ -32,7 +31,7 @@
       "command": "npx.cmd",
       "args": [
         "-y",
-        "context-mode",
+        "context-mode@2.1.10",
         "server",
         "--agent",
         "copilot-cli"

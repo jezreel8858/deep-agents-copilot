@@ -96,12 +96,15 @@ class TemplateBundler:
             )
 
         # 5. Injeta os dados brutos calculados
-        html_content = html_content.replace("/* __INJECT_RAW_PROJECTS__ */ []", json.dumps(active_projects))
-        html_content = html_content.replace("/* __INJECT_RAW_NODES__ */ []", json.dumps(valid_classes))
-        html_content = html_content.replace("/* __INJECT_RAW_EDGES__ */ []", json.dumps(final_edges))
-        html_content = html_content.replace("/* __INJECT_RAW_METRICS__ */ []", json.dumps(module_metrics))
-        html_content = html_content.replace("/* __INJECT_RAW_CYCLES__ */ []", json.dumps(detected_cycles))
-        html_content = html_content.replace("/* __INJECT_RAW_VIOLATIONS__ */ []", json.dumps(boundary_violations))
+        def inline_json(value):
+            return json.dumps(value).replace("<", r"\u003c")
+
+        html_content = html_content.replace("/* __INJECT_RAW_PROJECTS__ */ []", inline_json(active_projects))
+        html_content = html_content.replace("/* __INJECT_RAW_NODES__ */ []", inline_json(valid_classes))
+        html_content = html_content.replace("/* __INJECT_RAW_EDGES__ */ []", inline_json(final_edges))
+        html_content = html_content.replace("/* __INJECT_RAW_METRICS__ */ []", inline_json(module_metrics))
+        html_content = html_content.replace("/* __INJECT_RAW_CYCLES__ */ []", inline_json(detected_cycles))
+        html_content = html_content.replace("/* __INJECT_RAW_VIOLATIONS__ */ []", inline_json(boundary_violations))
 
         return html_content
 

@@ -26,6 +26,7 @@ import sqlite3
 import argparse
 import subprocess
 from pathlib import Path
+from html import escape
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from typing import List, Dict, Any, Optional, Set, Tuple
@@ -81,6 +82,64 @@ def load_yaml_file(file_path: Path) -> Dict[str, Any]:
     except Exception as e:
         print(f"[WARN] Erro ao carregar {file_path}: {e}")
         return {}
+
+
+
+def bootstrap_projection(workspace_root: Path):
+    """Resolve the current publication with project and Git revision isolation."""
+    if not (workspace_root / ".context/bootstrap/state.json").exists():
+        return None
+    governance = Path(__file__).resolve().parents[3]
+    sys.path.insert(0, str(governance))
+    sys.path.insert(0, str(governance / "deploy/local-chat-gateway/src"))
+    from local_chat_gateway.knowledge_refresh import KnowledgeRefreshError, project_revision
+    from tools.bootstrap.projects import project_model
+    from tools.bootstrap.storage import local_path, read_projects, read_state
+
+    try:
+        state = read_state(workspace_root)
+        projects = read_projects(workspace_root)["projetos"]
+        graph_projects = []
+        revisions = {}
+        for entry in projects:
+            saved = state["projects"].get(entry["id"])
+            if not saved or not saved.get("graph") or Path(entry["path_externo"]) != Path(saved["path"]):
+                continue
+            project_dir = Path(saved["path"])
+            project = project_model(entry, (project_dir,))
+            _, branch, commit = project_revision(project)
+            if (branch, commit) != (saved["branch"], saved["commit"]):
+                continue
+            graph_path = Path(saved["graph"])
+            if not graph_path.is_relative_to(".context/bootstrap/graphs") or ".." in graph_path.parts:
+                continue
+            db = local_path(workspace_root, graph_path)
+            if not db.is_file():
+                continue
+            index = len(graph_projects)
+            graph_projects.append({
+                "id": project.id, "name": project.id, "displayName": project.nome,
+                "type": entry.get("tipo", "Module"), "db": str(db),
+                "palette": DEFAULT_PALETTE[index % len(DEFAULT_PALETTE)],
+            })
+            revisions[project.id] = commit
+        bridges = []
+        for edge in state["catalog"]["integrations"]:
+            if edge["status"] != "confirmed" or any(
+                revisions.get(evidence["project"]) != evidence["revision"] for evidence in edge["evidence"]
+            ):
+                continue
+            bridges.append({
+                "src_proj": edge["consumer"]["project"], "src_symbol": edge["consumer"]["symbol"],
+                "tgt_proj": edge["provider"]["project"], "tgt_symbol": edge["provider"]["symbol"],
+                "src_file": edge["evidence"][0]["file"], "tgt_file": edge["evidence"][1]["file"],
+                "label": f"{edge['method']}: {edge['route']}",
+                "description": f"Approval: {edge['approval']}",
+                "status": "UNVERIFIED",
+            })
+        return graph_projects, bridges
+    except (OSError, ValueError, TypeError, KeyError, KnowledgeRefreshError):
+        return [], []
 
 
 def load_catalog_projects(workspace_root: Path, custom_catalog_path: Optional[str] = None) -> List[Dict[str, Any]]:
@@ -371,7 +430,7 @@ def _process_single_project_db(
                 "fanOut": fout,
                 "isDiffChanged": is_diff_changed,
                 "diffStatus": diff_tag,
-                "title": f"<b>{name}</b> ({node_type_tag})<br>📁 {file}:{line}<br>📦 {cfg.get('displayName', proj_name)}<br>📊 Fan-In: {fin} | Fan-Out: {fout}<br>⚡ Acoplamento: {coupling_tier.upper()}" + (f"<br>🚩 Diff Git: {diff_tag.upper()}" if is_diff_changed else ""),
+                "title": f"<b>{escape(str(name))}</b> ({escape(str(node_type_tag))})<br>📁 {escape(str(file))}:{line}<br>📦 {escape(str(cfg.get('displayName', proj_name)))}<br>📊 Fan-In: {fin} | Fan-Out: {fout}<br>⚡ Acoplamento: {coupling_tier.upper()}" + (f"<br>🚩 Diff Git: {diff_tag.upper()}" if is_diff_changed else ""),
                 "color": {
                     "background": bg_color,
                     "border": border_color,
@@ -427,7 +486,8 @@ def build_unified_visualization(
     openapi_specs: Optional[List[Any]] = None,
     workspace_root: Optional[Path] = None,
     is_ci_mode: bool = False,
-    workers: Optional[int] = None
+    workers: Optional[int] = None,
+    use_published_catalog: bool = False,
 ) -> None:
     """Processa nós e arestas de todos os bancos de dados configurados em paralelo e renderiza o HTML."""
     start_time = time.time()
@@ -480,22 +540,37 @@ def build_unified_visualization(
         sys.exit(1)
 
     # Ingestão Automática de Contratos OpenAPI / Swagger / AsyncAPI (concorrente multi-thread)
-    auto_bridges = ContractCorrelator.correlate_projects(projects_cfg, openapi_specs, max_workers=max_workers)
     all_bridges_to_apply = list(cross_bridges)
-    
-    # Adiciona pontes auto-detectadas sem duplicar
-    existing_pairs = set((b.get("src_proj"), b.get("src_symbol"), b.get("tgt_proj"), b.get("tgt_symbol")) for b in cross_bridges)
-    for ab in auto_bridges:
-        pair = (ab.get("src_proj"), ab.get("src_symbol"), ab.get("tgt_proj"), ab.get("tgt_symbol"))
-        if pair not in existing_pairs:
-            all_bridges_to_apply.append(ab)
-            existing_pairs.add(pair)
+    auto_bridges = []
+    if not use_published_catalog:
+        auto_bridges = ContractCorrelator.correlate_projects(projects_cfg, openapi_specs, max_workers=max_workers)
+        manual_pairs = {(b.get("src_proj"), b.get("src_symbol"), b.get("tgt_proj"), b.get("tgt_symbol"))
+                        for b in cross_bridges}
+        all_bridges_to_apply.extend(
+            b for b in auto_bridges
+            if (b["src_proj"], b["src_symbol"], b["tgt_proj"], b["tgt_symbol"]) not in manual_pairs
+        )
+
+    nodes_by_file = defaultdict(list)
+    for node in all_nodes:
+        if node.get("file"):
+            nodes_by_file[(node["project"], Path(node["file"]).as_posix())].append(node)
+
+    def bridge_node(bridge, side):
+        project, symbol, file = (bridge.get(f"{side}_{field}") for field in ("proj", "symbol", "file"))
+        if not file:
+            return node_name_to_id.get((project, symbol))
+        choices = nodes_by_file.get((project, file), [])
+        matches = [node for node in choices if node["label"] == symbol and node["kind"] != "file"]
+        if not matches:
+            matches = [node for node in choices if node["kind"] == "file"]
+        return matches[0]["id"] if len(matches) == 1 else None
 
     # Injeção das Pontes REST Cross-Repo
     bridge_node_ids = set()
     for idx, b in enumerate(all_bridges_to_apply):
-        src_id = node_name_to_id.get((b.get("src_proj"), b.get("src_symbol")))
-        tgt_id = node_name_to_id.get((b.get("tgt_proj"), b.get("tgt_symbol")))
+        src_id = bridge_node(b, "src")
+        tgt_id = bridge_node(b, "tgt")
         if src_id and tgt_id:
             bridge_edge = {
                 "id": f"bridge_{idx}",
@@ -609,8 +684,17 @@ if __name__ == "__main__":
     if args.workspace:
         workspace_root = Path(args.workspace).resolve()
 
-    projects_cfg = resolve_projects(args, workspace_root)
-    loaded_bridges = load_bridges_file(args.bridges, workspace_root)
+    projection = None if args.db or args.catalog or args.bridges else bootstrap_projection(workspace_root)
+    if projection is None:
+        projects_cfg = resolve_projects(args, workspace_root)
+        loaded_bridges = load_bridges_file(args.bridges, workspace_root)
+    else:
+        projects_cfg, loaded_bridges = projection
+        if args.projects:
+            selected = {item.strip() for item in args.projects.split(",")}
+            projects_cfg = [item for item in projects_cfg if item["id"] in selected]
+            loaded_bridges = [edge for edge in loaded_bridges
+                              if edge["src_proj"] in selected and edge["tgt_proj"] in selected]
     openapi_specs = [Path(p).resolve() for p in args.openapi] if args.openapi else None
 
     build_unified_visualization(
@@ -620,6 +704,7 @@ if __name__ == "__main__":
         diff_ref=args.diff,
         openapi_specs=openapi_specs,
         workspace_root=workspace_root,
+        use_published_catalog=projection is not None,
         is_ci_mode=args.ci,
         workers=args.workers
     )
