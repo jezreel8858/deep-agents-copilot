@@ -122,6 +122,9 @@ agents:
     - context-mode/ctx_search
     - context-mode/ctx_index
     - context-mode/ctx_batch
+    required_skills:
+      - tavily
+      - confidence-fallback-policy
     related_skills:
     - context-mode
     - terminal-governance
@@ -170,6 +173,8 @@ agents:
     - context-mode/ctx_batch
     - context-mode/ctx_execute
     - context-mode/ctx_index
+    required_skills:
+      - governance-audit-patterns
     related_skills:
     - governance-audit-patterns
     - agent-contracts
@@ -500,6 +505,8 @@ agents:
     - codegraph/fn_impact
     - codegraph/find_cycles
     - codegraph/context
+    required_skills:
+      - codegraph-optave-usage
     related_skills:
     - codegraph-optave-usage
     - context-mode
@@ -559,6 +566,7 @@ agents:
     version: 1.0.0
     modes:
       business_rules:validate:
+        output_contract: business_rules_validation
         objetivo: Validar preservação de regras de negócio
         ativacao: Gate de preservação autorizado
         escopo: Validação independente read-only
@@ -733,6 +741,8 @@ agents:
     - context-mode/ctx_index
     - mcp-atlassian/jira_get_issue
     - mcp-atlassian/jira_search
+    required_skills:
+      - documentation-writing-patterns
     related_skills:
     - documentation-writing-patterns
     - mermaid-diagrams
@@ -988,6 +998,9 @@ agents:
     - get_errors
     - run_in_terminal
     - context-mode/ctx_execute
+    required_skills:
+      - efficient-batch-code-modification
+      - plan-conformance-patterns
     related_skills:
     - verification-before-completion
     - agent-contracts

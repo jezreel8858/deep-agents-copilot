@@ -188,6 +188,7 @@ class DecisaoTurno:
     handoff_motivo: str | None = None
     motivo_workflow: str | None = None
     """Motivo do handoff para exibicao transparente no chat (R-042)."""
+    agent_mode: str | None = None
     risk_assessment: RiskAssessment = field(
         default_factory=lambda: assess_execution(RiskEvidence()), compare=False
     )
@@ -366,6 +367,7 @@ def _resolver_decisao_rota(
         handoff_origem=handoff_origem,
         handoff_motivo=handoff_motivo,
         motivo_workflow=decisao_rota.motivo_workflow,
+        agent_mode=decisao_rota.agent_mode,
         risk_assessment=assessment,
     )
 
@@ -475,7 +477,8 @@ class ResultadoTransicao:
     erro_tipo: str | None = None
 
 
-def gateway_graph_dispatch(root, workflow, profile, scope, trace, saved=None, dispatch_id=None, impacts=()):
+def gateway_graph_dispatch(root, workflow, profile, scope, trace, saved=None, dispatch_id=None, impacts=(),
+                           *, requested_capability=None):
     from governance_runner.routing.graph_policy import PROFILES, compile_for_root
 
     history = saved if saved and saved["workflow"] == workflow and saved["scope"].get("project") == scope.get("project") else None
@@ -488,6 +491,7 @@ def gateway_graph_dispatch(root, workflow, profile, scope, trace, saved=None, di
         previous_pipeline=history["pipeline"] if history else None,
         completed=history["completed"] if history else None,
         locked=history.get("locked", False) if history else False,
+        requested_capability=requested_capability,
     )
     completed = compiled["completed"]
     pending = next((item for item in compiled["pipeline"]["etapas"] if item["step_id"] not in completed), None)

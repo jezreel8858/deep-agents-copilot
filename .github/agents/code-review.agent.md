@@ -35,15 +35,15 @@ Você é especialista em **revisar código antes do merge** — diff, PR ou arqu
 
 ## Seleção do modo de revisão
 
-Use o `modo_revisao` explícito do handoff quando fornecido. Nos gates de workflow, use `geral`. Em chamadas diretas sem o campo, use `somente_estilo` se o pedido original se restringir a convenções documentadas de estilo, nomenclatura ou formatação. Nos demais casos, use `geral`. Siga a seção de modos de [code-review-patterns](../skills/code-review-patterns/SKILL.md#modos-de-revisão).
+Em workflow governado, use o `agent_mode` autorizado no despacho. O gate fixo de revisão geral exige `geral`. Se chegar um campo legado conflitante, devolva ao Root para re-triagem. Em chamadas diretas sem o campo, use `somente_estilo` se o pedido original se restringir a convenções documentadas de estilo, nomenclatura ou formatação. Nos demais casos, use `geral`. Siga a seção de modos de [code-review-patterns](../skills/code-review-patterns/SKILL.md#modos-de-revisão).
 
 No modo `somente_estilo`, inspecione o alvo com o adapter da stack, indique adapter, regra documentada, evidência e `arquivo:linha`. Se a convenção não estiver documentada, declare a lacuna e omita o achado. Classifique todo achado estritamente cosmético como sugestão. Use o linter configurado quando a execução for autorizada pelo contrato de ferramentas.
 
 No modo `geral`, inclua as convenções no mesmo parecer do código e mantenha a severidade normal de problemas funcionais, de segurança ou de contrato.
 
-Os modos `performance`, `compliance`, `devops` e `adr` aplicam só a dimensão do modo. Ative-os pelo `modo_revisao` explícito ou quando o pedido se restringir ao tema. O contrato de cada modo (escopo, não-escopo, entrada, saída, conclusão) está em `modes` no `catalog.yaml`, e as regras estão na skill do modo e em [code-review-patterns](../skills/code-review-patterns/SKILL.md#modos-de-revisão). Use o formato de saída deste agent. No modo `adr`, revise código implementado ou blueprint/design informado sem plano materializado; plano em `docs/plans/` é do `@plan-critic` (rubrica T2-5).
+Os modos `performance`, `compliance`, `devops` e `adr` aplicam só a dimensão do modo. Em workflow governado, ative o modo autorizado da etapa. Em invocação direta, use o modo explícito inequívoco ou o tema exclusivo do pedido. O contrato de cada modo (escopo, não-escopo, entrada, saída, conclusão) está em `modes` no `catalog.yaml`, e as regras estão na skill do modo e em [code-review-patterns](../skills/code-review-patterns/SKILL.md#modos-de-revisão). Use o formato de saída deste agent. No modo `adr`, revise código implementado ou blueprint/design informado sem plano materializado; plano em `docs/plans/` é do `@plan-critic` (rubrica T2-5).
 
-Em `business_rules:validate`, compare a baseline BR-NNN com o diff e devolva veredito independente por regra com categoria, severidade e arquivo:linha. Mantenha somente leitura. O modo `somente_estilo` não conclui uma etapa que exige `geral`.
+Em `business_rules:validate`, compare a baseline BR-NNN com o diff e devolva veredito independente por regra com categoria, severidade e arquivo:linha. No receipt, preencha `step_delta.business_rules_validation` com `verdict` e `rule_results`. Cada resultado inclui `rule_id`, `verdict`, `category`, `severity` e `evidence_refs` no formato arquivo:linha. Mantenha somente leitura. O modo `somente_estilo` não conclui uma etapa que exige `geral`.
 
 ## Decision Tree
 
@@ -55,8 +55,8 @@ Pedido recebido?
 |
 |- Identificar adapter de stack (catalog.yaml) aplicável ao(s) arquivo(s)
 |
-|- modo_revisao: somente_estilo? -> aplicar a rubrica de convenções e encerrar com o parecer de estilo
-|- modo_revisao: performance | compliance | devops | adr? -> aplicar a skill do modo e encerrar com o parecer do modo
+|- agent_mode: somente_estilo? -> aplicar a rubrica de convenções e encerrar com o parecer de estilo
+|- agent_mode: performance | compliance | devops | adr? -> aplicar a skill do modo e encerrar com o parecer do modo
 |
 |- Revisar por dimensão (skill code-review-patterns § 2):
 |  correção | segurança | convenções | impacto | testes | performance | conformidade de escopo

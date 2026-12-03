@@ -1064,9 +1064,15 @@ async def _preparar_turno_de_governanca(
                 scope = {**scope, **supplied}
             verified_codes = {item.value for item in Impact}
             impacts = tuple(code for code in decisao.risk_assessment.reason_codes if code in verified_codes)
+            selected_capability = (
+                {"agent": decisao.agente_escolhido, "mode": decisao.agent_mode}
+                if decisao.agent_mode and decisao.workflow.value == "WORKFLOW-TECHNICAL-ANALYSIS"
+                else None
+            )
             graph_state, graph_stage = governance_pipeline.gateway_graph_dispatch(
                 graph_root, decisao.workflow.value, decisao.risk_assessment.execution_profile.value,
                 scope, turno_trace_id, saved, graph_dispatch_id, impacts,
+                **({"requested_capability": selected_capability} if selected_capability else {}),
             )
             if graph_stage is None:
                 return "[GRAPH-FIRST] Pipeline conclu?do. Envie um novo objetivo para iniciar outro workflow."

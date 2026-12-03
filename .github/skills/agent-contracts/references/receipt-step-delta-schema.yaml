@@ -85,6 +85,12 @@ schema:
     step_delta:
       required_when: "status == 'done'"
       fields:
+        materialized_plan_ref:
+          type: string
+          description: "Quando o despacho exigir materialized_plan, caminho relativo do plano DRAFT efetivamente gravado no diretório canônico."
+        business_rules_validation:
+          type: mapping
+          description: "Obrigatório para despacho com output_contract business_rules_validation. Inclui verdict e rule_results. Cada resultado exige rule_id BR-NNN, verdict, category, severity e evidence_refs no formato arquivo:linha."
         mode:
           type: enum
           required: true

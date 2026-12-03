@@ -125,8 +125,13 @@ const structuralProperties = {
   target_hints: structuralList('^[A-Za-z0-9_./:@# -]{1,160}$'),
   allowed_files: structuralList('^[A-Za-z0-9_./?* -]{1,220}$'),
 };
+const capabilityProperties = { agent: { ...token, pattern: '^@?[a-zA-Z0-9._-]{1,128}$' }, mode: { type: 'string', pattern: '^[a-z][a-z0-9_:-]{0,79}$' },
+  step_id: token, legacy_submode: { type: 'string', enum: ['extract', 'validate'] } };
 const assessProperties = {
   trace: token,
+  requested_capability: {
+    type: 'object', additionalProperties: false, required: ['agent', 'mode'], properties: capabilityProperties,
+  },
   evidence: {
     type: 'object',
     additionalProperties: false,
@@ -264,6 +269,14 @@ function validAssessArguments(args) {
     && Object.keys(args).every((key) => Object.hasOwn(assessProperties, key))
     && (args.trace === undefined || matches(token, args.trace)) && validEvidence(args.evidence)
     && (args.structural === undefined || validStructural(args.structural))
+    && (args.requested_capability === undefined || (isRecord(args.requested_capability)
+      && Object.keys(args.requested_capability).every((key) => Object.hasOwn(capabilityProperties, key))
+      && matches(capabilityProperties.mode, args.requested_capability.mode)
+      && typeof args.requested_capability.agent === 'string'
+      && matches(token, args.requested_capability.agent.replace(/^@/, ''))
+      && (args.requested_capability.step_id === undefined || matches(token, args.requested_capability.step_id))
+      && (args.requested_capability.legacy_submode === undefined
+        || capabilityProperties.legacy_submode.enum.includes(args.requested_capability.legacy_submode))))
     && (args.locked === undefined || typeof args.locked === 'boolean')
     && (args.workflow === undefined || (typeof args.workflow === 'string'
       && new RegExp(assessProperties.workflow.pattern).test(args.workflow)));
@@ -352,7 +365,8 @@ function pythonJson(args, payload, timeout = 10000) {
   try { return JSON.parse(result.stdout); } catch { return null; }
 }
 
-function buildPipeline(workflow, assessment, evidence, structural, prior, locking = false, trace = prior?.trace, preflight = locking) {
+function buildPipeline(workflow, assessment, evidence, structural, prior, locking = false,
+  trace = prior?.trace, preflight = locking, requestedCapability) {
   if (runtimeFingerprint() !== RUNTIME_FINGERPRINT) {
     return { pipeline: null, pipeline_error: 'graph_runtime_restart_required' };
   }
@@ -369,12 +383,44 @@ function buildPipeline(workflow, assessment, evidence, structural, prior, lockin
     templates: loaded, workflow, profile: assessment.execution_profile, impacts: evidence.impacts || [],
     scope: structural, previous_scope: prior?.structural, locked: prior?.locked,
     previous_pipeline: prior?.lastPipeline, completed: Object.fromEntries(prior?.completed || []), locking,
-    workflow_trace_id: trace, preflight,
+    workflow_trace_id: trace, preflight, requested_capability: requestedCapability,
   }, preflight ? GRAPH_PREFLIGHT_TIMEOUT_MS : undefined) || { pipeline: null, pipeline_error: 'graph_policy_unavailable' };
 }
 
-function assess({ trace = newTrace(), evidence, locked = false, workflow, structural }) {
+function traceStartPath(trace) {
+  const digest = createHash('sha256').update(trace).digest('hex');
+  return path.join(AUDIT_DIR, 'trace-starts', digest);
+}
+
+function traceStarted(trace) {
+  try {
+    fs.lstatSync(traceStartPath(trace));
+    return true;
+  } catch (error) {
+    return error.code !== 'ENOENT';
+  }
+}
+
+function reserveTrace(trace) {
+  const target = traceStartPath(trace);
+  try {
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, '', { flag: 'wx' });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function assess({ trace: suppliedTrace, evidence, locked = false, workflow, structural,
+  requested_capability: requestedCapability }) {
+  const trace = suppliedTrace || newTrace();
   const previous = assessments.get(trace);
+  if (!previous && (locked || suppliedTrace && (
+    traceStarted(trace) || /^wf-[0-9]{8}-[0-9]{6}-[a-f0-9]{6}$/.test(trace)
+  ))) {
+    return { trace, pipeline: null, pipeline_error: 'trace_authority_unavailable' };
+  }
   const lockedNow = locked || Boolean(previous?.locked);
   const usable = previous && previous.assessment.policy_version !== 'unavailable';
   const assessment = runClassifier(usable
@@ -387,11 +433,17 @@ function assess({ trace = newTrace(), evidence, locked = false, workflow, struct
   const incompatibleWorkflow = workflow && effectiveWorkflow !== workflow;
   const { normalized_scope, completed, ...compiled } = incompatibleWorkflow
     ? { pipeline: null, pipeline_error: 'workflow_locked' }
-    : effectiveWorkflow ? buildPipeline(effectiveWorkflow, assessment, evidence, scope, prior, locked && !prior?.locked, trace, locked || Boolean(prior?.locked)) : {};
+    : effectiveWorkflow ? buildPipeline(effectiveWorkflow, assessment, evidence, scope, prior,
+      locked && !prior?.locked, trace, locked || Boolean(prior?.locked), requestedCapability) : {};
+  const versioned = compiled.pipeline?.agent_mode_contract !== undefined;
+  if (versioned && !previous?.traceReserved && !reserveTrace(trace)) {
+    return { trace, pipeline: null, pipeline_error: 'trace_authority_unavailable' };
+  }
   const lockAccepted = Boolean(previous?.locked) || locked && (!effectiveWorkflow || Boolean(compiled.pipeline));
   assessments.delete(trace);
   assessments.set(trace, {
     assessment, evidence, trace, locked: lockAccepted, workflow: effectiveWorkflow,
+    traceReserved: Boolean(previous?.traceReserved || versioned),
     structural: normalized_scope ?? prior?.structural, pipeline: compiled.pipeline,
     lastPipeline: compiled.pipeline || prior?.lastPipeline,
     preparedStep: lockAccepted && compiled.pipeline?.etapas.find((item) =>
@@ -413,8 +465,15 @@ function assess({ trace = newTrace(), evidence, locked = false, workflow, struct
     ...(effectiveWorkflow ? { workflow: effectiveWorkflow, runtime_fingerprint: RUNTIME_FINGERPRINT, ...compiled } : {}),
   };
   const { pipeline, ...diagnostics } = result;
-  audit({ ts: new Date().toISOString(), tool: ASSESS, ...diagnostics });
   const projected = graphDispatch(assessments.get(trace));
+  audit({ ts: new Date().toISOString(), tool: ASSESS, ...diagnostics,
+    requested_agent_mode: requestedCapability?.mode,
+    routed_agent_mode: pipeline?.selected_capability?.mode,
+    dispatched_agent_mode: projected.next_dispatch?.agent_mode,
+    step_id: projected.next_dispatch?.step_id,
+    handoff_seq: projected.next_dispatch?.handoff_seq,
+    agent_mode_contract: projected.next_dispatch?.agent_mode_contract,
+  });
   return { ...result, ...(projected.next_dispatch ? { next_dispatch: projected.next_dispatch } : {}),
     ...(projected.reasonCode ? { graph_context_error: projected.reasonCode } : {}) };
 }
@@ -615,6 +674,8 @@ function checkStepReceipt({ text, ...expected }) {
   }
   const projected = graphDispatch(stored);
   return { canAdvance: true, tracking_status: 'done', reasonCode: 'allowed',
+    ...(strict ? { reported_agent_mode: receipt.agent_mode, agent_mode_contract: stage.agent_mode_contract,
+      mode_provenance: 'contract_validated' } : {}),
     ...(projected.next_dispatch ? { next_dispatch: projected.next_dispatch } : {}),
     ...(projected.reasonCode ? { graph_context_error: projected.reasonCode } : {}),
     ...(stored.pendingScope ? { replan_required: true } : {}),

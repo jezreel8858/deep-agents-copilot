@@ -185,6 +185,7 @@ class Evento:
     structural: dict | None = None
     execution_profile: str | None = None
     impacts: tuple[str, ...] | None = None
+    requested_capability: dict[str, str] | None = None
 
 
 @dataclass(frozen=True)

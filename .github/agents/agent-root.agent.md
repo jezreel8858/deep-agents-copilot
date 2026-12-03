@@ -20,6 +20,8 @@ Orquestrador plano (`Raiz = Executor de Workflow (R-068)`). Normas: `.github/cop
 1. **Triagem:** 1ª ação = `@agent-router` via `run_subagent` (salvo `router_bypass`), repassando `correlation_context` (`CLAUSE_OTEL_PASSTHROUGH`); re-trie a cada turno (`R-042`).
 2. **Perfil (§4.4):** Reconferir só `FAST` com `risk_evidence.mutates: true` (`perfil_inconsistente`). Reavalie fatos novos. Perfil alterado ou `replan_required` → router no mesmo trace.
 3. **Delegação plana:** no `task`, envie despacho com o modo intacto, `profile_note`, molde de recibo, `target_files` e `verification_command`. Copie `graph_requirement` e `next_dispatch.structural_context` (handoff §4.1).
+Em workflow governado, use a capacidade autorizada no despacho. Para etapa consultiva, passe `requested_capability: {agent, mode}` ao assessment junto com a decisão do router. Em etapa fixa use o contrato da etapa. Em conflito ou perda de autoridade, interrompa e volte à re-triagem autorizada.
+
 4. **Recibo (§4.2):** valide com `validate_step_receipt` (Q&A: `validate_advisory_receipt`) e grave `tracking_status`/`motivo`; sem `canAdvance: true`, não avance. `alvo_divergente` → router (§4.3 item 9), sem perguntas ou opções próprias.
 5. **Plan drift (`R-064`):** `within_allowed_files == false` ou `out_of_scope_files` não vazio → router (`plan_drift_detected`).
 6. **Hidratação (`CLAUSE_CONTEXT_HYDRATION`)/Sessão:** 1 ciclo `ctx_search` por `workflow_trace_id` antes de `ask_questions`; nunca repita perguntas da triagem; em ~20 tool turns, `/ctx-checkpoint` + `/ctx-resume` (`R-069`).

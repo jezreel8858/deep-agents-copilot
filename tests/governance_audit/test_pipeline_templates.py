@@ -15,7 +15,7 @@ CATALOG = yaml.safe_load((REPO_ROOT / ".github" / "agents" / "catalog.yaml").rea
 GRAPH = yaml.safe_load((REPO_ROOT / ".github" / "agents" / "routing-graph.yaml").read_text(encoding="utf-8"))
 PERFIS = {"FAST", "STANDARD", "STRICT"}
 CAMPOS = {
-    "agent_mode", "alternative_agent_modes", "nome", "agent", "mutates", "min_profile", "impacts", "condicao", "alternativas"}
+    "agent_mode", "alternative_agent_modes", "selectable_agent_modes", "output_contracts", "nome", "agent", "mutates", "min_profile", "impacts", "condicao", "alternativas"}
 CAMPOS = CAMPOS | {"graph_mode", "graph_when", "graph_optional", "graph_inputs"}
 
 
@@ -42,6 +42,11 @@ def test_molde_usa_um_agent_do_catalogo_por_etapa(workflow: str) -> None:
             assert slug.startswith("@") and slug[1:] in CATALOG["agents"], etapa
         assert etapa["agent"] not in etapa.get("alternativas", []), etapa
         assert etapa.get("min_profile", "FAST") in PERFIS, etapa
+        for agent, modes in etapa.get("selectable_agent_modes", {}).items():
+            assert molde.get("consultivo") and not etapa.get("mutates"), etapa
+            assert agent in [etapa["agent"], *etapa.get("alternativas", [])], etapa
+            catalog_agent = CATALOG["agents"][agent[1:]]
+            assert set(modes) <= {catalog_agent["default_mode"], *catalog_agent.get("modes", {})}, etapa
         if "graph_inputs" in etapa:
             dependencias = etapa["graph_inputs"]
             assert isinstance(dependencias, list) and dependencias
@@ -98,3 +103,81 @@ def test_modos_das_etapas_correspondem_ao_catalogo():
             for agent, mode in {stage["agent"]: stage["agent_mode"], **alternatives}.items():
                 item = CATALOG["agents"][agent.removeprefix("@")]
                 assert mode in {item["default_mode"], *item.get("modes", {})}
+
+
+
+@pytest.mark.parametrize("profile", sorted(PERFIS))
+@pytest.mark.parametrize("mode", ["performance", "compliance", "devops", "adr", "somente_estilo"])
+def test_compilation_preserves_consultative_router_mode(monkeypatch, profile, mode):
+    monkeypatch.syspath_prepend(str(REPO_ROOT / "tools/headless-governance-runner/src"))
+    from governance_runner.routing.graph_policy import compile_for_root, receipt_matches_dispatch
+
+    request = {"agent": "code-review", "mode": mode}
+    workflow = "WORKFLOW-TECHNICAL-ANALYSIS"
+    pipeline = compile_for_root(
+        REPO_ROOT, workflow, profile, (), {"kind": "conceptual"},
+        workflow_trace_id="trace", requested_capability=request,
+    )["pipeline"]
+    stage = next(step for step in pipeline["etapas"] if step["step_id"] == "parecer_tecnico")
+    receipt = {"agent_mode_contract": 1, "agent_mode": mode, "workflow_trace_id": "trace",
+               "step_id": stage["step_id"], "agent": "@code-review"}
+    assert stage["agent_modes"] == {"@code-review": mode}
+    assert "alternativas" not in stage
+    assert receipt_matches_dispatch(receipt, stage, "trace")
+    assert not receipt_matches_dispatch({**receipt, "agent_mode": "geral"}, stage, "trace")
+    assert compile_for_root(
+        REPO_ROOT, workflow, profile, (), {"kind": "conceptual"}, previous_pipeline=pipeline,
+    )["pipeline"]["selected_capability"] == pipeline["selected_capability"]
+
+
+def test_fixed_stage_and_ambiguous_legacy_rules_reject_incompatible_capability(monkeypatch):
+    monkeypatch.syspath_prepend(str(REPO_ROOT / "tools/headless-governance-runner/src"))
+    from governance_runner.routing.graph_policy import resolve_capability, select_stage_capability
+
+    catalog = CATALOG["agents"]
+    stages = [{"agent": "@code-review", "agent_mode": "geral", "nome": "gate"}]
+    with pytest.raises(PermissionError, match="capability_mode_not_authorized"):
+        select_stage_capability(stages, {"step_id": "gate", "agent": "code-review", "mode": "somente_estilo"}, catalog)
+    with pytest.raises(ValueError, match="ambiguous"):
+        resolve_capability(catalog, "docs-engineer", "business_rules")
+    assert resolve_capability(catalog, "business-rules-extractor") == ("docs-engineer", "business_rules:extract")
+    assert resolve_capability(catalog, "docs-engineer", "business_rules", legacy_submode="extract") == (
+        "docs-engineer", "business_rules:extract"
+    )
+    assert resolve_capability(catalog, "docs-engineer", "business_rules", legacy_submode="validate") == (
+        "code-review", "business_rules:validate"
+    )
+
+
+def test_business_rules_validation_requires_structured_receipt_output(monkeypatch):
+    monkeypatch.syspath_prepend(str(REPO_ROOT / "tools/headless-governance-runner/src"))
+    from governance_runner.routing.graph_policy import validate_step
+
+    stage = {"n": 1, "agent": "@code-review", "step_id": "validation", "nome": "validation", "gate": "none",
+             "output_contracts": {"@code-review": "business_rules_validation"}}
+    pipeline = {"etapas": [stage]}
+    required = "receipt_output_contract_unsatisfied"
+    assert validate_step(REPO_ROOT, pipeline, {}, 1, "@code-review", {})["reasonCode"] == required
+    row = {"rule_id": "BR-001", "verdict": "preserved", "category": "domain", "severity": "low",
+           "evidence_refs": ["src/order.py:15"]}
+    delta = {"business_rules_validation": {"verdict": "APROVADO", "rule_results": [row]}}
+    assert validate_step(REPO_ROOT, pipeline, {}, 1, "@code-review", delta)["reasonCode"] == "allowed"
+    row["evidence_refs"] = ["../other.py:15"]
+    assert validate_step(REPO_ROOT, pipeline, {}, 1, "@code-review", delta)["reasonCode"] == required
+
+
+
+def test_materialized_plan_requires_existing_artifact_with_matching_type(monkeypatch, tmp_path):
+    monkeypatch.syspath_prepend(str(REPO_ROOT / "tools/headless-governance-runner/src"))
+    from governance_runner.routing.graph_policy import validate_output_contract
+
+    stage = {"output_contracts": {"@docs-engineer": "materialized_plan"}}
+    ref = "docs/plans/implementation/20261203-130000-example.md"
+    artifact = tmp_path / ref
+    delta = {"materialized_plan_ref": ref}
+    assert not validate_output_contract(tmp_path, stage, "@docs-engineer", delta)
+    artifact.parent.mkdir(parents=True)
+    artifact.write_text("---\nstatus: DRAFT\napproved: false\nplan_type: feature\n---\n", encoding="utf-8")
+    assert not validate_output_contract(tmp_path, stage, "@docs-engineer", delta)
+    artifact.write_text("---\nstatus: DRAFT\napproved: false\nplan_type: implementation\n---\n", encoding="utf-8")
+    assert validate_output_contract(tmp_path, stage, "@docs-engineer", delta)

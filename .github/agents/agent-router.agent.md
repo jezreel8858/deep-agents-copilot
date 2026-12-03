@@ -115,7 +115,7 @@ Zero Discovery de Modelos: modelo por convenção, sem leitura de disco; só o u
 - **Rota:** `<bug_fix | environment_check | root_cause_analysis | code_review | security_review | performance_review | compliance | devops | code_style | requirements | feature_planning | codegraph_engine | specialist_advisory | specialist_implementation | database_migration | test_strategy | test_implementation | business_rules | refactor_plan | refactor_execution | pr_preparation | documentation | governance | impact_analysis | deep_search | integration_fallback>`
 - **Model:** Delegando para `@<agent>` — modelo solicitado: `<model-alvo>`
 - **Delegado:** `<@agent>`
-- modo_revisao: <somente_estilo | geral> (apenas quando o delegado for `@code-review`)
+- agent_mode: modo solicitado para a responsabilidade do agent. Em etapa consultiva, envie agent e modo em `requested_capability` ao Root; use a seleção retornada no despacho. Em etapa fixa, preserve o modo do contrato.
 - **Motivo:** `<1 frase objetiva — incluir "deriva_de_intencao" se este turno veio de re-triagem>`
 - **Confiança:** `<alta | média | baixa>`
 - **Confidence Score:** `<0.00–1.00>`

@@ -144,8 +144,11 @@ def _transicionar_a_partir_do_router(
             raise TransicaoInvalidaError("graph_dispatch_locked")
         profile, impacts = evento.execution_profile or "STRICT", evento.impacts or ()
         dispatch, _ = _compile_dispatch(evento.workflow_root, workflow_solicitado, profile, impacts, evento.structural,
-                                        trace=evento.workflow_trace_id or uuid4().hex)
-    elif any(value is not None for value in (evento.structural, evento.execution_profile, evento.impacts)):
+                                        trace=evento.workflow_trace_id or uuid4().hex,
+                                        requested_capability=evento.requested_capability)
+    elif any(value is not None for value in (
+        evento.structural, evento.execution_profile, evento.impacts, evento.requested_capability
+    )):
         raise TransicaoInvalidaError("graph_policy_unavailable")
     elif not projection_only:
         _validar_agente_permitido(evento, etapa_spec, workflow=workflow_solicitado, etapa_alvo=etapa_alvo)
@@ -209,6 +212,7 @@ def _replan(sessao, evento):
         trace=dispatch.trace, previous_scope=dispatch.scope, locked=sessao.graph_locked,
         locking=evento.aprovacao_concedida and not sessao.graph_locked,
         completed=dict(sessao.graph_completed), previous_pipeline=dispatch.pipeline,
+        requested_capability=evento.requested_capability,
     )
     progress = len(compiled["completed"])
     remaining = updated.pipeline["etapas"][progress:]

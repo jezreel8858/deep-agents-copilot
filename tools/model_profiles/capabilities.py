@@ -204,6 +204,9 @@ def load(repo: Path, artifacts: set[str], models: set[str]) -> Catalog | None:
         required = _strings(_mapping(responsibility, ident).get("required_capabilities"), ident)
         _require(bool(required) and set(required) <= definitions.keys(),
                  f"{ident}: capacidades obrigatórias inválidas")
+    agent_catalog_path = repo / ".github" / "agents" / "catalog.yaml"
+    agent_entries = (_mapping(config.load_yaml(agent_catalog_path).get("agents"), "agents")
+                     if agent_catalog_path.is_file() else {})
     policies = _mapping(raw.get("artifacts"), "artifacts")
     _require(policies.keys() == artifacts, "artifacts: cobertura difere dos alvos ativos")
     for ident, policy in policies.items():
@@ -213,6 +216,15 @@ def load(repo: Path, artifacts: set[str], models: set[str]) -> Catalog | None:
         by_mode = _mapping(entry.get("mode_responsibilities", {}), ident)
         _require(all(isinstance(r, str) and r in responsibilities for r in by_mode.values()),
                  f"{ident}: responsabilidade de modo inválida")
+        if ident in agent_entries:
+            agent = _mapping(agent_entries[ident], ident)
+            modes = _mapping(agent.get("modes", {}), ident)
+            _require(modes.keys() == by_mode.keys(),
+                     f"{ident}: modos sem política {sorted(modes.keys() - by_mode.keys())}; "
+                     f"políticas órfãs {sorted(by_mode.keys() - modes.keys())}")
+            default = agent.get("default_mode")
+            _require(isinstance(default, str) and bool(default.strip()),
+                     f"{ident}: modo padrão sem identidade")
         hypotheses = _mapping(entry.get("candidate_profiles", {}), ident)
         _require(all(isinstance(name, str) and name for name in
                      [entry.get("candidate"), *hypotheses.values()]),

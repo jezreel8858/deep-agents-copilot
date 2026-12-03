@@ -70,15 +70,22 @@ def resolve_stage_mode(agent, value, catalog):
     return value
 
 
-def resolve_capability(catalog, agent, requested=None, *, allow_default=False):
+def resolve_capability(catalog, agent, requested=None, *, allow_default=False, legacy_submode=None):
     """Resolve concrete agents and legacy aliases without changing an explicit mode."""
     if not isinstance(agent, str) or not agent:
         raise ValueError("invalid agent")
     key = agent.removeprefix("@")
     if key in catalog:
         candidate = catalog[key]
-        if key == "docs-engineer" and requested == "business_rules":
-            requested = "business_rules:extract"
+        if requested == "business_rules" and key in {"docs-engineer", "code-review"}:
+            if key == "docs-engineer" and legacy_submode == "extract":
+                requested = "business_rules:extract"
+            elif legacy_submode == "validate":
+                key, requested = "code-review", "business_rules:validate"
+            else:
+                raise ValueError("ambiguous business_rules capability")
+        elif legacy_submode is not None:
+            raise ValueError("conflicting legacy capability")
         selected = candidate.get("default_mode") if requested is None and allow_default else requested
     else:
         matches = [(owner, data["aliases"][key]) for owner, data in catalog.items()
@@ -109,13 +116,34 @@ def stage_modes(stage, catalog):
     return modes
 
 
+def select_stage_capability(stages, requested, catalog):
+    if not isinstance(requested, dict) or set(requested) - {"agent", "mode", "step_id", "legacy_submode"}:
+        raise ValueError("invalid capability selection")
+    agent, mode = resolve_capability(catalog, requested.get("agent"), requested.get("mode"),
+                                     legacy_submode=requested.get("legacy_submode"))
+    agent = "@" + agent
+    step_id = requested.get("step_id")
+    choices = [stage for stage in stages
+               if (stage["nome"] == step_id if step_id is not None
+                   else agent in stage.get("selectable_agent_modes", {}))]
+    if len(choices) != 1:
+        raise PermissionError("capability_stage_unavailable")
+    stage = choices[0]
+    modes = stage_modes(stage, catalog)
+    allowed = stage.get("selectable_agent_modes", {}).get(agent, [modes.get(agent)])
+    if stage.get("mutates") or agent not in modes or mode not in allowed:
+        raise PermissionError("capability_mode_not_authorized")
+    return {"step_id": stage["nome"], "agent": agent, "mode": mode}
+
+
 def mode_skills(root, catalog, agent, mode):
     if catalog is None:
         return []
     definition = catalog[agent.removeprefix("@")]
     common = [skill for skill in definition.get("related_skills", ()) if skill in TRANSVERSE_SKILLS]
+    base = definition.get("required_skills", ())
     specific = definition.get("modes", {}).get(mode, {}).get("skills", ())
-    skills = list(dict.fromkeys([*common, *specific]))
+    skills = list(dict.fromkeys([*common, *base, *specific]))
     for skill in skills:
         if not isinstance(skill, str) or not SKILL_NAME.fullmatch(skill):
             raise ValueError("invalid capability skill")
@@ -125,6 +153,60 @@ def mode_skills(root, catalog, agent, mode):
             if not source.is_relative_to(folder) or not source.is_file():
                 raise PermissionError("capability_skill_unavailable")
     return skills
+
+
+def validate_output_contract(root, stage, agent, delta):
+    contract = stage.get("output_contracts", {}).get(agent)
+    if contract is None:
+        return True
+    if not isinstance(delta, dict):
+        return False
+    if contract == "materialized_plan":
+        from tools.plan_lineage_query.schema import _extract_frontmatter
+
+        ref = delta.get("materialized_plan_ref")
+        match = isinstance(ref, str) and re.fullmatch(
+            r"docs/plans/(architecture|bug-triage|feature|governance|implementation|refactor|requirements|test-strategy)/"
+            r"[A-Za-z0-9][A-Za-z0-9._-]{0,190}\.md", ref
+        )
+        if not match:
+            return False
+        workspace = root.resolve()
+        artifact = (workspace / ref).resolve()
+        if not artifact.is_relative_to(workspace / "docs" / "plans" / match[1]) or not artifact.is_file():
+            return False
+        try:
+            metadata = _extract_frontmatter(artifact)
+        except (OSError, UnicodeError, ValueError):
+            return False
+        return metadata.get("plan_type") == match[1] and metadata.get("status") == "DRAFT" and (
+            metadata.get("approved") is False
+        )
+    if contract != "business_rules_validation":
+        return False
+    result = delta.get("business_rules_validation")
+    if not isinstance(result, dict) or result.get("verdict") not in ("APROVADO", "APROVADO COM RESSALVAS"):
+        return False
+    rows = result.get("rule_results")
+    if not isinstance(rows, list) or not rows or len(rows) > 250:
+        return False
+    seen = set()
+    for row in rows:
+        if not isinstance(row, dict):
+            return False
+        rule_id = row.get("rule_id")
+        evidence = row.get("evidence_refs")
+        if (not isinstance(rule_id, str) or not re.fullmatch(r"BR-[0-9]{3,}", rule_id)
+                or rule_id in seen or not isinstance(evidence, list) or not evidence
+                or not all(isinstance(ref, str) and len(ref) <= 250
+                           and re.fullmatch(r"[A-Za-z0-9_./ -]+:[1-9][0-9]*", ref)
+                           and not ref.startswith("/") and ".." not in ref.split(":", 1)[0].split("/")
+                           for ref in evidence)
+                or not all(isinstance(row.get(key), str) and row[key].strip()
+                           for key in ("verdict", "category", "severity"))):
+            return False
+        seen.add(rule_id)
+    return True
 
 
 def receipt_matches_dispatch(receipt, stage, trace):
@@ -342,6 +424,7 @@ def replan_graph_history(selected, previous_pipeline, completed):
             or old.get("gate") != replacement.get("gate")
             or old.get("agent_modes") != replacement.get("agent_modes")
             or old.get("agent_skills") != replacement.get("agent_skills")
+            or old.get("output_contracts") != replacement.get("output_contracts")
             or previous_inputs != next_inputs
             or old.get("graph_dependencies") != replacement.get("graph_dependencies")
         )
@@ -376,7 +459,7 @@ def completed_graph_ids(receipt):
 
 def compile_pipeline(templates, workflow, profile, impacts, scope=None, *,
                      previous_scope=None, locked=False, locking=False, completed=None, previous_pipeline=None,
-                     workflow_trace_id=None, capability_catalog=None, capability_root=None):
+                     workflow_trace_id=None, capability_catalog=None, capability_root=None, requested_capability=None):
     contract = (previous_pipeline.get("agent_mode_contract") if previous_pipeline is not None
                 else templates.get("agent_mode_contract"))
     if contract is not None and (type(contract) is not int or contract != AGENT_MODE_CONTRACT
@@ -400,6 +483,16 @@ def compile_pipeline(templates, workflow, profile, impacts, scope=None, *,
         stages = expand_migration(stages, batches)
     elif declared.get("migration_batches"):
         raise ValueError("batches require framework migration")
+    previous_selection = (previous_pipeline or {}).get("selected_capability")
+    if requested_capability is not None:
+        if contract is None or capability_catalog is None:
+            raise PermissionError("agent_mode_contract_unavailable")
+        selection = select_stage_capability(stages, requested_capability, capability_catalog)
+        if previous_selection != selection and (locked or previous_selection
+                                                 and previous_selection["step_id"] in (completed or {})):
+            raise PermissionError("capability_selection_locked")
+    else:
+        selection = select_stage_capability(stages, previous_selection, capability_catalog) if previous_selection else None
     rank = PROFILES.index(profile)
     selected, omitted = [], []
     gated = False
@@ -438,9 +531,22 @@ def compile_pipeline(templates, workflow, profile, impacts, scope=None, *,
         entry.update({key: stage[key] for key in ("condicao", "alternativas") if key in stage})
         if contract is not None:
             modes = stage_modes(stage, capability_catalog)
-            entry.update(agent_mode_contract=contract, agent_mode=modes[stage["agent"]], agent_modes=modes,
+            if selection and entry["step_id"] == selection["step_id"]:
+                entry["agent"] = selection["agent"]
+                entry.pop("alternativas", None)
+                modes = {selection["agent"]: selection["mode"]}
+            entry.update(agent_mode_contract=contract, agent_mode=modes[entry["agent"]], agent_modes=modes,
                          agent_skills={agent: mode_skills(capability_root, capability_catalog, agent, mode)
                                        for agent, mode in modes.items()})
+            outputs = {agent: contract for agent, contract in stage.get("output_contracts", {}).items()
+                       if agent in modes}
+            if capability_catalog:
+                for agent, mode in modes.items():
+                    definition = capability_catalog[agent.removeprefix("@")].get("modes", {}).get(mode, {})
+                    if definition.get("output_contract"):
+                        outputs[agent] = definition["output_contract"]
+            if outputs:
+                entry["output_contracts"] = outputs
         if stage.get("batch"):
             entry["migration_batch"] = stage["batch"]
         if graph:
@@ -458,6 +564,8 @@ def compile_pipeline(templates, workflow, profile, impacts, scope=None, *,
         candidate_gate = next((item["step_id"] for item in selected if item["gate"] == "human_explicit"), None)
         if required_gate != candidate_gate:
             raise PermissionError("structural_human_gate_locked")
+    if selection and not any(item["step_id"] == selection["step_id"] for item in selected):
+        raise PermissionError("capability_stage_unavailable")
     selected, accepted, revalidation = replan_graph_history(selected, previous_pipeline, completed or {})
     for number, item in enumerate(selected, 1):
         item["n"] = number
@@ -495,6 +603,7 @@ def compile_pipeline(templates, workflow, profile, impacts, scope=None, *,
     pipeline = {"template_version": templates["version"], "ordem_execucao": list(range(1, len(selected) + 1)),
                 "etapas": selected, "operational_workflow": operational_workflow, "verified_impacts": sorted(set(impacts)),
                 **({"agent_mode_contract": contract} if contract is not None else {}),
+                **({"selected_capability": selection} if selection else {}),
                 **({"workflow_trace_id": workflow_trace_id} if workflow_trace_id else {}),
                 **({"graph_revalidation_required": revalidation} if revalidation else {})}
     scope_changed = previous_scope is not None and declared != previous_scope
@@ -728,6 +837,8 @@ def graph_dispatch_context(pipeline, completed, stage, trace, budget=GRAPH_CONTE
     if stage.get("agent_mode_contract") is not None:
         dispatch.update(agent_mode_contract=stage["agent_mode_contract"], agent_mode=stage["agent_mode"],
                         agent_modes=stage["agent_modes"], agent_skills=stage["agent_skills"], handoff_seq=stage["n"])
+        if stage.get("output_contracts"):
+            dispatch["output_contracts"] = stage["output_contracts"]
     if context["required_evidence_ids"]:
         dispatch["handoff_seq"] = stage["n"]
         dispatch["delivery_digests"] = {
@@ -759,6 +870,8 @@ def format_graph_dispatch(dispatch, agent):
         payload.update(agent=agent, agent_mode=mode, agent_mode_contract=dispatch["agent_mode_contract"],
                        handoff_seq=dispatch["handoff_seq"],
                        skills_dispatched=dispatch["agent_skills"][agent], skills_application="not_observable")
+        if agent in dispatch.get("output_contracts", {}):
+            payload["output_contract"] = dispatch["output_contracts"][agent]
 
     digest = dispatch.get("delivery_digests", {}).get(agent)
     if digest:
@@ -813,6 +926,9 @@ def _validate_step(root, pipeline, receipts, number, agent, delta, verify, compl
     stage = next((stage for stage in stages if stage["n"] == number), None)
     if not stage or agent not in [stage["agent"], *stage.get("alternativas", [])]:
         return {"reasonCode": "receipt_dispatch_mismatch"}
+    if not validate_output_contract(root, stage, agent, delta):
+        return {"reasonCode": "receipt_output_contract_unsatisfied"}
+
     def identity(item):
         return item.get("step_id") if completed is not None else str(item["n"])
 
@@ -969,7 +1085,8 @@ def main():
                                       workflow_trace_id=request.get("workflow_trace_id"),
                                       capability_catalog=read_capability_catalog(Path.cwd())
                                       if request["templates"].get("agent_mode_contract") else None,
-                                      capability_root=Path.cwd())
+                                      capability_root=Path.cwd(),
+                                      requested_capability=request.get("requested_capability"))
             if request.get("preflight"):
                 done = result["completed"]
                 pipeline = result["pipeline"]
