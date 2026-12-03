@@ -556,7 +556,7 @@ workflows:
         nome: "baseline_and_quality_gate"
         gate: none
         agent: "test-engineer | code-review"
-        co_agentes: ["arch-advisor com contexto de origem (sign-off final de paridade e fechamento de 100% da Matriz De-Para, obrigatorio se cross-stack)", "codegraph-engine (obrigatorio, R-045 - verificacao final de zero ciclos novos e zero dead-code introduzido)"]
+        co_agentes: ["arch-advisor com contexto de origem (sign-off final de paridade e fechamento de 100% da Matriz De-Para, obrigatorio se cross-stack)", "codegraph-engine (obrigatorio, R-045 - verificacao final do delta e dos limites de cobertura)"]
 
   - id: WORKFLOW-RELEASE-READINESS
     nome: "Prontidão de Release, Breaking Changes & Deploy Pre-Flight"
@@ -2449,7 +2449,7 @@ documentacao_workflows:
         campo: agent
         prefixo: '<b>1. Pre-Flight Assessment, 5D & Symbol Exhaustion</b><br/>Agentes: @'
         sufixo: ' + @codegraph-engine (obrigatório, R-045)<br/>Co-agentes: @arch-advisor com contexto de origem + @docs-engineer<br/>Ação:
-          Decomposição 5D + inventário mecânico de 100% de símbolos e nós condicionais'
+          Decomposição 5D + inventário mecânico dos símbolos cobertos pelo índice'
       CheckBrownfield:
         forma: decisao
         rotulo: Cenário é<br/>Brownfield In-Flight<br/>(migração parcial)?
@@ -2477,6 +2477,9 @@ documentacao_workflows:
           da Matriz De-Para
         gate: human_explicit
         checkpoint: ask_questions
+      BatchGrounding:
+        forma: processo
+        rotulo: '@codegraph-engine registra o blast radius do lote aprovado e sua cobertura'
       BatchCodemod:
         forma: processo
         estado:
@@ -2487,6 +2490,9 @@ documentacao_workflows:
           @'
         sufixo: ' com contexto de origem (oráculo consultivo) + @codegraph-engine<br/>Ação: Codemods e diffs cirúrgicos com validação
           de nós AST anti-omissão'
+      BatchDelta:
+        forma: processo
+        rotulo: '@codegraph-engine compara a working tree com a baseline retida e valida a cobertura do lote'
       ParityRefine:
         forma: processo
         estado:
@@ -2495,7 +2501,7 @@ documentacao_workflows:
         campo: agent
         prefixo: '<b>4. Refinamento, Paridade Funcional & Resolução De-Para</b><br/>Agentes: @test-engineer<br/>Co-agentes: @'
         sufixo: ' com contexto de origem + @docs-engineer + @codegraph-engine<br/>Ação: Dual-Verification Expandido
-          (Golden Master 100% + De-Para 100% resolvido na fase + 0 ciclos)'
+          (Golden Master 100% + De-Para 100% resolvido na fase + verificação estrutural da fase)'
       CheckPhaseItems:
         forma: decisao
         rotulo: Todos os IDs De-Para<br/>da fase estão [MIGRADO]<br/>ou [DESACOPLADO]?
@@ -2506,7 +2512,7 @@ documentacao_workflows:
           etapa: 3
         campo: agent
         prefixo: '<b>5. Baseline & Quality Gate de Migração</b><br/>Agente: test-engineer + @code-review<br/>Sign-offs: @'
-        sufixo: ' com contexto de origem (100% De-Para coberto) + @codegraph-engine (0 ciclos/dead-code)<br/>Ação: Fechamento formal
+        sufixo: ' com contexto de origem (100% De-Para coberto) + @codegraph-engine (delta e limites de cobertura)<br/>Ação: Fechamento formal
           da Matriz De-Para, build/testes verdes e PR semântico preliminar'
       CheckMig:
         forma: decisao
@@ -2547,14 +2553,18 @@ documentacao_workflows:
       condicao: Revisar
       excecao_ciclo: O checkpoint humano solicita revisão antes da aprovação, sem autorizar execução.
     - de: PhaseGate
-      para: BatchCodemod
+      para: BatchGrounding
       condicao: Aprovado
+    - de: BatchGrounding
+      para: BatchCodemod
     - de: BatchCodemod
+      para: BatchDelta
+    - de: BatchDelta
       para: ParityRefine
     - de: ParityRefine
       para: CheckPhaseItems
     - de: CheckPhaseItems
-      para: BatchCodemod
+      para: BatchGrounding
       condicao: Não (Gaps Detectados)
       excecao_ciclo: O trabalho na fase corrente volta ao codemod enquanto houver itens da Matriz De-Para pendentes.
     - de: CheckPhaseItems
@@ -2563,7 +2573,7 @@ documentacao_workflows:
     - de: QualityGateMig
       para: CheckMig
     - de: CheckMig
-      para: BatchCodemod
+      para: BatchGrounding
       condicao: Não (Próxima Fase)
       excecao_ciclo: A aresta avança para a próxima fase do plano de migração aprovado.
     - de: CheckMig
@@ -2575,7 +2585,7 @@ documentacao_workflows:
       para: RollbackGap
       condicao: Sim (Gaps Residuais)
     - de: RollbackGap
-      para: BatchCodemod
+      para: BatchGrounding
       excecao_ciclo: A verificação final catalogou um gap e retorna à correção antes de concluir a migração.
     - de: CheckRedundancy
       para: EndMigDone
@@ -4326,7 +4336,7 @@ documentacao_workflows:
           sufixo: '` + `@codegraph-engine` (obrigatório) + `@arch-advisor com contexto de origem` + `@docs-engineer`'
         status: ▶
         cabecalho: 'Etapa 1 (Estado 0/1/1b): Pre-Flight Assessment, 5D & Symbol Exhaustion'
-        detalhe: 'Em Andamento: inventário 100% de símbolos/AST + blast radius/ciclos do legado + extração 5D'
+        detalhe: 'Em Andamento: inventário de símbolos cobertos pelo índice + blast radius/ciclos do legado + extração 5D'
       - numero: 2
         responsaveis:
           estado:

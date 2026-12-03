@@ -654,3 +654,19 @@ def test_write_revision_is_single_use_bound_to_project_and_checkpoint(tmp_db_pat
     assert not store.consume_write_revision(
         **{**fields, "revision": written.write_revision}, nonce="after-checkpoint",
     )
+
+
+def test_graph_receipt_can_only_consume_the_current_dispatch_once(tmp_db_path):
+    store = SessionStore(tmp_db_path)
+    record = store.create_session("graph-session")
+    state = {"dispatch_id": "current", "completed": {}}
+    assert store.persistir_estado_turno(
+        record, checkpoint_id=None, fase="em_workflow", workflow="WORKFLOW-BUG-FIX",
+        etapa=1, agente_ativo="codegraph-engine", aprovacoes={}, graph_workflow=state,
+    )
+    done = {**state, "completed": {"graph_grounding": {"claim": "accepted"}}}
+    assert not store.persist_graph_receipt("graph-session", "older", done)
+    assert store.persist_graph_receipt("graph-session", "current", done)
+    assert not store.persist_graph_receipt("graph-session", "current", done)
+    persisting = SessionStore(tmp_db_path).get_session("graph-session")
+    assert persisting.graph_workflow["completed"] == done["completed"]

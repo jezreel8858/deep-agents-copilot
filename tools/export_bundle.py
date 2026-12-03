@@ -322,6 +322,7 @@ def export_bundle(
             "deploy/local-chat-gateway/src/local_chat_gateway/projects_catalog.py",
             "deploy/local-chat-gateway/src/local_chat_gateway/knowledge_refresh.py",
             "tools/runtime_readiness.py",
+            "tools/plan_lineage_query/schema.py",
             "tools/codegraph-visualizer/generator/contract_parser.py",
             ".github/schemas/graph-evidence.schema.json",
             *(file.relative_to(repo_root).as_posix() for file in sorted((repo_root / "tools/bootstrap").glob("*.py"))),

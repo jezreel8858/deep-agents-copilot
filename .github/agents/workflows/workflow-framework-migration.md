@@ -20,24 +20,26 @@
 ```mermaid
 flowchart TD
     Start(["🚀 Solicitação de Migração de Framework / Major Version"]) --> IdentifyStacks["<b>0. Identificação de Stacks & Detecção de Cenário</b><br/>Agente: @arch-advisor<br/>Classificação: Cross-Stack vs In-Stack | Greenfield vs Brownfield In-Flight"]
-    IdentifyStacks --> PreFlight["<b>1. Pre-Flight Assessment, 5D & Symbol Exhaustion</b><br/>Agentes: @arch-advisor + @codegraph-engine (obrigatório, R-045)<br/>Co-agentes: @arch-advisor com contexto de origem + @docs-engineer<br/>Ação: Decomposição 5D + inventário mecânico de 100% de símbolos e nós condicionais"]
+    IdentifyStacks --> PreFlight["<b>1. Pre-Flight Assessment, 5D & Symbol Exhaustion</b><br/>Agentes: @arch-advisor + @codegraph-engine (obrigatório, R-045)<br/>Co-agentes: @arch-advisor com contexto de origem + @docs-engineer<br/>Ação: Decomposição 5D + inventário mecânico dos símbolos cobertos pelo índice"]
     PreFlight --> CheckBrownfield{"Cenário é<br/>Brownfield In-Flight<br/>(migração parcial)?"}
     CheckBrownfield -- "Sim (In-Flight)" --> DeltaReconcile["<b>1b. Reconciliação Delta & Auditoria de Gaps</b><br/>Agentes: @arch-advisor + @arch-advisor com contexto de destino<br/>Ação: Cruza código moderno já escrito x árvore 5D do legado; gera matriz De-Para preliminar e cataloga GAP-01..GAP-NN"]
     CheckBrownfield -- "Não (Greenfield)" --> PlanPhasing["<b>2. Migration Phasing & Blueprint com Matriz De-Para</b><br/>Agente: @arch-advisor<br/>Co-agentes: @arch-advisor com contexto de origem + @arch-advisor com contexto de destino<br/>Ação: Matriz De-Para canônica completa + fases autônomas B1..BN ancoradas nos IDs De-Para"]
     DeltaReconcile --> PlanPhasing
     PlanPhasing --> PhaseGate{"<b>2b. Checkpoint Humano de Fases</b><br/>Aprovação obrigatória via ask_questions<br/>Exibe Dashboard Executivo da Matriz De-Para"}
     PhaseGate -- "Revisar" --> PlanPhasing
-    PhaseGate -- "Aprovado" --> BatchCodemod["<b>3. Codemod & Transformação em Lote com Anti-Omission</b><br/>Agente: @developer (módulo de destino)<br/>Co-agentes: @arch-advisor com contexto de origem (oráculo consultivo) + @codegraph-engine<br/>Ação: Codemods e diffs cirúrgicos com validação de nós AST anti-omissão"]
-    BatchCodemod --> ParityRefine["<b>4. Refinamento, Paridade Funcional & Resolução De-Para</b><br/>Agentes: @test-engineer<br/>Co-agentes: @arch-advisor com contexto de origem + @docs-engineer + @codegraph-engine<br/>Ação: Dual-Verification Expandido (Golden Master 100% + De-Para 100% resolvido na fase + 0 ciclos)"]
+    PhaseGate -- "Aprovado" --> BatchGrounding["@codegraph-engine registra o blast radius do lote aprovado e sua cobertura"]
+    BatchGrounding --> BatchCodemod["<b>3. Codemod & Transformação em Lote com Anti-Omission</b><br/>Agente: @developer (módulo de destino)<br/>Co-agentes: @arch-advisor com contexto de origem (oráculo consultivo) + @codegraph-engine<br/>Ação: Codemods e diffs cirúrgicos com validação de nós AST anti-omissão"]
+    BatchCodemod --> BatchDelta["@codegraph-engine compara a working tree com a baseline retida e valida a cobertura do lote"]
+    BatchDelta --> ParityRefine["<b>4. Refinamento, Paridade Funcional & Resolução De-Para</b><br/>Agentes: @test-engineer<br/>Co-agentes: @arch-advisor com contexto de origem + @docs-engineer + @codegraph-engine<br/>Ação: Dual-Verification Expandido (Golden Master 100% + De-Para 100% resolvido na fase + verificação estrutural da fase)"]
     ParityRefine --> CheckPhaseItems{"Todos os IDs De-Para<br/>da fase estão [MIGRADO]<br/>ou [DESACOPLADO]?"}
-    CheckPhaseItems -- "Não (Gaps Detectados)" --> BatchCodemod
-    CheckPhaseItems -- "Sim" --> QualityGateMig["<b>5. Baseline & Quality Gate de Migração</b><br/>Agente: test-engineer + @code-review<br/>Sign-offs: @arch-advisor com contexto de origem (100% De-Para coberto) + @codegraph-engine (0 ciclos/dead-code)<br/>Ação: Fechamento formal da Matriz De-Para, build/testes verdes e PR semântico preliminar"]
+    CheckPhaseItems -- "Não (Gaps Detectados)" --> BatchGrounding
+    CheckPhaseItems -- "Sim" --> QualityGateMig["<b>5. Baseline & Quality Gate de Migração</b><br/>Agente: test-engineer + @code-review<br/>Sign-offs: @arch-advisor com contexto de origem (100% De-Para coberto) + @codegraph-engine (delta e limites de cobertura)<br/>Ação: Fechamento formal da Matriz De-Para, build/testes verdes e PR semântico preliminar"]
     QualityGateMig --> CheckMig{"Todas as fases<br/>concluídas?"}
-    CheckMig -- "Não (Próxima Fase)" --> BatchCodemod
+    CheckMig -- "Não (Próxima Fase)" --> BatchGrounding
     CheckMig -- "Sim" --> PostMigRedundancy["<b>6. Post-Migration Verification & Redundancy Gate</b><br/>Agentes: @code-review + @arch-advisor (modo test_strategy) + @docs-engineer + @test-engineer<br/>Ação: Tríplice Redundância: Reverse Orphan Audit + Mutation Parity + Differential Shadow Replay"]
     PostMigRedundancy --> CheckRedundancy{"Discrepâncias,<br/>órfãos ou falhas<br/>de mutação?"}
     CheckRedundancy -- "Sim (Gaps Residuais)" --> RollbackGap["<b>Gera GAP Imediato & Retorna ao Codemod</b><br/>Catalogação do símbolo órfão/divergente na Matriz De-Para"]
-    RollbackGap --> BatchCodemod
+    RollbackGap --> BatchGrounding
     CheckRedundancy -- "Zero Gaps (100% Paridade)" --> EndMigDone(["✅ Migração de Framework Concluída com Sucesso & Cutover Certificado (Zero Gaps)"])
     %% --- R-064 PARITY START ---
     RouterHub["<b>Hub Central: @agent-router</b><br/>Flat Delegation (R-037) & Orquestração de Gates"] --> Gate1Mat["<b>Gate 1 & Gate 2: Materialização DRAFT</b><br/>Agente: @docs-engineer (plano_materializacao_pendente)<br/>Plano de Domínio + Plano de Implementação (docs/plans/implementation/)"]
@@ -152,14 +154,14 @@ Documentada em `docs/migrations/matriz-de-para-<alvo>.md` (ou incorporada ao blu
 4. **Estado 4 (Etapa 5) — Refinamento, Paridade Funcional & Resolução De-Para (`test-engineer`)**:
    <!-- workflow-sync:end workflow-framework-migration-estado-4 -->
    - *Ação*: Ajuste idiomático da nova versão e execução de testes comprovando comportamento idêntico ao baseline.
-   - *Gate de Dual-Verification Expandido*: exige **(1)** testes de caracterização (Golden Master) 100% verdes, **(2)** resolução de 100% dos IDs De-Para da fase corrente (zero `PENDENTE` ou `DIVERGENTE`), **(3)** confirmação do `@arch-advisor com contexto de origem` + `@docs-engineer` (modo `business_rules`) (modo validate) de que nenhuma regra ou efeito colateral da fase foi perdido, e **(4)** `@codegraph-engine` confirmando zero ciclos ou dead-code novos.
+   - *Gate de Dual-Verification Expandido*: exige **(1)** testes de caracterização (Golden Master) 100% verdes, **(2)** resolução de 100% dos IDs De-Para da fase corrente (zero `PENDENTE` ou `DIVERGENTE`), **(3)** confirmação do `@arch-advisor com contexto de origem` + `@docs-engineer` (modo `business_rules`) (modo validate) de que nenhuma regra ou efeito colateral da fase foi perdido, e **(4)** `@codegraph-engine` validando o delta do lote e registrando a cobertura verificada.
    - Se aprovado, transiciona os itens da fase para `[✅ MIGRADO]` e avança para a próxima fase (loop até a última fase).
 <!-- workflow-sync:begin workflow-framework-migration-estado-5 -->
 5. **Estado 5 (Etapa 6) — Baseline & Quality Gate de Migração (`test-engineer` + `@code-review` — suporta Loop de Revisão de Qualidade (§ 1.5), máx. 3 iterações)**:
    <!-- workflow-sync:end workflow-framework-migration-estado-5 -->
    - *Ação*: Build limpo, execução de 100% da suíte de testes de ponta a ponta e preparação de PR semântico preliminar pelo `@pr-gatekeeper`.
    - *Auditoria de Fechamento da Matriz De-Para*: Confirmação de que 100% dos itens inventariados no módulo estão em `[✅ MIGRADO]` ou `[ℹ️ DESACOPLADO]` (com link de rastreabilidade). Zero gaps órfãos ou pendentes.
-   - *Sign-off Final Conjunto*: `@arch-advisor com contexto de origem` (paridade funcional e ausência de perdas confirmadas) + `@codegraph-engine` (zero ciclos novos e zero dead-code) + `@arch-advisor com contexto de destino` (conformidade com padrões da stack moderna).
+   - *Sign-off Final Conjunto*: `@arch-advisor com contexto de origem` (paridade funcional e ausência de perdas confirmadas) + `@codegraph-engine` (delta final e cobertura demonstrada) + `@arch-advisor com contexto de destino` (conformidade com padrões da stack moderna).
    - *Nota de Avaliador Cético (Governança)*: O avaliador cético confirmado nesta etapa é exclusivamente `@code-review`; `@code-review` (modo `adr`) NÃO participa deste pipeline por padrão (achado de auditoria de governança, 2026-10-02) — evitando inferência futura equivocada de que `code-review` (modo `adr`) estaria cabeado neste fluxo. Se desejado no futuro, a inclusão de `@code-review` (modo `adr`) como co-avaliador em quebras de Matriz De-Para com implicação arquitetural exigiria um novo invariante formal.
 <!-- workflow-sync:begin workflow-framework-migration-estado-6 -->
 6. **Estado 6 — Post-Migration Verification & Redundancy Gate (Etapa 7) (`@code-review` + `@arch-advisor` (modo `test_strategy`) + `@docs-engineer` + `@test-engineer`)**:
@@ -213,7 +215,7 @@ workflow_state:
   paridade_funcional_validada: true
   dual_verification_gate: "golden_master_ok + matriz_de_para_100_resolvida + regras_negocio_100_cobertas + zero_ciclos_dead_code_novos"
   sign_off_domain_router_origem: "confirmado | pendente"  # obrigatorio se cross_stack
-  sign_off_codegraph_engine: "confirmado | pendente"  # obrigatorio (R-045) — zero ciclos/dead-code novos
+  sign_off_codegraph_engine: "confirmado | pendente"  # obrigatorio (R-045) — delta validado na cobertura demonstrada
   post_migration_verification:
     reverse_orphan_audit: "confirmado_zero_orfaos | orfaos_detectados"
     mutation_parity_resilience: "confirmado_100_mutantes_eliminados | testes_frageis_detectados"

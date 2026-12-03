@@ -1325,23 +1325,21 @@ def test_mcp_graph_policy_enforces_receipt_and_prerequisite(tmp_path: Path) -> N
 
 
 @pytest.mark.skipif(not NODE_AVAILABLE, reason="Node unavailable")
-def test_mcp_binds_approved_graph_baseline_on_first_lock(tmp_path: Path) -> None:
-    scope = {"kind": "structural", "project": "api", "symbols": ["getOrder"]}
+def test_mcp_refuses_declared_baseline_without_physical_pin(tmp_path: Path) -> None:
+    scope = {"kind": "structural", "project": "unregistered-graph-preflight", "symbols": ["getOrder"]}
     assessment = {"trace": "wf-graph-plan", "evidence": LEITURA_VERIFICADA, "workflow": "WORKFLOW-BUG-FIX"}
-    approved = {**scope, "baseline": "a" * 40, "allowed_files": ["src/**"]}
+    declared = {**scope, "baseline": "a" * 40, "allowed_files": ["src/**"],
+                "plan_ref": "docs/plans/implementation/approved.md"}
     replies, _ = _mcp(tmp_path, [
-        ("assess_execution_profile", assessment | {"structural": scope}),
-        ("assess_execution_profile", assessment | {"structural": approved, "locked": True}),
-        ("assess_execution_profile", assessment | {"structural": {**approved, "allowed_files": ["**"]}}),
+        ("assess_execution_profile", assessment | {"structural": declared}),
+        ("assess_execution_profile", assessment | {"structural": declared, "locked": True}),
     ])
-    initial, locked, attempted_widening = map(_tool_result, replies)
-    stages = locked["pipeline"]["etapas"]
-    assert initial["pipeline"]["etapas"][0] == stages[0]
-    gate = next(stage for stage in stages if stage["nome"] == "structural_impact_gate")
+    initial, denied = map(_tool_result, replies)
+    gate = next(stage for stage in initial["pipeline"]["etapas"] if stage["nome"] == "structural_impact_gate")
     assert gate["graph_requirement"]["baseline"] == "a" * 40
-    assert gate["graph_requirement"]["allowed_files"] == ["src/**"]
-    assert attempted_widening["pipeline"] is None
-    assert attempted_widening["pipeline_error"] == "structural_scope_locked"
+    assert denied["pipeline"] is None
+    assert denied["locked"] is False
+    assert denied["pipeline_error"] == "project_or_graph_unavailable"
 
 
 @pytest.mark.skipif(not NODE_AVAILABLE, reason="Node unavailable")

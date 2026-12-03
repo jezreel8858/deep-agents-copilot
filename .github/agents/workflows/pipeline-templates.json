@@ -401,9 +401,21 @@
           ]
         },
         {
+          "nome": "blast_radius_lote",
+          "agent": "@codegraph-engine",
+          "graph_mode": "impact_analysis",
+          "graph_when": "always"
+        },
+        {
           "nome": "reescrita_codemod",
           "agent": "@developer",
           "mutates": true
+        },
+        {
+          "nome": "validacao_incremental_lote",
+          "agent": "@codegraph-engine",
+          "graph_mode": "migration_validation",
+          "graph_when": "always"
         },
         {
           "nome": "testes_paridade",
@@ -418,6 +430,10 @@
         },
         {
           "nome": "validacao_regras",
+          "agent": "@docs-engineer"
+        },
+        {
+          "nome": "auditoria_reversa",
           "agent": "@docs-engineer"
         },
         {

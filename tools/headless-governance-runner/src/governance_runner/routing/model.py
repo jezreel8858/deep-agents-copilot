@@ -93,6 +93,7 @@ class GraphDispatch:
     scope: dict = field(default_factory=dict)
     profile: str = "STRICT"
     impacts: tuple[str, ...] = ()
+    trace: str | None = None
 
 
 @dataclass(frozen=True)
@@ -116,6 +117,7 @@ class Sessao:
     graph_receipts: tuple[tuple[str, object], ...] = field(default_factory=tuple, compare=False)
     graph_completed: tuple[tuple[str, dict], ...] = field(default_factory=tuple, compare=False)
     graph_locked: bool = field(default=False, compare=False)
+    graph_ready_step: str | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True)
@@ -145,6 +147,7 @@ class Evento:
     graph_dispatch: GraphDispatch | None = None
     graph_completion: GraphCompletion | None = None
     workflow_root: Path | None = None
+    workflow_trace_id: str | None = None
     structural: dict | None = None
     execution_profile: str | None = None
     impacts: tuple[str, ...] | None = None

@@ -296,11 +296,11 @@ def test_headless_scoped_dispatch_requires_graph_receipt(tabela_real):
     pipeline = {"etapas": [stage], "ordem_execucao": [1]}
     dispatch = GraphDispatch(Path.cwd(), Workflow.BUG_FIX, pipeline)
     start = Evento(origem="usuario", tipo=TipoEvento.DECISAO_ROTEAMENTO, workflow_solicitado=Workflow.BUG_FIX,
-                   agente_solicitado="debugger", graph_dispatch=dispatch)
+                   agente_solicitado="codegraph-engine", graph_dispatch=dispatch)
     session = Sessao(fase=Fase.ROUTER, workflow=None, etapa=0, agente_ativo="agent-router")
     started = transicionar_projecao(session, start, tabela_real)
     with pytest.raises(TransicaoInvalidaError, match="graph_evidence_required"):
-        transicionar_projecao(started, Evento(origem="usuario", agente_solicitado="debugger",
+        transicionar_projecao(started, Evento(origem="usuario", agente_solicitado="codegraph-engine",
                                      graph_completion=GraphCompletion(1, "@codegraph-engine", {})), tabela_real)
 
 
@@ -333,11 +333,12 @@ def test_headless_compiles_and_replans_from_the_checkout(tabela_real):
         structural={"kind": "structural", "project": "api", "endpoints": ["GET /orders"]},
     ), tabela_real)
     assert replanned.graph_progress == 1
+    assert replanned.agente_ativo == "codegraph-engine"
     assert replanned.graph_dispatch.profile == "FAST"
     stages = replanned.graph_dispatch.pipeline["etapas"]
     assert [stage["step_id"] for stage in stages[:2]] == ["triagem_rca", "graph_grounding"]
     with pytest.raises(TransicaoInvalidaError, match="graph_evidence_required"):
         transicionar(replanned, Evento(
-            origem="usuario", agente_solicitado="debugger",
+            origem="usuario", agente_solicitado="codegraph-engine",
             graph_completion=GraphCompletion(2, "@codegraph-engine", {}),
         ), tabela_real)

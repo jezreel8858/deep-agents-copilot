@@ -756,3 +756,54 @@ def test_file_edit_approval_route_requires_independent_operator(
         response = client.post("/v1/file-edit/pending/respond", headers=headers, json={"action": "approve"})
     assert response.json() == {"status": "ok"}
     assert resolved == [("pending", True, True)]
+
+
+def test_bound_gateway_dispatches_graph_then_rca_and_keeps_trace(tmp_path, fake_settings, auth_headers):
+    import json
+    import shutil
+    from types import SimpleNamespace
+
+    from local_chat_gateway.projects_catalog import ProjetoRegistrado
+
+    project = tmp_path / "active-project"
+    project.mkdir()
+    github = tmp_path / "governance" / ".github"
+    shutil.copytree(fake_settings.governance_github_dir, github, ignore=shutil.ignore_patterns("*.local*"))
+    state = github.parent / ".context/bootstrap/state.json"
+    state.parent.mkdir(parents=True)
+    state.write_text(json.dumps({"projects": {"active": {"path": str(project), "commit": "a" * 40}}}),
+                     encoding="utf-8")
+    settings = fake_settings.model_copy(update={"governance_github_dir": github, "gateway_workspace_dir": str(project),
+                                                "mcp_codegraph_enabled": True})
+    application = app_module.create_app(settings=settings)
+    application.dependency_overrides[config_module.get_settings] = lambda: settings
+    registered = [ProjetoRegistrado("active", "Active", str(project))]
+    proof = {"graph_evidence": {"id": "integration-proof", "facts": {"symbol": "approvedTarget"},
+                                "scope": {"project": "active"}, "mode": "architecture_analysis"}}
+    from contextlib import nullcontext
+
+    provider = SimpleNamespace(verify=lambda *_, **kwargs: "allowed", verification_budget=nullcontext)
+    with TestClient(application) as client, patch.object(
+        routes_module, "carregar_projetos", return_value=registered,
+    ), patch.object(routes_module, "retrieve", return_value=None), patch.object(
+        governance_pipeline, "gateway_graph_collect", return_value=proof,
+    ) as collect, patch("governance_runner.routing.graph_policy.load_evidence_provider", return_value=provider), patch.object(
+        routes_module, "_real_or_stub_completion", new=AsyncMock(return_value=_stub_completion()),
+    ) as sdk:
+        headers = {**auth_headers, "x-session-id": "bound-graph"}
+        payload = {"model": "deep-agents/router", "messages": [{"role": "user", "content": _PROMPT_BUG}], "stream": False}
+        first = client.post("/v1/chat/completions", json=payload, headers=headers)
+        assert first.status_code == 200
+        assert "graph_grounding" in first.json()["choices"][0]["message"]["content"]
+        sdk.assert_not_called()
+        assert collect.call_args.args[1]["project"] == "active"
+        store = SessionStore(Path(settings.gateway_db_path))
+        first_state = store.get_session("bound-graph").graph_workflow
+        assert first_state["completed"]["graph_grounding"]["claim"] == proof["graph_evidence"]
+        payload["messages"][0]["content"] = "continue"
+        second = client.post("/v1/chat/completions", json=payload, headers=headers)
+        assert second.status_code == 200
+        assert sdk.call_args is not None, second.json()["choices"][0]["message"]["content"]
+        assert sdk.call_args.kwargs["agent_name"] == "debugger"
+        assert "approvedTarget" in sdk.call_args.kwargs["system_message"]
+        assert store.get_session("bound-graph").graph_workflow["trace"] == first_state["trace"]
