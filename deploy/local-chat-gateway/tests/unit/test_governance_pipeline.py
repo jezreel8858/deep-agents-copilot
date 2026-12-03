@@ -829,3 +829,34 @@ receipt:
     )
     assert next_state["trace"] == "gateway-trace"
     assert next_stage["step_id"] == "plano_materializacao"
+
+
+def test_gateway_candidate_plan_comes_from_the_validated_materialization(tmp_path):
+    from local_chat_gateway import governance_pipeline
+    import json
+
+    trace = "plan-output"
+    ref = "docs/plans/implementation/20261203-130000-materialized.md"
+    different = "docs/plans/implementation/20261203-130001-other.md"
+    artifact = tmp_path / ref
+    artifact.parent.mkdir(parents=True)
+    artifact.write_text(
+        "---\nstatus: DRAFT\napproved: false\nplan_type: implementation\nauthor: '@arch-advisor'\n"
+        "workflow: WORKFLOW-REFACTORING\nallowed_files: [order.py]\n---\n", encoding="utf8"
+    )
+    agent = "@docs-engineer"
+    stage = {"step_id": "plan_materialization", "nome": "plan_materialization", "n": 1,
+             "agent": agent, "agent_mode_contract": 1, "agent_mode": "author", "agent_modes": {agent: "author"},
+             "agent_skills": {agent: []}, "gate": "none", "output_contracts": {agent: "materialized_plan"},
+             "output_scope": {"workflow": "WORKFLOW-REFACTORING", "plan_types": ["implementation"]}}
+    state = {"workflow": "WORKFLOW-REFACTORING", "trace": trace, "pipeline": {"etapas": [stage]},
+             "completed": {}, "locked": False, "scope": {}}
+    receipt = {"agent": agent, "step_id": stage["step_id"], "agent_mode": "author", "agent_mode_contract": 1,
+               "workflow_trace_id": trace, "n": 1, "handoff_seq": 1, "status": "done", "plan_ref": different,
+               "step_delta": {"mode": "readonly_analysis", "plan_conformance": {"within_allowed_files": True},
+                           "materialized_plan_ref": ref}}
+    accepted = governance_pipeline.gateway_graph_receipt(
+        tmp_path, state, stage, "```yaml\nreceipt: " + json.dumps(receipt) + "\n```"
+    )
+    assert accepted is not None
+    assert accepted["candidate_plan_ref"] == ref

@@ -577,8 +577,13 @@ def gateway_graph_receipt(root, state, stage, content):
                 accepted["scope"] = scope
             except ValueError:
                 return None
-    plan_ref = receipt.get("plan_ref")
+    if stage.get("output_contracts", {}).get(receipt["agent"]) == "materialized_plan":
+        plan_ref = delta["materialized_plan_ref"]
+    else:
+        plan_ref = receipt.get("plan_ref")
     if stage["agent"] in {"@docs-engineer", "@plan-critic"} and isinstance(plan_ref, str) and PLAN_REF.fullmatch(plan_ref):
+        if stage["agent"] == "@plan-critic" and accepted.get("candidate_plan_ref") not in (None, plan_ref):
+            return None
         accepted["candidate_plan_ref"] = plan_ref
     return accepted
 

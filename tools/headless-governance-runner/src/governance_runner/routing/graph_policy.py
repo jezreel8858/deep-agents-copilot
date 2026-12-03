@@ -646,7 +646,7 @@ def compile_pipeline(templates, workflow, profile, impacts, scope=None, *,
             if outputs:
                 entry["output_contracts"] = outputs
                 entry["output_scope"] = {
-                    "workflow": operational_workflow,
+                    "workflow": workflow,
                     "trace": workflow_trace_id,
                     **{key: resolved[key] for key in ("project", "baseline", "allowed_files", "target_files")
                        if resolved.get(key)},
