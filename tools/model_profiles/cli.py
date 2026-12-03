@@ -22,6 +22,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap = sub.add_parser("apply")
     ap.add_argument("profile")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--evaluation", action="store_true",
+                    help="avalia candidato registrado em clone descartável com overlay e pre-commit")
     ap.add_argument("--yes", action="store_true")
     rp = sub.add_parser("restore")
     rp.add_argument("--force-line", action="store_true")
@@ -38,10 +40,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _apply(repo: Path, args: argparse.Namespace) -> int:
+    options = {"evaluation": True} if args.evaluation else {}
     if args.dry_run:
-        return apply.run_apply(repo, args.profile, True, args.yes)
+        return apply.run_apply(repo, args.profile, True, args.yes, **options)
     with lock.exclusive_lock(repo):
-        return apply.run_apply(repo, args.profile, False, args.yes)
+        return apply.run_apply(repo, args.profile, False, args.yes, **options)
 
 
 def _cancelled() -> int:

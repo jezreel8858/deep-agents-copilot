@@ -8,9 +8,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from tools.model_profiles import console, git, state, targets, writer
+from tools.model_profiles import allowlist, capabilities, console, git, state, targets, writer
 from tools.model_profiles.errors import RefusalError
-from tools.model_profiles.findings import WARN, Finding
+from tools.model_profiles.findings import ERROR, WARN, Finding
 
 logger = logging.getLogger(__name__)
 
@@ -66,7 +66,19 @@ def restore_state(repo: Path, st: dict[str, Any], force_line: bool) -> RestoreRe
         targets.validate_state_path(repo, str(entry.get("path")))
     result = RestoreResult()
     existing = [str(e["path"]) for e in entries if targets.validate_state_path(repo, str(e["path"])).exists()]
-    heads = git.show_heads(repo, existing) if len(existing) > 1 else None
+    heads = git.show_heads(repo, existing) if existing else None
+    if heads and (repo / capabilities.CATALOG_FILE).is_file():
+        allow = allowlist.load(repo / "model-allowlist.yaml")
+        for rel, blob in heads.items():
+            model = writer.read_model(blob)
+            if model is None:
+                raise RefusalError(f"HEAD sem linha model: em {rel}", "RESTORE")
+            current_model = writer.read_model((repo / rel).read_bytes())
+            if current_model != model:
+                result.conflicts.extend(finding for finding in allow.check(model)
+                                        if finding.severity == ERROR)
+        if result.conflicts:
+            return result
     for entry in entries:
         status, finding = _restore_one(repo, entry, force_line, heads)
         if status == RESTORED:
