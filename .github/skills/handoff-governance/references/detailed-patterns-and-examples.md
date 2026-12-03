@@ -169,3 +169,8 @@ fan_out:
 
 ---
  — **Cadeia Pós-Plano R-064/R-065**: retorno `motivo: "plano_materializacao_pendente"` (`plan_gate_status: "pending_materialization"`) → `@docs-engineer` (materializador canônico único das 8 subpastas de `docs/plans/<tipo>/` em `DRAFT`) → `@plan-critic` (teto 2x R-065, `review_verdict: "PASS" | "PASS_WITH_NITS"`) → Gate HITL (`ask_questions`) → executor (`status: "APPROVED"`, `approved: true`; Q&A consultivo puro isento).
+
+
+## Modo no despacho governado
+
+Para contrato de capacidade 1, copie agent, agent_mode, agent_mode_contract, step_id, handoff_seq e workflow_trace_id da ocorrência autorizada. Preserve step_delta.mode como natureza da mutação. O modo só muda por transição registrada ou re-triagem. Carregue as skills comuns obrigatórias e as específicas do modo, sem ampliar ferramentas, escopo ou autorização. Skill obrigatória indisponível bloqueia o despacho. Carga e aplicação só contam como observadas quando houver evidência do cliente.

@@ -42,6 +42,7 @@ allowed_files:
 - .a2a/agentcards/pr-gatekeeper.agentcard.json
 - .a2a/agentcards/security-reviewer.agentcard.json
 - .a2a/agentcards/test-engineer.agentcard.json
+- .githooks/pre-push
 - .github/agents/README.md
 - .github/agents/agent-auditor.agent.md
 - .github/agents/agent-root.agent.md
@@ -776,3 +777,5 @@ A execução direta foi autorizada expressamente pelo usuário. A branch local d
 - Os dois testes de governança de modelos reproduzidos no SHA de origem seguem falhando: `test_default_execution_cost_and_cross_provider_review` e `test_active_catalog_is_used_by_profile_plan`. Os modelos e gates herdados foram preservados. A CI completa, a prova de delta e a validação por cliente permanecem pendentes.
 
 Veredito: `PARTIALLY_COMPLETED`. Esta entrega registra o contrato implementado no checkout local e as verificações realizadas. Não há promoção, PR ou merge nesta etapa.
+
+Verificação de publicação: o pre-push limpa as variáveis Git locais herdadas antes de rodar fixtures em repositórios temporários. Os checks continuam obrigatórios; escopo técnico desta correção: `.githooks/pre-push`.

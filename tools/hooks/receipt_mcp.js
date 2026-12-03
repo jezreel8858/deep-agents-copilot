@@ -569,11 +569,16 @@ function checkStepReceipt({ text, ...expected }) {
       if (prior.receipt_digest !== digest) return fail('receipt_replay_conflict');
       const projected = graphDispatch(stored);
       return { canAdvance: true, tracking_status: 'done', reasonCode: 'allowed', replayed: true,
-        ...(projected.next_dispatch ? { next_dispatch: projected.next_dispatch } : {}) };
+        ...(projected.next_dispatch ? { next_dispatch: projected.next_dispatch } : {}),
+        ...(stored.pendingScope ? { replan_required: true } : {}) };
     }
     const next = stored.pipeline.etapas.find((item) => !stored.completed.has(item.step_id));
-    if (next?.step_id !== stage.step_id || expected.handoff_seq !== stage.n) {
-      return fail('receipt_dispatch_mismatch');
+    if (expected.handoff_seq !== stage.n) return fail('receipt_dispatch_mismatch');
+    if (next?.step_id !== stage.step_id) {
+      const missingGraph = stored.pipeline.etapas.some((preceding) =>
+        preceding.n < stage.n && preceding.graph_requirement?.level === 'required'
+        && !stored.completed.has(preceding.step_id));
+      return fail(missingGraph ? 'graph_prerequisite_missing' : 'receipt_dispatch_mismatch');
     }
   }
   const note = profileNote(stored.assessment);

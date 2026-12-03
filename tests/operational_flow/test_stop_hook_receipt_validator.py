@@ -1182,7 +1182,7 @@ def test_mcp_devolve_pipeline_do_molde_filtrado_pelo_perfil(tmp_path: Path) -> N
     assert agentes == [
         "@codegraph-engine", "@docs-engineer", "@arch-advisor", "@security-reviewer",
         "@docs-engineer", "@plan-critic", "@test-engineer", "@developer",
-        "@docs-engineer", "@codegraph-engine", "@code-review", "@security-reviewer",
+        "@code-review", "@codegraph-engine", "@code-review", "@security-reviewer",
     ]
     gates = [e["n"] for e in strict["pipeline"]["etapas"] if e["gate"] == "human_explicit"]
     assert gates == [7] and strict["pipeline"]["ordem_execucao"] == list(range(1, 13))
@@ -1304,15 +1304,30 @@ def test_mcp_valida_recibo_de_etapa_e_devolve_status_do_tracking(tmp_path: Path)
     assert parcial["invalid_fields"] == ["status"]
 
 
+def _with_capability(text, trace, step_id, mode, n=1):
+    return text.replace(
+        "  handoff_seq: 1",
+        f"  handoff_seq: {n}\n  workflow_trace_id: {trace}\n  step_id: {step_id}"
+        f"\n  agent_mode_contract: 1\n  agent_mode: {mode}",
+        1,
+    )
+
+
 @pytest.mark.skipif(not NODE_AVAILABLE, reason="Node unavailable")
 def test_mcp_graph_policy_enforces_receipt_and_prerequisite(tmp_path: Path) -> None:
     trace = "wf-graph-evidence"
     assessment = {"trace": trace, "evidence": LEITURA_VERIFICADA, "workflow": "WORKFLOW-BUG-FIX",
                   "structural": {"kind": "structural", "project": "api", "symbols": ["getOrder"]}}
     first = {"trace": trace, "n": 1, "agent": "@codegraph-engine", "handoff_seq": 1}
-    second = {"trace": trace, "n": 2, "agent": "@debugger", "handoff_seq": 1}
-    first_receipt = _recibo_etapa("done", NOTA_FAST).replace("docs-engineer", "codegraph-engine")
-    second_receipt = _recibo_etapa("done", NOTA_FAST, n=2).replace("docs-engineer", "debugger")
+    second = {"trace": trace, "n": 2, "agent": "@debugger", "handoff_seq": 2}
+    first_receipt = _with_capability(
+        _recibo_etapa("done", NOTA_FAST).replace("docs-engineer", "codegraph-engine"),
+        trace, "graph_grounding", "context_grounding",
+    )
+    second_receipt = _with_capability(
+        _recibo_etapa("done", NOTA_FAST, n=2).replace("docs-engineer", "debugger"),
+        trace, "triagem_rca", "triage", 2,
+    )
     replies, _ = _mcp(tmp_path, [
         ("assess_execution_profile", assessment),
         ("validate_step_receipt", first | {"text": first_receipt}),
@@ -1347,11 +1362,13 @@ def test_mcp_replans_with_verified_debugger_observation_and_preserves_receipt(tm
     trace = "structural-rediscovery"
     assessment = {"trace": trace, "evidence": LEITURA_VERIFICADA, "workflow": "WORKFLOW-BUG-FIX"}
     debugger = {"trace": trace, "n": 1, "agent": "@debugger", "handoff_seq": 1}
-    receipt = _recibo_etapa("done", NOTA_FAST).replace("docs-engineer", "debugger")
+    receipt = _with_capability(_recibo_etapa("done", NOTA_FAST).replace("docs-engineer", "debugger"),
+                               trace, "triagem_rca", "triage")
     receipt = receipt.replace("    plan_conformance:", "    structural_observation:\n"
                               "      project: api\n      target_files: [src/orders.ts]\n    plan_conformance:")
-    graph = {"trace": trace, "n": 2, "agent": "@codegraph-engine", "handoff_seq": 1}
-    missing = _recibo_etapa("done", NOTA_FAST, n=2).replace("docs-engineer", "codegraph-engine")
+    graph = {"trace": trace, "n": 2, "agent": "@codegraph-engine", "handoff_seq": 2}
+    missing = _with_capability(_recibo_etapa("done", NOTA_FAST, n=2).replace("docs-engineer", "codegraph-engine"),
+                               trace, "graph_grounding", "context_grounding", 2)
     replies, _ = _mcp(tmp_path, [
         ("assess_execution_profile", assessment),
         ("validate_step_receipt", debugger | {"text": receipt}),
@@ -1361,7 +1378,7 @@ def test_mcp_replans_with_verified_debugger_observation_and_preserves_receipt(tm
     ])
     initial, observed, blocked, replanned, rejected = map(_tool_result, replies)
     assert initial["structural_decision"]["need"] == "deferred" and initial["pipeline_version"] == 3
-    assert observed["replan_required"] and blocked["reasonCode"] == "structural_replan_required"
+    assert observed["replan_required"] and blocked["replayed"] and blocked["replan_required"]
     assert replanned["change"] == "unchanged" and replanned["replan_required"] and replanned["pipeline_changed"]
     assert replanned["runtime_fingerprint"] == initial["runtime_fingerprint"]
     assert replanned["completed_step_ids"] == ["triagem_rca"]

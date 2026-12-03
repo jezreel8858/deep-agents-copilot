@@ -42,6 +42,7 @@ allowed_files:
 - .a2a/agentcards/pr-gatekeeper.agentcard.json
 - .a2a/agentcards/security-reviewer.agentcard.json
 - .a2a/agentcards/test-engineer.agentcard.json
+- .githooks/pre-push
 - .github/agents/README.md
 - .github/agents/agent-auditor.agent.md
 - .github/agents/agent-root.agent.md
@@ -1191,3 +1192,5 @@ A revisão independente foi dispensada expressamente pelo usuário, sem emissão
 Plano executivo: [20261203-110938-governance-maintenance-capability-first-agents.md](../implementation/20261203-110938-governance-maintenance-capability-first-agents.md).
 
 A autorização de execução direta foi registrada após a explicitação do parecer pendente. O arquivo `tools/headless-governance-runner/src/governance_runner/routing/graph_policy.py` é alvo de composição e projeção do despacho em T-03/T-05.
+
+Verificação de publicação: o pre-push limpa as variáveis Git locais herdadas antes de rodar fixtures em repositórios temporários. Os checks continuam obrigatórios; escopo técnico desta correção: `.githooks/pre-push`.
