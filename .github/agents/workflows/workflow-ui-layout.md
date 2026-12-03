@@ -1,4 +1,6 @@
 > **Fonte de verdade operacional:** [`CLAUDE.md`](../../../CLAUDE.md) § R-050, R-064 e R-042.
+
+> As etapas finas de grounding e delta seguem o [procedimento Graph-First](../../../docs/agent-context/graph-first-evidence.md). O template de pipeline aplica o perfil e o escopo sem alterar os checkpoints canônicos.
 > **Índice completo:** [`.github/agents/workflows.md`](../workflows.md).
 
 ---

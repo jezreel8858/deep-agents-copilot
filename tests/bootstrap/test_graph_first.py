@@ -1,0 +1,144 @@
+"""Exercise graph evidence against native CodeGraph and the shared workflow policy."""
+
+from __future__ import annotations
+
+import json
+from time import perf_counter
+
+import jsonschema
+import pytest
+
+from test_ecosystem import ROOT, fixture_root, git, invoke, repo
+
+from tools.bootstrap.graph_evidence import CACHE, result_for, verify
+from tools.bootstrap.projects import graph_command
+from governance_runner.routing.graph_policy import compile_pipeline, validate_step
+
+
+TEMPLATES = ROOT / ".github/agents/workflows/pipeline-templates.json"
+
+
+def compile_for(workflow, kind, **fields):
+    return compile_pipeline(json.loads(TEMPLATES.read_text(encoding="utf-8")), f"WORKFLOW-{workflow}",
+                            "STANDARD", [], {"kind": kind, **fields})["pipeline"]
+
+
+def test_graph_policy_orders_first_and_last_and_leaves_runtime_debug_first():
+    bug = compile_for("BUG-FIX", "structural", project="service", symbols=["loadConfig"])
+    stages = bug["etapas"]
+    assert stages[0]["agent"] == "@codegraph-engine"
+    assert stages[1]["agent"] == "@debugger"
+    gate = next(row for row in stages if row["nome"] == "structural_impact_gate")
+    review = next(row for row in stages if row["nome"] == "revisao_codigo")
+    assert gate["n"] < review["n"] and gate["graph_requirement"]["mode"] == "structural_delta"
+    assert [row["nome"] for row in stages if row["gate"] == "human_explicit"] == ["red_test_caracterizacao"]
+    assert compile_for("BUG-FIX", "runtime")["etapas"][0]["agent"] == "@debugger"
+    assert compile_for("BUG-FIX", "structural")["etapas"][0]["agent"] == "@debugger"
+
+    feature = compile_for("FEATURE-DEVELOPMENT", "cross_repo", project="api")
+    before_blueprint = next(row for row in feature["etapas"] if row["nome"] == "graph_grounding")
+    assert before_blueprint["graph_requirement"]["mode"] == "cross_repo"
+    assert before_blueprint["n"] < next(row["n"] for row in feature["etapas"] if row["nome"] == "blueprint_tecnico")
+
+
+@pytest.mark.parametrize("workflow,kind,active", [
+    ("REFACTORING", "structural", True), ("TECHNICAL-ANALYSIS", "conceptual", False),
+    ("TECHNICAL-ANALYSIS", "structural", True), ("GOVERNANCE-MAINTENANCE", "documentary", False),
+    ("GOVERNANCE-MAINTENANCE", "structural", True), ("FRAMEWORK-MIGRATION", "structural", True),
+    ("RELEASE-READINESS", "structural", True), ("DEPENDENCY-VULNERABILITY-REMEDIATION", "structural", True),
+    ("PROMPT-SYNTHESIS", "conceptual", False), ("PROMPT-SYNTHESIS", "structural", True),
+    ("UI-LAYOUT", "cosmetic", False), ("UI-LAYOUT", "structural", True),
+])
+def test_remaining_workflows_use_proportionate_grounding(workflow, kind, active):
+    stages = compile_for(workflow, kind, project="api", symbols=["loadConfig"])["etapas"]
+    assert any(row.get("graph_requirement") for row in stages) is active
+    if workflow == "DEPENDENCY-VULNERABILITY-REMEDIATION":
+        assert stages[0]["nome"] == "triagem_vulnerabilidade"
+
+
+def test_shared_completion_rejects_missing_required_evidence_and_drift():
+    pipeline = compile_for("BUG-FIX", "structural", project="api", symbols=["loadConfig"])
+    first, second = pipeline["etapas"][:2]
+    assert validate_step(ROOT, pipeline, {}, 1, first["agent"], {})["reasonCode"] == "graph_evidence_required"
+    assert validate_step(ROOT, pipeline, {}, 2, second["agent"], {})["reasonCode"] == "graph_prerequisite_missing"
+    assert validate_step(ROOT, pipeline, {}, 1, first["agent"], {"graph_evidence_ref": "bad"},
+                         verify=lambda *_: "graph_evidence_stale")["reasonCode"] == "graph_evidence_stale"
+
+
+@pytest.mark.skipif(not graph_command(), reason="native CodeGraph unavailable")
+def test_native_evidence_tracks_baseline_consent_and_dirty_tree(tmp_path, capsys):
+    root = fixture_root(tmp_path)
+    files = {"main.ts": "export function add(a: number) { return a + 1; }\n"
+                        "export function run() { return add(2); }\n"}
+    project = repo(tmp_path / "project", files)
+    scope = ("--allow-root", str(tmp_path))
+    command = ("add", *scope, "--id", "api", "--path", str(project))
+    proposal = invoke(root, capsys, *command)
+    token = proposal["pending_actions"][0]["approval_token"]
+    ready = invoke(root, capsys, *command, "--confirmed", "--approval-token", token)
+    assert ready["projects"]["graphs_ready"] == 1
+    roots = (tmp_path,)
+    first = result_for(root, "api", "index_health", (), roots=roots)
+    assert first["status"] == "complete", first
+    assert not (root / CACHE).exists()
+    schema = json.loads((ROOT / ".github/schemas/graph-evidence.schema.json").read_text(encoding="utf-8"))
+    jsonschema.validate(first, schema)
+    start = perf_counter()
+    stored = result_for(root, "api", "context_grounding", ["add"], persist=True, roots=roots)
+    cold = perf_counter() - start
+    assert stored["status"] == "complete", stored
+    assert stored["evidence_ref"].startswith(CACHE.as_posix())
+    expect = {"project": "api", "mode": "context_grounding", "symbols": ["add"]}
+    assert verify(root, stored["evidence_ref"], expect) == "allowed"
+    start = perf_counter()
+    warm = result_for(root, "api", "context_grounding", ["add"], roots=roots)
+    elapsed = perf_counter() - start
+    assert warm["cache_hit"] and warm["evidence_id"] == stored["evidence_id"]
+    with capsys.disabled():
+        print(f"graph evidence native_ms={cold * 1000:.0f} cached_ms={elapsed * 1000:.0f}")
+    assert verify(root, warm, {**expect, "project": "other"}) == "graph_evidence_scope_mismatch"
+    assert verify(root, warm, {**expect, "symbols": ["missing"]}) == "graph_evidence_scope_mismatch"
+    missing = result_for(root, "api", "context_grounding", ["missing"], roots=roots)
+    assert missing["status"] == "partial" and missing["facts"] is None
+    for mode, symbols in (("call_chain", ["add"]), ("impact_analysis", ["add"]),
+                          ("architecture_analysis", []), ("cross_repo", [])):
+        other = result_for(root, "api", mode, symbols, roots=roots)
+        assert other["status"] == "complete", other
+    flow = result_for(root, "api", "dataflow", ["add"], roots=roots)
+    assert flow["status"] in {"complete", "partial"}, flow
+
+    (project / "new.ts").write_text("export const dirty = true;\n", encoding="utf-8")
+    stale = result_for(root, "api", "index_health", (), roots=roots)
+    assert stale["status"] == "stale"
+    assert verify(root, warm, expect) in {"graph_evidence_unavailable", "graph_evidence_stale"}
+    (project / "new.ts").unlink()
+    (project / "main.ts").write_text(files["main.ts"].replace("add(2)", "sub(2)") +
+                                      "export function sub(a: number) { return a - 1; }\n", encoding="utf-8")
+    git(project, "add", ".")
+    git(project, "commit", "--no-gpg-sign", "-m", "change direct dependency")
+    second = invoke(root, capsys, "reconcile", *scope)
+    assert second["projects"]["graphs_ready"] == 1
+    baseline = first["snapshot"]["commit_sha"]
+    proof = result_for(root, "api", "structural_delta", (), baseline, roots=roots, allowed_files=["main.ts"])
+    assert proof["status"] == "complete", proof
+    assert proof["facts"]["added_dependencies"]
+    assert proof["facts"]["changed_files"] == ["main.ts"]
+    verified = {"project": "api", "mode": "structural_delta", "baseline": baseline, "allowed_files": ["main.ts"]}
+    assert not proof["facts"]["removed_symbols"]
+    assert verify(root, proof, {**verified, "replay": True}) == "allowed", proof
+    migration = result_for(root, "api", "migration_validation", (), baseline, roots=roots,
+                           allowed_files=["elsewhere.ts"])
+    assert migration["facts"]["out_of_scope_files"] == ["main.ts"]
+    assert verify(root, migration, {**verified, "mode": "migration_validation", "allowed_files": ["elsewhere.ts"]}
+                  ) == "plan_drift_detected"
+
+    before_cycle = proof["snapshot"]["commit_sha"]
+    (project / "a.ts").write_text('import { b } from "./b"; export function a() { return b(); }', encoding="utf-8")
+    (project / "b.ts").write_text('import { a } from "./a"; export function b() { return a(); }', encoding="utf-8")
+    git(project, "add", ".")
+    git(project, "commit", "--no-gpg-sign", "-m", "introduce cycle")
+    assert invoke(root, capsys, "reconcile", *scope)["projects"]["graphs_ready"] == 1
+    cycle = result_for(root, "api", "structural_delta", (), before_cycle, roots=roots, allowed_files=["*.ts"])
+    assert cycle["status"] == "complete", cycle
+    assert cycle["facts"]["new_cycles"], cycle
+    assert verify(root, cycle, {**verified, "baseline": before_cycle, "allowed_files": ["*.ts"]}) == "plan_drift_detected"

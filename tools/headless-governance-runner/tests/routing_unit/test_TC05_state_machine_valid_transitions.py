@@ -280,3 +280,21 @@ class TestTC05StateMachineValidTransitions:
         assert nova.etapa == 1
         assert nova.fase is Fase.EM_WORKFLOW
         assert nova.agente_ativo == "debugger"
+
+
+def test_headless_scoped_dispatch_requires_graph_receipt(tabela_real):
+    from pathlib import Path
+    from governance_runner.routing.model import GraphCompletion, GraphDispatch
+    from governance_runner.routing.state_machine import TransicaoInvalidaError
+
+    stage = {"n": 1, "nome": "graph_grounding", "agent": "@codegraph-engine", "gate": "none",
+             "graph_requirement": {"level": "required", "mode": "context_grounding", "project": "api"}}
+    pipeline = {"etapas": [stage], "ordem_execucao": [1]}
+    dispatch = GraphDispatch(Path.cwd(), Workflow.BUG_FIX, pipeline)
+    start = Evento(origem="usuario", tipo=TipoEvento.DECISAO_ROTEAMENTO, workflow_solicitado=Workflow.BUG_FIX,
+                   agente_solicitado="debugger", graph_dispatch=dispatch)
+    session = Sessao(fase=Fase.ROUTER, workflow=None, etapa=0, agente_ativo="agent-router")
+    started = transicionar(session, start, tabela_real)
+    with pytest.raises(TransicaoInvalidaError, match="graph_evidence_required"):
+        transicionar(started, Evento(origem="usuario", agente_solicitado="debugger",
+                                     graph_completion=GraphCompletion(1, "@codegraph-engine", {})), tabela_real)

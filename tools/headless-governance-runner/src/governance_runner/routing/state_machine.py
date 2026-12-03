@@ -48,6 +48,9 @@ from governance_runner.routing.model import (
 _AGENTE_ROUTER = "agent-router"
 
 
+from .graph_policy import validate_step
+
+
 class TransicaoInvalidaError(Exception):
     """Erro de domínio: transição de estado ilegal segundo R-037/R-042/R-050/R-064.
 
@@ -134,13 +137,45 @@ def _transicionar_a_partir_do_router(
     )
     aprovacoes = _validar_checkpoint_humano(evento, sessao, etapa_spec, etapa_alvo=etapa_alvo)
 
+    dispatch = evento.graph_dispatch
+    if dispatch is not None and (dispatch.workflow != workflow_solicitado
+                                 or not dispatch.pipeline.get("etapas")):
+        raise TransicaoInvalidaError("graph_policy_unavailable")
     return Sessao(
         fase=Fase.EM_WORKFLOW,
         workflow=workflow_solicitado,
         etapa=etapa_alvo,
         agente_ativo=agente_ativo,
         aprovacoes=aprovacoes,
+        graph_dispatch=dispatch,
     )
+
+
+def _graph_progress(sessao: Sessao, evento: Evento):
+    dispatch = sessao.graph_dispatch
+    completion = evento.graph_completion
+    if evento.graph_dispatch is not None:
+        raise TransicaoInvalidaError("graph_dispatch_locked")
+    if dispatch is None:
+        if completion is not None:
+            raise TransicaoInvalidaError("graph_policy_unavailable")
+        return sessao.graph_progress, sessao.graph_receipts
+    if completion is None or completion.number != sessao.graph_progress + 1:
+        raise TransicaoInvalidaError("graph_step_out_of_order")
+    stages = dispatch.pipeline["etapas"]
+    if completion.number > len(stages):
+        raise TransicaoInvalidaError("graph_step_out_of_order")
+    stage = stages[completion.number - 1]
+    if stage["gate"] == "human_explicit" and not evento.aprovacao_concedida:
+        raise TransicaoInvalidaError("graph_step_human_approval_required")
+    receipts = dict(sessao.graph_receipts)
+    result = validate_step(dispatch.root, dispatch.pipeline, receipts, completion.number,
+                           completion.agent, completion.delta)
+    if result["reasonCode"] != "allowed":
+        raise TransicaoInvalidaError(result["reasonCode"])
+    if "claim" in result:
+        receipts[str(completion.number)] = result["claim"]
+    return completion.number, tuple(receipts.items())
 
 
 def _transicionar_dentro_do_workflow(
@@ -180,7 +215,10 @@ def _transicionar_dentro_do_workflow(
     )
     aprovacoes = _validar_checkpoint_humano(evento, sessao, etapa_spec, etapa_alvo=etapa_alvo)
 
+    progress, receipts = _graph_progress(sessao, evento)
     if etapa_spec.proxima is None and evento.tipo is TipoEvento.CONCLUSAO_WORKFLOW:
+        if sessao.graph_dispatch and progress != len(sessao.graph_dispatch.pipeline["etapas"]):
+            raise TransicaoInvalidaError("graph_pipeline_incomplete")
         # R-052: conclusão da última etapa reseta mandatoriamente para o router.
         return _resetar_para_router(aprovacoes)
 
@@ -190,6 +228,9 @@ def _transicionar_dentro_do_workflow(
         etapa=etapa_alvo,
         agente_ativo=agente_ativo,
         aprovacoes=aprovacoes,
+        graph_dispatch=sessao.graph_dispatch,
+        graph_progress=progress,
+        graph_receipts=receipts,
     )
 
 

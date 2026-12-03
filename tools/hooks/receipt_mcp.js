@@ -87,6 +87,18 @@ const assessProperties = {
     },
   },
   locked: flag,
+  structural: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['kind'],
+    properties: {
+      kind: { type: 'string', enum: ['local', 'structural', 'cross_repo', 'runtime', 'documentary', 'cosmetic', 'conceptual', 'unknown'] },
+      project: { type: 'string' },
+      symbols: { type: 'array', items: { type: 'string' } },
+      baseline: { type: 'string' },
+      allowed_files: { type: 'array', items: { type: 'string' } },
+    },
+  },
   workflow: {
     type: 'string', pattern: '^WORKFLOW-[A-Z-]{1,60}$',
     description: 'Workflow escolhido; com molde, o retorno traz pipeline para copiar sem editar.',
@@ -169,6 +181,7 @@ function validAssessArguments(args) {
   return isRecord(args)
     && Object.keys(args).every((key) => Object.hasOwn(assessProperties, key))
     && (args.trace === undefined || matches(token, args.trace)) && validEvidence(args.evidence)
+    && (args.structural === undefined || isRecord(args.structural))
     && (args.locked === undefined || typeof args.locked === 'boolean')
     && (args.workflow === undefined || (typeof args.workflow === 'string'
       && new RegExp(assessProperties.workflow.pattern).test(args.workflow)));
@@ -247,18 +260,36 @@ function loadTemplates() {
 
 // Molde → pipeline: filtra por perfil mínimo e impactos; gate humano na 1ª etapa mutativa.
 // Sem molde: pipeline nulo com erro explícito; o router nunca compõe etapas à mão (§ 4.3 item 6).
-function buildPipeline(workflow, assessment, evidence) {
+function pythonJson(args, payload, timeout = 10000) {
+  const python = process.env.DAC_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
+  const result = spawnSync(python, args, {
+    cwd: GOVERNANCE_ROOT, input: JSON.stringify(payload), encoding: 'utf8',
+    timeout, windowsHide: true, maxBuffer: 65536, shell: false,
+  });
+  if (result.error || result.status !== 0) return null;
+  try { return JSON.parse(result.stdout); } catch { return null; }
+}
+
+function buildPipeline(workflow, assessment, evidence, structural) {
   const loaded = loadTemplates();
   if (!loaded?.workflows) return { pipeline: null, pipeline_error: 'moldes_indisponiveis' };
   const stages = loaded.workflows[workflow]?.stages;
   if (!Array.isArray(stages)) {
     return { pipeline: null, pipeline_error: 'workflow_sem_molde', workflows_com_molde: Object.keys(loaded.workflows) };
   }
+  if (structural) {
+    const script = path.resolve(path.dirname(CLASSIFIER), 'routing', 'graph_policy.py');
+    return pythonJson(['-I', '-B', script], {
+      templates: loaded, workflow, profile: assessment.execution_profile, impacts: evidence.impacts || [],
+      scope: structural,
+    }) || { pipeline: null, pipeline_error: 'graph_policy_unavailable' };
+  }
   const rank = PROFILES.indexOf(assessment.execution_profile);
   const impacts = new Set(Array.isArray(evidence.impacts) ? evidence.impacts : []);
   const etapas = [];
   let gated = false;
   for (const stage of stages) {
+    if (stage.graph_new) continue;
     if (stage.min_profile && rank < PROFILES.indexOf(stage.min_profile)) continue;
     if (stage.impacts && !stage.impacts.some((impact) => impacts.has(impact))) continue;
     const gate = stage.mutates && !gated ? 'human_explicit' : 'none';
@@ -272,15 +303,30 @@ function buildPipeline(workflow, assessment, evidence) {
   return { pipeline: { template_version: loaded.version, ordem_execucao: etapas.map((e) => e.n), etapas } };
 }
 
-function assess({ trace = newTrace(), evidence, locked = false, workflow }) {
+function assess({ trace = newTrace(), evidence, locked = false, workflow, structural }) {
   const previous = assessments.get(trace);
   const lockedNow = locked || Boolean(previous?.locked);
   const usable = previous && previous.assessment.policy_version !== 'unavailable';
   const assessment = runClassifier(usable
     ? { evidence, previous: previous.assessment, operation_locked: lockedNow }
     : { evidence });
+  const scope = previous?.locked && previous.structural ? previous.structural : structural || previous?.structural;
+  const effectiveWorkflow = previous?.locked && previous.workflow ? previous.workflow : workflow || previous?.workflow;
+  const compiled = effectiveWorkflow ? buildPipeline(effectiveWorkflow, assessment, evidence, scope) : {};
+  const graphReceipts = new Map();
+  if (previous?.workflow === effectiveWorkflow) {
+    const priorStages = previous?.pipeline?.etapas || [];
+    for (const [number, claim] of previous?.graphReceipts || []) {
+      const beforeStage = priorStages[number - 1];
+      const afterStage = compiled.pipeline?.etapas?.[number - 1];
+      if (beforeStage && JSON.stringify(beforeStage) === JSON.stringify(afterStage)) graphReceipts.set(number, claim);
+    }
+  }
   assessments.delete(trace);
-  assessments.set(trace, { assessment, locked: lockedNow });
+  assessments.set(trace, {
+    assessment, locked: lockedNow, workflow: effectiveWorkflow, structural: scope, pipeline: compiled.pipeline,
+    graphReceipts,
+  });
   while (assessments.size > MAX_TRACES) assessments.delete(assessments.keys().next().value);
   const before = previous ? PROFILES.indexOf(previous.assessment.execution_profile) : null;
   const after = PROFILES.indexOf(assessment.execution_profile);
@@ -292,7 +338,7 @@ function assess({ trace = newTrace(), evidence, locked = false, workflow }) {
     trace, ...assessment, profile_note: profileNote(assessment), locked: lockedNow, change,
     evidence_received: evidence, missing_evidence: missingEvidence(evidence),
     unverified_evidence: unverifiedEvidence(evidence),
-    ...(workflow ? { workflow, ...buildPipeline(workflow, assessment, evidence) } : {}),
+    ...(effectiveWorkflow ? { workflow: effectiveWorkflow, ...compiled } : {}),
   };
   audit({ ts: new Date().toISOString(), tool: ASSESS, trace, ...result });
   return result;
@@ -340,6 +386,18 @@ function validResolveArguments(args) {
     && (args.id === undefined || matches(resolveProperties.id, args.id));
 }
 
+function validateGraphReceipt(stored, expected, delta) {
+  if (!stored.structural) return null;
+  const script = path.resolve(path.dirname(CLASSIFIER), 'routing', 'graph_policy.py');
+  const verdict = pythonJson(['-I', '-B', script], {
+    action: 'validate_step', pipeline: stored.pipeline, receipts: Object.fromEntries(stored.graphReceipts),
+    number: expected.n, agent: expected.agent, delta,
+  }, 35000);
+  if (verdict?.reasonCode !== 'allowed') return verdict?.reasonCode || 'graph_evidence_unavailable';
+  if (verdict.claim) stored.graphReceipts.set(expected.n, verdict.claim);
+  return null;
+}
+
 function checkStepReceipt({ text, ...expected }) {
   const fail = (reasonCode, extra = {}) => ({
     canAdvance: false, tracking_status: 'failed', reasonCode, ...extra,
@@ -383,6 +441,8 @@ function checkStepReceipt({ text, ...expected }) {
     return { canAdvance: false, tracking_status: 'blocked', reasonCode: 'plan_drift_detected',
       motivo: 'plan_drift_detected' };
   }
+  const graphError = validateGraphReceipt(stored, expected, delta);
+  if (graphError) return fail(graphError);
   return { canAdvance: true, tracking_status: 'done', reasonCode: 'allowed' };
 }
 

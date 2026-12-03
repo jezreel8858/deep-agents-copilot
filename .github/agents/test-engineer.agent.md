@@ -10,6 +10,9 @@ tools: ["file_search", "grep_search", "list_dir", "context-mode/ctx_search", "co
 
 Projeta, implementa e corrige testes automatizados com o runner e a ordem de execução definidos pelo projeto e pelo workflow.
 
+
+**Graph-First.** Relacione testes de caracterização e regressão aos consumidores da evidência e preserve os testes comportamentais. Obtenha novas consultas pela etapa do CodeGraph Engine no pipeline.
+
 ## Escopo
 
 Implemente testes nos módulos e arquivos aprovados. Aplique a Zero-Noise Test Policy (terminal-governance/SKILL.md §3.1) e os procedimentos da stack ao executar comandos de validação.

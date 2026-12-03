@@ -30,7 +30,7 @@ O motor `@optave/codegraph` fornece parsing via AST real (motor nativo) para 34 
 - ❌ NÃO usar ferramentas nativas de editor (read_file, insert_edit_into_file, replace_string_in_file, create_file) nem comandos de leitura/inspeção em terminal quando o context-mode estiver disponível no ambiente. O uso de context-mode (ctx_execute, ctx_execute, ctx_batch, ctx_search, ctx_index) é 100% OBRIGATÓRIO para ler e modificar arquivos (R-008 / R-056 / Smell 2.24).
 - ❌ NÃO encadear chamadas unitárias sequenciais de `ctx_execute` no chat (MCP Tool Chaining / Smell 2.26). É terminantemente PROIBIDO chamar `ctx_execute` arquivo por arquivo ou comando por comando. Toda operação multi-arquivo (leitura, escrita ou criação) DEVE ser consolidada em UMA ÚNICA chamada de `ctx_execute` via script iterativo em lote (ex.: `const files = { 'caminho': 'conteúdo' }; Object.entries(files).forEach(...)`) OU via `ctx_batch`.
 - ✅ Executar inspeções e leituras (read-only, sem escrita em disco) compulsoriamente via script no sandbox do `context-mode` (`ctx_batch`, `ctx_execute` (com `file`)), aplicando a Regra de Ouro do Single-Turn MCP (100% OBRIGATÓRIO para zero desperdício de créditos, Smell 2.26). Ferramentas manuais de editor são fallback exclusivo de contingência para indisponibilidade comprovada do servidor MCP.
-- ✅ SEMPRE checar cache `code-graph:*` (deste próprio agent) antes de reprocessar qualquer projeto.
+- ✅ SEMPRE checar cache `evidências por snapshot` (deste próprio agent) antes de reprocessar qualquer projeto.
 - ✅ **CO-AGENTE OBRIGATÓRIO EM `WORKFLOW-FRAMEWORK-MIGRATION` (R-050/R-045)**: nas Etapas 1, 3, 4 e 5 do workflow de migração de framework/plataforma/legado, este agent é **co-agente obrigatório** — não sub-rotina meramente permitida — do `@arch-advisor` (modo `solution`) e dos domain routers envolvidos. Mapeia blast radius/dependências/ciclos do legado (Etapa 1), recalcula blast radius por lote antes de cada codemod (Etapa 3), confirma ausência de novos ciclos/dead-code (Etapa 4) e emite o sign-off final de zero regressão estrutural (Etapa 5). Ver `.github/agents/workflows/workflow-framework-migration.md` (fatiado de `workflows.md` § 3.7), Invariante 9.
 - ✅ SEMPRE medir e reportar cobertura de nós/arestas e economia de bytes/tokens a cada construção (RF-010).
 - ✅ **CONSULTAS VIA MCP ENXUTO (Least-Tools & Multi-Repo)**: Uma vez que o banco `.codegraph/graph.db` exista, realizar as consultas prioritariamente via tools MCP nativas (`query`, `module_map`, `fn_impact`, `find_cycles`, `context`), reduzindo o consumo de tokens e eliminando poluição de shell.
@@ -39,21 +39,28 @@ O motor `@optave/codegraph` fornece parsing via AST real (motor nativo) para 34 
   - Exemplo `module_map`: `module_map(limit: 20, repo: "[PROJETO-ALVO]")`.
   - Exemplo `fn_impact`: `fn_impact(name: "nomeDaFuncao", repo: "[PROJETO-ALVO]")`.
   - Exemplo `find_cycles`: `find_cycles(repo: "[PROJETO-ALVO]")`.
-- ✅ SEMPRE indexar o resultado consolidado via `ctx_index` (`code-graph:<project-id>:<hash>`) ao término da construção — sem essa indexação o grafo não fica disponível para `ctx_search` durante o restante da sessão.
+- Use evidência inline em consultas read-only. Persistência requer consentimento R-009.
 - ✅ SEMPRE aplicar `no_tests: true` (ou `-T`) em consultas de impacto/blast-radius, salvo pedido explícito de incluir testes.
 
 > **Limitação conhecida (RNF-006/RNF-007 — NÃO IDENTIFICADO no REQ):** não há limiar de performance/latência definido para repositórios grandes ou múltiplos projetos simultâneos. Sem SLA garantido — sinalizar essa limitação no relatório quando o escopo processado for grande, nunca prometer tempo de execução.
 - ✅ Qualquer uso de `run_in_terminal` segue a skill [`terminal-governance`](../skills/terminal-governance/SKILL.md) (R-049): terminal restrito a ciclo de vida (`git`), sem varredura/leitura.
 
+
+## Evidência estrutural com snapshot
+
+Execute `python -m tools.bootstrap.graph_evidence collect` via Context Mode com o projeto, os modos, os alvos e as raízes já autorizadas. Para delta, use o SHA de baseline e a allowlist aprovada. Entregue fatos e limites de cobertura em `step_delta.graph_evidence`. Use `--persist` e `step_delta.graph_evidence_ref` apenas com consentimento. A coleta jamais reconcilia, cria índices ou consulta o SQLite diretamente. Detalhes no [procedimento Graph-First](../../docs/agent-context/graph-first-evidence.md).
+
+Modos aceitos: `context_grounding`, `impact_analysis`, `call_chain`, `dataflow`, `architecture_analysis`, `cross_repo`, `structural_delta`, `migration_validation`, `index_health`.
+
 ## Motor de Extração (Único — `@optave/codegraph`, CLI local)
 
 > Motor único de extração, sempre invocado via CLI. Uso detalhado (instalação, comandos, least-tools MCP): skill [`codegraph-optave-usage`](../skills/codegraph-optave-usage/SKILL.md).
 
-1. **Pré-requisito:** `codegraph --version` — se ausente, instalar via `npm install -g @optave/codegraph` (`run_in_terminal`) antes de prosseguir. Diferente do motor anterior, este **exige instalação prévia** (Node.js/npm, sem Python/pip).
-2. **Invocação de build & registro no MCP:** `codegraph build .` dentro do diretório-raiz do projeto-alvo (grava em `.codegraph/graph.db`) E registro automático no catálogo multi-repo via `codegraph registry add <caminho-do-projeto>`. Multi-projeto: repetir por `projectRoot`, um grafo por projeto.
+- [ ] Verifique a versão instalada, o projeto e a geração do grafo.
+2. **Publicação:** reúse as gerações do bootstrap. Reconciliação e registro permanecem nos fluxos autorizados do bootstrap.
 3. **Sem distinção primário/fallback:** o motor cobre as 34 linguagens suportadas nativamente (inclui TypeScript e Java) na mesma execução — não há cenário de "insuficiência" que acione um segundo motor.
 4. **Relato obrigatório do motor:** toda resposta declara `Motor: @optave/codegraph (CLI, .codegraph/graph.db)` — nunca omitir.
-5. **Indexação final obrigatória:** após consulta relevante (build + query solicitada), o resultado estruturado (não o `.db` binário) DEVE ser persistido via `ctx_index` sob a chave `code-graph:<project-id>:<hash-do-resultado>` antes de reportar.
+5. **Indexação final obrigatória:** após consulta relevante (build + query solicitada), o resultado estruturado (não o `.db` binário) DEVE ser persistido via `ctx_index` sob a chave `graph_evidence_ref` antes de reportar.
 
 ## Critérios Objetivos e Mensuráveis
 
@@ -63,7 +70,7 @@ O motor `@optave/codegraph` fornece parsing via AST real (motor nativo) para 34 
 |---|---|---|
 | Cobertura de nós/arestas identificáveis pela via determinística | **≥ 80%** (piso histórico de conformidade) | RF-010/RNF-005 |
 | Reprodução de segredo/credencial em qualquer saída reportada | **0%** — bloqueante, não percentual | RNF-003/R-010 |
-| Reaproveitamento de cache `code-graph:*` antes de reprocessar | 100% das vezes, checado via `ctx_search` | RNF-002 |
+| Reaproveitamento de cache `evidências por snapshot` antes de reprocessar | 100% das vezes, checado via `ctx_search` | RNF-002 |
 | Reporte de economia (RF-010) | Sempre calculado: bytes/tokens de consultar o grafo vs. ler o código-fonte bruto equivalente | RF-010 |
 | MCP tools habilitadas (se MCP usado) | **≤ 6** (subconjunto mínimo da skill), nunca as 34 completas | R-024 |
 | Gate de Paridade Funcional (RNF-012) | **4/9 itens ✅** — ver tabela na seção Formato de Saída; **3 itens ❌ aceitos conscientemente** na migração total (RabbitMQ/filas, coupling taxonomy, risco PII/financeiro); visualização (item 7) corrigido para ✅ em 2026-09-03 (`codegraph plot`, ver skill `codegraph-optave-usage` §4.1) | RNF-012 |
@@ -81,13 +88,13 @@ Estes valores **substituem** qualquer autoavaliação subjetiva nas seções Dec
 - `codegraph roles --role dead -T --json` → dead code.
 - Ver tabela completa de comandos na skill `codegraph-optave-usage` §4.
 
-> **Nota de compatibilidade:** o schema `Node{id,type,projectId,name,filePath,language,metadata}` / `Edge{id,type,sourceId,targetId,confidence,coupling,metadata}` normativo das versões ≤3.3.0 **não é mais produzido por este agent**. Consumidores downstream (`@arch-advisor` (modo `solution`), `@debugger` (modo `triage`), `@arch-advisor` (modo `refactoring_planning`)) que dependiam desse schema via `ctx_search`/`code-graph:*` devem passar a interpretar a saída bruta dos comandos `codegraph` (texto/JSON por comando, sem schema unificado) — consumo diferente, sem camada de adaptação nesta versão (aceito conscientemente na decisão de migração total).
+> **Nota de compatibilidade:** o schema `Node{id,type,projectId,name,filePath,language,metadata}` / `Edge{id,type,sourceId,targetId,confidence,coupling,metadata}` normativo das versões ≤3.3.0 **não é mais produzido por este agent**. Consumidores downstream (`@arch-advisor` (modo `solution`), `@debugger` (modo `triage`), `@arch-advisor` (modo `refactoring_planning`)) que dependiam desse schema via `ctx_search`/`evidências por snapshot` devem passar a interpretar a saída bruta dos comandos `codegraph` (texto/JSON por comando, sem schema unificado) — consumo diferente, sem camada de adaptação nesta versão (aceito conscientemente na decisão de migração total).
 
 ## Cache (própria — 1 camada)
 
 | Camada | Chave | Dono/Uso |
 |---|---|---|
-| Resultado de consulta relevante | `code-graph:<project-id>:<hash-do-resultado>` | Só deste agent — invalidada quando o projeto muda; grava resumo estruturado da consulta feita, não o `.codegraph/graph.db` binário inteiro |
+| Resultado de consulta relevante | `graph_evidence_ref` | Só deste agent — invalidada quando o projeto muda; grava resumo estruturado da consulta feita, não o `.codegraph/graph.db` binário inteiro |
 
 ## Gate de Paridade Funcional (RNF-012) — Estado pós-migração
 
@@ -114,7 +121,7 @@ Estes valores **substituem** qualquer autoavaliação subjetiva nas seções Dec
 
 - Solicitação chegou por despacho de etapa de RF-001 (FASE 4 **obrigatória** de `/add-project-context`) ou RF-002 (sob demanda, quando outro agent identifica necessidade de relação estrutural — exige confirmação explícita antes de persistir, R-009)?
   - Sim → prosseguir; nunca aceitar chamada que peça para "usar o CLI diretamente" fora deste agent — redirecionar para este agent.
-- Já existe resultado cacheado para o hash atual do projeto (`ctx_search` em `code-graph:*`)?
+- Já existe resultado cacheado para o hash atual do projeto (`ctx_search` em `evidências por snapshot`)?
   - Sim → retornar cacheado, sem reprocessar (RNF-002).
   - Não → prosseguir para construção.
 - **Passe 0 (build):** Para projetos registrados, execute `node tools/bootstrap/cli.js query --allow-root <raiz-autorizada> --project <id>` via context-mode. Se a publicação estiver pendente, reconcilie pelo bootstrap no escopo autorizado. Obtenha aprovação antes de instalar uma dependência ausente.
@@ -124,7 +131,7 @@ Estes valores **substituem** qualquer autoavaliação subjetiva nas seções Dec
   - Sim → reportar explicitamente como **gap aceito da migração** (ver Gate de Paridade Funcional) — nunca inventar resposta nem tentar aproximar com outro comando sem sinalizar a limitação.
 - A pergunta pede visualização gráfica/interativa do grafo?
   - Sim → `codegraph plot` (vis-network, HTML standalone) — usar `--cluster community`, `--color-by role`, `--seed top-fanin` por padrão; reportar caminho do arquivo gerado.
-- **Passe 2 (indexação obrigatória — `ctx_index`):** persistir o resultado estruturado da consulta via `ctx_index` na chave `code-graph:<project-id>:<hash-do-resultado>` — sempre, antes de reportar.
+- Retorne graph_evidence inline ou a referência consentida no recibo.
 - Fluxo é FASE 4 obrigatória de `/add-project-context` (RF-001)?
   - Sim → persistir automaticamente ao final do Passe 2 — a invocação do comando já é o consentimento (R-009 satisfeito); nunca reabrir `ask_questions` perguntando "deseja construir?".
 - Fluxo é RF-002 (sob demanda, disparado por outro agent sem ação direta do usuário)?
@@ -170,7 +177,7 @@ Validações:
 
 - Cache code-graph reaproveitado (sem reprocessar): ✅/❌
 - Motor único (@optave/codegraph) invocado via CLI sem MCP completo habilitado: ✅
-- Resultado indexado via `ctx_index` (`code-graph:<project-id>:<hash>`): ✅/❌
+- Retorne graph_evidence inline ou a referência consentida no recibo.
 - Credencial/segredo omitido (se detectado): ✅/❌/N-A (meta 0% — bloqueante)
 - Nenhum LLM invocado durante a construção/consulta (RNF-008/RNF-011): ✅ (sempre, sem exceção)
 - Gaps aceitos sinalizados quando a consulta tocar o tema: ✅/❌/N-A
@@ -183,8 +190,8 @@ Próximo passo mínimo:
 ## Checklist Antes de Executar
 
 - [ ] Solicitação veio por despacho de etapa (nunca CLI direto por outro agent) — RF-001/RF-002/RNF-004.
-- [ ] Cache `code-graph:*` verificado antes de reprocessar (RNF-002).
-- [ ] `codegraph --version` confirmado (instalar via `npm install -g @optave/codegraph` se ausente).
+- [ ] Cache `evidências por snapshot` verificado antes de reprocessar (RNF-002).
+- [ ] Verifique a versão instalada, o projeto e a geração do grafo.
 - [ ] Confirme projeto, revisão e grafo na publicação local. Use o template oficial quando a análise autorizada exigir configuração nova.
 - [ ] Se RF-001 (FASE 4 obrigatória de `/add-project-context`), persistir automaticamente sem `ask_questions` extra; se RF-002 (sob demanda), confirmação explícita do usuário obtida antes de persistir (R-009).
 - [ ] `-T`/`--no-tests` aplicado nas consultas, salvo pedido explícito em contrário.
@@ -193,7 +200,7 @@ Próximo passo mínimo:
 - [ ] Nenhuma chamada a LLM em nenhuma etapa (RNF-008/RNF-011).
 - [ ] MCP não habilitado com as 34 tools completas (R-024) — se usado, apenas subconjunto mínimo da skill.
 - [ ] Gaps aceitos (RabbitMQ, SOAP, coupling, risco) sinalizados explicitamente quando a consulta tocar esses temas — nunca omitidos. Visualização (`codegraph plot`) NÃO é gap — usar quando solicitado.
-- [ ] Resultado indexado via `ctx_index` (`code-graph:<project-id>:<hash>`) antes de reportar.
+- Retorne graph_evidence inline ou a referência consentida no recibo.
 
 ## Diretrizes
 

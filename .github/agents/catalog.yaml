@@ -380,6 +380,88 @@ agents:
       chamadas, blast radius, dataflow/CFG, ciclos, dead code), cross-projeto e puramente
       determinístico — nunca invoca LLM. Motor único: lib externa `@optave/codegraph`
       via MCP Server enxuto (Least-Tools) para consultas e CLI local para build/indexação.'
+    modes:
+      context_grounding:
+        objetivo: Localiza simbolos e relacoes iniciais
+        ativacao: graph_requirement aplicado pelo pipeline.
+        escopo: Projeto registrado e revisao publicada.
+        nao_escopo: RCA, aprovacao, discovery manual ou persistencia sem consentimento.
+        entrada: Projeto e escopo definidos no despacho.
+        saida: graph_evidence com snapshot, cobertura e proveniencia.
+        conclusao: Evidencia validada ou limitacao registrada.
+        skills: [codegraph-optave-usage]
+      impact_analysis:
+        objetivo: Consulta consumidores e blast radius
+        ativacao: graph_requirement aplicado pelo pipeline.
+        escopo: Projeto registrado e revisao publicada.
+        nao_escopo: RCA, aprovacao, discovery manual ou persistencia sem consentimento.
+        entrada: Projeto e escopo definidos no despacho.
+        saida: graph_evidence com snapshot, cobertura e proveniencia.
+        conclusao: Evidencia validada ou limitacao registrada.
+        skills: [codegraph-optave-usage]
+      call_chain:
+        objetivo: Consulta cadeia de chamadas
+        ativacao: graph_requirement aplicado pelo pipeline.
+        escopo: Projeto registrado e revisao publicada.
+        nao_escopo: RCA, aprovacao, discovery manual ou persistencia sem consentimento.
+        entrada: Projeto e escopo definidos no despacho.
+        saida: graph_evidence com snapshot, cobertura e proveniencia.
+        conclusao: Evidencia validada ou limitacao registrada.
+        skills: [codegraph-optave-usage]
+      dataflow:
+        objetivo: Consulta fluxo de dados quando indexado
+        ativacao: graph_requirement aplicado pelo pipeline.
+        escopo: Projeto registrado e revisao publicada.
+        nao_escopo: RCA, aprovacao, discovery manual ou persistencia sem consentimento.
+        entrada: Projeto e escopo definidos no despacho.
+        saida: graph_evidence com snapshot, cobertura e proveniencia.
+        conclusao: Evidencia validada ou limitacao registrada.
+        skills: [codegraph-optave-usage]
+      architecture_analysis:
+        objetivo: Resume a estrutura publicada
+        ativacao: graph_requirement aplicado pelo pipeline.
+        escopo: Projeto registrado e revisao publicada.
+        nao_escopo: RCA, aprovacao, discovery manual ou persistencia sem consentimento.
+        entrada: Projeto e escopo definidos no despacho.
+        saida: graph_evidence com snapshot, cobertura e proveniencia.
+        conclusao: Evidencia validada ou limitacao registrada.
+        skills: [codegraph-optave-usage]
+      cross_repo:
+        objetivo: Consulta integracoes federadas
+        ativacao: graph_requirement aplicado pelo pipeline.
+        escopo: Projeto registrado e revisao publicada.
+        nao_escopo: RCA, aprovacao, discovery manual ou persistencia sem consentimento.
+        entrada: Projeto e escopo definidos no despacho.
+        saida: graph_evidence com snapshot, cobertura e proveniencia.
+        conclusao: Evidencia validada ou limitacao registrada.
+        skills: [codegraph-optave-usage]
+      structural_delta:
+        objetivo: Compara geracoes publicadas
+        ativacao: graph_requirement aplicado pelo pipeline.
+        escopo: Projeto registrado e revisao publicada.
+        nao_escopo: RCA, aprovacao, discovery manual ou persistencia sem consentimento.
+        entrada: Projeto e escopo definidos no despacho.
+        saida: graph_evidence com snapshot, cobertura e proveniencia.
+        conclusao: Evidencia validada ou limitacao registrada.
+        skills: [codegraph-optave-usage]
+      migration_validation:
+        objetivo: Compara a cobertura estrutural observada
+        ativacao: graph_requirement aplicado pelo pipeline.
+        escopo: Projeto registrado e revisao publicada.
+        nao_escopo: RCA, aprovacao, discovery manual ou persistencia sem consentimento.
+        entrada: Projeto e escopo definidos no despacho.
+        saida: graph_evidence com snapshot, cobertura e proveniencia.
+        conclusao: Evidencia validada ou limitacao registrada.
+        skills: [codegraph-optave-usage]
+      index_health:
+        objetivo: Verifica a geracao e a atualidade
+        ativacao: graph_requirement aplicado pelo pipeline.
+        escopo: Projeto registrado e revisao publicada.
+        nao_escopo: RCA, aprovacao, discovery manual ou persistencia sem consentimento.
+        entrada: Projeto e escopo definidos no despacho.
+        saida: graph_evidence com snapshot, cobertura e proveniencia.
+        conclusao: Evidencia validada ou limitacao registrada.
+        skills: [codegraph-optave-usage]
     prerequisite_docs:
     - CLAUDE.md
     - .github/copilot-instructions.md
@@ -399,7 +481,6 @@ agents:
     - spring-reactive-engineer
     - deep-search
     tools:
-    - run_subagent
     - run_in_terminal
     - context-mode/ctx_execute
     - context-mode/ctx_execute
@@ -456,7 +537,6 @@ agents:
     - run_in_terminal
     - context-mode/ctx_batch
     - context-mode/ctx_execute
-    - run_subagent
     - context-mode/ctx_search
     - context-mode/ctx_execute
     - context-mode/ctx_index

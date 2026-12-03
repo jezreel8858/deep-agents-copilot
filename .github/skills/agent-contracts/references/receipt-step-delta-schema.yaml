@@ -114,6 +114,14 @@ schema:
             out_of_scope_files:
               type: list[string]
               description: "Lista vazia []; qualquer item dispara Plan Drift Detection no agent-root"
+        graph_evidence_ref:
+          type: string
+          pattern: '^\.context/bootstrap/evidence/[a-f0-9]{64}\.json$'
+          description: "Claim check for a consented CodeGraph evidence artifact."
+        graph_evidence:
+          $ref: "../../../schemas/graph-evidence.schema.json"
+        graph_skip_reason:
+          enum: [unsupported_capability, graph_unavailable, no_identifiable_symbol, scope_not_applicable]
         overflow_ref:
           type: string
           default: "N/A"
