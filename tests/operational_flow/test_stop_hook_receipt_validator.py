@@ -1301,3 +1301,42 @@ def test_mcp_valida_recibo_de_etapa_e_devolve_status_do_tracking(tmp_path: Path)
     assert motivo_livre["invalid_fields"] == ["motivo"] and motivo_livre["tracking_status"] == "failed"
     assert "alvo_divergente" in motivo_livre["motivos_blocked"]
     assert parcial["invalid_fields"] == ["status"]
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node unavailable")
+def test_mcp_graph_policy_enforces_receipt_and_prerequisite(tmp_path: Path) -> None:
+    trace = "wf-graph-evidence"
+    assessment = {"trace": trace, "evidence": LEITURA_VERIFICADA, "workflow": "WORKFLOW-BUG-FIX",
+                  "structural": {"kind": "structural", "project": "api", "symbols": ["getOrder"]}}
+    first = {"trace": trace, "n": 1, "agent": "@codegraph-engine", "handoff_seq": 1}
+    second = {"trace": trace, "n": 2, "agent": "@debugger", "handoff_seq": 1}
+    first_receipt = _recibo_etapa("done", NOTA_FAST).replace("docs-engineer", "codegraph-engine")
+    second_receipt = _recibo_etapa("done", NOTA_FAST, n=2).replace("docs-engineer", "debugger")
+    replies, _ = _mcp(tmp_path, [
+        ("assess_execution_profile", assessment),
+        ("validate_step_receipt", first | {"text": first_receipt}),
+        ("validate_step_receipt", second | {"text": second_receipt}),
+    ])
+    profile, missing, prerequisite = map(_tool_result, replies)
+    assert profile["pipeline"]["etapas"][0]["graph_requirement"]["project"] == "api"
+    assert missing["reasonCode"] == "graph_evidence_required"
+    assert prerequisite["reasonCode"] == "graph_prerequisite_missing"
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node unavailable")
+def test_mcp_binds_approved_graph_baseline_on_first_lock(tmp_path: Path) -> None:
+    scope = {"kind": "structural", "project": "api", "symbols": ["getOrder"]}
+    assessment = {"trace": "wf-graph-plan", "evidence": LEITURA_VERIFICADA, "workflow": "WORKFLOW-BUG-FIX"}
+    approved = {**scope, "baseline": "a" * 40, "allowed_files": ["src/**"]}
+    replies, _ = _mcp(tmp_path, [
+        ("assess_execution_profile", assessment | {"structural": scope}),
+        ("assess_execution_profile", assessment | {"structural": approved, "locked": True}),
+        ("assess_execution_profile", assessment | {"structural": {**approved, "allowed_files": ["**"]}}),
+    ])
+    initial, locked, attempted_widening = map(_tool_result, replies)
+    stages = locked["pipeline"]["etapas"]
+    assert initial["pipeline"]["etapas"][0] == stages[0]
+    gate = next(stage for stage in stages if stage["nome"] == "structural_impact_gate")
+    assert gate["graph_requirement"]["baseline"] == "a" * 40
+    assert gate["graph_requirement"]["allowed_files"] == ["src/**"]
+    assert attempted_widening["pipeline"] == locked["pipeline"]

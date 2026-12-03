@@ -111,6 +111,8 @@ flowchart TD
 
 ### 2.1 Resumo dos Pipelines Determinísticos & Quality Gates
 
+A [política Graph-First](../../docs/agent-context/graph-first-evidence.md) detalha as etapas de grounding e o gate de impacto filtrados pelo perfil. Os checkpoints e as fases canônicas mantêm sua ordem.
+
 <!-- workflow-sync:begin matriz-canonica -->
 | Workflow | Fast-Path | Pipeline Canônico & Quality Gate |
 | :--- | :--- | :--- |

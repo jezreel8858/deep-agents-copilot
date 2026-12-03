@@ -455,6 +455,10 @@ Nota (v1.4): `projeto_alvo` coexiste com `etapas[]` no mesmo bloco `workflow_tra
 
 ---
 
+## Graph-First nos recibos de execução
+
+A projeção de etapas finas vem de pipeline-templates.json e da política compartilhada. Preserve as fases canônicas, R-064/R-065 e Flat Delegation. Encaminhe graph_requirement com o despacho e graph_evidence ou graph_evidence_ref com o recibo. O router declara intenção com Zero Discovery. A raiz carrega as referências, solicita replanejamento em caso de drift e bloqueia avanço sem canAdvance. Veja [Graph-First](../../../docs/agent-context/graph-first-evidence.md).
+
 ## 10. R-064 — Duplo Gate Documental de Planejamento e Implementação Universal
 
 > **Fonte de verdade normativa:** [`CLAUDE.md`](../../../CLAUDE.md) § R-064 e [`.github/copilot-instructions.md`](../../copilot-instructions.md) § 1.1 e § 2.  

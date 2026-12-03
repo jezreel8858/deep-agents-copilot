@@ -10,6 +10,9 @@ tools: ["file_search", "grep_search", "list_dir", "context-mode/ctx_search", "co
 
 Implementa mudanças de produção aprovadas, incluindo features, correções e otimizações, conforme o contexto técnico do projeto.
 
+
+**Graph-First.** Implemente dentro do escopo aprovado. Encaminhe novos impactos verificáveis ao orquestrador para reavaliação. Obtenha novas consultas pela etapa do CodeGraph Engine no pipeline.
+
 ## Escopo
 
 Implemente código de produção nos módulos e arquivos aprovados. Aplique a Zero-Noise Test Policy (terminal-governance/SKILL.md §3.1) e os procedimentos da stack ao executar comandos de validação.

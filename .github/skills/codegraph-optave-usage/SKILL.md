@@ -18,6 +18,8 @@ triggers:
 
 Skill genérica para operar `@optave/codegraph` (repo `optave/ops-codegraph-tool`, Apache-2.0) como **motor único** de construção/consulta de grafo de código, via CLI local — sem LLM, sem API key, sem chamada de rede.
 
+
+Para etapas de workflow, use a [coleta Graph-First](../../../docs/agent-context/graph-first-evidence.md) sobre gerações publicadas. Consultas são read-only. Cache de evidências e ctx_index requerem consentimento R-009.
 ## Quando Usar
 
 - Ativação em cenários de grafo de codigo, code knowledge graph, codegraph.

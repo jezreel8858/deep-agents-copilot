@@ -314,6 +314,8 @@ def export_bundle(
         for tool in (
             "tools/headless-governance-runner/src/governance_runner/execution_profile.py",
             "tools/hooks/receipt_mcp.js",
+            "tools/headless-governance-runner/src/governance_runner/routing/graph_policy.py",
+            ".github/agents/workflows/pipeline-templates.json",
             "tools/hooks/validate_step_receipt.js",
             "deploy/local-chat-gateway/src/local_chat_gateway/project_overlay.py",
         ):

@@ -15,6 +15,7 @@ CATALOG = yaml.safe_load((REPO_ROOT / ".github" / "agents" / "catalog.yaml").rea
 GRAPH = yaml.safe_load((REPO_ROOT / ".github" / "agents" / "routing-graph.yaml").read_text(encoding="utf-8"))
 PERFIS = {"FAST", "STANDARD", "STRICT"}
 CAMPOS = {"nome", "agent", "mutates", "min_profile", "impacts", "condicao", "alternativas"}
+CAMPOS = CAMPOS | {"graph_mode", "graph_when", "graph_new"}
 
 
 def _nomes(workflow: str) -> list[str]:
@@ -39,6 +40,14 @@ def test_molde_usa_um_agent_do_catalogo_por_etapa(workflow: str) -> None:
             assert slug.startswith("@") and slug[1:] in CATALOG["agents"], etapa
         assert etapa["agent"] not in etapa.get("alternativas", []), etapa
         assert etapa.get("min_profile", "FAST") in PERFIS, etapa
+        if any(key.startswith("graph_") for key in etapa):
+            assert etapa["agent"] == "@codegraph-engine" and not etapa.get("mutates"), etapa
+            assert etapa["graph_when"] in {"target", "code", "structural", "always"}, etapa
+            assert etapa["graph_mode"] in {
+                "context_grounding", "impact_analysis", "architecture_analysis", "structural_delta",
+                "migration_validation",
+            }, etapa
+            assert type(etapa.get("graph_new", False)) is bool, etapa
     nomes = [e["nome"] for e in etapas]
     assert len(nomes) == len(set(nomes)), workflow
     mutativas = [i for i, e in enumerate(etapas) if e.get("mutates")]
@@ -54,7 +63,7 @@ def test_molde_usa_um_agent_do_catalogo_por_etapa(workflow: str) -> None:
 def test_refatoracao_caracteriza_antes_de_mutar_e_revisa_no_fim() -> None:
     nomes = _nomes("WORKFLOW-REFACTORING")
     assert nomes.index("plan_review") < nomes.index("characterization_tests") < nomes.index("refactor_execution")
-    assert nomes[-3:] == ["ground_truth_validation", "code_review", "security_review"]
+    assert nomes[-4:] == ["ground_truth_validation", "structural_impact_gate", "code_review", "security_review"]
 
 
 def test_feature_cobre_tdd_e_test_last_sem_reordenar() -> None:

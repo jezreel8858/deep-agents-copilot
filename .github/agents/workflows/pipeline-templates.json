@@ -5,6 +5,13 @@
     "WORKFLOW-BUG-FIX": {
       "stages": [
         {
+          "nome": "graph_grounding",
+          "agent": "@codegraph-engine",
+          "graph_mode": "context_grounding",
+          "graph_when": "target",
+          "graph_new": true
+        },
+        {
           "nome": "triagem_rca",
           "agent": "@debugger"
         },
@@ -40,6 +47,13 @@
           "agent": "@test-engineer"
         },
         {
+          "nome": "structural_impact_gate",
+          "agent": "@codegraph-engine",
+          "graph_mode": "structural_delta",
+          "graph_when": "structural",
+          "graph_new": true
+        },
+        {
           "nome": "revisao_codigo",
           "agent": "@code-review"
         },
@@ -58,7 +72,9 @@
         },
         {
           "nome": "dependency_blast_radius",
-          "agent": "@codegraph-engine"
+          "agent": "@codegraph-engine",
+          "graph_mode": "impact_analysis",
+          "graph_when": "always"
         },
         {
           "nome": "refactor_plan",
@@ -105,6 +121,13 @@
           "agent": "@docs-engineer"
         },
         {
+          "nome": "structural_impact_gate",
+          "agent": "@codegraph-engine",
+          "graph_mode": "structural_delta",
+          "graph_when": "always",
+          "graph_new": true
+        },
+        {
           "nome": "code_review",
           "agent": "@code-review"
         },
@@ -121,7 +144,9 @@
         {
           "nome": "mapeamento_estrutural",
           "agent": "@codegraph-engine",
-          "min_profile": "STANDARD"
+          "min_profile": "STANDARD",
+          "graph_mode": "architecture_analysis",
+          "graph_when": "code"
         },
         {
           "nome": "parecer_tecnico",
@@ -154,6 +179,13 @@
         {
           "nome": "elicitacao_requisitos",
           "agent": "@arch-advisor"
+        },
+        {
+          "nome": "graph_grounding",
+          "agent": "@codegraph-engine",
+          "graph_mode": "context_grounding",
+          "graph_when": "code",
+          "graph_new": true
         },
         {
           "nome": "blueprint_tecnico",
@@ -216,6 +248,13 @@
           "agent": "@test-engineer"
         },
         {
+          "nome": "structural_impact_gate",
+          "agent": "@codegraph-engine",
+          "graph_mode": "structural_delta",
+          "graph_when": "structural",
+          "graph_new": true
+        },
+        {
           "nome": "revisao_codigo",
           "agent": "@code-review"
         },
@@ -238,6 +277,13 @@
           "agent": "@agent-auditor"
         },
         {
+          "nome": "graph_grounding",
+          "agent": "@codegraph-engine",
+          "graph_mode": "architecture_analysis",
+          "graph_when": "code",
+          "graph_new": true
+        },
+        {
           "nome": "plano_materializacao",
           "agent": "@docs-engineer"
         },
@@ -249,6 +295,13 @@
           "nome": "execucao_governada",
           "agent": "@governance-maintainer",
           "mutates": true
+        },
+        {
+          "nome": "structural_impact_gate",
+          "agent": "@codegraph-engine",
+          "graph_mode": "structural_delta",
+          "graph_when": "structural",
+          "graph_new": true
         },
         {
           "nome": "quality_gate_governanca",
@@ -264,7 +317,9 @@
         },
         {
           "nome": "blast_radius_dependencia",
-          "agent": "@codegraph-engine"
+          "agent": "@codegraph-engine",
+          "graph_mode": "architecture_analysis",
+          "graph_when": "always"
         },
         {
           "nome": "plano_implementacao",
@@ -294,6 +349,13 @@
           "agent": "@test-engineer"
         },
         {
+          "nome": "structural_impact_gate",
+          "agent": "@codegraph-engine",
+          "graph_mode": "structural_delta",
+          "graph_when": "always",
+          "graph_new": true
+        },
+        {
           "nome": "revisao_codigo",
           "agent": "@code-review"
         },
@@ -311,7 +373,9 @@
         },
         {
           "nome": "inventario_dependencias",
-          "agent": "@codegraph-engine"
+          "agent": "@codegraph-engine",
+          "graph_mode": "architecture_analysis",
+          "graph_when": "always"
         },
         {
           "nome": "extracao_regras",
@@ -355,6 +419,13 @@
           "mutates": true
         },
         {
+          "nome": "structural_impact_gate",
+          "agent": "@codegraph-engine",
+          "graph_mode": "migration_validation",
+          "graph_when": "always",
+          "graph_new": true
+        },
+        {
           "nome": "validacao_regras",
           "agent": "@docs-engineer"
         },
@@ -375,6 +446,13 @@
     },
     "WORKFLOW-RELEASE-READINESS": {
       "stages": [
+        {
+          "nome": "structural_impact_gate",
+          "agent": "@codegraph-engine",
+          "graph_mode": "structural_delta",
+          "graph_when": "structural",
+          "graph_new": true
+        },
         {
           "nome": "compatibilidade_contratos",
           "agent": "@arch-advisor"
@@ -422,7 +500,9 @@
         {
           "nome": "grounding_codebase",
           "agent": "@codegraph-engine",
-          "min_profile": "STANDARD"
+          "min_profile": "STANDARD",
+          "graph_mode": "architecture_analysis",
+          "graph_when": "code"
         },
         {
           "nome": "pesquisa_contexto",
@@ -437,6 +517,13 @@
     },
     "WORKFLOW-UI-LAYOUT": {
       "stages": [
+        {
+          "nome": "graph_grounding",
+          "agent": "@codegraph-engine",
+          "graph_mode": "architecture_analysis",
+          "graph_when": "structural",
+          "graph_new": true
+        },
         {
           "nome": "plano_ui",
           "agent": "@arch-advisor"
@@ -458,6 +545,13 @@
           "nome": "loop_vfl",
           "agent": "@developer",
           "mutates": true
+        },
+        {
+          "nome": "structural_impact_gate",
+          "agent": "@codegraph-engine",
+          "graph_mode": "structural_delta",
+          "graph_when": "structural",
+          "graph_new": true
         },
         {
           "nome": "revisao_codigo",

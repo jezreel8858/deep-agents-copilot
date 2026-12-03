@@ -11,6 +11,7 @@ imutáveis (`frozen=True`).
 
 from __future__ import annotations
 
+from pathlib import Path
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any, NewType
@@ -84,6 +85,20 @@ class TipoEvento(StrEnum):
 
 
 @dataclass(frozen=True)
+class GraphDispatch:
+    root: Path
+    workflow: Workflow
+    pipeline: dict
+
+
+@dataclass(frozen=True)
+class GraphCompletion:
+    number: int
+    agent: str
+    delta: dict
+
+
+@dataclass(frozen=True)
 class Sessao:
     """Estado imutável de uma sessão de governança em andamento."""
 
@@ -92,6 +107,9 @@ class Sessao:
     etapa: int  # 0 = ainda no router
     agente_ativo: str
     aprovacoes: frozenset[str] = field(default_factory=frozenset)
+    graph_dispatch: GraphDispatch | None = field(default=None, compare=False)
+    graph_progress: int = field(default=0, compare=False)
+    graph_receipts: tuple[tuple[str, object], ...] = field(default_factory=tuple, compare=False)
 
 
 @dataclass(frozen=True)
@@ -118,6 +136,8 @@ class Evento:
     etapa_solicitada: int | None = None
     aprovacao_concedida: bool = False
     workflow_solicitado: Workflow | None = None
+    graph_dispatch: GraphDispatch | None = None
+    graph_completion: GraphCompletion | None = None
 
 
 @dataclass(frozen=True)

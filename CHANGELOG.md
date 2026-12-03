@@ -19,6 +19,8 @@ Formato: [Semantic Versioning](https://semver.org/) | [Conventional Commits](htt
 
 ### Added
 
+- Evidências CodeGraph por snapshot, gate de impacto estrutural e política proporcional nos pipelines de engenharia.
+
 - Skill de verificação antes da conclusão, adaptada do Superpowers, com mapa de compatibilidade para as demais práticas.
 
 ### Changed
