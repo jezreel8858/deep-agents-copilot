@@ -1,6 +1,6 @@
 > **Fonte de verdade operacional:** [`CLAUDE.md`](../../../CLAUDE.md) § R-050, R-041 e R-042.  
 
-> As etapas finas de grounding e delta seguem o [procedimento Graph-First](../../../docs/agent-context/graph-first-evidence.md). O template de pipeline aplica o perfil e o escopo sem alterar os checkpoints canônicos.
+> As etapas finas de grounding e delta seguem o [procedimento Graph-First](../../../docs/agent-context/graph-first-evidence.md). O template de pipeline aplica o perfil e o escopo sem alterar os checkpoints canônicos. Síntese dependente de código usa grounding em qualquer perfil. Síntese conceitual usa a projeção sem grafo.
 > **Índice completo:** [`.github/agents/workflows.md`](../workflows.md).
 
 ---

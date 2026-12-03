@@ -119,7 +119,36 @@ schema:
           pattern: '^\.context/bootstrap/evidence/[a-f0-9]{64}\.json$'
           description: "Claim check for a consented CodeGraph evidence artifact."
         graph_evidence:
-          $ref: "../../../schemas/graph-evidence.schema.json"
+          oneOf:
+            - $ref: "../../../schemas/graph-evidence.schema.json"
+            - type: array
+              minItems: 2
+              maxItems: 2
+              items:
+                oneOf:
+                  - $ref: "../../../schemas/graph-evidence.schema.json"
+                  - type: string
+                    pattern: '^\.context/bootstrap/evidence/[a-f0-9]{64}\.json$'
+          description: "Evidencia individual ou provas na ordem de graph_requirement.modes."
+        structural_observation:
+          type: object
+          additionalProperties: false
+          properties:
+            kind:
+              enum: [local, structural, cross_repo, runtime, documentary, cosmetic, conceptual, unknown]
+            project:
+              type: string
+            symbols:
+              type: list[string]
+            target_files:
+              type: list[string]
+            target_modules:
+              type: list[string]
+            endpoints:
+              type: list[string]
+            target_hints:
+              type: list[string]
+          description: "Fatos verificados na etapa. O MCP reavalia a necessidade estrutural e preserva o recibo."
         graph_skip_reason:
           enum: [unsupported_capability, graph_unavailable, no_identifiable_symbol, scope_not_applicable]
         overflow_ref:

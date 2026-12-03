@@ -1,6 +1,6 @@
 {
-  "$comment": "Moldes de pipeline por workflow (§ 4.3 item 6). O MCP governance-receipt compõe o pipeline a partir do perfil; o router copia sem editar. min_profile: inclui a partir do perfil; impacts: inclui se algum impacto declarado; mutates: a 1ª etapa mutativa recebe gate human_explicit; alternativas: únicos slugs que podem substituir o agent da etapa conforme o tema do pedido; consultivo: workflow sem etapa mutativa.",
-  "version": 2,
+  "$comment": "Moldes de pipeline por workflow (§ 4.3 item 6). O MCP governance-receipt compõe o pipeline pela politica estrutural e pelo perfil; o router copia sem editar. min_profile: inclui pela politica estrutural e pelo perfil; impacts: inclui se algum impacto declarado; mutates: a 1ª etapa mutativa recebe gate human_explicit; alternativas: únicos slugs que podem substituir o agent da etapa conforme o tema do pedido; consultivo: workflow sem etapa mutativa.",
+  "version": 3,
   "workflows": {
     "WORKFLOW-BUG-FIX": {
       "stages": [
@@ -8,8 +8,7 @@
           "nome": "graph_grounding",
           "agent": "@codegraph-engine",
           "graph_mode": "context_grounding",
-          "graph_when": "target",
-          "graph_new": true
+          "graph_when": "target"
         },
         {
           "nome": "triagem_rca",
@@ -50,8 +49,7 @@
           "nome": "structural_impact_gate",
           "agent": "@codegraph-engine",
           "graph_mode": "structural_delta",
-          "graph_when": "structural",
-          "graph_new": true
+          "graph_when": "structural"
         },
         {
           "nome": "revisao_codigo",
@@ -67,14 +65,14 @@
     "WORKFLOW-REFACTORING": {
       "stages": [
         {
-          "nome": "ground_truth_rules_extraction",
-          "agent": "@docs-engineer"
-        },
-        {
           "nome": "dependency_blast_radius",
           "agent": "@codegraph-engine",
           "graph_mode": "impact_analysis",
           "graph_when": "always"
+        },
+        {
+          "nome": "ground_truth_rules_extraction",
+          "agent": "@docs-engineer"
         },
         {
           "nome": "refactor_plan",
@@ -124,8 +122,7 @@
           "nome": "structural_impact_gate",
           "agent": "@codegraph-engine",
           "graph_mode": "structural_delta",
-          "graph_when": "always",
-          "graph_new": true
+          "graph_when": "always"
         },
         {
           "nome": "code_review",
@@ -184,8 +181,7 @@
           "nome": "graph_grounding",
           "agent": "@codegraph-engine",
           "graph_mode": "context_grounding",
-          "graph_when": "code",
-          "graph_new": true
+          "graph_when": "code"
         },
         {
           "nome": "blueprint_tecnico",
@@ -251,8 +247,7 @@
           "nome": "structural_impact_gate",
           "agent": "@codegraph-engine",
           "graph_mode": "structural_delta",
-          "graph_when": "structural",
-          "graph_new": true
+          "graph_when": "structural"
         },
         {
           "nome": "revisao_codigo",
@@ -273,15 +268,14 @@
     "WORKFLOW-GOVERNANCE-MAINTENANCE": {
       "stages": [
         {
-          "nome": "diagnostico_readonly",
-          "agent": "@agent-auditor"
-        },
-        {
           "nome": "graph_grounding",
           "agent": "@codegraph-engine",
           "graph_mode": "architecture_analysis",
-          "graph_when": "code",
-          "graph_new": true
+          "graph_when": "code"
+        },
+        {
+          "nome": "diagnostico_readonly",
+          "agent": "@agent-auditor"
         },
         {
           "nome": "plano_materializacao",
@@ -300,8 +294,7 @@
           "nome": "structural_impact_gate",
           "agent": "@codegraph-engine",
           "graph_mode": "structural_delta",
-          "graph_when": "structural",
-          "graph_new": true
+          "graph_when": "structural"
         },
         {
           "nome": "quality_gate_governanca",
@@ -318,7 +311,7 @@
         {
           "nome": "blast_radius_dependencia",
           "agent": "@codegraph-engine",
-          "graph_mode": "architecture_analysis",
+          "graph_mode": "impact_analysis",
           "graph_when": "always"
         },
         {
@@ -352,8 +345,7 @@
           "nome": "structural_impact_gate",
           "agent": "@codegraph-engine",
           "graph_mode": "structural_delta",
-          "graph_when": "always",
-          "graph_new": true
+          "graph_when": "always"
         },
         {
           "nome": "revisao_codigo",
@@ -422,8 +414,7 @@
           "nome": "structural_impact_gate",
           "agent": "@codegraph-engine",
           "graph_mode": "migration_validation",
-          "graph_when": "always",
-          "graph_new": true
+          "graph_when": "always"
         },
         {
           "nome": "validacao_regras",
@@ -451,7 +442,7 @@
           "agent": "@codegraph-engine",
           "graph_mode": "structural_delta",
           "graph_when": "structural",
-          "graph_new": true
+          "graph_optional": true
         },
         {
           "nome": "compatibilidade_contratos",
@@ -521,8 +512,7 @@
           "nome": "graph_grounding",
           "agent": "@codegraph-engine",
           "graph_mode": "architecture_analysis",
-          "graph_when": "structural",
-          "graph_new": true
+          "graph_when": "code"
         },
         {
           "nome": "plano_ui",
@@ -550,8 +540,7 @@
           "nome": "structural_impact_gate",
           "agent": "@codegraph-engine",
           "graph_mode": "structural_delta",
-          "graph_when": "structural",
-          "graph_new": true
+          "graph_when": "structural"
         },
         {
           "nome": "revisao_codigo",

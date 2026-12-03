@@ -5,6 +5,7 @@ Todas as mudanças significativas nesta base de governança são documentadas aq
 Formato: [Semantic Versioning](https://semver.org/) | [Conventional Commits](https://www.conventionalcommits.org/)
 
 ## [Unreleased]
+- Unifica a compilação Graph-First em Python para os dez workflows. Aplica grounding obrigatório conforme o escopo em qualquer perfil e preserva recibos ao replanejar. Publica a versão do pipeline e o fingerprint do MCP.
 - Evolui o `@agent-auditor` para auditoria Evidence-First: Evidence Gate E1–E9, status CONFIRMED/UNKNOWN/DISMISSED/OPPORTUNITY, `NO_FINDINGS`/`PARTIAL`, severidade canônica e descoberta dinâmica de smells; o sync de `<execution_protocol>` deixa de injetar a cláusula de mutação em perfis COMPUTE_READONLY; adiciona validador determinístico de relatórios, sensores T01–T21 e evals EVAL-01..18.
 - Seleciona workflows por gatilhos declarados e explica a decisão do roteamento.
 - Valida o handoff registrado no SDK, grava checkpoints e sessões na mesma transação e invalida aprovações quando o projeto muda.

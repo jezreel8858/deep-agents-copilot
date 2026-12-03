@@ -317,7 +317,17 @@ def export_bundle(
             "tools/headless-governance-runner/src/governance_runner/routing/graph_policy.py",
             ".github/agents/workflows/pipeline-templates.json",
             "tools/hooks/validate_step_receipt.js",
+            "deploy/local-chat-gateway/src/local_chat_gateway/__init__.py",
             "deploy/local-chat-gateway/src/local_chat_gateway/project_overlay.py",
+            "deploy/local-chat-gateway/src/local_chat_gateway/projects_catalog.py",
+            "deploy/local-chat-gateway/src/local_chat_gateway/knowledge_refresh.py",
+            "tools/runtime_readiness.py",
+            "tools/codegraph-visualizer/generator/contract_parser.py",
+            ".github/schemas/graph-evidence.schema.json",
+            *(file.relative_to(repo_root).as_posix() for file in sorted((repo_root / "tools/bootstrap").glob("*.py"))),
+            *(file.relative_to(repo_root).as_posix() for file in sorted(
+                (repo_root / "docs/agent-context/templates/codegraph").glob("*.json")
+            )),
         ):
             _write_artifact(tool, tool, "skill_tool", _read_required(tool))
         for host in ("idea", "vscode"):

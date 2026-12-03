@@ -1,4 +1,11 @@
 from __future__ import annotations
+
+import json
+import subprocess
+import sys
+
+import pytest
+
 import pytest
 from pathlib import Path
 
@@ -38,3 +45,30 @@ def test_scn_rout_03_anti_sticky_session_policy(repo_root):
     claude_md = (repo_root / "CLAUDE.md").read_text(encoding="utf-8")
     assert "R-042" in claude_md, "CLAUDE.md deve normatizar R-042 (Re-triagem Obrigatória por Turno - Anti Sticky-Session)."
     assert "R-052" in claude_md, "CLAUDE.md deve normatizar R-052 (Reset Mandatório pós-Conclusão de Workflow)."
+
+
+@pytest.mark.parametrize(("workflow", "scope", "initial", "need"), [
+    ("BUG-FIX", None, "triagem_rca", "deferred"),
+    ("BUG-FIX", {"kind": "structural", "project": "api", "endpoints": ["GET /orders"]},
+     "graph_grounding", "required"),
+    ("BUG-FIX", {"kind": "runtime"}, "triagem_rca", "not_applicable"),
+    ("REFACTORING", None, "dependency_blast_radius", "required"),
+    ("TECHNICAL-ANALYSIS", None, "mapeamento_estrutural", "required"),
+    ("FEATURE-DEVELOPMENT", {"kind": "local", "project": "api"}, "elicitacao_requisitos", "required"),
+    ("GOVERNANCE-MAINTENANCE", {"kind": "documentary"}, "diagnostico_readonly", "not_applicable"),
+    ("DEPENDENCY-VULNERABILITY-REMEDIATION", None, "triagem_vulnerabilidade", "required"),
+    ("FRAMEWORK-MIGRATION", None, "avaliacao_compatibilidade", "required"),
+    ("RELEASE-READINESS", {"kind": "local", "project": "api"}, "structural_impact_gate", "optional"),
+    ("PROMPT-SYNTHESIS", {"kind": "local", "project": "api"}, "elicitacao", "required"),
+    ("UI-LAYOUT", {"kind": "cosmetic"}, "plano_ui", "not_applicable"),
+])
+def test_compiled_graph_first_routing_in_fast_profile(repo_root, workflow, scope, initial, need):
+    script = repo_root / "tools/headless-governance-runner/src/governance_runner/routing/graph_policy.py"
+    templates = json.loads((repo_root / ".github/agents/workflows/pipeline-templates.json").read_text(encoding="utf-8"))
+    response = subprocess.run([sys.executable, "-I", "-B", str(script)], cwd=repo_root, text=True,
+                              input=json.dumps({"templates": templates, "workflow": f"WORKFLOW-{workflow}",
+                                                "profile": "FAST", "impacts": [], "scope": scope}),
+                              capture_output=True, timeout=10, check=True)
+    compiled = json.loads(response.stdout)
+    assert compiled["pipeline"]["etapas"][0]["step_id"] == initial
+    assert compiled["structural_decision"]["need"] == need

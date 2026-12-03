@@ -74,6 +74,41 @@
             "type": "string"
           },
           "uniqueItems": true
+        },
+        "target_files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true,
+          "maxItems": 64
+        },
+        "target_modules": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true,
+          "maxItems": 64
+        },
+        "endpoints": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true,
+          "maxItems": 64
+        },
+        "target_hints": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true,
+          "maxItems": 64
+        },
+        "comparison_scope": {
+          "const": "release"
         }
       }
     },

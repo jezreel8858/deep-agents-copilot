@@ -382,7 +382,7 @@ agents:
       via MCP Server enxuto (Least-Tools) para consultas e CLI local para build/indexação.'
     modes:
       context_grounding:
-        objetivo: Localiza simbolos e relacoes iniciais
+        objetivo: Localiza simbolos e relacoes iniciais e usa o modo de arquitetura para alvos sem simbolo
         ativacao: graph_requirement aplicado pelo pipeline.
         escopo: Projeto registrado e revisao publicada.
         nao_escopo: RCA, aprovacao, discovery manual ou persistencia sem consentimento.

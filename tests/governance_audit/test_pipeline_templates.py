@@ -15,7 +15,7 @@ CATALOG = yaml.safe_load((REPO_ROOT / ".github" / "agents" / "catalog.yaml").rea
 GRAPH = yaml.safe_load((REPO_ROOT / ".github" / "agents" / "routing-graph.yaml").read_text(encoding="utf-8"))
 PERFIS = {"FAST", "STANDARD", "STRICT"}
 CAMPOS = {"nome", "agent", "mutates", "min_profile", "impacts", "condicao", "alternativas"}
-CAMPOS = CAMPOS | {"graph_mode", "graph_when", "graph_new"}
+CAMPOS = CAMPOS | {"graph_mode", "graph_when", "graph_optional"}
 
 
 def _nomes(workflow: str) -> list[str]:
@@ -47,7 +47,9 @@ def test_molde_usa_um_agent_do_catalogo_por_etapa(workflow: str) -> None:
                 "context_grounding", "impact_analysis", "architecture_analysis", "structural_delta",
                 "migration_validation",
             }, etapa
-            assert type(etapa.get("graph_new", False)) is bool, etapa
+            assert type(etapa.get("graph_optional", False)) is bool, etapa
+            if etapa.get("graph_optional"):
+                assert workflow == "WORKFLOW-RELEASE-READINESS" and etapa["graph_mode"] == "structural_delta"
     nomes = [e["nome"] for e in etapas]
     assert len(nomes) == len(set(nomes)), workflow
     mutativas = [i for i, e in enumerate(etapas) if e.get("mutates")]
