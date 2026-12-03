@@ -15,7 +15,7 @@ CATALOG = yaml.safe_load((REPO_ROOT / ".github" / "agents" / "catalog.yaml").rea
 GRAPH = yaml.safe_load((REPO_ROOT / ".github" / "agents" / "routing-graph.yaml").read_text(encoding="utf-8"))
 PERFIS = {"FAST", "STANDARD", "STRICT"}
 CAMPOS = {"nome", "agent", "mutates", "min_profile", "impacts", "condicao", "alternativas"}
-CAMPOS = CAMPOS | {"graph_mode", "graph_when", "graph_optional"}
+CAMPOS = CAMPOS | {"graph_mode", "graph_when", "graph_optional", "graph_inputs"}
 
 
 def _nomes(workflow: str) -> list[str]:
@@ -34,13 +34,21 @@ def test_molde_usa_um_agent_do_catalogo_por_etapa(workflow: str) -> None:
     assert set(molde) <= {"stages", "consultivo"}, workflow
     etapas = molde["stages"]
     assert (WORKFLOWS_DIR / f"{workflow.lower()}.md").exists(), workflow
+    produtores_anteriores = set()
     for etapa in etapas:
         assert set(etapa) <= CAMPOS and {"nome", "agent"} <= set(etapa), etapa
         for slug in [etapa["agent"], *etapa.get("alternativas", [])]:
             assert slug.startswith("@") and slug[1:] in CATALOG["agents"], etapa
         assert etapa["agent"] not in etapa.get("alternativas", []), etapa
         assert etapa.get("min_profile", "FAST") in PERFIS, etapa
-        if any(key.startswith("graph_") for key in etapa):
+        if "graph_inputs" in etapa:
+            dependencias = etapa["graph_inputs"]
+            assert isinstance(dependencias, list) and dependencias
+            assert len(dependencias) == len(set(dependencias))
+            assert set(dependencias) <= produtores_anteriores, etapa
+        if "graph_mode" in etapa or "graph_inputs" in etapa:
+            produtores_anteriores.add(etapa["nome"])
+        if any(key in etapa for key in ("graph_mode", "graph_when", "graph_optional")):
             assert etapa["agent"] == "@codegraph-engine" and not etapa.get("mutates"), etapa
             assert etapa["graph_when"] in {"target", "code", "structural", "always"}, etapa
             assert etapa["graph_mode"] in {

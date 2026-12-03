@@ -101,6 +101,7 @@ class GraphCompletion:
     number: int
     agent: str
     delta: dict
+    handoff_seq: int | None = None
 
 
 @dataclass(frozen=True)

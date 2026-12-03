@@ -237,6 +237,8 @@ def _graph_progress(sessao: Sessao, evento: Evento):
         if completion is not None:
             raise TransicaoInvalidaError("graph_policy_unavailable")
         return sessao.graph_progress, sessao.graph_receipts, sessao.graph_completed, sessao.graph_locked
+    if dispatch.pipeline.get("graph_revalidation_required"):
+        raise TransicaoInvalidaError("graph_revalidation_required")
     stages = dispatch.pipeline["etapas"]
     if completion is None and sessao.graph_progress == len(stages):
         return sessao.graph_progress, sessao.graph_receipts, sessao.graph_completed, sessao.graph_locked
@@ -263,13 +265,16 @@ def _graph_progress(sessao: Sessao, evento: Evento):
         for omitted in stages[sessao.graph_progress:completion.number - 1]:
             completed[omitted["step_id"]] = {"skip": "condition_not_met"}
     result = validate_step(dispatch.root, dispatch.pipeline, receipts, completion.number,
-                           completion.agent, completion.delta, completed=completed if "step_id" in stage else None)
+                           completion.agent, completion.delta, completed=completed if "step_id" in stage else None,
+                           handoff_seq=completion.handoff_seq)
     if result["reasonCode"] != "allowed":
         raise TransicaoInvalidaError(result["reasonCode"])
     if "claim" in result:
         receipts[step_id] = result["claim"]
     completed[step_id] = {"agent": completion.agent, "claim": result.get("claim"), "skip": result.get("skip"),
-                          "inconclusive": result.get("inconclusive", False)}
+                          "inconclusive": result.get("inconclusive", False),
+                          "inconclusive_evidence_ids": result.get("inconclusive_evidence_ids", []),
+                          "graph_dependencies": result.get("graph_dependencies", {})}
     return (completion.number, tuple(receipts.items()), tuple(completed.items()),
             sessao.graph_locked or stage["gate"] == "human_explicit")
 

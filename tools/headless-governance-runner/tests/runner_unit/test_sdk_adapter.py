@@ -167,6 +167,86 @@ def test_missing_sdk_delegation_is_reported_without_registering_a_tool(
     assert "task" in options["excluded_tools"]
 
 
+@pytest.mark.parametrize("case", ["read_only", "insufficient", "mutation"])
+def test_sdk_transports_graph_facts_and_keeps_read_only_permissions(monkeypatch, tmp_path, case):
+    import json
+
+    from governance_runner.routing.model import Fase, GraphDispatch, Sessao, Workflow
+
+    trace, evidence_id = "headless-delivery", "a" * 64
+    producer = {"n": 1, "step_id": "grounding", "agent": "@codegraph-engine", "gate": "none",
+                "graph_requirement": {"level": "required", "mode": "architecture_analysis", "project": "api"}}
+    stage = {"n": 2, "step_id": "parecer", "nome": "parecer", "agent": "@arch-advisor", "gate": "none",
+             "graph_inputs": ["grounding"], "mutates": case == "mutation"}
+    claim = {"evidence_id": evidence_id, "mode": "architecture_analysis",
+             "scope": {"project": "api", "workflow_trace_id": trace, "target_files": ["service.py"]},
+             "facts": {"service.py": {"dependencies": ["policy.py"]}}, "provenance": {"verbose": "x" * 8000}}
+    if case == "insufficient":
+        claim["facts"] = {}
+    graph_dispatch = GraphDispatch(tmp_path, Workflow.TECHNICAL_ANALYSIS,
+                                   {"etapas": [producer, stage], "workflow_trace_id": trace}, trace=trace)
+    graph_session = Sessao(Fase.EM_WORKFLOW, Workflow.TECHNICAL_ANALYSIS, 2, "arch-advisor",
+                           graph_dispatch=graph_dispatch, graph_progress=1,
+                           graph_completed=(("grounding", {"claim": claim}),))
+    payloads, options = [], {}
+
+    class Idle:
+        pass
+
+    class Session:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_):
+            return False
+
+        def on(self, callback):
+            self.callback = callback
+
+        async def send(self, prompt):
+            payloads.append(prompt)
+            self.callback(SimpleNamespace(data=Idle()))
+
+    class Client:
+        def __init__(self, **_):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_):
+            return False
+
+        async def create_session(self, **kwargs):
+            options.update(kwargs)
+            return Session()
+
+    monkeypatch.setitem(sys.modules, "copilot.generated.rpc", None)
+    monkeypatch.setitem(sys.modules, "copilot", SimpleNamespace(CopilotClient=Client))
+    monkeypatch.setitem(sys.modules, "copilot.session_events",
+                        SimpleNamespace(AssistantMessageData=type("AssistantMessage", (), {}), AssistantIdleData=Idle))
+    request = SDKRequest("Analise servico", ("ler_arquivo",),
+                         sdk_adapter.construir_permission_handler_read_only(("service.py",)),
+                         graph_session=graph_session)
+    client = sdk_adapter._ClienteSDKReal("test-token")
+    if case != "read_only":
+        reason = "graph_context_facts_missing" if case == "insufficient" else "graph_headless_read_only"
+        with pytest.raises(sdk_adapter.SDKAdapterUnavailableError, match=reason):
+            client.invoke(request)
+        assert payloads == []
+        return
+    client.invoke(request)
+    assert len(payloads) == 1
+    payload = json.loads(payloads[0].splitlines()[-1])
+    assert payload["trace"] == trace and payload["agent"] == "@arch-advisor" and payload["handoff_seq"] == 2
+    assert payload["structural_context"]["evidence"][0]["facts"] == claim["facts"]
+    assert "x" * 8000 not in payloads[0]
+    assert payload["graph_delivery_digest"] == graph_session.next_dispatch["delivery_digests"]["@arch-advisor"]
+    bridge = options["on_permission_request"]
+    assert bridge(SimpleNamespace(tool_name="write_file"), {"path": "service.py"})["permissionDecision"] == "deny"
+    assert bridge(SimpleNamespace(tool_name="ler_arquivo"), {"path": "service.py"})["permissionDecision"] == "allow"
+
+
 def test_adapter_failure_keeps_cli_exit_code_and_only_reports_safe_reason(
     monkeypatch, capsys, grafo_agent_audit
 ) -> None:

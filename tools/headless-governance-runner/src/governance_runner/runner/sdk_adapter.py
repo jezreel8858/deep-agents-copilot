@@ -34,7 +34,7 @@ from governance_runner.policy import (
     decide_path_scope,
 )
 from governance_runner.routing.handoff import HandoffPayloadInvalidoError, validar_handoff
-from governance_runner.routing.model import DecisaoRota, HandoffPayload
+from governance_runner.routing.model import DecisaoRota, HandoffPayload, Sessao
 
 logger = logging.getLogger(__name__)
 
@@ -176,6 +176,7 @@ class SDKRequest:
     sessao_isolada: bool = False
     # Teto de chamadas ao modelo por sessão (eventos de uso); excedido => sessão abortada.
     max_chamadas_modelo: int | None = None
+    graph_session: Sessao | None = None
 
 
 @dataclass(frozen=True)
@@ -342,6 +343,8 @@ def criar_cliente_sdk_real(token: str, *, modelo: str | None = None) -> CopilotS
 def _avaliar_permissao_sdk(
     request: SDKRequest, tool_name: str, params: Mapping[str, Any]
 ) -> PermissaoDecisao:
+    if request.graph_session is not None and tool_name.lower() not in _TOOLS_LEITURA_PERMITIDAS:
+        return PermissaoDecisao(False, "graph_headless_read_only")
     try:
         return request.permission_handler(tool_name, params)
     except Exception:
@@ -492,6 +495,7 @@ class _ClienteSDKReal:
         delegacao_indisponivel: GovernanceDecision | None,
         dir_isolado: str,
     ) -> SDKResponse:
+        prompt = _compor_prompt(request)
         opcoes_cliente: dict[str, Any] = {"github_token": self._token}
         if request.sessao_isolada:
             opcoes_cliente["working_directory"] = dir_isolado
@@ -519,7 +523,7 @@ class _ClienteSDKReal:
                 **_filtrar_opcoes(client.create_session, opcoes_sessao, obrigatorias=obrigatorias)
             ) as session:
                 session.on(on_event)
-                await session.send(_compor_prompt(request))
+                await session.send(prompt)
                 try:
                     timeout = _timeout_sessao_segundos()
                     await asyncio.wait_for(concluido.wait(), timeout=timeout)
@@ -654,9 +658,22 @@ def _compor_prompt(request: SDKRequest) -> str:
     no SDK; `system_prompt` vai como prefixo delimitado deterministico.
     Sem `system_prompt`, retorna `request.prompt` inalterado (retrocompativel).
     """
+    prompt = request.prompt
+    if request.graph_session is not None:
+        from governance_runner.routing.graph_policy import format_graph_dispatch
+
+        dispatch = request.graph_session.next_dispatch
+        if not dispatch:
+            raise PermissionError("graph_dispatch_unavailable")
+        if dispatch.get("reasonCode"):
+            raise PermissionError(dispatch["reasonCode"])
+        if dispatch.get("mutates") or request.delegar is not None:
+            raise PermissionError("graph_headless_read_only")
+        agent = "@" + request.graph_session.agente_ativo.lstrip("@")
+        prompt += format_graph_dispatch(dispatch, agent)
     if not request.system_prompt or request.sessao_isolada:
-        return request.prompt
-    return f"{_DELIM_SYSTEM_INICIO}\n{request.system_prompt}\n{_DELIM_SYSTEM_FIM}\n\n{request.prompt}"
+        return prompt
+    return f"{_DELIM_SYSTEM_INICIO}\n{request.system_prompt}\n{_DELIM_SYSTEM_FIM}\n\n{prompt}"
 
 
 def _parsear_achados(resposta_bruta: str) -> tuple[dict[str, Any], ...]:

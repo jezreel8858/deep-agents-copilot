@@ -462,6 +462,7 @@ function validResolveArguments(args) {
 function graphDispatch(stored, page) {
   if (!stored?.pipeline || stored.pendingScope) return {};
   if (runtimeFingerprint() !== RUNTIME_FINGERPRINT) return { reasonCode: 'graph_runtime_restart_required' };
+  if (stored.pipeline.graph_revalidation_required) return { reasonCode: 'graph_revalidation_required' };
   const stages = stored.pipeline.etapas;
   const last = stages.findLast((item) => stored.completed.has(item.step_id))?.n || 0;
   const stage = stages.find((item) => item.n > last && !stored.completed.has(item.step_id));
@@ -502,7 +503,7 @@ function validateGraphReceipt(stored, expected, delta) {
   );
   const verdict = pythonJson(['-I', '-B', GRAPH_POLICY], {
     action: 'validate_step', pipeline: stored.pipeline, receipts, completed,
-    number: expected.n, agent: expected.agent, delta,
+    number: expected.n, agent: expected.agent, handoff_seq: expected.handoff_seq, delta,
   }, GRAPH_RECEIPT_TIMEOUT_MS);
   if (verdict?.reasonCode !== 'allowed') return verdict?.reasonCode || 'graph_evidence_unavailable';
   const stage = stored.pipeline.etapas.find((item) => item.n === expected.n);
@@ -523,7 +524,8 @@ function validateGraphReceipt(stored, expected, delta) {
   }
   stored.completed.set(stage.step_id, {
     agent: expected.agent, handoff_seq: expected.handoff_seq, claim: verdict.claim, skip: verdict.skip,
-    inconclusive: verdict.inconclusive,
+    inconclusive: verdict.inconclusive, graph_dependencies: verdict.graph_dependencies,
+    inconclusive_evidence_ids: verdict.inconclusive_evidence_ids,
   });
   return null;
 }

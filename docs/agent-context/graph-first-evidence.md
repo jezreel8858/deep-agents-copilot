@@ -109,6 +109,22 @@ A recuperação usa a etapa pendente e a seleção atual do trace. A recuperaç�
 memória do processo. O banco de sessões do Gateway registra IDs, e provas
 evictadas ou perdidas após reinício exigem uma nova execução do workflow.
 
-O especialista declara os IDs obrigatórios em
-`step_delta.consumed_graph_evidence_ids`. A confirmação vincula a declaração ao
-despacho. Atualidade, escopo e aprovação permanecem sob seus próprios gates.
+As dependências são definidas por etapa no molde e resolvidas depois de
+filtrar perfil, impactos e escopo. Cada codemod recebe o blast radius do lote
+ativo. A paridade recebe os deltas individuais pertinentes, e o Structural
+Impact Gate mantém a comparação acumulada. Um mínimo factual insuficiente
+bloqueia a etapa dependente antes da entrega nos transportes que fazem essa
+verificação. O Gateway e o transporte SDK headless incorporam os fatos
+indispensáveis diretamente ao payload.
+
+O especialista devolve `step_delta.consumed_graph_evidence_ids` e
+`step_delta.graph_delivery_digest`. O digest vincula a confirmação declarada ao
+trace, etapa, agente efetivo, sequência, provas e conteúdo da entrega vigente.
+A projeção reutiliza as provas aceitas e prioriza os fatos indispensáveis dentro
+do limite. Atualidade, escopo e aprovação permanecem sob seus próprios gates.
+
+O contrato MCP fornece ao orquestrador a entrega a copiar para o task de
+`run_subagent`. A confirmação pelo servidor verifica o recibo. O comportamento
+pré-execução do host exige validação direta da IDE. No headless,
+`SDKRequest.graph_session` integra o despacho ao transporte SDK de leitura
+existente, com as permissões do caso de uso preservadas.
