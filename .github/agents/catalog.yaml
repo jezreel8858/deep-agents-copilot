@@ -3,7 +3,7 @@ domain: governanca-ai-generica
 agents:
   agent-router:
     id: agent-router
-    model: Claude Sonnet 5.5
+    model: Gemini 4 Hydrogen
     priority: 1
     version: 2.0.0
     domain: Orquestracao agent-first
@@ -44,7 +44,7 @@ agents:
     estimated_time_minutes: 15
   agent-root:
     id: agent-root
-    model: Claude Sonnet 5.5
+    model: Gemini 4 Hydrogen
     priority: 1.1
     version: 1.0.0
     domain: Orquestracao agent-first (raiz)
@@ -75,7 +75,7 @@ agents:
     estimated_time_minutes: 15
   deep-search:
     id: deep-search
-    model: Claude Sonnet 5.5
+    model: Gemini 4 Hydrogen
     priority: 7
     version: 1.0.0
     domain: Pesquisa interna e externa (Retriever/Researcher)
@@ -130,7 +130,7 @@ agents:
     estimated_time_minutes: 25
   agent-auditor:
     id: agent-auditor
-    model: Claude Sonnet 5.5
+    model: GPT-6.2 Sol
     priority: 8.4
     version: 1.2.0
     domain: Auditoria semantica de governanca do catalogo (meta-nivel, read-only)
@@ -188,7 +188,7 @@ agents:
       repo-hygiene-auditor: repo_hygiene
   governance-maintainer:
     id: governance-maintainer
-    model: MAI Code 2
+    model: Claude Sonnet 5.5
     priority: 8.9
     version: 1.0.0
     domain: Manutenção atômica, refatoração e sincronização em lote de artefatos declarativos da governanca
@@ -324,7 +324,7 @@ agents:
         conclusao: Confirmação explícita via ask_questions na mesma etapa; transição validada por leitura antes de escrever.
   plan-critic:
     id: plan-critic
-    model: GPT-6.1 Terra
+    model: GPT-6.2 Sol
     priority: 4.75
     version: 1.0.0
     domain: Revisao cetica universal pre-HITL de planos R-064 (Two-Tier Hybrid, Dupla Lente)
@@ -370,7 +370,7 @@ agents:
     estimated_time_minutes: 15
   codegraph-engine:
     id: codegraph-engine
-    model: MAI Code 2
+    model: MAI Code 2 Flash
     priority: 4.95
     version: 4.1.1
     domain: Grafo de conhecimento de codigo-fonte (imports, chamadas, blast radius,
@@ -501,7 +501,7 @@ agents:
     estimated_time_minutes: 30
   code-review:
     id: code-review
-    model: Gemini 4 Hydrogen
+    model: GPT-6.2 Sol
     priority: 4.5
     domain: Revisao de codigo antes do merge (read-only, severidade)
     description: Revisa código (diff/PR) antes do merge por qualidade, segurança,
@@ -674,7 +674,7 @@ agents:
       bug-triage: triage
   docs-engineer:
     id: docs-engineer
-    model: MAI Code 2
+    model: Claude Haiku 5.5
     priority: 6.5
     version: 1.0.0
     domain: Ciclo de vida de documentacao tecnica (autoria + curadoria)
@@ -732,7 +732,7 @@ agents:
       business-rules-extractor: business_rules
   security-reviewer:
     id: security-reviewer
-    model: Grok 4.7
+    model: GPT-6.2 Sol
     priority: 4.55
     version: 1.0.0
     domain: Revisao especializada de seguranca de aplicacao (read-only)

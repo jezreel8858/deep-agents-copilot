@@ -29,6 +29,27 @@ baseline_commit: 39f49df73b30c83cbe6a54cf1dd4653eb034ecb7
 rollback_plan: Reverter catálogo, política e perfil como um lote. Restaurar somente
   seleções compatíveis com os bloqueios vigentes.
 allowed_files:
+- .a2a/agentcards/agent-auditor.agentcard.json
+- .a2a/agentcards/agent-root.agentcard.json
+- .a2a/agentcards/agent-router.agentcard.json
+- .a2a/agentcards/code-review.agentcard.json
+- .a2a/agentcards/codegraph-engine.agentcard.json
+- .a2a/agentcards/deep-search.agentcard.json
+- .a2a/agentcards/docs-engineer.agentcard.json
+- .a2a/agentcards/governance-maintainer.agentcard.json
+- .a2a/agentcards/plan-critic.agentcard.json
+- .a2a/agentcards/security-reviewer.agentcard.json
+- .github/agents/agent-auditor.agent.md
+- .github/agents/agent-root.agent.md
+- .github/agents/agent-router.agent.md
+- .github/agents/catalog.yaml
+- .github/agents/code-review.agent.md
+- .github/agents/codegraph-engine.agent.md
+- .github/agents/deep-search.agent.md
+- .github/agents/docs-engineer.agent.md
+- .github/agents/governance-maintainer.agent.md
+- .github/agents/plan-critic.agent.md
+- .github/agents/security-reviewer.agent.md
 - .github/workflows/routing-quality-gate.yml
 - docs/architecture/model-profiles-allowlist.md
 - docs/guides/model-profiles.md
@@ -39,6 +60,7 @@ allowed_files:
 - tests/evals/test_agent_parity_cases.py
 - tests/governance_audit/test_model_allowlist_governance.py
 - tests/governance_audit/test_model_profiles_parity.py
+- tests/governance_audit/test_router_model_tier_fanout.py
 - tests/model_profiles/test_capabilities.py
 - tests/model_profiles/test_hierarchy_allowlist.py
 - tests/model_profiles/test_local_profiles.py
@@ -311,3 +333,51 @@ Revisão independente pendente. Aprovação humana e materialização direta aut
 - `model-profiles.yaml` e os frontmatters canônicos foram preservados. O PR final para `develop` depende dos gates e das evidências obrigatórias.
 
 Resultado da execução até aqui: `PARTIALLY_COMPLETED`.
+
+## Aditamento aprovado para avaliação na IDE
+
+A pedido do usuário, versionar as atribuições recomendadas dos agentes em um PR de avaliação para `develop`. O PR disponibiliza a matriz para inspeção na IDE. A validação operacional será feita pelo usuário. Os perfis `balanceado` e `economico` e as atribuições de prompts preservam os valores efetivos anteriores. Nenhuma homologação foi registrada e as regras de promoção e D6 continuam aplicáveis antes da integração.
+
+### T-07 — Propor a matriz dos agentes no PR de avaliação
+
+```yaml
+id: T-07
+dependencies:
+- T-01
+- T-04
+target_files:
+- .a2a/agentcards/agent-auditor.agentcard.json
+- .a2a/agentcards/agent-root.agentcard.json
+- .a2a/agentcards/agent-router.agentcard.json
+- .a2a/agentcards/code-review.agentcard.json
+- .a2a/agentcards/codegraph-engine.agentcard.json
+- .a2a/agentcards/deep-search.agentcard.json
+- .a2a/agentcards/docs-engineer.agentcard.json
+- .a2a/agentcards/governance-maintainer.agentcard.json
+- .a2a/agentcards/plan-critic.agentcard.json
+- .a2a/agentcards/security-reviewer.agentcard.json
+- .github/agents/catalog.yaml
+- tests/governance_audit/test_router_model_tier_fanout.py
+- .github/agents/agent-auditor.agent.md
+- .github/agents/agent-root.agent.md
+- .github/agents/agent-router.agent.md
+- .github/agents/code-review.agent.md
+- .github/agents/codegraph-engine.agent.md
+- .github/agents/deep-search.agent.md
+- .github/agents/docs-engineer.agent.md
+- .github/agents/governance-maintainer.agent.md
+- .github/agents/plan-critic.agent.md
+- .github/agents/security-reviewer.agent.md
+- model-profiles.yaml
+- docs/plans/implementation/20261203-053759-governance-maintenance-model-governance.md
+verification_command: python -m pytest tests/governance_audit/test_model_profiles_parity.py
+  -q
+acceptance: As 15 atribuições recomendadas coincidem com o perfil default no PR de
+  avaliação. A validação na IDE e os gates de promoção continuam pendentes.
+```
+
+### Acompanhamento dos checks do PR de avaliação
+
+O catálogo foi sincronizado com os frontmatters e o perfil efetivamente resolvido. A verificação do tier do router considera o override e mantém a exigência de classe de modelo para orquestração. Permanecem em análise a elegibilidade por homologação, as arestas que violam D6 e a política de custo e diversidade de provedores. A matriz candidata usa OpenAI em `plan-critic`, `code-review` e `security-reviewer`.
+
+Os AgentCards foram regenerados a partir do catálogo. O exportador confirmou zero drift.
