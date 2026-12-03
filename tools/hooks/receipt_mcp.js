@@ -29,6 +29,8 @@ const RECEIPT_FIELDS = ['receipt_id', 'n', 'agent', 'banner_ref', 'handoff_seq',
 const MAX_TEXT = 32768;
 const MAX_TRACES = 256;
 const CLASSIFIER_TIMEOUT_MS = 15000;
+const GRAPH_RECEIPT_TIMEOUT_MS = 180000;
+const GRAPH_PREFLIGHT_TIMEOUT_MS = 45000;
 const VERSIONS = new Set(['2024-11-05', '2025-03-26', '2025-06-18', '2025-11-25']);
 const CLASSIFIER = path.resolve(
   __dirname, '..', 'headless-governance-runner', 'src', 'governance_runner', 'execution_profile.py',
@@ -338,7 +340,7 @@ function pythonJson(args, payload, timeout = 10000) {
   try { return JSON.parse(result.stdout); } catch { return null; }
 }
 
-function buildPipeline(workflow, assessment, evidence, structural, prior, locking = false, trace = prior?.trace) {
+function buildPipeline(workflow, assessment, evidence, structural, prior, locking = false, trace = prior?.trace, preflight = locking) {
   if (runtimeFingerprint() !== RUNTIME_FINGERPRINT) {
     return { pipeline: null, pipeline_error: 'graph_runtime_restart_required' };
   }
@@ -355,8 +357,8 @@ function buildPipeline(workflow, assessment, evidence, structural, prior, lockin
     templates: loaded, workflow, profile: assessment.execution_profile, impacts: evidence.impacts || [],
     scope: structural, previous_scope: prior?.structural, locked: prior?.locked,
     previous_pipeline: prior?.lastPipeline, completed: Object.fromEntries(prior?.completed || []), locking,
-    workflow_trace_id: trace,
-  }) || { pipeline: null, pipeline_error: 'graph_policy_unavailable' };
+    workflow_trace_id: trace, preflight,
+  }, preflight ? GRAPH_PREFLIGHT_TIMEOUT_MS : undefined) || { pipeline: null, pipeline_error: 'graph_policy_unavailable' };
 }
 
 function assess({ trace = newTrace(), evidence, locked = false, workflow, structural }) {
@@ -373,13 +375,15 @@ function assess({ trace = newTrace(), evidence, locked = false, workflow, struct
   const incompatibleWorkflow = workflow && effectiveWorkflow !== workflow;
   const { normalized_scope, completed, ...compiled } = incompatibleWorkflow
     ? { pipeline: null, pipeline_error: 'workflow_locked' }
-    : effectiveWorkflow ? buildPipeline(effectiveWorkflow, assessment, evidence, scope, prior, locked && !prior?.locked, trace) : {};
+    : effectiveWorkflow ? buildPipeline(effectiveWorkflow, assessment, evidence, scope, prior, locked && !prior?.locked, trace, locked || Boolean(prior?.locked)) : {};
   const lockAccepted = Boolean(previous?.locked) || locked && (!effectiveWorkflow || Boolean(compiled.pipeline));
   assessments.delete(trace);
   assessments.set(trace, {
     assessment, evidence, trace, locked: lockAccepted, workflow: effectiveWorkflow,
     structural: normalized_scope ?? prior?.structural, pipeline: compiled.pipeline,
     lastPipeline: compiled.pipeline || prior?.lastPipeline,
+    preparedStep: lockAccepted && compiled.pipeline?.etapas.find((item) =>
+      !compiled.completed_step_ids?.includes(item.step_id))?.step_id,
     pendingScope: compiled.pipeline ? undefined : prior?.pendingScope,
     completed: completed ? new Map(Object.entries(completed)) : prior?.completed || new Map(),
   });
@@ -447,6 +451,15 @@ function validateGraphReceipt(stored, expected, delta) {
   if (!stored.pipeline) return 'graph_policy_unavailable';
   if (runtimeFingerprint() !== RUNTIME_FINGERPRINT) return 'graph_runtime_restart_required';
   if (stored.pendingScope) return 'structural_replan_required';
+  const pending = stored.pipeline.etapas.find((item) => item.n === expected.n);
+  if (pending?.mutates && pending.migration_batch && stored.preparedStep !== pending.step_id) {
+    return 'graph_batch_preflight_required';
+  }
+  if (pending?.mutates && !stored.locked && stored.pipeline.etapas.some((item) =>
+      item.graph_requirement?.level === 'required'
+      && ['structural_delta', 'migration_validation'].includes(item.graph_requirement.mode))) {
+    return 'graph_baseline_preflight_required';
+  }
   const completed = Object.fromEntries(stored.completed);
   const receipts = Object.fromEntries(
     [...stored.completed].filter(([, value]) => value.claim).map(([id, value]) => [id, value.claim]),
@@ -454,7 +467,7 @@ function validateGraphReceipt(stored, expected, delta) {
   const verdict = pythonJson(['-I', '-B', GRAPH_POLICY], {
     action: 'validate_step', pipeline: stored.pipeline, receipts, completed,
     number: expected.n, agent: expected.agent, delta,
-  }, 180000);
+  }, GRAPH_RECEIPT_TIMEOUT_MS);
   if (verdict?.reasonCode !== 'allowed') return verdict?.reasonCode || 'graph_evidence_unavailable';
   const stage = stored.pipeline.etapas.find((item) => item.n === expected.n);
   const observation = delta.structural_observation;

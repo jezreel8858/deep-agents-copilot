@@ -52,7 +52,7 @@ from governance_runner.routing.model import (
 _AGENTE_ROUTER = "agent-router"
 
 
-from .graph_policy import PROFILES, compile_for_root, validate_step
+from .graph_policy import DELTA_MODES, PROFILES, compile_for_root, prepare_baselines, validate_step
 
 
 class TransicaoInvalidaError(Exception):
@@ -203,11 +203,24 @@ def _replan(sessao, evento):
     updated, compiled = _compile_dispatch(
         dispatch.root, dispatch.workflow, profile, impacts, evento.structural,
         trace=dispatch.trace, previous_scope=dispatch.scope, locked=sessao.graph_locked,
+        locking=evento.aprovacao_concedida and not sessao.graph_locked,
         completed=dict(sessao.graph_completed), previous_pipeline=dispatch.pipeline,
     )
     progress = len(compiled["completed"])
     remaining = updated.pipeline["etapas"][progress:]
-    return replace(sessao, graph_dispatch=updated, graph_progress=progress,
+    locked = sessao.graph_locked or evento.aprovacao_concedida
+    ready = None
+    if locked and remaining and remaining[0].get("mutates"):
+        try:
+            prepare_baselines(dispatch.root, updated.pipeline, stage=remaining[0])
+            ready = remaining[0]["step_id"]
+        except PermissionError as error:
+            raise TransicaoInvalidaError(str(error)) from error
+    approvals = sessao.aprovacoes
+    if evento.aprovacao_concedida and remaining and remaining[0]["gate"] == "human_explicit":
+        approvals |= {remaining[0]["step_id"]}
+    return replace(sessao, graph_dispatch=updated, graph_progress=progress, graph_locked=locked,
+                   graph_ready_step=ready, aprovacoes=approvals,
                    etapa=progress + 1 if remaining else progress,
                    agente_ativo=_compiled_agent(remaining[0]) if remaining else sessao.agente_ativo,
                    graph_completed=tuple(compiled["completed"].items()),
@@ -233,12 +246,16 @@ def _graph_progress(sessao: Sessao, evento: Evento):
     ):
         raise TransicaoInvalidaError("graph_step_out_of_order")
     stage = stages[completion.number - 1]
+    if stage.get("mutates") and stage.get("migration_batch") and sessao.graph_ready_step != stage.get("step_id"):
+        raise TransicaoInvalidaError("graph_batch_preflight_required")
     if stage["gate"] == "human_explicit":
-        if not evento.aprovacao_concedida:
+        if not evento.aprovacao_concedida and stage.get("step_id") not in sessao.aprovacoes:
             raise TransicaoInvalidaError("graph_step_human_approval_required")
-        if dispatch.trace and not sessao.graph_locked:
-            _compile_dispatch(dispatch.root, dispatch.workflow, dispatch.profile, dispatch.impacts,
-                              dispatch.scope, trace=dispatch.trace, locking=True)
+        if dispatch.trace and not sessao.graph_locked and any(
+            item.get("graph_requirement", {}).get("mode") in DELTA_MODES
+            and item["graph_requirement"].get("level") == "required" for item in stages
+        ):
+            raise TransicaoInvalidaError("graph_baseline_preflight_required")
     receipts = dict(sessao.graph_receipts)
     completed = dict(sessao.graph_completed)
     step_id = stage.get("step_id", str(completion.number))
@@ -278,7 +295,7 @@ def _advance_compiled(sessao, evento):
     return replace(sessao, etapa=progress + 1 if remaining else progress,
                    agente_ativo=_compiled_agent(remaining[0]) if remaining else sessao.agente_ativo,
                    aprovacoes=aprovacoes, graph_progress=progress, graph_receipts=receipts,
-                   graph_completed=completed, graph_locked=locked)
+                   graph_completed=completed, graph_locked=locked, graph_ready_step=None)
 
 
 def _transicionar_dentro_do_workflow(

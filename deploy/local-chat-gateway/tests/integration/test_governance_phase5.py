@@ -778,8 +778,11 @@ def test_bound_gateway_dispatches_graph_then_rca_and_keeps_trace(tmp_path, fake_
     application = app_module.create_app(settings=settings)
     application.dependency_overrides[config_module.get_settings] = lambda: settings
     registered = [ProjetoRegistrado("active", "Active", str(project))]
-    proof = {"graph_evidence": {"id": "integration-proof"}}
-    provider = SimpleNamespace(verify=lambda *_: "allowed")
+    proof = {"graph_evidence": {"id": "integration-proof", "facts": {"symbol": "approvedTarget"},
+                                "scope": {"project": "active"}, "mode": "architecture_analysis"}}
+    from contextlib import nullcontext
+
+    provider = SimpleNamespace(verify=lambda *_, **kwargs: "allowed", verification_budget=nullcontext)
     with TestClient(application) as client, patch.object(
         routes_module, "carregar_projetos", return_value=registered,
     ), patch.object(routes_module, "retrieve", return_value=None), patch.object(
@@ -802,4 +805,5 @@ def test_bound_gateway_dispatches_graph_then_rca_and_keeps_trace(tmp_path, fake_
         assert second.status_code == 200
         assert sdk.call_args is not None, second.json()["choices"][0]["message"]["content"]
         assert sdk.call_args.kwargs["agent_name"] == "debugger"
+        assert "approvedTarget" in sdk.call_args.kwargs["system_message"]
         assert store.get_session("bound-graph").graph_workflow["trace"] == first_state["trace"]

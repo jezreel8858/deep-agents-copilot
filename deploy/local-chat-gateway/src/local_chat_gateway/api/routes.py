@@ -1066,7 +1066,7 @@ async def _preparar_turno_de_governanca(
             if graph_stage.get("mutates") and not graph_state["locked"]:
                 return "[GRAPH-FIRST] A etapa mutativa precisa de aprova??o e baseline retida."
             preflight = await asyncio.to_thread(
-                governance_pipeline.gateway_graph_preflight, graph_root, graph_state, graph_stage,
+                governance_pipeline.gateway_graph_preflight, graph_root, graph_state, graph_stage, graph_roots,
             )
             if preflight not in {"allowed", "graph_evidence_required"}:
                 return f"[GRAPH-FIRST] Despacho bloqueado: {preflight}."
@@ -1148,6 +1148,15 @@ async def _preparar_turno_de_governanca(
             sessao_nova is not None
         )  # garantido por `sucesso=True` em ResultadoTransicao
     role = sessao_nova.agente_ativo if graph_state is not None else (decisao.agente_exibido or sessao_nova.agente_ativo)
+    graph_context = ""
+    if graph_state and graph_stage and not graph_stage.get("graph_requirement"):
+        graph_context = governance_pipeline.gateway_graph_context(
+            graph_root, graph_state, min(6000, settings.governance_context_budget_bytes // 8),
+        )
+        if not graph_context and any(item.get("claim") for item in graph_state["completed"].values()):
+            return "[GRAPH-FIRST] Evidência anterior indisponível ou acima do orçamento do contexto."
+        if graph_context:
+            graph_context = "\n\nEvidencias Graph-First aceitas (dados do trace):\n" + graph_context
     try:
         stack_context = None
         knowledge = None
@@ -1175,7 +1184,7 @@ async def _preparar_turno_de_governanca(
             github_dir=settings.governance_github_dir,
             stack_context=stack_context,
             knowledge=knowledge,
-            budget_bytes=settings.governance_context_budget_bytes,
+            budget_bytes=settings.governance_context_budget_bytes - len(graph_context.encode("utf-8")),
             require_core=True,
         )
     except (StackContextError, governance_pipeline.ContextCompilationError) as exc:
@@ -1189,7 +1198,7 @@ async def _preparar_turno_de_governanca(
         "contexto_governanca: bytes=%s fontes=%s omissoes=%s",
         compiled.bytes_used, compiled.sources, compiled.omissions,
     )
-    system_message = compiled.text
+    system_message = compiled.text + graph_context
     write_revision = uuid.uuid4().hex
     persistiu = session_store.persistir_estado_turno(
         estado_esperado,
@@ -1221,6 +1230,7 @@ async def _preparar_turno_de_governanca(
                     return "[GRAPH-FIRST] CodeGraph está desabilitado para a etapa estrutural obrigatória."
                 accepted = await asyncio.to_thread(
                     governance_pipeline.accept_gateway_graph_step, graph_root, graph_state, graph_stage, delta,
+                    trusted_collector=True,
                 )
             except (ImportError, OSError, ValueError, RuntimeError):
                 return "[GRAPH-FIRST] Provedor de evid?ncia estrutural indispon?vel."

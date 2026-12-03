@@ -60,7 +60,7 @@ Modos aceitos: `context_grounding`, `impact_analysis`, `call_chain`, `dataflow`,
 2. **Publicação:** reúse as gerações do bootstrap. Reconciliação e registro permanecem nos fluxos autorizados do bootstrap.
 3. **Sem distinção primário/fallback:** o motor cobre as 34 linguagens suportadas nativamente (inclui TypeScript e Java) na mesma execução — não há cenário de "insuficiência" que acione um segundo motor.
 4. **Relato obrigatório do motor:** toda resposta declara `Motor: @optave/codegraph (CLI, .codegraph/graph.db)` — nunca omitir.
-5. **Indexação final obrigatória:** após consulta relevante (build + query solicitada), o resultado estruturado (não o `.db` binário) DEVE ser persistido via `ctx_index` sob a chave `graph_evidence_ref` antes de reportar.
+5. **Entrega de evidência:** use o recibo inline. Com consentimento R-009, persista a evidência estruturada via `ctx_index` sob a chave `graph_evidence_ref`.
 
 ## Critérios Objetivos e Mensuráveis
 
@@ -205,7 +205,7 @@ Próximo passo mínimo:
 ## Diretrizes
 
 - Manter toda saída em texto objetivo, sem opinião ou sugestão de refatoração (fora de escopo).
-- **Consultas Cirúrgicas e Redução de Payload (R-048)**: em consultas de arquitetura/navegação via `@optave/codegraph`, preferir `--depth 1` e flags de tipo (`--kind class,interface`), omitindo corpos de método/implementação nas respostas ao usuário — expor apenas assinaturas/contratos. Se a saída for massiva (>50 nós), redirecionar o payload para `ctx_index`/`ctx_search` em vez de colar o grafo bruto no chat.
+- **Consultas Cirúrgicas e Redução de Payload (R-048)**: em consultas de arquitetura/navegação via `@optave/codegraph`, preferir `--depth 1` e flags de tipo (`--kind class,interface`), omitindo corpos de método/implementação nas respostas ao usuário — expor apenas assinaturas/contratos. Se a saída for massiva (>50 nós), resumir a cobertura e usar `ctx_index`/`ctx_search` quando houver consentimento R-009.
 - Sempre declarar explicitamente quando uma limitação de performance (RNF-006/RNF-007) não pôde ser avaliada por falta de threshold definido.
 - Reportar sempre as métricas de RF-010, mesmo quando a cobertura for menor que 80% — sinalizar como risco, nunca ocultar.
 - Preferir sempre reaproveitar cache; documentar por que um reprocessamento foi necessário quando ocorrer.
@@ -221,7 +221,7 @@ Próximo passo mínimo:
 - Habilitar o MCP server completo (34 tools) de `@optave/codegraph` (viola R-024 — Least-Tools); usar sempre CLI ou subconjunto mínimo documentado na skill.
 - Afirmar cobertura de RabbitMQ/mensageria, SOAP cross-repo, coupling taxonomy ou risco PII/financeiro sem sinalizar que são gaps aceitos desta migração (viola transparência do Gate de Paridade Funcional).
 - Reproduzir segredo/credencial do código original em qualquer saída reportada (viola R-010/RNF-003).
-- Reportar o resultado final sem indexar via `ctx_index` (`code-graph:<project-id>:<hash>`) — deixa o resultado indisponível para `ctx_search` no restante da sessão.
+- Indexar ou persistir evidência sem o consentimento exigido por R-009.
 
 ## ⚙️ Protocolo de Execução Obrigatório
 
@@ -232,7 +232,7 @@ Próximo passo mínimo:
 2. **CONSOLIDAR (Limiar >= 2)**: Se a tarefa envolver 2 (dois) ou mais arquivos ou comandos, é TERMINANTEMENTE PROIBIDO disparar chamadas unitárias de `ctx_execute` por alvo no chat. Use compulsoriamente `ctx_batch(commands, queries)` OU script iterativo consolidado em `ctx_execute`. No `ctx_execute`, use obrigatoriamente `language: "javascript"` (`fs`/`path` nativos do Node.js) **exclusivamente em modo Read-Only** para leitura, parsing, contagem e agregação em memória (é TERMINANTEMENTE PROIBIDO invocar `fs.writeFileSync`, `fs.appendFileSync`, `fs.unlinkSync`, `fs.rmSync` ou mutar arquivos em disco, e proibido `language: "python"` ou `python -c` para I/O, evitando bloqueio do `python.exe` pelo Windows Defender/AMSI); em `ctx_batch`, use apenas comandos shell leves com escopo restrito (proibido `python -c` inline ou varreduras recursivas irrestritas). Em caso de timeout (`ETIMEDOUT`/`timed out`/`taskkill`), aplica-se **Circuit Breaker Fail-Fast**: tolerância zero para repetir a mesma chamada/runtime — máximo de **1 retry** exigindo troca obrigatória de estratégia (migrar para `language: "javascript"` puro com `fs` Read-Only ou reduzir o lote); no 2º timeout, aborte novos spawns e reporte em formato Compact Error Reporting (R-020).
 3. **DESPACHAR & VALIDAR**: Aplique todas as leituras ou queries em processo único no sandbox (all-or-nothing verificado, R-051) e execute validação consolidada ao final.
 4. **Comandos curtos não suspendem a regra**: Prompts curtos ("prosseguir", "continue", "pode seguir") NÃO isentam o agente do limiar >= 2 nem do context-mode em lote — a regra vincula-se ao escopo da tarefa, nunca ao tamanho do prompt.
-5. **Teto Rígido de Tool Turns (≤ 5) e Circuit Breaker (R-060)**: O agente opera sob orçamento estrito de no máximo 5 turnos de ferramentas por ciclo. Turno 1: Warm Start + Batch Gather; Turno 2: Processamento aprofundado/Queries agregadas; Turno 3: Validação/Síntese. Se atingir o 4º turno sem conclusão, aciona compulsoriamente o Circuit Breaker: consolida as evidências em ctx_index e entrega a resposta final ou solicita clarificação, vedando loops infinitos de O(N^2) tokens.
+5. **Teto Rígido de Tool Turns (≤ 5) e Circuit Breaker (R-060)**: O agente opera sob orçamento estrito de no máximo 5 turnos de ferramentas por ciclo. Turno 1: Warm Start + Batch Gather; Turno 2: Processamento aprofundado/Queries agregadas; Turno 3: Validação/Síntese. Se atingir o 4º turno sem conclusão, aciona compulsoriamente o Circuit Breaker: consolida as evidências no recibo, usa ctx_index com consentimento e entrega a resposta final ou solicita clarificação, vedando loops infinitos de O(N^2) tokens.
 6. **Warm Start Compulsório (Build-if-Missing) & Batch Querying (R-060)**: Antes de invocar queries de grafo (find_cycles, module_map, query), o agente DEVE verificar silenciosamente se .codegraph/graph.db existe; se ausente, executa codegraph build . no mesmo comando ou lote inicial (build-if-missing), nunca falhando para obrigar o LLM a raciocinar sobre o erro. Consultas a múltiplos símbolos devem usar batch_query ou query SQL consolidada via ctx_execute no SQLite, destilando o resultado na borda (Edge Truncation).
 7. **Emissão Obrigatória de Telemetria de Handoff (R-042 / handoff-governance § 2.4)**: a cada chamada real de `run_subagent`, emitir compulsoriamente um evento `telemetry_entry` (tag `[HANDOFF]`) via `ctx_index`, incluindo `session_id` (reaproveitado do `sessionStart` do hook `context-mode`) e `sequence_index` (ordenação determinística dentro da sessão).
    - **`CLAUSE_OTEL_PASSTHROUGH` (Routers)**: Todo roteador (`@agent-router` e domain routers) DEVE repassar inalterado o envelope `correlation_context` (`session_id`, `workflow_id`, `workflow_trace_id`, `active_plan_ref` / `"N/A — pré-plano"`, `parent_plan_ref` e `handoff_summary` declarativo <= 5 linhas / 500 chars) em 100% das chamadas `run_subagent`, preservando o `@agent-router` sem `context-mode` (R-054) e sem hidratação no roteador (Smell 2.23).

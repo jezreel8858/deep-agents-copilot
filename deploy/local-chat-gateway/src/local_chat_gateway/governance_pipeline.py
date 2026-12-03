@@ -553,13 +553,13 @@ def gateway_graph_receipt(root, state, stage, content):
     return accepted
 
 
-def accept_gateway_graph_step(root, state, stage, delta):
+def accept_gateway_graph_step(root, state, stage, delta, *, trusted_collector=False):
     from governance_runner.routing.graph_policy import validate_step
 
     completed = state["completed"]
     claims = {step_id: value["claim"] for step_id, value in completed.items() if value.get("claim")}
     verdict = validate_step(root, state["pipeline"], claims, stage["n"], stage["agent"], delta,
-                            completed=completed)
+                            completed=completed, trusted_collector=trusted_collector)
     if verdict["reasonCode"] != "allowed":
         return None
     return {**state, "completed": {**completed, stage["step_id"]: {
@@ -569,7 +569,7 @@ def accept_gateway_graph_step(root, state, stage, delta):
 
 
 def gateway_graph_approve(root, state, stage, impacts=(), roots=()):
-    from governance_runner.routing.graph_policy import load_evidence_provider
+    from governance_runner.routing.graph_policy import load_evidence_provider, prepare_baselines
 
     provider = load_evidence_provider(root)
     plan_ref = state.get("candidate_plan_ref")
@@ -584,20 +584,19 @@ def gateway_graph_approve(root, state, stage, impacts=(), roots=()):
     )
     if pending is None or pending["step_id"] != stage["step_id"]:
         raise ValueError("pending stage changed")
-    for item in updated["pipeline"]["etapas"]:
-        requirement = item.get("graph_requirement", {})
-        if requirement.get("mode") not in {"structural_delta", "migration_validation"}:
-            continue
-        participants = requirement.get("affected_projects") or {scope["project"]: requirement}
-        for project, bounds in participants.items():
-            snapshot, context = provider.snapshot_state(root, project, roots)
-            provider.baseline_database(root, context, snapshot, {**requirement, **bounds, "project": project})
+    prepare_baselines(root, updated["pipeline"], roots=roots, stage=pending)
     updated["locked"] = True
     return updated, pending
 
 
-def gateway_graph_preflight(root, state, stage):
-    from governance_runner.routing.graph_policy import validate_step
+def gateway_graph_preflight(root, state, stage, roots=()):
+    from governance_runner.routing.graph_policy import prepare_baselines, validate_step
+
+    if stage.get("mutates"):
+        try:
+            prepare_baselines(root, state["pipeline"], roots=roots, stage=stage)
+        except PermissionError as error:
+            return str(error)
 
     completed = state["completed"]
     claims = {step_id: value["claim"] for step_id, value in completed.items() if value.get("claim")}
@@ -620,9 +619,53 @@ def gateway_graph_collect(root, requirement, roots):
         root, item["project"], item["mode"], item.get("symbols", []),
         baseline=item.get("baseline"), roots=roots, allowed_files=item.get("allowed_files", []),
         selectors=item, comparison_scope=item.get("comparison_scope"),
-        workflow_trace_id=item.get("workflow_trace_id"), plan_ref=item.get("plan_ref"),
+        workflow_trace_id=item.get("workflow_trace_id"), plan_ref=item.get("plan_ref"), batch_id=item.get("batch_id"),
     ) for item in requests]
     return {"graph_evidence": claims if len(claims) > 1 else claims[0]}
+
+
+def gateway_graph_context(root, state, budget):
+    import json
+
+    from governance_runner.routing.graph_policy import load_evidence_provider
+
+    entries = []
+    for step_id, receipt in reversed(tuple(state["completed"].items())):
+        claims = receipt.get("claim")
+        for claim in claims if isinstance(claims, list) else [claims]:
+            if isinstance(claim, str):
+                try:
+                    claim = load_evidence_provider(root).open_claim(root, claim)
+                except (ImportError, OSError, ValueError):
+                    continue
+            if not isinstance(claim, dict):
+                continue
+            scope = claim.get("scope", {})
+            if scope.get("workflow_trace_id") not in (None, state["trace"]):
+                continue
+            summary = {"step_id": step_id, "project": scope.get("project"), "mode": claim.get("mode"),
+                       "snapshot": (claim.get("snapshot") or {}).get("graph_revision"),
+                       "coverage": claim.get("coverage"), "ref": claim.get("evidence_ref"),
+                       "evidence_id": claim.get("evidence_id"),
+                       "facts": claim.get("facts")}
+            full = json.dumps(summary, ensure_ascii=True)
+            if len(full) > budget:
+                if isinstance(summary["facts"], dict):
+                    facts = summary["facts"]
+                    summary["facts"] = {key: value for key, value in facts.items()
+                                        if len(json.dumps(value, ensure_ascii=True)) <= max(0, budget // 3)}
+                else:
+                    summary["facts"] = (summary["facts"] or [])[:2]
+                summary["truncated"] = True
+                full = json.dumps(summary, ensure_ascii=True)
+                if len(full) + 1 > budget:
+                    summary.pop("coverage", None)
+                    summary.pop("facts", None)
+                    full = json.dumps(summary, ensure_ascii=True)
+            if len(full) + 1 <= budget:
+                budget -= len(full) + 1
+                entries.append(full)
+    return "\n".join(entries)
 
 
 def avaliar_transicao(

@@ -38,7 +38,10 @@ TEMPLATE_PATH = Path(".github/agents/workflows/pipeline-templates.json")
 
 def compile_for_root(root, workflow, profile, impacts, scope=None, **history):
     templates = json.loads((root / TEMPLATE_PATH).read_text(encoding="utf-8"))
-    return compile_pipeline(templates, workflow, profile, impacts, scope, **history)
+    result = compile_pipeline(templates, workflow, profile, impacts, scope, **history)
+    if history.get("locking"):
+        prepare_baselines(root, result["pipeline"])
+    return result
 
 
 def validate_scope(scope):
@@ -215,6 +218,14 @@ def compile_pipeline(templates, workflow, profile, impacts, scope=None, *,
     for stage in stages:
         bound = {**resolved, "target_files": stage["batch"]["target_files"]} if stage.get("batch") else resolved
         graph = requirement(stage, bound, workflow)
+        if graph and graph["mode"] in DELTA_MODES:
+            graph["workflow"] = workflow
+            if stage.get("batch"):
+                graph["batch_id"] = stage["batch"]["id"]
+                graph["allowed_files"] = stage["batch"]["target_files"]
+                if graph.get("affected_projects"):
+                    graph["affected_projects"] = {name: {**bounds, "allowed_files": graph["allowed_files"]}
+                                                 for name, bounds in graph["affected_projects"].items()}
         if graph and graph["mode"] in DELTA_MODES and workflow_trace_id and (
             graph.get("plan_ref") or graph.get("comparison_scope") == "release"
         ):
@@ -241,6 +252,11 @@ def compile_pipeline(templates, workflow, profile, impacts, scope=None, *,
         if stage.get("batch"):
             entry["migration_batch"] = stage["batch"]
         if graph:
+            if previous_pipeline and graph.get("affected_projects"):
+                initial = next((item["graph_requirement"].get("federation_start") for item in previous_pipeline["etapas"]
+                                if item.get("step_id") == entry["step_id"] and item.get("graph_requirement")), None)
+                if initial is not None:
+                    graph["federation_start"] = initial
             entry["graph_requirement"] = graph
         selected.append(entry)
     current = {item["step_id"]: item for item in selected}
@@ -316,6 +332,59 @@ def compile_pipeline(templates, workflow, profile, impacts, scope=None, *,
 GRAPH_SKIPS = {"unsupported_capability", "graph_unavailable", "no_identifiable_symbol", "scope_not_applicable"}
 
 
+def prepare_baselines(root, pipeline, *, roots=(), stage=None, receipt=False):
+    requirements = [item["graph_requirement"] for item in pipeline["etapas"]
+                    if item.get("graph_requirement", {}).get("mode") in DELTA_MODES
+                    and item["graph_requirement"]["level"] == "required"
+                    and item["graph_requirement"].get("comparison_scope") != "release"]
+    if not requirements:
+        return
+    try:
+        provider = load_evidence_provider(root)
+    except ImportError as error:
+        raise PermissionError("graph_evidence_unavailable") from error
+    checked = set()
+    checkpoints = {}
+    try:
+        for requirement in requirements:
+            batch = requirement.get("batch_id")
+            if batch and (stage is None or stage.get("migration_batch", {}).get("id") != batch):
+                continue
+            members = requirement.get("affected_projects")
+            if members:
+                key = (requirement["project"], tuple(requirement.get("federated_endpoints", [])))
+                if not requirement.get("federation_start"):
+                    if key not in checkpoints:
+                        checkpoints[key] = provider.federation_checkpoint(root, key[0], roots, key[1])
+                    requirement["federation_start"] = checkpoints[key]
+                if not set(members) <= set(requirement["federation_start"]):
+                    raise PermissionError("graph_federated_project_not_authorized")
+            for project, scope in (members or {requirement["project"]: requirement}).items():
+                expected = {**requirement, **scope, "project": project}
+                if not expected.get("workflow_trace_id") or not expected.get("plan_ref"):
+                    raise PermissionError("graph_baseline_or_allowlist_missing")
+                key = (project, expected["baseline"], expected["workflow_trace_id"], expected["plan_ref"],
+                       batch, tuple(sorted(expected.get("allowed_files", []))))
+                if key in checked:
+                    continue
+                snapshot, context = (provider.snapshot_state(root, project, roots) if batch else
+                                     provider.published_snapshot(root, project, roots, allow_worktree=True))
+                pin = provider.baseline_database(root, context, snapshot, expected)
+                if batch and stage.get("mutates") and not receipt and not provider.batch_pin_current(root, context, snapshot, expected, pin):
+                    raise PermissionError("graph_batch_baseline_not_current")
+                if batch and receipt:
+                    paths = provider.changed_paths(context[1], expected["baseline"], snapshot, pin, expected)
+                    if not set(paths) <= set(expected["allowed_files"]):
+                        raise PermissionError("migration_batch_outside_plan")
+                checked.add(key)
+    except PermissionError:
+        raise
+    except provider.EvidenceUnavailable as error:
+        raise PermissionError(str(error).lower()) from error
+    except (OSError, KeyError, TypeError, ValueError, provider.KnowledgeRefreshError, provider.OverlayError) as error:
+        raise PermissionError("graph_baseline_unavailable") from error
+
+
 def load_evidence_provider(root):
     location = str(root.resolve())
     if location not in sys.path:
@@ -325,7 +394,21 @@ def load_evidence_provider(root):
     return graph_evidence
 
 
-def validate_step(root, pipeline, receipts, number, agent, delta, verify=None, completed=None):
+def validate_step(root, pipeline, receipts, number, agent, delta, verify=None, completed=None, *, trusted_collector=False):
+    from contextlib import nullcontext
+
+    provider = None
+    if verify is None:
+        try:
+            provider = load_evidence_provider(root)
+        except ImportError:
+            pass
+    budget = provider.verification_budget() if provider is not None else nullcontext()
+    with budget:
+        return _validate_step(root, pipeline, receipts, number, agent, delta, verify, completed, trusted_collector)
+
+
+def _validate_step(root, pipeline, receipts, number, agent, delta, verify, completed, trusted_collector):
     """Evaluate the structural portion of the same IDE/headless receipt contract."""
     if not isinstance(pipeline, dict) or not isinstance(pipeline.get("etapas"), list):
         return {"reasonCode": "graph_policy_unavailable"}
@@ -346,6 +429,8 @@ def validate_step(root, pipeline, receipts, number, agent, delta, verify=None, c
     ):
         return {"reasonCode": "receipt_out_of_order"}
 
+    snapshots = {}
+
     def check_one(claim, requirement):
         if verify is not None:
             return verify(root, claim, requirement)
@@ -353,7 +438,7 @@ def validate_step(root, pipeline, receipts, number, agent, delta, verify=None, c
             provider = load_evidence_provider(root)
         except ImportError:
             return "graph_evidence_unavailable"
-        return provider.verify(root, claim, requirement)
+        return provider.verify(root, claim, requirement, snapshots=snapshots)
 
     def check(claim, requirement):
         members = requirement.get("affected_projects")
@@ -371,15 +456,23 @@ def validate_step(root, pipeline, receipts, number, agent, delta, verify=None, c
         claims = claim if isinstance(claim, list) else [claim]
         if len(claims) != len(modes):
             return "graph_evidence_required"
+        inconclusive = False
         for part, mode in zip(claims, modes):
             verdict = check_one(part, {**requirement, "mode": mode})
-            if verdict != "allowed":
+            if verdict == "graph_attempt_verified" and requirement.get("allow_inconclusive"):
+                inconclusive = True
+            elif verdict != "allowed":
                 return verdict
-        return "allowed"
+        return "graph_attempt_verified" if inconclusive else "allowed"
 
     if stage.get("requires_scope_reassessment"):
         return {"reasonCode": "structural_reassessment_required"}
     expected = stage.get("graph_requirement")
+    if stage.get("mutates") and stage.get("migration_batch") and verify is None:
+        try:
+            prepare_baselines(root, pipeline, stage=stage, receipt=True)
+        except PermissionError as error:
+            return {"reasonCode": str(error)}
     first_mutation = next((item["n"] for item in stages if item["gate"] == "human_explicit"), len(stages) + 1)
     for prerequisite in prior:
         policy = prerequisite["graph_requirement"]
@@ -411,8 +504,8 @@ def validate_step(root, pipeline, receipts, number, agent, delta, verify=None, c
         and not expected.get("allowed_files")
     ):
         return {"reasonCode": "graph_baseline_or_allowlist_missing"}
-    attempt = bool(expected.get("read_only_contingency")) and not expected.get("modes")
-    verdict = check(claim, {**expected, "replay": True, "allow_inconclusive": attempt})
+    attempt = bool(expected.get("read_only_contingency"))
+    verdict = check(claim, {**expected, "replay": not trusted_collector, "allow_inconclusive": attempt})
     if attempt and verdict == "graph_attempt_verified":
         return {"reasonCode": "allowed", "claim": claim, "inconclusive": True}
     return {"reasonCode": verdict, **({"claim": claim} if verdict == "allowed" else {})}
@@ -431,6 +524,11 @@ def main():
                                       locking=request.get("locking", False),
                                       completed=request.get("completed"), previous_pipeline=request.get("previous_pipeline"),
                                       workflow_trace_id=request.get("workflow_trace_id"))
+            if request.get("preflight"):
+                done = result["completed"]
+                pipeline = result["pipeline"]
+                pending = next((step for step in pipeline["etapas"] if step["step_id"] not in done), None)
+                prepare_baselines(Path.cwd(), pipeline, stage=pending)
     except PermissionError as error:
         result = {"pipeline": None, "pipeline_error": str(error)}
     except (KeyError, TypeError, ValueError):

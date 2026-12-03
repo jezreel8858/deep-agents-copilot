@@ -117,6 +117,7 @@ class Sessao:
     graph_receipts: tuple[tuple[str, object], ...] = field(default_factory=tuple, compare=False)
     graph_completed: tuple[tuple[str, dict], ...] = field(default_factory=tuple, compare=False)
     graph_locked: bool = field(default=False, compare=False)
+    graph_ready_step: str | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True)
