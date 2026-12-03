@@ -18,7 +18,6 @@
         "required": [
           "id",
           "protocol",
-          "method",
           "route",
           "consumer",
           "provider",
@@ -32,7 +31,11 @@
             "type": "string"
           },
           "protocol": {
-            "const": "http"
+            "enum": [
+              "http",
+              "grpc",
+              "messaging"
+            ]
           },
           "method": {
             "enum": [
@@ -43,12 +46,13 @@
               "PATCH",
               "HEAD",
               "OPTIONS",
-              "TRACE"
+              "TRACE",
+              "CONNECT"
             ]
           },
           "route": {
-            "pattern": "^/",
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "consumer": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -138,11 +142,68 @@
                     "call",
                     "endpoint"
                   ]
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
                 }
               }
             }
+          },
+          "transport": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "environment": {
+            "type": "string"
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "observations": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "first_seen_unix_nano": {
+            "type": "string",
+            "pattern": "^[0-9]{1,20}$"
+          },
+          "last_seen_unix_nano": {
+            "type": "string",
+            "pattern": "^[0-9]{1,20}$"
           }
-        }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "protocol": {
+                  "const": "http"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "method"
+              ],
+              "properties": {
+                "route": {
+                  "pattern": "^/"
+                }
+              }
+            },
+            "else": {
+              "required": [
+                "transport"
+              ]
+            }
+          }
+        ]
       }
     },
     "issues": {

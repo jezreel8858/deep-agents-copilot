@@ -99,8 +99,8 @@ def snapshot_path(value: str) -> bool:
     path = PurePosixPath(value)
     name = path.name.casefold()
     return permitted_path(value) and (
-        path.suffix.casefold() in SOURCE_EXTENSIONS
-        or name in {"angular.json", "package.json", "pom.xml", "tsconfig.json", ".codegraphrc.json"}
+        path.suffix.casefold() in SOURCE_EXTENSIONS | {".proto"}
+        or name in {"angular.json", "package.json", "pom.xml", "tsconfig.json", ".codegraphrc.json", "grpc-contracts.json"}
         or name in {f"{kind}{suffix}" for kind in ("openapi", "swagger", "asyncapi") for suffix in (".json", ".yaml", ".yml")}
     ) and not any(token in name for token in ("credential", "secret", "password"))
 
