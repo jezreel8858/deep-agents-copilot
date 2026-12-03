@@ -87,9 +87,11 @@ Todo agent delegado DEVE encerrar sua entrega emitindo o bloco YAML `receipt` (i
 9. **Bloqueio e deriva:** `blocked`/`failed` param o pipeline. Com `alvo_divergente`, o raiz devolve ao `@agent-router` (`motivo: "deriva_de_intencao"`, R-042) sem formular perguntas nem opções próprias; o router repete o item 7 e emite nova avaliação e novo trace. Demais bloqueios: o raiz relata o motivo e para.
 
 **Continuidade Graph-First.** Inclua `next_dispatch.structural_context` no
-despacho da etapa pendente. O consumidor declara os IDs obrigatórios no
-recibo, conforme handoff-governance §4.1. O contexto preserva a proveniência
-das provas aceitas pelo trace e os gates continuam a verificar sua validade.
+despacho da etapa pendente. As dependências vêm do molde compilado. O
+consumidor declara os IDs e o digest da entrega obrigatória no recibo, conforme
+handoff-governance §4.1. O replanejamento revalida as dependências afetadas e
+preserva o histórico das mutações já executadas. Os gates continuam a verificar
+validade e autorização.
 
 ##### 4.4 Perfil de execução proporcional ao risco
 

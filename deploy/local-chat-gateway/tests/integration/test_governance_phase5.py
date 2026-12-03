@@ -782,7 +782,8 @@ def test_bound_gateway_dispatches_graph_then_rca_and_keeps_trace(tmp_path, fake_
 
     def collect_proof(root, requirement, roots):
         return {"graph_evidence": {"evidence_id": evidence_id, "status": "complete",
-                                   "facts": {"symbol": "approvedTarget", "details": "x" * 8000},
+                                   "facts": {"map": {"symbols": ["approvedTarget"]}},
+                                   "provenance": {"details": "x" * 8000},
                                    "scope": {"project": "active", "workflow_trace_id": requirement["workflow_trace_id"]},
                                    "mode": requirement["mode"]}}
 
@@ -823,6 +824,7 @@ def test_bound_gateway_dispatches_graph_then_rca_and_keeps_trace(tmp_path, fake_
         assert sdk.call_args is not None, second.json()["choices"][0]["message"]["content"]
         assert sdk.call_args.kwargs["agent_name"] == "debugger"
         assert "approvedTarget" in sdk.call_args.kwargs["system_message"]
+        assert collect.call_count == 1
         assert store.get_session("bound-graph").graph_workflow["trace"] == first_state["trace"]
 
         async def finish_rca(*args, **kwargs):
@@ -832,6 +834,13 @@ def test_bound_gateway_dispatches_graph_then_rca_and_keeps_trace(tmp_path, fake_
             await callback("```yaml\nreceipt: " + json.dumps(row) + "\n```")
             assert pending["step_id"] not in store.get_session("bound-graph").graph_workflow["completed"]
             row["step_delta"]["consumed_graph_evidence_ids"] = [evidence_id]
+            row["step_delta"]["graph_delivery_digest"] = "0" * 64
+            await callback("```yaml\nreceipt: " + json.dumps(row) + "\n```")
+            assert pending["step_id"] not in store.get_session("bound-graph").graph_workflow["completed"]
+            delivery = json.loads(next(line for line in kwargs["system_message"].splitlines()
+                                       if line.startswith('{"agent":')))
+            row["step_delta"]["graph_delivery_digest"] = delivery["graph_delivery_digest"]
+            assert delivery["structural_context"]["evidence"][0]["facts"] == {"map": {"symbols": ["approvedTarget"]}}
             await callback("```yaml\nreceipt: " + json.dumps(row) + "\n```")
             return _stub_completion()
 

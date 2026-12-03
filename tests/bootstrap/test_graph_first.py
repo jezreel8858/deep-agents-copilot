@@ -16,7 +16,7 @@ from test_ecosystem import ROOT, fixture_root, git, invoke, repo
 
 from tools.bootstrap.graph_evidence import CACHE, result_for, retain_baseline, verify
 from tools.bootstrap.projects import graph_command
-from governance_runner.routing.graph_policy import compile_pipeline, graph_dispatch_context, validate_step
+from governance_runner.routing.graph_policy import compile_pipeline, graph_dispatch_context, graph_json, validate_step
 from governance_runner.routing.model import Fase, GraphDispatch, Sessao, Workflow
 
 
@@ -152,7 +152,7 @@ def test_scope_normalization_preserves_target_and_expands_verified_impact():
 def test_inconclusive_attempt_unlocks_only_readonly_rca():
     pipeline = compile_for("BUG-FIX", "structural", project="api", symbols=["unresolved"])
     first, debugger, planning = pipeline["etapas"][:3]
-    claim = {"status": "partial"}
+    claim = delivered_claim(1, first["graph_requirement"], None, status="partial")
 
     def verify_attempt(root, evidence, requirement):
         assert requirement["allow_inconclusive"]
@@ -160,7 +160,8 @@ def test_inconclusive_attempt_unlocks_only_readonly_rca():
 
     attempt = validate_step(ROOT, pipeline, {}, first["n"], first["agent"], {"graph_evidence": claim},
                             verify=verify_attempt, completed={})
-    assert attempt == {"reasonCode": "allowed", "claim": claim, "inconclusive": True}
+    assert attempt == {"reasonCode": "allowed", "claim": claim, "inconclusive": True,
+                       "inconclusive_evidence_ids": [claim["evidence_id"]]}
     completed = {first["step_id"]: attempt}
     receipts = {first["step_id"]: claim}
     assert validate_step(ROOT, pipeline, receipts, debugger["n"], debugger["agent"], {},
@@ -173,7 +174,8 @@ def test_inconclusive_attempt_unlocks_only_readonly_rca():
 def test_cross_repo_attempt_requires_verification_of_all_modes_before_rca():
     pipeline = compile_for("BUG-FIX", "cross_repo", project="api", symbols=["unresolved"])
     first, debugger, planning = pipeline["etapas"][:3]
-    claims = [{"mode": "context_grounding"}, {"mode": "cross_repo"}]
+    claims = [delivered_claim(number, {**first["graph_requirement"], "mode": mode}, None)
+              for number, mode in enumerate(first["graph_requirement"]["modes"], 1)]
     attempted = []
 
     def verify_attempt(root, proof, expected):
@@ -187,8 +189,13 @@ def test_cross_repo_attempt_requires_verification_of_all_modes_before_rca():
     accepted = validate_step(ROOT, pipeline, {}, first["n"], first["agent"], {"graph_evidence": claims},
                              verify=verify_attempt, completed={})
     assert attempted == ["context_grounding", "cross_repo"] and accepted["inconclusive"]
+    assert accepted["inconclusive_evidence_ids"] == [claims[1]["evidence_id"]]
     done = {first["step_id"]: accepted}
     receipts = {first["step_id"]: claims}
+    payload, _ = graph_dispatch_context(pipeline, done, debugger, None)
+    assert {item["mode"]: item["inconclusive"] for item in payload["structural_context"]["evidence"]} == {
+        "context_grounding": False, "cross_repo": True,
+    }
     assert validate_step(ROOT, pipeline, receipts, debugger["n"], debugger["agent"], {},
                          completed=done)["reasonCode"] == "allowed"
     done[debugger["step_id"]] = {}
@@ -259,9 +266,12 @@ def test_completed_grounding_is_historical_at_first_mutation_receipt():
     first = pipeline["etapas"][0]
     mutation = next(item for item in pipeline["etapas"] if item.get("mutates"))
     steps = [first, {**mutation, "n": 2}]
-    historical = {first["step_id"]: {"claim": "accepted before red test"}}
+    claim = delivered_claim(1, first["graph_requirement"], None)
+    historical = {first["step_id"]: {"claim": claim}}
+    reduced = {"etapas": steps}
+    delivered, _ = graph_dispatch_context(reduced, historical, steps[1], None)
     verdict = validate_step(
-        ROOT, {"etapas": steps}, {first["step_id"]: "accepted before red test"}, 2, mutation["agent"], {},
+        ROOT, reduced, {first["step_id"]: claim}, 2, mutation["agent"], acknowledgement(delivered),
         verify=lambda *_: "graph_evidence_stale", completed=historical,
     )
     assert verdict["reasonCode"] == "allowed"
@@ -383,6 +393,34 @@ def verify_native_receipt_via_mcp(root, published_evidence):
     assert verdict["canAdvance"] is True, verdict
 
 
+def delivered_claim(number, policy, trace, facts=None, **fields):
+    mode = policy["mode"]
+    if facts is None:
+        if mode in {"structural_delta", "migration_validation"}:
+            facts = {key: [] for key in ("changed_files", "out_of_scope_files", "added_symbols", "removed_symbols",
+                                         "added_dependencies", "removed_dependencies")}
+        elif mode == "cross_repo":
+            facts = {"integrations": [], "participants": {}}
+        else:
+            facts = {key: {"results": [{"file": key}]} for key in
+                     policy.get("target_files", []) + policy.get("symbols", []) or ["map"]}
+    return {
+        "evidence_id": f"{number:064x}", "scope": {
+            "project": policy["project"], "workflow_trace_id": trace,
+            **{key: policy[key] for key in ("target_files", "symbols", "batch_id") if key in policy},
+        },
+        "mode": mode, "status": "complete", "facts": facts, **fields,
+    }
+
+
+def acknowledgement(dispatch, agent=None):
+    required = dispatch["structural_context"]["required_evidence_ids"]
+    return {
+        "consumed_graph_evidence_ids": required,
+        **({"graph_delivery_digest": dispatch["delivery_digests"][agent or dispatch["agent"]]} if required else {}),
+    }
+
+
 @pytest.mark.parametrize("profile", ["FAST", "STANDARD", "STRICT"])
 def test_compiled_workflows_keep_structural_dispatch_across_intermediate_steps(profile):
     templates = json.loads(TEMPLATES.read_text(encoding="utf-8"))
@@ -397,21 +435,20 @@ def test_compiled_workflows_keep_structural_dispatch_across_intermediate_steps(p
             projected, _ = graph_dispatch_context(pipeline, completed, stage, trace)
             assert projected["step_id"] == stage["step_id"]
             assert projected["gate"] == stage["gate"]
-            if projected["structural_context"]["evidence"] and stage["agent"] in {
-                "@debugger", "@arch-advisor", "@agent-auditor", "@code-review"
-            }:
+            if stage.get("graph_inputs"):
                 seen.add(stage["agent"])
-                assert all(item["facts"]["file"] == "main.ts" for item in projected["structural_context"]["evidence"])
+                ids = projected["structural_context"]["required_evidence_ids"]
+                assert ids
+                assert all("facts" in item for item in projected["structural_context"]["evidence"]
+                           if item["evidence_id"] in ids)
             policy = stage.get("graph_requirement")
             receipt = {"agent": stage["agent"]}
             if policy:
-                receipt["claim"] = {
-                    "evidence_id": f"{stage['n']:064x}", "scope": {"project": "api", "workflow_trace_id": trace},
-                    "mode": policy["mode"], "facts": {"file": "main.ts"},
-                }
+                receipt["claim"] = delivered_claim(stage["n"], policy, trace)
             completed[stage["step_id"]] = receipt
     assert len(templates["workflows"]) == 10
-    assert seen == {"@debugger", "@arch-advisor", "@agent-auditor", "@code-review"}
+    assert {"@debugger", "@arch-advisor", "@agent-auditor", "@code-review", "@developer",
+            "@test-engineer", "@plan-critic", "@docs-engineer"} <= seen
 
 
 def test_headless_federated_context_survives_replan_and_pages_inline_evidence(tmp_path):
@@ -423,9 +460,8 @@ def test_headless_federated_context_survives_replan_and_pages_inline_evidence(tm
     stages = initial["pipeline"]["etapas"]
     producer = next(stage for stage in stages if stage.get("graph_requirement"))
     claims = [
-        {"evidence_id": f"{number:064x}", "mode": mode, "status": "complete",
-         "scope": {"project": "api", "workflow_trace_id": trace},
-         "facts": {"symbol": "CreateOrder", "details": "a" * 9000}}
+        delivered_claim(number, {**producer["graph_requirement"], "mode": mode}, trace,
+                        provenance={"detail": "a" * 9000})
         for number, mode in enumerate(producer["graph_requirement"]["modes"], 1)
     ]
     completed = {stage["step_id"]: {"agent": stage["agent"]} for stage in stages if stage["n"] < producer["n"]}
@@ -443,18 +479,182 @@ def test_headless_federated_context_survives_replan_and_pages_inline_evidence(tm
     assert pending["agent"] == "@arch-advisor"
     assert {item["mode"] for item in context["evidence"]} == {claim["mode"] for claim in claims}
     assert {item["evidence_id"] for item in context["evidence"]} == set(context["required_evidence_ids"])
-    assert all(item["truncated"] and item["facts"] == {"symbol": "CreateOrder"} for item in context["evidence"])
-    assert len(json.dumps(context, ensure_ascii=True)) <= 4800
+    assert [item["facts"] for item in context["evidence"]] == [claim["facts"] for claim in claims]
+    assert all("provenance" not in item for item in context["evidence"])
+    assert len(graph_json(context)) <= 4800
     selected = claims[0]["evidence_id"]
     page = session.read_graph_evidence_page(pending["step_id"], selected, 0)
     assert page["next_offset"] == 2048
     assert session.read_graph_evidence_page(producer["step_id"], selected, 0)["reasonCode"] == "graph_evidence_not_dispatched"
-    delta = {"consumed_graph_evidence_ids": context["required_evidence_ids"]}
+    delta = acknowledgement(session.next_dispatch)
     receipts = {producer["step_id"]: claims}
     assert validate_step(tmp_path, pipeline, receipts, pending["n"], pending["agent"], delta,
                          verify=lambda *_: "allowed", completed=completed)["reasonCode"] == "allowed"
     _, foreign = graph_dispatch_context(pipeline, completed, pending, "other-trace")
     assert foreign == {}
+
+
+def test_migration_delivers_blast_radius_per_codemod_and_all_deltas_to_parity():
+    templates = json.loads(TEMPLATES.read_text(encoding="utf-8"))
+    trace = "migration-delivery"
+    migration = compile_pipeline(templates, "WORKFLOW-FRAMEWORK-MIGRATION", "STANDARD", [], {
+        "kind": "structural", "project": "api", "target_files": ["one.ts", "two.ts"],
+        "migration_batches": [{"id": "one", "target_files": ["one.ts"]},
+                              {"id": "two", "target_files": ["two.ts"]}],
+    }, workflow_trace_id=trace)["pipeline"]
+    completed = {}
+    for stage in migration["etapas"]:
+        key = stage["step_id"]
+        receipt = {"agent": stage["agent"]}
+        if policy := stage.get("graph_requirement"):
+            receipt["claim"] = delivered_claim(stage["n"], policy, trace)
+            if key.startswith("validacao_incremental_lote."):
+                receipt["claim"]["facts"]["changed_files"] = stage["migration_batch"]["target_files"]
+        if key.startswith("reescrita_codemod."):
+            batch = stage["migration_batch"]["id"]
+            payload, _ = graph_dispatch_context(migration, completed, stage, trace)
+            context = payload["structural_context"]
+            assert stage["agent"] == "@developer"
+            assert context["required_evidence_ids"] == [completed[f"blast_radius_lote.{batch}"]["claim"]["evidence_id"]]
+            assert context["evidence"][0]["facts"] == {f"{batch}.ts": {"results": [{"file": f"{batch}.ts"}]}}
+        if key == "testes_paridade":
+            payload, _ = graph_dispatch_context(migration, completed, stage, trace)
+            context = payload["structural_context"]
+            assert stage["agent"] == "@test-engineer"
+            assert {row["step_id"]: row["facts"]["changed_files"] for row in context["evidence"]
+                    if row["evidence_id"] in context["required_evidence_ids"]} == {
+                "validacao_incremental_lote.one": ["one.ts"], "validacao_incremental_lote.two": ["two.ts"],
+            }
+            assert len(graph_json(context)) <= 4800
+            without_one = {key: value for key, value in completed.items() if key != "validacao_incremental_lote.one"}
+            denied, _ = graph_dispatch_context(migration, without_one, stage, trace)
+            assert denied["reasonCode"] == "graph_prerequisite_missing"
+            assert migration["etapas"][stage["n"]]["step_id"] == "structural_impact_gate"
+        completed[key] = receipt
+
+
+def test_graph_replan_invalidates_dependencies_without_replaying_mutation():
+    templates = json.loads(TEMPLATES.read_text(encoding="utf-8"))
+    trace = "transitive-delivery"
+    workflow = "WORKFLOW-REFACTORING"
+    scope = {"kind": "structural", "project": "api", "target_files": ["old.ts"]}
+    pipeline = compile_pipeline(templates, workflow, "STRICT", [], scope, workflow_trace_id=trace)["pipeline"]
+    stages = {stage["step_id"]: stage for stage in pipeline["etapas"]}
+    producer = "dependency_blast_radius"
+    completed = {
+        producer: {"agent": stages[producer]["agent"], "claim": delivered_claim(1, stages[producer]["graph_requirement"], trace)},
+        "refactor_plan": {"agent": stages["refactor_plan"]["agent"]},
+        "plan_review": {"agent": stages["plan_review"]["agent"]},
+        "refactor_execution": {"agent": stages["refactor_execution"]["agent"]},
+        "ground_truth_validation": {"agent": stages["ground_truth_validation"]["agent"]},
+    }
+    history = {"previous_pipeline": pipeline, "previous_scope": scope, "completed": completed,
+               "workflow_trace_id": trace}
+    same = compile_pipeline(templates, workflow, "STRICT", [], scope, **history)
+    assert set(same["completed"]) == set(completed)
+    changed = compile_pipeline(templates, workflow, "STRICT", [], {**scope, "target_files": ["new.ts"]}, **history)
+    assert set(changed["completed"]) == {"refactor_execution", "ground_truth_validation"}
+    assert changed["pipeline"]["graph_revalidation_required"] == ["refactor_execution"]
+    assert sum(item["step_id"] == "refactor_execution" for item in changed["pipeline"]["etapas"]) == 1
+    assert next(item for item in changed["pipeline"]["etapas"] if item["step_id"] == "refactor_execution")["historical"]
+    blocked, _ = graph_dispatch_context(changed["pipeline"], changed["completed"],
+                                        next(item for item in changed["pipeline"]["etapas"] if item["step_id"] == producer), trace)
+    assert blocked["reasonCode"] == "graph_revalidation_required"
+
+
+def test_current_delivery_binds_semantic_facts_agent_sequence_and_replan(tmp_path):
+    templates = json.loads(TEMPLATES.read_text(encoding="utf-8"))
+    trace, workflow = "delivery-binding", "WORKFLOW-TECHNICAL-ANALYSIS"
+    scope = {"kind": "structural", "project": "api", "target_files": ["one.ts"]}
+    pipeline = compile_pipeline(templates, workflow, "STANDARD", [], scope, workflow_trace_id=trace)["pipeline"]
+    producer, consumer = pipeline["etapas"]
+    claim = delivered_claim(1, producer["graph_requirement"], trace)
+    completed = {producer["step_id"]: {"claim": claim}}
+    receipts = {producer["step_id"]: claim}
+    agent = consumer["agent"]
+    dispatch, _ = graph_dispatch_context(pipeline, completed, consumer, trace)
+    ack = acknowledgement(dispatch)
+    make_verdict = lambda current, delta, role=agent, seq=consumer["n"]: validate_step(
+        tmp_path, current, receipts, consumer["n"], role, delta,
+        completed=completed, verify=lambda *_: "allowed", handoff_seq=seq,
+    )["reasonCode"]
+    assert make_verdict(pipeline, ack) == "allowed"
+    assert make_verdict(pipeline, ack, seq=42) == "graph_delivery_mismatch"
+    assert make_verdict(pipeline, ack, role="@deep-search") == "graph_delivery_mismatch"
+    assert make_verdict(pipeline, acknowledgement(dispatch, "@deep-search"), role="@deep-search") == "allowed"
+    revised = compile_pipeline(templates, workflow, "STRICT", ["SECURITY"], scope,
+                               previous_scope=scope, previous_pipeline=pipeline, completed=completed,
+                               workflow_trace_id=trace)["pipeline"]
+    fresh, _ = graph_dispatch_context(revised, completed, revised["etapas"][1], trace)
+    assert make_verdict(revised, ack) == "graph_delivery_mismatch"
+    assert make_verdict(revised, acknowledgement(fresh)) == "allowed"
+    denied, _ = graph_dispatch_context(pipeline, completed, consumer, trace, budget=120)
+    assert denied["reasonCode"] == "graph_context_budget_exceeded"
+    claim["facts"] = {"one.ts": {"dependencies": ["x" * 5000]}}
+    assert make_verdict(pipeline, ack) == "graph_context_budget_exceeded"
+    claim["facts"] = {}
+    assert make_verdict(pipeline, ack) == "graph_context_facts_missing"
+
+
+def test_empty_delta_is_a_conclusive_fact_in_the_parity_payload():
+    trace = "empty-delta"
+    policy = {"level": "required", "mode": "migration_validation", "project": "api"}
+    producer = {"n": 1, "step_id": "lote", "graph_requirement": policy}
+    consumer = {"n": 2, "step_id": "parity", "nome": "parity", "agent": "@test-engineer",
+                "graph_inputs": ["lote"]}
+    pipeline = {"etapas": [producer, consumer]}
+    claim = delivered_claim(1, policy, trace)
+    completed = {"lote": {"claim": claim}}
+    delivered, _ = graph_dispatch_context(pipeline, completed, consumer, trace)
+    assert delivered["structural_context"]["required_evidence_ids"] == [claim["evidence_id"]]
+    assert delivered["structural_context"]["evidence"][0]["facts"]["changed_files"] == []
+    del claim["facts"]["changed_files"]
+    denied, _ = graph_dispatch_context(pipeline, completed, consumer, trace)
+    assert denied["reasonCode"] == "graph_context_facts_missing"
+
+
+def test_complementary_evidence_and_semantically_inconclusive_grounding():
+    templates = json.loads(TEMPLATES.read_text(encoding="utf-8"))
+    trace = "complementary-delivery"
+    pipeline = compile_pipeline(templates, "WORKFLOW-BUG-FIX", "FAST", [],
+                                {"kind": "structural", "project": "api", "target_files": ["one.ts"]},
+                                workflow_trace_id=trace)["pipeline"]
+    producer, rca = pipeline["etapas"][:2]
+    claims = [delivered_claim(number, {**producer["graph_requirement"], "target_files": [path]}, trace)
+              for number, path in enumerate(("one.ts", "two.ts"), 1)]
+    completed = {producer["step_id"]: {"claim": claims}}
+    dispatch, _ = graph_dispatch_context(pipeline, completed, rca, trace)
+    assert len(dispatch["structural_context"]["required_evidence_ids"]) == 2
+    assert [set(item["facts"]) for item in dispatch["structural_context"]["evidence"]] == [{"one.ts"}, {"two.ts"}]
+    completed[producer["step_id"]]["inconclusive"] = True
+    fallback, _ = graph_dispatch_context(pipeline, completed, rca, trace)
+    assert fallback["structural_context"]["required_evidence_ids"] == []
+    assert all(item["inconclusive"] for item in fallback["structural_context"]["evidence"])
+    implementation = next(item for item in pipeline["etapas"] if item["step_id"] == "correcao_minima")
+    blocked, _ = graph_dispatch_context(pipeline, completed, implementation, trace)
+    assert blocked["reasonCode"] == "graph_evidence_inconclusive"
+
+
+def test_nonstructural_or_omitted_producers_do_not_require_confirmation():
+    templates = json.loads(TEMPLATES.read_text(encoding="utf-8"))
+    trace = "conditional-delivery"
+    workflow = "WORKFLOW-TECHNICAL-ANALYSIS"
+    templates["workflows"][workflow]["stages"][0]["graph_optional"] = True
+    for kind in ("conceptual", "local"):
+        pipeline = compile_pipeline(templates, workflow, "FAST", [], {"kind": kind, "project": "api"},
+                                    workflow_trace_id=trace)["pipeline"]
+        pending = next(item for item in pipeline["etapas"] if item["step_id"] == "parecer_tecnico")
+        assert not pending.get("graph_inputs")
+        dispatch, _ = graph_dispatch_context(pipeline, {}, pending, trace)
+        assert dispatch["structural_context"]["required_evidence_ids"] == []
+    included = compile_pipeline(templates, workflow, "STRICT", ["SECURITY"], {"kind": "local", "project": "api"},
+                                workflow_trace_id=trace)["pipeline"]
+    producer, pending = included["etapas"][:2]
+    assert producer["graph_requirement"]["level"] == "optional"
+    available = {producer["step_id"]: {"claim": delivered_claim(1, producer["graph_requirement"], trace)}}
+    dispatch, _ = graph_dispatch_context(included, available, pending, trace)
+    assert dispatch["structural_context"]["evidence"]
+    assert dispatch["structural_context"]["required_evidence_ids"] == []
 
 
 @pytest.mark.skipif(not graph_command(), reason="native CodeGraph unavailable")
@@ -647,7 +847,7 @@ def test_bug_fix_mcp_red_green_lock_delta_and_review(tmp_path, capsys):
             delta = {"mode": "mutation" if step.get("mutates") else "readonly_analysis",
                      "notes_for_next_step": assessment["profile_note"],
                      "plan_conformance": {"within_allowed_files": True, "out_of_scope_files": []}}
-            delta["consumed_graph_evidence_ids"] = graph_context["required_evidence_ids"]
+            delta.update(acknowledgement(next_dispatch))
             if agent == "@debugger":
                 assert "main.ts" in json.dumps(graph_context["evidence"][0]["facts"])
                 assert native["evidence_id"] in graph_context["required_evidence_ids"]
@@ -699,6 +899,8 @@ def test_bug_fix_mcp_red_green_lock_delta_and_review(tmp_path, capsys):
             if agent == "@debugger":
                 incomplete = {**receipt, "step_delta": {**delta, "consumed_graph_evidence_ids": []}}
                 assert submit(incomplete)["reasonCode"] == "graph_evidence_ack_required"
+                wrong_delivery = {**receipt, "step_delta": {**delta, "graph_delivery_digest": "0" * 64}}
+                assert submit(wrong_delivery)["reasonCode"] == "graph_delivery_mismatch"
             result = submit(receipt)
             assert result["canAdvance"] is True, (name, result)
             next_dispatch = result.get("next_dispatch")

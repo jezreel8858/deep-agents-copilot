@@ -114,6 +114,10 @@ schema:
             out_of_scope_files:
               type: list[string]
               description: "Lista vazia []; qualquer item dispara Plan Drift Detection no agent-root"
+        graph_delivery_digest:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+          description: "Digest da entrega factual vigente para o agente e handoff_seq do despacho."
         consumed_graph_evidence_ids:
           type: array
           uniqueItems: true

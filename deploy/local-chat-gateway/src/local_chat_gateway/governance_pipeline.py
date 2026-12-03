@@ -565,6 +565,8 @@ def accept_gateway_graph_step(root, state, stage, delta, *, trusted_collector=Fa
     return {**state, "completed": {**completed, stage["step_id"]: {
         "agent": stage["agent"], "claim": verdict.get("claim"), "skip": verdict.get("skip"),
         "inconclusive": verdict.get("inconclusive", False),
+        "inconclusive_evidence_ids": verdict.get("inconclusive_evidence_ids", []),
+        "graph_dependencies": verdict.get("graph_dependencies", {}),
     }}}
 
 

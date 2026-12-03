@@ -5,6 +5,7 @@ Todas as mudanças significativas nesta base de governança são documentadas aq
 Formato: [Semantic Versioning](https://semver.org/) | [Conventional Commits](https://www.conventionalcommits.org/)
 
 ## [Unreleased]
+- Vincula a entrega Graph-First às dependências da etapa, hidrata o mínimo factual no despacho e confirma o conteúdo entregue por digest. Preserva o histórico de mutações quando o replanejamento invalida provas.
 - Entrega evidências Graph-First no despacho da IDE, do headless e do Gateway. Vincula a confirmação ao recibo do especialista e permite consultar provas inline por página no escopo da etapa pendente.
 - Endurece a execução Graph-First com snapshots isolados da working tree, retenção de baseline por plano e prova estrutural por participante da federação.
 - Unifica a compilação Graph-First em Python para os dez workflows. Aplica grounding obrigatório conforme o escopo em qualquer perfil e preserva recibos ao replanejar. Publica a versão do pipeline e o fingerprint do MCP.
