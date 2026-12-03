@@ -114,6 +114,14 @@ schema:
             out_of_scope_files:
               type: list[string]
               description: "Lista vazia []; qualquer item dispara Plan Drift Detection no agent-root"
+        consumed_graph_evidence_ids:
+          type: array
+          uniqueItems: true
+          maxItems: 64
+          items:
+            type: string
+            pattern: '^[a-f0-9]{64}$'
+          description: "IDs consumidos do despacho atual, incluindo todos os IDs obrigatorios."
         graph_evidence_ref:
           type: string
           pattern: '^\.context/bootstrap/evidence/[a-f0-9]{64}\.json$'

@@ -240,6 +240,7 @@ Agent receptor confirma:
 Nos pipelines coordenados em nível plano pelo `agent-root` (`R-068`), a continuidade entre a etapa `N` e a etapa `N+1` é governada pelo sub-bloco `step_delta` retornado dentro do `receipt` (schema canônico em [`.github/skills/agent-contracts/references/receipt-step-delta-schema.yaml`](../agent-contracts/references/receipt-step-delta-schema.yaml)):
 
 - **Emissão pelo Subagent Concluinte:** Ao finalizar a etapa com `status: done`, o agent preenche `step_delta` (`mode: mutation | readonly_analysis`, `files_modified`, `files_created`, `exports_and_signatures`, `plan_conformance`, `overflow_ref` e `notes_for_next_step`).
+- **Graph-First:** copie `next_dispatch.structural_context` no `task` da etapa pendente e inclua o [protocolo de paginação e confirmação](references/perfis-execucao-ide.md#contexto-estrutural-por-despacho) no molde de recebimento.
 - **Propagação pelo `agent-root`:** O orquestrador raiz injeta o `step_delta` (e resolve `overflow_ref` via `ctx_search` quando `≠ "N/A"`) no contexto de entrada da etapa `N+1`, eliminando redescoberta redundante de arquivos e assinaturas.
 - **Bloqueio por *Plan Drift* (`R-064`):** Se `plan_conformance.within_allowed_files` for `false` ou `out_of_scope_files` contiver itens, o avanço é interrompido imediatamente e o controle retorna ao `@agent-router` (`motivo: "plan_drift_detected"`).
 - **Gatilho de *Plan Drift* no Catálogo de Motivos:**

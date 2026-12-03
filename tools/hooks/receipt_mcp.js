@@ -153,6 +153,11 @@ const resolveProperties = {
   id: { type: 'string', pattern: '^[a-z0-9][a-z0-9._-]{0,99}$' },
 };
 
+const evidencePageProperties = {
+  step_id: token, evidence_id: { type: 'string', pattern: '^[a-f0-9]{64}$' },
+  offset: { type: 'integer', minimum: 0, maximum: 262144 },
+};
+
 const TOOLS = [
   {
     name: ASSESS,
@@ -178,13 +183,19 @@ const TOOLS = [
   },
   {
     name: STEP,
-    description: 'Valida o recibo de etapa do pipeline: campos do schema, status done|failed|blocked, '
-      + 'identidade do despacho e notes_for_next_step iniciando com o profile_note do trace (motivo logo '
-      + 'após, se não done). Devolve tracking_status e motivo para o workflow_tracking. Não verifica efeitos em disco.',
+    description: 'Valida o recibo da etapa, devolve o veredito e o próximo despacho. '
+      + 'Com evidence_page, lê apenas uma página de prova já aceita para a etapa pendente do trace.',
     annotations: { readOnlyHint: true, openWorldHint: false },
     inputSchema: {
-      type: 'object', additionalProperties: false, required: Object.keys(validateProperties),
-      properties: validateProperties,
+      type: 'object', additionalProperties: false, required: ['trace'],
+      properties: {
+        ...validateProperties,
+        evidence_page: {
+          type: 'object', additionalProperties: false, required: Object.keys(evidencePageProperties),
+          properties: evidencePageProperties,
+        },
+      },
+      oneOf: [{ required: ['n', 'agent', 'handoff_seq', 'text'] }, { required: ['evidence_page'] }],
     },
   },
   {
@@ -402,7 +413,9 @@ function assess({ trace = newTrace(), evidence, locked = false, workflow, struct
   };
   const { pipeline, ...diagnostics } = result;
   audit({ ts: new Date().toISOString(), tool: ASSESS, ...diagnostics });
-  return result;
+  const projected = graphDispatch(assessments.get(trace));
+  return { ...result, ...(projected.next_dispatch ? { next_dispatch: projected.next_dispatch } : {}),
+    ...(projected.reasonCode ? { graph_context_error: projected.reasonCode } : {}) };
 }
 
 function loadProjects() {
@@ -444,6 +457,29 @@ function resolveProject({ id } = {}) {
 function validResolveArguments(args) {
   return isRecord(args) && Object.keys(args).every((key) => key === 'id')
     && (args.id === undefined || matches(resolveProperties.id, args.id));
+}
+
+function graphDispatch(stored, page) {
+  if (!stored?.pipeline || stored.pendingScope) return {};
+  if (runtimeFingerprint() !== RUNTIME_FINGERPRINT) return { reasonCode: 'graph_runtime_restart_required' };
+  const stages = stored.pipeline.etapas;
+  const last = stages.findLast((item) => stored.completed.has(item.step_id))?.n || 0;
+  const stage = stages.find((item) => item.n > last && !stored.completed.has(item.step_id));
+  if (!stage || (page && page.step_id !== stage.step_id)) return {};
+  return pythonJson(['-I', '-B', GRAPH_POLICY], {
+    action: 'dispatch_context', pipeline: stored.pipeline, completed: Object.fromEntries(stored.completed),
+    stage, trace: stored.trace, ...(page ? { evidence_id: page.evidence_id, offset: page.offset } : {}),
+  }, CLASSIFIER_TIMEOUT_MS) || { reasonCode: 'graph_context_unavailable' };
+}
+
+function readGraphEvidence(args) {
+  const page = args.evidence_page;
+  if (Object.keys(args).length !== 2 || !matches(token, args.trace) || !isRecord(page)
+      || Object.keys(page).length !== Object.keys(evidencePageProperties).length
+      || !Object.entries(evidencePageProperties).every(([key, spec]) => matches(spec, page[key]))
+      || page.offset > evidencePageProperties.offset.maximum) return null;
+  const result = graphDispatch(assessments.get(args.trace), page);
+  return result.reasonCode || result.evidence_id ? result : { reasonCode: 'graph_evidence_not_dispatched' };
 }
 
 function validateGraphReceipt(stored, expected, delta) {
@@ -537,7 +573,10 @@ function checkStepReceipt({ text, ...expected }) {
   }
   const graphError = validateGraphReceipt(stored, expected, delta);
   if (graphError) return fail(graphError);
+  const projected = graphDispatch(stored);
   return { canAdvance: true, tracking_status: 'done', reasonCode: 'allowed',
+    ...(projected.next_dispatch ? { next_dispatch: projected.next_dispatch } : {}),
+    ...(projected.reasonCode ? { graph_context_error: projected.reasonCode } : {}),
     ...(stored.pendingScope ? { replan_required: true } : {}),
     ...(stored.completed.get(stored.pipeline?.etapas?.[expected.n - 1]?.step_id)?.inconclusive
       ? { structural_evidence: 'inconclusive' } : {}) };
@@ -569,11 +608,16 @@ function dispatch(request) {
       const args = params?.arguments;
       if (params?.name === ASSESS && validAssessArguments(args)) return content(assess(args));
       if (params?.name === RESOLVE && validResolveArguments(args)) return content(resolveProject(args));
+      if (params?.name === STEP && isRecord(args) && Object.hasOwn(args, 'evidence_page')) {
+        const page = readGraphEvidence(args);
+        return page ? content(page) : error(-32602, 'Invalid graph evidence page arguments.');
+      }
       if (params?.name === STEP && validArguments(args)) {
         const { text, ...expected } = args;
         const verdict = checkStepReceipt(args);
         // Só identidade do despacho e veredito; o texto do recibo nunca é gravado.
-        audit({ ts: new Date().toISOString(), tool: STEP, ...expected, ...verdict });
+        const { next_dispatch, ...diagnostics } = verdict;
+        audit({ ts: new Date().toISOString(), tool: STEP, ...expected, ...diagnostics });
         return content(verdict);
       }
       if (params?.name !== VALIDATE || !validArguments(args)) {

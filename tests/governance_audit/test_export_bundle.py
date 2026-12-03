@@ -75,11 +75,14 @@ def test_bundle_copilot_distribui_mcp_consultivo_para_ambos_os_hosts(tmp_path: P
         assert compiled["runtime_fingerprint"] == server["runtimeFingerprint"]
         assert compiled["pipeline_version"] == 3
         assert compiled["pipeline"]["etapas"][0]["agent"] == "@codegraph-engine"
+        assert compiled["next_dispatch"]["agent"] == "@codegraph-engine"
         assert not resultado.stderr
         assert inicializacao["result"]["protocolVersion"] == "2025-03-26"
         assert [tool["name"] for tool in lista["result"]["tools"]] == [
             "assess_execution_profile", nome, "validate_step_receipt", "resolve_target_project",
         ]
+        receipt_tool = next(tool for tool in lista["result"]["tools"] if tool["name"] == "validate_step_receipt")
+        assert "evidence_page" in receipt_tool["inputSchema"]["properties"]
         assert json.loads(chamada["result"]["content"][0]["text"]) == {
             "canAdvance": False, "reasonCode": "receipt_required",
         }

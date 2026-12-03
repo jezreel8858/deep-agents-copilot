@@ -16,7 +16,8 @@ from test_ecosystem import ROOT, fixture_root, git, invoke, repo
 
 from tools.bootstrap.graph_evidence import CACHE, result_for, retain_baseline, verify
 from tools.bootstrap.projects import graph_command
-from governance_runner.routing.graph_policy import compile_pipeline, validate_step
+from governance_runner.routing.graph_policy import compile_pipeline, graph_dispatch_context, validate_step
+from governance_runner.routing.model import Fase, GraphDispatch, Sessao, Workflow
 
 
 TEMPLATES = ROOT / ".github/agents/workflows/pipeline-templates.json"
@@ -352,7 +353,7 @@ def verify_native_receipt_via_mcp(root, published_evidence):
     node = install_fixture_mcp(root)
     if node is None:
         return
-    trace = "native-mcp"
+    trace = published_evidence["scope"]["workflow_trace_id"]
     evidence = {"mutates": False, "scope_verified": True, "high_confidence": True, "impacts": []}
     scope = {"kind": "local", "project": "api", "facts_only": True, "target_files": ["main.ts"]}
     receipt = {
@@ -380,6 +381,80 @@ def verify_native_receipt_via_mcp(root, published_evidence):
                            for line in process.stdout.splitlines()]
     assert assessment["pipeline"]["etapas"][0]["agent"] == "@codegraph-engine"
     assert verdict["canAdvance"] is True, verdict
+
+
+@pytest.mark.parametrize("profile", ["FAST", "STANDARD", "STRICT"])
+def test_compiled_workflows_keep_structural_dispatch_across_intermediate_steps(profile):
+    templates = json.loads(TEMPLATES.read_text(encoding="utf-8"))
+    seen = set()
+    for workflow in templates["workflows"]:
+        trace = f"test-{workflow}"
+        result = compile_pipeline(templates, workflow, profile, [],
+                                  {"kind": "structural", "project": "api", "target_files": ["main.ts"]},
+                                  workflow_trace_id=trace)
+        pipeline, completed = result["pipeline"], {}
+        for stage in pipeline["etapas"]:
+            projected, _ = graph_dispatch_context(pipeline, completed, stage, trace)
+            assert projected["step_id"] == stage["step_id"]
+            assert projected["gate"] == stage["gate"]
+            if projected["structural_context"]["evidence"] and stage["agent"] in {
+                "@debugger", "@arch-advisor", "@agent-auditor", "@code-review"
+            }:
+                seen.add(stage["agent"])
+                assert all(item["facts"]["file"] == "main.ts" for item in projected["structural_context"]["evidence"])
+            policy = stage.get("graph_requirement")
+            receipt = {"agent": stage["agent"]}
+            if policy:
+                receipt["claim"] = {
+                    "evidence_id": f"{stage['n']:064x}", "scope": {"project": "api", "workflow_trace_id": trace},
+                    "mode": policy["mode"], "facts": {"file": "main.ts"},
+                }
+            completed[stage["step_id"]] = receipt
+    assert len(templates["workflows"]) == 10
+    assert seen == {"@debugger", "@arch-advisor", "@agent-auditor", "@code-review"}
+
+
+def test_headless_federated_context_survives_replan_and_pages_inline_evidence(tmp_path):
+    templates = json.loads(TEMPLATES.read_text(encoding="utf-8"))
+    scope = {"kind": "cross_repo", "project": "api", "target_files": ["main.ts"]}
+    trace = "workflow-federated"
+    initial = compile_pipeline(templates, "WORKFLOW-FEATURE-DEVELOPMENT", "STANDARD", [], scope,
+                               workflow_trace_id=trace)
+    stages = initial["pipeline"]["etapas"]
+    producer = next(stage for stage in stages if stage.get("graph_requirement"))
+    claims = [
+        {"evidence_id": f"{number:064x}", "mode": mode, "status": "complete",
+         "scope": {"project": "api", "workflow_trace_id": trace},
+         "facts": {"symbol": "CreateOrder", "details": "a" * 9000}}
+        for number, mode in enumerate(producer["graph_requirement"]["modes"], 1)
+    ]
+    completed = {stage["step_id"]: {"agent": stage["agent"]} for stage in stages if stage["n"] < producer["n"]}
+    completed[producer["step_id"]] = {"agent": producer["agent"], "claim": claims}
+    revised = compile_pipeline(templates, "WORKFLOW-FEATURE-DEVELOPMENT", "STRICT", [], scope,
+                               previous_scope=scope, previous_pipeline=initial["pipeline"], completed=completed,
+                               workflow_trace_id=trace)
+    pipeline = revised["pipeline"]
+    completed = revised["completed"]
+    pending = next(stage for stage in pipeline["etapas"] if stage["step_id"] not in completed)
+    session = Sessao(Fase.EM_WORKFLOW, Workflow.FEATURE_DEVELOPMENT, pending["n"], pending["agent"],
+                     graph_dispatch=GraphDispatch(tmp_path, Workflow.FEATURE_DEVELOPMENT, pipeline, trace=trace),
+                     graph_progress=pending["n"] - 1, graph_completed=tuple(completed.items()))
+    context = session.next_dispatch["structural_context"]
+    assert pending["agent"] == "@arch-advisor"
+    assert {item["mode"] for item in context["evidence"]} == {claim["mode"] for claim in claims}
+    assert {item["evidence_id"] for item in context["evidence"]} == set(context["required_evidence_ids"])
+    assert all(item["truncated"] and item["facts"] == {"symbol": "CreateOrder"} for item in context["evidence"])
+    assert len(json.dumps(context, ensure_ascii=True)) <= 4800
+    selected = claims[0]["evidence_id"]
+    page = session.read_graph_evidence_page(pending["step_id"], selected, 0)
+    assert page["next_offset"] == 2048
+    assert session.read_graph_evidence_page(producer["step_id"], selected, 0)["reasonCode"] == "graph_evidence_not_dispatched"
+    delta = {"consumed_graph_evidence_ids": context["required_evidence_ids"]}
+    receipts = {producer["step_id"]: claims}
+    assert validate_step(tmp_path, pipeline, receipts, pending["n"], pending["agent"], delta,
+                         verify=lambda *_: "allowed", completed=completed)["reasonCode"] == "allowed"
+    _, foreign = graph_dispatch_context(pipeline, completed, pending, "other-trace")
+    assert foreign == {}
 
 
 @pytest.mark.skipif(not graph_command(), reason="native CodeGraph unavailable")
@@ -422,7 +497,7 @@ def test_native_evidence_tracks_baseline_consent_and_dirty_tree(tmp_path, capsys
                           ("architecture_analysis", []), ("cross_repo", [])):
         other = result_for(root, "api", mode, symbols, roots=roots)
         assert other["status"] == "complete", other
-    targeted = result_for(root, "api", "architecture_analysis", (), roots=roots,
+    targeted = result_for(root, "api", "architecture_analysis", (), roots=roots, workflow_trace_id="native-mcp",
                           selectors={"target_files": ["main.ts"]})
     assert targeted["status"] == "complete", targeted
     jsonschema.validate(targeted, schema)
@@ -526,10 +601,10 @@ def test_bug_fix_mcp_red_green_lock_delta_and_review(tmp_path, capsys):
     first = invoke(root, capsys, *command)
     approval = first["pending_actions"][0]["approval_token"]
     invoke(root, capsys, *command, "--confirmed", "--approval-token", approval)
-    native = result_for(root, "api", "architecture_analysis", (), roots=roots,
+    trace = "bug-native-mcp"
+    native = result_for(root, "api", "architecture_analysis", (), roots=roots, workflow_trace_id=trace,
                         selectors={"target_files": ["main.ts"]})
     assert native["status"] == "complete", native
-    trace = "bug-native-mcp"
     plan_ref = "docs/plans/implementation/bug-native-mcp.md"
     base = native["snapshot"]["commit_sha"]
     files = ["*.ts"]
@@ -553,6 +628,7 @@ def test_bug_fix_mcp_red_green_lock_delta_and_review(tmp_path, capsys):
                    "evidence": {"mutates": True, "scope_verified": True, "high_confidence": True, "impacts": []}}
         assessment = call("assess_execution_profile", request)
         completed = set()
+        next_dispatch = assessment["next_dispatch"]
         saw_red = saw_green = saw_delta = saw_review = False
         while True:
             step = next((row for row in assessment["pipeline"]["etapas"] if row["step_id"] not in completed), None)
@@ -565,9 +641,25 @@ def test_bug_fix_mcp_red_green_lock_delta_and_review(tmp_path, capsys):
                 step = next(row for row in assessment["pipeline"]["etapas"] if row["step_id"] not in completed)
                 assert step["nome"] == name
                 n, agent = step["n"], step["agent"]
+                next_dispatch = assessment["next_dispatch"]
+            assert (next_dispatch["step_id"], next_dispatch["agent"]) == (step["step_id"], agent)
+            graph_context = next_dispatch["structural_context"]
             delta = {"mode": "mutation" if step.get("mutates") else "readonly_analysis",
                      "notes_for_next_step": assessment["profile_note"],
                      "plan_conformance": {"within_allowed_files": True, "out_of_scope_files": []}}
+            delta["consumed_graph_evidence_ids"] = graph_context["required_evidence_ids"]
+            if agent == "@debugger":
+                assert "main.ts" in json.dumps(graph_context["evidence"][0]["facts"])
+                assert native["evidence_id"] in graph_context["required_evidence_ids"]
+                page = {"step_id": step["step_id"], "evidence_id": native["evidence_id"], "offset": 0}
+                foreign = call("validate_step_receipt", {"trace": "unknown", "evidence_page": page})
+                assert foreign["reasonCode"] == "graph_evidence_not_dispatched"
+                fragments = []
+                while page["offset"] is not None:
+                    chunk = call("validate_step_receipt", {"trace": trace, "evidence_page": page})
+                    fragments.append(chunk["json_fragment"])
+                    page["offset"] = chunk["next_offset"]
+                assert json.loads("".join(fragments)) == native
             if name == "graph_grounding":
                 delta["graph_evidence"] = native
             elif name == "red_test_caracterizacao":
@@ -593,13 +685,23 @@ def test_bug_fix_mcp_red_green_lock_delta_and_review(tmp_path, capsys):
                 delta["graph_evidence"] = proof
                 saw_delta = True
             elif name == "revisao_codigo":
+                assert graph_context["evidence"][0]["evidence_id"] == proof["evidence_id"]
+                assert not graph_context["evidence"][0]["historical"]
+                assert any(item["evidence_id"] == native["evidence_id"] and item["historical"]
+                           for item in graph_context["evidence"])
                 saw_review = True
             receipt = {"receipt_id": f"bug-{n}", "n": n, "agent": agent, "banner_ref": agent[1:],
                        "handoff_seq": n, "artefato": "N/A", "plan_ref": plan_ref, "gate_resolucao": "none",
                        "verdict_from_agent": "done", "status": "done", "step_delta": delta}
-            result = call("validate_step_receipt", {"trace": trace, "n": n, "agent": agent, "handoff_seq": n,
-                          "text": "```yaml\nreceipt: " + json.dumps(receipt) + "\n```"})
+            def submit(value):
+                return call("validate_step_receipt", {"trace": trace, "n": n, "agent": agent, "handoff_seq": n,
+                            "text": "```yaml\nreceipt: " + json.dumps(value) + "\n```"})
+            if agent == "@debugger":
+                incomplete = {**receipt, "step_delta": {**delta, "consumed_graph_evidence_ids": []}}
+                assert submit(incomplete)["reasonCode"] == "graph_evidence_ack_required"
+            result = submit(receipt)
             assert result["canAdvance"] is True, (name, result)
+            next_dispatch = result.get("next_dispatch")
             completed.add(step["step_id"])
         assert saw_red and saw_green and saw_delta and saw_review
         assert subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=project, text=True).strip() == base

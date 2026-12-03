@@ -778,15 +778,21 @@ def test_bound_gateway_dispatches_graph_then_rca_and_keeps_trace(tmp_path, fake_
     application = app_module.create_app(settings=settings)
     application.dependency_overrides[config_module.get_settings] = lambda: settings
     registered = [ProjetoRegistrado("active", "Active", str(project))]
-    proof = {"graph_evidence": {"id": "integration-proof", "facts": {"symbol": "approvedTarget"},
-                                "scope": {"project": "active"}, "mode": "architecture_analysis"}}
+    evidence_id = "a" * 64
+
+    def collect_proof(root, requirement, roots):
+        return {"graph_evidence": {"evidence_id": evidence_id, "status": "complete",
+                                   "facts": {"symbol": "approvedTarget", "details": "x" * 8000},
+                                   "scope": {"project": "active", "workflow_trace_id": requirement["workflow_trace_id"]},
+                                   "mode": requirement["mode"]}}
+
     from contextlib import nullcontext
 
     provider = SimpleNamespace(verify=lambda *_, **kwargs: "allowed", verification_budget=nullcontext)
     with TestClient(application) as client, patch.object(
         routes_module, "carregar_projetos", return_value=registered,
     ), patch.object(routes_module, "retrieve", return_value=None), patch.object(
-        governance_pipeline, "gateway_graph_collect", return_value=proof,
+        governance_pipeline, "gateway_graph_collect", side_effect=collect_proof,
     ) as collect, patch("governance_runner.routing.graph_policy.load_evidence_provider", return_value=provider), patch.object(
         routes_module, "_real_or_stub_completion", new=AsyncMock(return_value=_stub_completion()),
     ) as sdk:
@@ -799,7 +805,18 @@ def test_bound_gateway_dispatches_graph_then_rca_and_keeps_trace(tmp_path, fake_
         assert collect.call_args.args[1]["project"] == "active"
         store = SessionStore(Path(settings.gateway_db_path))
         first_state = store.get_session("bound-graph").graph_workflow
-        assert first_state["completed"]["graph_grounding"]["claim"] == proof["graph_evidence"]
+        stored = first_state["completed"]["graph_grounding"]
+        assert stored["claim"] is None
+        assert stored["inline_evidence_ids"] == [evidence_id]
+        assert "approvedTarget" not in json.dumps(first_state)
+        pending = next(item for item in first_state["pipeline"]["etapas"]
+                       if item["step_id"] not in first_state["completed"])
+        payload["messages"][0]["content"] = f"/graph-evidence {pending['step_id']} {evidence_id} 0"
+        page = client.post("/v1/chat/completions", json=payload, headers=headers)
+        page_data = json.loads(page.json()["choices"][0]["message"]["content"])
+        assert page_data["evidence_id"] == evidence_id and page_data["next_offset"] == 2048
+        denied = client.post("/v1/chat/completions", json=payload, headers={**headers, "x-session-id": "unrelated"})
+        assert "indisponível" in denied.json()["choices"][0]["message"]["content"]
         payload["messages"][0]["content"] = "continue"
         second = client.post("/v1/chat/completions", json=payload, headers=headers)
         assert second.status_code == 200
@@ -807,3 +824,18 @@ def test_bound_gateway_dispatches_graph_then_rca_and_keeps_trace(tmp_path, fake_
         assert sdk.call_args.kwargs["agent_name"] == "debugger"
         assert "approvedTarget" in sdk.call_args.kwargs["system_message"]
         assert store.get_session("bound-graph").graph_workflow["trace"] == first_state["trace"]
+
+        async def finish_rca(*args, **kwargs):
+            row = {"n": pending["n"], "handoff_seq": pending["n"], "agent": pending["agent"], "status": "done",
+                   "step_delta": {"mode": "readonly_analysis", "plan_conformance": {"within_allowed_files": True}}}
+            callback = kwargs["graph_receipt"]
+            await callback("```yaml\nreceipt: " + json.dumps(row) + "\n```")
+            assert pending["step_id"] not in store.get_session("bound-graph").graph_workflow["completed"]
+            row["step_delta"]["consumed_graph_evidence_ids"] = [evidence_id]
+            await callback("```yaml\nreceipt: " + json.dumps(row) + "\n```")
+            return _stub_completion()
+
+        sdk.side_effect = finish_rca
+        third = client.post("/v1/chat/completions", json=payload, headers=headers)
+        assert third.status_code == 200
+        assert pending["step_id"] in store.get_session("bound-graph").graph_workflow["completed"]
