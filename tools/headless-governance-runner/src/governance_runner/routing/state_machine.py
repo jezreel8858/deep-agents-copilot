@@ -35,10 +35,13 @@ PLANO_DECOMPOSICAO_COPILOT_SDK_HEADLESS_RUNNER.md):
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from governance_runner.routing.model import (
     EtapaSpec,
     Evento,
     Fase,
+    GraphDispatch,
     Sessao,
     TabelaTransicao,
     TipoEvento,
@@ -48,7 +51,7 @@ from governance_runner.routing.model import (
 _AGENTE_ROUTER = "agent-router"
 
 
-from .graph_policy import validate_step
+from .graph_policy import PROFILES, compile_for_root, validate_step
 
 
 class TransicaoInvalidaError(Exception):
@@ -107,7 +110,7 @@ def _validar_checkpoint_humano(
 
 
 def _transicionar_a_partir_do_router(
-    sessao: Sessao, evento: Evento, tabela: TabelaTransicao
+    sessao: Sessao, evento: Evento, tabela: TabelaTransicao, *, projection_only: bool
 ) -> Sessao:
     """Guard clause 1 (R-037), ramo `Fase.ROUTER`: única origem legal de workflow."""
     if evento.tipo is not TipoEvento.DECISAO_ROTEAMENTO:
@@ -138,6 +141,15 @@ def _transicionar_a_partir_do_router(
     aprovacoes = _validar_checkpoint_humano(evento, sessao, etapa_spec, etapa_alvo=etapa_alvo)
 
     dispatch = evento.graph_dispatch
+    if evento.workflow_root is not None:
+        if dispatch is not None:
+            raise TransicaoInvalidaError("graph_dispatch_locked")
+        profile, impacts = evento.execution_profile or "STRICT", evento.impacts or ()
+        dispatch, _ = _compile_dispatch(evento.workflow_root, workflow_solicitado, profile, impacts, evento.structural)
+    elif not projection_only or any(
+        value is not None for value in (evento.structural, evento.execution_profile, evento.impacts)
+    ):
+        raise TransicaoInvalidaError("graph_policy_unavailable")
     if dispatch is not None and (dispatch.workflow != workflow_solicitado
                                  or not dispatch.pipeline.get("etapas")):
         raise TransicaoInvalidaError("graph_policy_unavailable")
@@ -151,6 +163,38 @@ def _transicionar_a_partir_do_router(
     )
 
 
+def _compile_dispatch(root, workflow, profile, impacts, scope, **history):
+    try:
+        compiled = compile_for_root(root, workflow, profile, impacts, scope, **history)
+    except PermissionError as error:
+        raise TransicaoInvalidaError(str(error)) from error
+    except (OSError, KeyError, TypeError, ValueError) as error:
+        raise TransicaoInvalidaError("graph_policy_unavailable") from error
+    return GraphDispatch(root, workflow, compiled["pipeline"], compiled["normalized_scope"], profile, impacts), compiled
+
+
+def _replan(sessao, evento):
+    dispatch = sessao.graph_dispatch
+    if dispatch is None or evento.graph_dispatch is not None or evento.graph_completion is not None or (
+        evento.workflow_solicitado not in (None, dispatch.workflow)
+        or evento.workflow_root not in (None, dispatch.root)
+    ):
+        raise TransicaoInvalidaError("graph_dispatch_locked")
+    profile = evento.execution_profile or dispatch.profile
+    if profile not in PROFILES or sessao.graph_locked and PROFILES.index(profile) < PROFILES.index(dispatch.profile):
+        raise TransicaoInvalidaError("graph_profile_locked")
+    impacts = dispatch.impacts if evento.impacts is None else evento.impacts
+    updated, compiled = _compile_dispatch(
+        dispatch.root, dispatch.workflow, profile, impacts, evento.structural,
+        previous_scope=dispatch.scope, locked=sessao.graph_locked,
+        completed=dict(sessao.graph_completed), previous_pipeline=dispatch.pipeline,
+    )
+    return replace(sessao, graph_dispatch=updated, graph_progress=len(compiled["completed"]),
+                   graph_completed=tuple(compiled["completed"].items()),
+                   graph_receipts=tuple((step_id, value["claim"]) for step_id, value in compiled["completed"].items()
+                                        if value.get("claim")))
+
+
 def _graph_progress(sessao: Sessao, evento: Evento):
     dispatch = sessao.graph_dispatch
     completion = evento.graph_completion
@@ -159,27 +203,37 @@ def _graph_progress(sessao: Sessao, evento: Evento):
     if dispatch is None:
         if completion is not None:
             raise TransicaoInvalidaError("graph_policy_unavailable")
-        return sessao.graph_progress, sessao.graph_receipts
-    if completion is None or completion.number != sessao.graph_progress + 1:
-        raise TransicaoInvalidaError("graph_step_out_of_order")
+        return sessao.graph_progress, sessao.graph_receipts, sessao.graph_completed, sessao.graph_locked
     stages = dispatch.pipeline["etapas"]
-    if completion.number > len(stages):
+    if completion is None and sessao.graph_progress == len(stages):
+        return sessao.graph_progress, sessao.graph_receipts, sessao.graph_completed, sessao.graph_locked
+    if completion is None or not sessao.graph_progress < completion.number <= len(stages) or any(
+        not item.get("condicao") or item.get("graph_requirement", {}).get("level") == "required"
+        for item in stages[sessao.graph_progress:completion.number - 1]
+    ):
         raise TransicaoInvalidaError("graph_step_out_of_order")
     stage = stages[completion.number - 1]
     if stage["gate"] == "human_explicit" and not evento.aprovacao_concedida:
         raise TransicaoInvalidaError("graph_step_human_approval_required")
     receipts = dict(sessao.graph_receipts)
+    completed = dict(sessao.graph_completed)
+    step_id = stage.get("step_id", str(completion.number))
+    if "step_id" in stage:
+        for omitted in stages[sessao.graph_progress:completion.number - 1]:
+            completed[omitted["step_id"]] = {"skip": "condition_not_met"}
     result = validate_step(dispatch.root, dispatch.pipeline, receipts, completion.number,
-                           completion.agent, completion.delta)
+                           completion.agent, completion.delta, completed=completed if "step_id" in stage else None)
     if result["reasonCode"] != "allowed":
         raise TransicaoInvalidaError(result["reasonCode"])
     if "claim" in result:
-        receipts[str(completion.number)] = result["claim"]
-    return completion.number, tuple(receipts.items())
+        receipts[step_id] = result["claim"]
+    completed[step_id] = {"agent": completion.agent, "claim": result.get("claim"), "skip": result.get("skip")}
+    return (completion.number, tuple(receipts.items()), tuple(completed.items()),
+            sessao.graph_locked or stage["gate"] == "human_explicit")
 
 
 def _transicionar_dentro_do_workflow(
-    sessao: Sessao, evento: Evento, tabela: TabelaTransicao
+    sessao: Sessao, evento: Evento, tabela: TabelaTransicao, *, projection_only: bool
 ) -> Sessao:
     """Guard clauses 1 (R-037, negativo) a 5 (R-052), fora da `Fase.ROUTER`."""
     workflow_solicitado = evento.workflow_solicitado
@@ -215,7 +269,9 @@ def _transicionar_dentro_do_workflow(
     )
     aprovacoes = _validar_checkpoint_humano(evento, sessao, etapa_spec, etapa_alvo=etapa_alvo)
 
-    progress, receipts = _graph_progress(sessao, evento)
+    if sessao.graph_dispatch is None and not projection_only:
+        raise TransicaoInvalidaError("graph_policy_unavailable")
+    progress, receipts, completed, locked = _graph_progress(sessao, evento)
     if etapa_spec.proxima is None and evento.tipo is TipoEvento.CONCLUSAO_WORKFLOW:
         if sessao.graph_dispatch and progress != len(sessao.graph_dispatch.pipeline["etapas"]):
             raise TransicaoInvalidaError("graph_pipeline_incomplete")
@@ -231,16 +287,21 @@ def _transicionar_dentro_do_workflow(
         graph_dispatch=sessao.graph_dispatch,
         graph_progress=progress,
         graph_receipts=receipts,
+        graph_completed=completed,
+        graph_locked=locked,
     )
 
 
-def transicionar(sessao: Sessao, evento: Evento, tabela: TabelaTransicao) -> Sessao:
+def transicionar(
+    sessao: Sessao, evento: Evento, tabela: TabelaTransicao, *, projection_only: bool = False
+) -> Sessao:
     """Calcula a próxima `Sessao` a partir do evento, aplicando os guard clauses.
 
     Args:
         sessao: Estado imutável atual da sessão de governança.
         evento: Evento de entrada (turno do usuário) a ser processado.
         tabela: `TabelaTransicao` imutável compilada por `graph_loader`.
+        projection_only: permite percorrer as fases canônicas para análise, sem despacho executável.
 
     Returns:
         Sessao: Novo estado imutável da sessão após a transição.
@@ -259,7 +320,10 @@ def transicionar(sessao: Sessao, evento: Evento, tabela: TabelaTransicao) -> Ses
     if evento.tipo is TipoEvento.DERIVA_DETECTADA:
         return _resetar_para_router(sessao.aprovacoes)
 
-    if sessao.fase is Fase.ROUTER:
-        return _transicionar_a_partir_do_router(sessao, evento, tabela)
+    if evento.tipo is TipoEvento.REPLANEJAMENTO_ESTRUTURAL:
+        return _replan(sessao, evento)
 
-    return _transicionar_dentro_do_workflow(sessao, evento, tabela)
+    if sessao.fase is Fase.ROUTER:
+        return _transicionar_a_partir_do_router(sessao, evento, tabela, projection_only=projection_only)
+
+    return _transicionar_dentro_do_workflow(sessao, evento, tabela, projection_only=projection_only)

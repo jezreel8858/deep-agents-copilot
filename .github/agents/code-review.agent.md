@@ -188,6 +188,8 @@ Próximo passo mínimo:
 
 </execution_protocol>
 
+Consuma as evidências estruturais exigidas no despacho antes do parecer. Registre eventual lacuna no recibo.
+
 ## Retorno ao Router (R-042 — Anti Sticky-Session)
 
 **Banner obrigatório (visibilidade de fluxo)**: toda resposta deste agent abre com a linha `Agente Ativo: code-review` antes de qualquer outro conteúdo — mesmo sem handoff neste turno. Se esta resposta é resultado de handoff/re-triagem recebido, adicionar `Handoff: <agent-origem> → code-review (motivo: <motivo>)` na linha seguinte. Padrão de mercado: OpenAI Agents SDK (`HandoffOutputItem` — "Handed off from X to Y") e LangGraph (campo `active_agent` streamado ao usuário) — ver `agent-contracts/SKILL.md` seção 0.

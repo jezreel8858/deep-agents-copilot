@@ -4,28 +4,50 @@ O CodeGraph Engine consulta as gerações publicadas pelo bootstrap. O workflow 
 
 ## Seleção e contingência
 
-O compilador em Python mantém os dez templates existentes como fonte das etapas. A avaliação recebe o perfil de risco e o campo `structural`; o router declara apenas fatos conhecidos do pedido. O orquestrador transporta `graph_requirement` no despacho, respeita a ordem retornada e mantém referências de evidência no contexto do trace. O recibo rejeita etapa sem a evidência exigida ou sem um pré-requisito estrutural. No headless, `GraphDispatch` vincula o pipeline compilado à sessão e `GraphCompletion` avança os mesmos recibos em ordem, preservando o mapa canônico de fases.
+O grafo de roteamento declara intenções e fases. O template v3 declara etapas e gates. `graph_policy.py` compila o pipeline dos dez workflows a partir do escopo estrutural e do perfil de risco. O MCP usa esse compilador com ou sem `structural`. Chamadas de perfil sem workflow continuam sendo consultivas.
 
-| Workflow | Grounding | Validação estrutural |
-| --- | --- | --- |
-| Bug Fix | Símbolo conhecido antes do debugger. Alvos desconhecidos, ambiente e intermitência preservam debugger-first. | Delta antes da revisão de mudanças estruturais. |
-| Feature Development | Antes do blueprint em trabalho de código. | Delta antes da revisão estrutural. |
-| Technical Analysis | Antes do parecer sobre estrutura. Análise conceitual dispensa grounding. | Conforme escopo da consulta. |
-| Refactoring | Blast radius antes do plano. | Delta antes da revisão. |
-| Governance Maintenance | Grounding para código executável. | Delta estrutural antes do quality gate. |
-| Dependency Vulnerability | Triagem de vulnerabilidade primeiro. | Delta pós-upgrade antes da revisão. |
-| Framework Migration | Inventário antes do blueprint. | Comparação com a geração anterior antes de validar regras e runtime. |
-| Release Readiness | Baseline e candidato para escopo estrutural. | Delta antes dos pareceres de release. |
-| Prompt Synthesis | Grounding para prompts dependentes de código. | Evidência segue na síntese. |
-| UI Layout | Grounding para alterações estruturais compartilhadas. | Delta antes da revisão. VFL permanece no fluxo. |
+| Workflow | Antes | Ordem operacional v3 e CodeGraph | Gates mantidos |
+| --- | --- | --- | --- |
+| Bug Fix | Debugger sem símbolo, mesmo com projeto conhecido | CodeGraph antes do debugger para código identificado. Runtime ou alvo desconhecido inicia pelo debugger. | RCA, plano, Red/Green, revisão |
+| Feature Development | Grounding omitido pelo fallback | Elicitação, CodeGraph para código existente e blueprint quando previsto. | Aprovação, TDD/Test-Last, revisão |
+| Technical Analysis | FAST removia mapeamento | CodeGraph em qualquer perfil para fatos estruturais. Use `facts_only` para encerrar a consulta de mapeamento no grafo; análise conceitual segue para especialista. | Parecer e segurança quando aplicáveis |
+| Refactoring | Regras extraídas antes do grafo | CodeGraph, extração de regras e plano. Delta antes da revisão. | Caracterização, plano, revisão |
+| Governance Maintenance | Auditor antes de CodeGraph | CodeGraph antes do auditor para código executável. Auditor primeiro para trabalho documental. | Plano e quality gate |
+| Dependency Vulnerability | Triagem e mapeamento genérico | Segurança primeiro, CodeGraph sobre a dependência e delta após upgrade. | Triagem, regressão, SCA |
+| Framework Migration | Fallback omitindo delta | Compatibilidade, inventário CodeGraph, blueprint e validação após migração. | Plano, paridade, regras e runtime |
+| Release Readiness | Fallback omitindo comparativo | CodeGraph inicialmente para release estrutural. Comparação consultiva com baseline publicado. | Preflight, segurança, veredito |
+| Prompt Synthesis | Grounding removido em FAST | Elicitação, CodeGraph para código e síntese, inclusive em FAST. | Elicitação e síntese |
+| UI Layout | Fallback omitindo etapa estrutural | CodeGraph antes do plano para mudança compartilhada. VFL para ajuste cosmético. | Plano, VFL/Playwright, revisão |
 
-A falta de alvo no Bug Fix impede o grounding antecipado. Consultas locais de perfil FAST podem ser opcionais. Uma dispensa precisa trazer `graph_skip_reason` permitido pelo recibo, e apenas etapas opcionais aceitam dispensa. Para workflows que ainda usam despacho legado, a avaliação sem `structural` preserva o pipeline anterior. Os clientes atualizados devem enviar o campo em cada assessment de workflow.
+A necessidade pode ser `required`, `optional`, `not_applicable` ou `deferred`. FAST mantém grounding requerido. Etapas opcionais aceitam `graph_skip_reason`. Etapas diferidas indicam quando reavaliar. O recibo impede decisões dependentes e mutações enquanto a classificação estrutural estiver pendente.
+
+## Respostas observadas via stdio
+
+O checkout executou os casos abaixo com `scope_verified: true`, `high_confidence: true` e `impacts: []`. Apenas Feature enviou `mutates: true`. Os identificadores são dados de exemplo.
+
+| Workflow e caso | Campo `structural` enviado | Perfil e necessidade | Ordem inicial e modo |
+| --- | --- | --- | --- |
+| Bug Fix com símbolo | `{"kind":"structural","project":"orders-api","symbols":["OrderService.saveOrder"]}` | FAST, required | CodeGraph → debugger → docs-engineer. `context_grounding` |
+| Bug Fix sem símbolo | `{"kind":"structural","project":"orders-api"}` | FAST, required | CodeGraph → debugger → docs-engineer. `architecture_analysis` |
+| Bug Fix sem escopo | Campo omitido | FAST, deferred | debugger → docs-engineer → plan-critic |
+| Bug de ambiente | `{"kind":"runtime","project":"orders-api"}` | FAST, not_applicable | debugger → docs-engineer → plan-critic |
+| Feature Development | `{"kind":"local","project":"orders-api","target_files":["src/orders.ts"]}` | STANDARD, required | arch-advisor (estruturação e elicitação) → CodeGraph. `architecture_analysis` |
+| Technical Analysis | `{"kind":"local","project":"orders-api","target_modules":["orders"],"facts_only":true}` | FAST, required | CodeGraph. `architecture_analysis` |
+| Prompt Synthesis | `{"kind":"local","project":"orders-api","symbols":["OrderService"]}` | FAST, required | arch-advisor → CodeGraph → arch-advisor. `architecture_analysis` |
+
+## Replanejamento
+
+`tools/list` publica origem, projeto, seletores, baseline e allowlist em `structural`. O retorno traz `structural_decision`, `graph_skips`, `pipeline_version` e `runtime_fingerprint`. Um especialista pode informar `step_delta.structural_observation` para registrar alvo verificado. `replan_required` exige nova avaliação com o mesmo trace mesmo se o perfil permanecer igual. A raiz preserva recibos e inicia na primeira etapa pendente. O compilador retém passos compatíveis por `step_id`. Após o lock, alterações de projeto, baseline, allowlist e gate humano são rejeitadas.
+
+No headless, o evento de roteamento com `workflow_root` compila um `GraphDispatch` pela mesma política. Cada avanço exige `GraphCompletion`. `REPLANEJAMENTO_ESTRUTURAL` recompila o escopo da sessão. O construtor sem checkout continua disponível para consumidores da projeção canônica de fases.
 
 ## Coleta e consentimento
 
 ```sh
 python -m tools.bootstrap.graph_evidence collect --project api --allow-root "/repos" --mode context_grounding --mode impact_analysis --symbol getOrder
+python -m tools.bootstrap.graph_evidence collect --project api --allow-root "/repos" --mode architecture_analysis --target-file src/orders.ts
 python -m tools.bootstrap.graph_evidence collect --project api --allow-root "/repos" --mode structural_delta --baseline SHA_GIT_COMPLETO --allowed-file "src/**"
+python -m tools.bootstrap.graph_evidence collect --project api --allow-root "/repos" --mode structural_delta --baseline SHA_GIT_COMPLETO --comparison-scope release
 ```
 
 | Modo | Entrada adicional | Fatos e limites |
@@ -34,32 +56,24 @@ python -m tools.bootstrap.graph_evidence collect --project api --allow-root "/re
 | `impact_analysis` | Símbolos | Blast radius do `fn-impact` no limite de profundidade usado. |
 | `call_chain` | Símbolos | Relacionamentos de chamadas retornados por `query`. |
 | `dataflow` | Símbolos | Informações que `dataflow` consegue produzir para a geração. |
-| `architecture_analysis` | Projeto | Resumo limitado da estrutura retornada por `map`. |
-| `cross_repo` | Projeto e raízes autorizadas dos participantes | Integrações publicadas com revisão compatível, estado e aprovação separados. |
+| `architecture_analysis` | Projeto | Visão de `map`, dependências de arquivos via `deps` e cobertura parcial para alvos fora do índice. |
+| `cross_repo` | Projeto e raízes autorizadas dos participantes | Integrações dos participantes no escopo. Use junto do modo local quando `graph_requirement.modes` indicar ambos. |
 | `structural_delta` | SHA anterior e allowlist do plano | Comparação de dependências e símbolos conectados, ciclo introduzido e arquivo fora do plano. |
 | `migration_validation` | SHA anterior e allowlist do plano | Mesmo delta estrutural da publicação, complementado pelos testes de paridade existentes. |
 | `index_health` | Projeto | Publicação, saúde e contagens do índice existente. |
 
-A consulta é de leitura. Use `step_delta.graph_evidence` para transportar um objeto no recibo quando couber. `--persist` é opt-in e exige consentimento R-009 anterior para o escopo. Com consentimento, prefira `step_delta.graph_evidence_ref` e reaproveite o mecanismo existente de overflow. A persistência no Context Mode também exige consentimento explícito. O cache só lê evidência compatível com identidade do projeto, commit, estado limpo dos arquivos indexáveis, geração, runtime, configuração, escopo e revisões federadas. O limite é 128 arquivos de evidência. A coleta continua em leitura quando o cache está cheio. Um SHA no recibo permite verificar integridade e vincular o snapshot. Ele não autentica o autor.
+A consulta é de leitura. Use `step_delta.graph_evidence` para transportar uma prova individual ou uma lista na ordem de `graph_requirement.modes`. `--persist` é opt-in e exige consentimento R-009 anterior para o escopo. Com consentimento, prefira `step_delta.graph_evidence_ref` e reaproveite o mecanismo existente de overflow. A persistência no Context Mode também exige consentimento explícito. O cache só lê evidência compatível com identidade do projeto, commit, estado limpo dos arquivos indexáveis, geração, runtime, configuração, escopo e revisões federadas. O limite é 128 arquivos de evidência. A coleta continua em leitura quando o cache está cheio. Um SHA no recibo permite verificar integridade e vincular o snapshot. Ele não autentica o autor.
 
 ## Structural Impact Gate
 
-O delta compara duas gerações já publicadas sem reconstruí-las. O recibo exige baseline, par de gerações atual, cobertura de ciclos e allowlist. Mudanças fora da allowlist, ciclos novos e remoção de um símbolo com consumidor ainda presente exigem replanejamento. A presença de um ciclo anterior por si só não bloqueia. Evidência indisponível, stale ou parcial resulta em bloqueio quando a etapa é obrigatória.
+O delta compara duas gerações já publicadas sem reconstruí-las. O recibo exige baseline, par de gerações atual e cobertura de ciclos. A allowlist vale para mutações governadas. Em release consultivo, o baseline define o comparativo. Mudanças fora da allowlist, ciclos novos e remoção de um símbolo com consumidor ainda presente exigem replanejamento. A presença de um ciclo anterior por si só não bloqueia. Evidência indisponível, stale ou parcial resulta em bloqueio quando a etapa é obrigatória.
 
-A comparação exige commit limpo e usa a geração anterior retida no índice. Antes de commit ou reconciliação, uma working tree com alterações indexáveis fica `stale`. Símbolos isolados, assinaturas completas, boundaries, candidatos a código morto e paridade comportamental exigem suas verificações próprias. O export do CodeGraph não oferece cobertura para provar esses fatos no delta atual. O gate nunca substitui testes, revisão independente ou aprovação humana.
+A comparação exige commit limpo e usa a geração anterior retida no índice. Uma working tree com alterações indexáveis fica `stale`. O grounding aceito permanece no histórico. A verificação pós-alteração exige snapshot atual publicado e bloqueia quando indisponível. Símbolos isolados, assinaturas completas, boundaries, candidatos a código morto e paridade comportamental exigem suas verificações próprias. O export do CodeGraph não oferece cobertura para provar esses fatos no delta atual. O gate nunca substitui testes, revisão independente ou aprovação humana.
 
-## Baseline e validação
+## Runtime e distribuição
 
-A referência inicial foi `develop` em `5722b89`. Cinco dos dez moldes já incluíam CodeGraph e onze testes de transição do headless passaram antes da implementação. As operações disponíveis foram inspecionadas no CodeGraph 3.17.0. O `branch-compare` fica fora do caminho de leitura porque cria worktrees e constrói índices. Consulte a saída de teste de `test_graph_first.py` para tempos da consulta nativa e do reúso local.
+IntelliJ IDEA usa `{WORKSPACE_ROOT}/tools/hooks/receipt_mcp.js` e VS Code usa `${workspaceFolder}/tools/hooks/receipt_mcp.js`. Ambos iniciam `node`. O servidor resolve templates e política em relação ao script. O subprocesso Python usa a raiz da governança como diretório de trabalho. `DAC_PYTHON` seleciona o interpretador. Os defaults são `python` no Windows e `python3` nos demais sistemas. O bundle Copilot inclui a política, o coletor, o parser e os templates. O ambiente fornece Git, Node.js, Python e CodeGraph.
 
-| Verificação | Resultado |
-| --- | --- |
-| Governança | 1.187 testes aprovados, 1 ignorado, 5 falhas esperadas. |
-| Bootstrap, recibos e transições headless | 332 testes aprovados na bateria sem a fixture nativa adicional. |
-| Evidência nativa | 15 testes aprovados na suíte Graph-First, com CodeGraph 3.17.0. A fixture detectou working tree stale, reuso, uma dependência alterada e um ciclo novo. |
-| Escopo aprovado | Preflight e conferência do diff aprovados. |
-| Paridade | MCP local e headless foram testados. Teste na IDE ativa pendente. |
+Após atualizar o checkout ou o bundle, reinicie `governance-receipt` na configuração MCP da IDE. Confira `serverInfo.version` e `runtimeFingerprint` no `initialize`, o contrato em `tools/list` e `pipeline_version: 3` na primeira avaliação. Compare o fingerprint com o do checkout esperado. Templates e traces vivem em memória por processo. Reiniciar encerra o trace em curso.
 
-Na amostra nativa que inclui a comparação de ciclos, produzir e guardar uma consulta levou 6.905 ms, e a leitura da evidência válida levou 410 ms. A reutilização dispensou a chamada ao motor. O teste ocorreu durante outras validações. São valores de uma execução, sem extrapolação para repos maiores. Tokens e latência na IDE não foram medidos.
-
-O veredito é parcial para o escopo integral do pedido. Os dez moldes, o contrato, o gate e a revalidação foram implementados. Continua pendente a verificação na IDE ativa, a cobertura ampla de dataflow e todos os checks estruturais que não estão presentes no export consumido.
+A falha original ocorria em `tools/hooks/receipt_mcp.js` nas linhas 280 e 292, na bifurcação de `buildPipeline`, e na linha 390, no retorno antecipado de `validateGraphReceipt`. Sem `structural`, o compilador JavaScript eliminava etapas marcadas `graph_new` e o validador ignorava os requisitos estruturais. Reproduza com `assess_execution_profile` para Refactoring ou Technical Analysis omitindo `structural`. O template v3 mantém as etapas obrigatórias nessas duas entradas.

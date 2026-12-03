@@ -37,13 +37,16 @@ SHA = re.compile(r"[a-f0-9]{40}(?:[a-f0-9]{24})?")
 FINGERPRINT = re.compile(r"[a-f0-9]{64}")
 MAX_CACHE = 128
 MAX_FACTS = 100
+SITE_TARGETS = ("target_files", "target_modules", "endpoints", "target_hints")
+MAX_SELECTORS = 64
 SAFE_FACT_KEYS = {
     "id", "name", "kind", "file", "line", "symbol", "qualified_name", "qualifiedName", "role",
     "callers", "callees", "functions", "module", "modules", "nodes", "edges", "targets", "results",
     "directCallers", "transitiveCallers", "direct", "transitive", "depth", "source", "target",
     "confidence", "cycles", "total", "count", "stats", "parameters", "mutations", "returns",
     "matches", "imports", "exports", "files", "byKind", "calls", "contains", "function", "class",
-    "parameter", "flows_to", "mutates", "returns",
+    "parameter", "flows_to", "mutates", "returns", "path", "topNodes", "top_nodes",
+    "importedBy", "imported_by", "incoming", "outgoing",
 }
 
 
@@ -151,6 +154,8 @@ def graph_call(root, command, db, name, symbols):
         args.append("--exclude-speculative")
     if name in {"query", "fn-impact", "dataflow"}:
         args.extend(("--depth", "2", "--", *symbols))
+    if name == "deps":
+        args.extend(("--", *symbols))
     value = json.loads(run_codegraph(command, root, *args, timeout=20))
     if not isinstance(value, (list, dict)) or isinstance(value, dict) and value.get("error"):
         raise EvidenceUnavailable("CODEGRAPH_RESULT_UNAVAILABLE", "partial")
@@ -266,32 +271,118 @@ def delta(root, context, baseline, allowed_files):
     return filtered, coverage, graph_identity(old)
 
 
-def cross_repo(root, project, state, roots):
+def endpoint_labels(row):
+    route = row.get("route") or row.get("normalized_route") or row.get("address")
+    method = row.get("method") or row.get("verb")
+    return (route, f"{method} {route}" if method and route else None)
+
+
+def cross_repo(root, project, state, roots, endpoints=()):
     from .__main__ import catalog_key
 
     records = state["projects"]
     if state.get("catalog_key") != catalog_key(root, records):
         raise EvidenceUnavailable("INTEGRATION_CATALOG_STALE", "stale")
     entries = state.get("catalog", {}).get("integrations", [])
-    facts = []
-    revisions = {name: published_snapshot(root, name, roots)[0] for name in sorted(records)}
+    matches = []
+    participants = {project}
     for edge in entries:
-        participants = {edge["consumer"]["project"], edge["provider"]["project"]}
-        if project not in participants:
-            continue
-        if any(item["revision"] != revisions[item["project"]]["commit_sha"] for item in edge["evidence"]):
+        pair = {edge["consumer"]["project"], edge["provider"]["project"]}
+        if project in pair and (not endpoints or set(endpoints).intersection(endpoint_labels(edge))):
+            matches.append(edge)
+            participants.update(pair)
+    if endpoints and not set(endpoints) <= {label for edge in matches for label in endpoint_labels(edge)}:
+        raise EvidenceUnavailable("CROSS_REPO_TARGET_UNRESOLVED", "partial")
+    revisions = {name: published_snapshot(root, name, roots)[0]["commit_sha"] for name in sorted(participants)}
+    facts = []
+    for edge in matches:
+        if any(item["revision"] != revisions[item["project"]] for item in edge["evidence"]):
             raise EvidenceUnavailable("CROSS_REPO_REVISION_MISMATCH", "stale")
         facts.append({key: edge[key] for key in ("id", "protocol", "consumer", "provider", "status", "approval", "evidence")})
-    return facts, {name: value["commit_sha"] for name, value in revisions.items()}
+    return facts, revisions
+
+
+def fact_paths(value):
+    if isinstance(value, dict):
+        for key, child in value.items():
+            if key in {"file", "path", "module", "name"} and isinstance(child, str) and permitted_path(child):
+                yield child
+            elif isinstance(child, (dict, list)):
+                yield from fact_paths(child)
+    elif isinstance(value, list):
+        for child in value:
+            yield from fact_paths(child)
+
+
+def architecture(root, context, scope, queries):
+    from .integrations import parser_stamp
+
+    state, repo, db, publication, command = context
+    facts = {}
+    targets = set(scope.get("target_files", []))
+    endpoints = scope.get("endpoints", [])
+    if endpoints:
+        row = state.get("observations", {}).get(scope["project"], {})
+        expected = hashlib.sha256(json.dumps([str(repo), publication.current.commit, parser_stamp(root), 2]).encode()).hexdigest()
+        if row.get("key") != expected:
+            raise EvidenceUnavailable("ENDPOINT_OBSERVATIONS_STALE", "stale")
+        data = row["data"]
+        observations = [*data.get("endpoints", []), *data.get("protocols", [])]
+        for endpoint in endpoints:
+            files = {item["file"] for item in observations if endpoint in endpoint_labels(item)}
+            if not files:
+                raise EvidenceUnavailable("ENDPOINT_TARGET_UNRESOLVED", "partial")
+            targets.update(files)
+    modules = scope.get("target_modules", [])
+    if modules or not any(scope.get(key) for key in SITE_TARGETS):
+        queries.append("map")
+        structure = graph_call(root, command, db, "map", ())
+        if modules:
+            paths = set(fact_paths(structure))
+            for module in modules:
+                prefix = module.replace(".", "/").rstrip("/")
+                matches = {file for file in paths if file == module or file.startswith(prefix + "/")
+                           or "/" + prefix + "/" in file}
+                if not matches:
+                    raise EvidenceUnavailable("MODULE_TARGET_UNRESOLVED", "partial")
+                targets.update(matches)
+        else:
+            facts["map"] = safe_fact(structure)
+    if len(targets) > MAX_SELECTORS:
+        raise EvidenceUnavailable("EVIDENCE_EXCEEDS_ITEM_BUDGET", "partial")
+    for target in sorted(targets):
+        if not permitted_path(target):
+            raise EvidenceUnavailable("FILE_TARGET_INVALID")
+        queries.append("deps")
+        dependencies = graph_call(root, command, db, "deps", [target])
+        # CodeGraph can return an empty result for an unknown path.
+        if not dependencies or target not in set(fact_paths(dependencies)):
+            raise EvidenceUnavailable("FILE_TARGET_UNRESOLVED", "partial")
+        facts[target] = safe_fact(dependencies)
+    for hint in sorted(set(scope.get("target_hints", [])) | set(scope.get("symbols", []))):
+        queries.append("query")
+        match = graph_call(root, command, db, "query", [hint])
+        if not isinstance(match, dict) or not match.get("results"):
+            raise EvidenceUnavailable("HINT_TARGET_UNRESOLVED", "partial")
+        if targets and not targets.intersection(fact_paths(match["results"])):
+            raise EvidenceUnavailable("SYMBOL_OUTSIDE_TARGET_FILES", "partial")
+        facts[hint] = safe_fact(match)
+    if not facts or any(not value for value in facts.values()):
+        raise EvidenceUnavailable("CODEGRAPH_RESULT_SCHEMA_UNRECOGNIZED", "partial")
+    return facts
 
 
 def result_id(result):
     return digest({key: value for key, value in result.items() if key not in {"evidence_id", "cache_hit"}})
 
 
-def result_for(root, project, mode, targets, baseline=None, persist=False, roots=(), allowed_files=()):
+def result_for(root, project, mode, targets, baseline=None, persist=False, roots=(), allowed_files=(),
+               *, selectors=None, comparison_scope=None, read_cache=True):
     scope = {"project": project, "symbols": sorted(set(targets)), "baseline": baseline,
-             "allowed_files": sorted(set(allowed_files))}
+             "allowed_files": sorted(set(allowed_files)),
+             **{key: sorted(set(selectors[key])) for key in SITE_TARGETS if selectors and selectors.get(key)}}
+    if comparison_scope == "release":
+        scope["comparison_scope"] = comparison_scope
     result = {"schema_version": "1.0", "mode": mode, "scope": scope, "snapshot": None,
               "status": "unavailable", "facts": None, "coverage": {"supported": [], "limitations": []},
               "provenance": {"engine": "@optave/codegraph", "queries": [], "generated_at": timestamp(),
@@ -306,12 +397,12 @@ def result_for(root, project, mode, targets, baseline=None, persist=False, roots
             previous = generation_path(db.parent.parent, publication.previous) / "graph.db"
             if previous.is_file():
                 baseline_setting = [publication.previous.generation, graph_identity(previous)]
-        peers = cross_repo(root, project, state, roots) if mode == "cross_repo" else None
+        peers = cross_repo(root, project, state, roots, scope.get("endpoints", [])) if mode == "cross_repo" else None
         cache_key = digest([producer_hash(), snapshot, mode, scope, baseline_setting, peers[1] if peers else None,
                             state.get("catalog_key") if peers else None])
         ref = CACHE / f"{cache_key}.json"
         cached_file = local_path(root, ref)
-        if cached_file.is_file():
+        if read_cache and cached_file.is_file():
             try:
                 cached = open_claim(root, ref.as_posix())
             except (OSError, ValueError):
@@ -333,6 +424,9 @@ def result_for(root, project, mode, targets, baseline=None, persist=False, roots
             queries.append("bootstrap_catalog")
             result["provenance"]["peer_revisions"] = revisions
             result["coverage"]["limitations"] = ["no_claim_about_unobserved_or_undeclared_links"]
+        elif mode == "architecture_analysis":
+            facts = architecture(root, context, scope, queries)
+            capabilities = [mode]
         elif mode in SYMBOL_MODES:
             if not targets:
                 raise EvidenceUnavailable("TARGET_SYMBOL_REQUIRED", "partial")
@@ -422,14 +516,31 @@ def verify(root, claim, expected):
             return "graph_evidence_scope_mismatch"
         if expected.get("symbols") and not set(expected["symbols"]) <= set(scope.get("symbols", [])):
             return "graph_evidence_scope_mismatch"
+        selectors = SITE_TARGETS if evidence["mode"] == "architecture_analysis" else (
+            ("endpoints",) if evidence["mode"] == "cross_repo" else ()
+        )
+        if any(not set(expected.get(key, [])) <= set(scope.get(key, [])) for key in selectors):
+            return "graph_evidence_scope_mismatch"
         if expected.get("baseline") and scope.get("baseline") != expected["baseline"]:
             return "graph_evidence_scope_mismatch"
         if evidence["mode"] == "cross_repo":
-            links, peers = cross_repo(root, expected["project"], context[0], ())
+            links, peers = cross_repo(root, expected["project"], context[0], (), scope.get("endpoints", []))
+            if expected.get("modes") and not links:
+                return "graph_evidence_partial"
             if evidence["provenance"].get("peer_revisions") != peers or digest(evidence["facts"]) != digest(links):
                 return "graph_evidence_stale"
+        elif expected.get("replay") and evidence["mode"] not in DELTA_MODES:
+            observed = result_for(root, expected["project"], evidence["mode"], scope["symbols"],
+                                  selectors=scope, read_cache=False)
+            if observed["status"] != "complete" or digest(observed["facts"]) != digest(evidence["facts"]):
+                return "graph_evidence_integrity_mismatch"
         if evidence["mode"] in DELTA_MODES:
+            release = expected.get("comparison_scope") == "release"
+            if release != (scope.get("comparison_scope") == "release"):
+                return "graph_evidence_scope_mismatch"
             allowlist = expected.get("allowed_files", [])
+            if release and not expected.get("baseline"):
+                return "graph_evidence_scope_mismatch"
             if sorted(set(allowlist)) != scope.get("allowed_files"):
                 return "graph_evidence_scope_mismatch"
             facts = evidence["facts"]
@@ -445,7 +556,7 @@ def verify(root, claim, expected):
                 return "graph_evidence_stale"
             changes = git_changes(context[1], previous.commit, current["commit_sha"])
             paths = sorted({path for item in changes for path in (item.path, item.old_path) if path})
-            if paths != facts.get("changed_files") or any(
+            if paths != facts.get("changed_files") or not release and any(
                 not any(fnmatch.fnmatchcase(path, mask) for mask in allowlist) for path in paths
             ):
                 return "plan_drift_detected"
@@ -467,6 +578,11 @@ def main(argv=None):
     parser.add_argument("--mode", choices=MODES, action="append")
     parser.add_argument("--symbol", action="append", default=[])
     parser.add_argument("--baseline")
+    parser.add_argument("--target-file", action="append", default=[])
+    parser.add_argument("--target-module", action="append", default=[])
+    parser.add_argument("--endpoint", action="append", default=[])
+    parser.add_argument("--target-hint", action="append", default=[])
+    parser.add_argument("--comparison-scope", choices=["release"])
     parser.add_argument("--allow-root", action="append", default=[], type=Path)
     parser.add_argument("--allowed-file", action="append", default=[])
     parser.add_argument("--persist", action="store_true", help="store evidence only with prior R-009 consent")
@@ -479,7 +595,18 @@ def main(argv=None):
             reason = "graph_evidence_invalid"
         print(json.dumps({"canAdvance": reason == "allowed", "reasonCode": reason}))
         return 0
-    if (not args.project or not args.mode or not args.allow_root or len(args.symbol) > 16
+    selectors = dict(zip(SITE_TARGETS, (args.target_file, args.target_module, args.endpoint, args.target_hint)))
+    routing_source = ROOT / "tools/headless-governance-runner/src"
+    # Load the same standalone module as the receipt server in an exported bundle.
+    from runpy import run_path
+
+    validate_scope = run_path(str(routing_source / "governance_runner/routing/graph_policy.py"))["validate_scope"]
+    try:
+        validate_scope({"project": args.project, "symbols": args.symbol,
+                        "baseline": args.baseline, "allowed_files": args.allowed_file, **selectors})
+    except ValueError as error:
+        parser.error(str(error))
+    if (not args.project or not args.mode or not args.allow_root
             or any(not SYMBOL.fullmatch(symbol) or symbol.startswith("-") for symbol in args.symbol)
             or args.baseline and not SHA.fullmatch(args.baseline)
             or any(not permitted_path(mask.replace("*", "x").replace("?", "x")) for mask in args.allowed_file)):
@@ -488,7 +615,8 @@ def main(argv=None):
         roots = tuple(path.resolve(strict=True) for path in args.allow_root)
     except OSError:
         parser.error("authorized root unavailable")
-    results = [result_for(ROOT, args.project, mode, args.symbol, args.baseline, args.persist, roots, args.allowed_file)
+    results = [result_for(ROOT, args.project, mode, args.symbol, args.baseline, args.persist, roots, args.allowed_file,
+                          selectors=selectors, comparison_scope=args.comparison_scope)
                for mode in dict.fromkeys(args.mode)]
     print(json.dumps(results[0] if len(results) == 1 else results, ensure_ascii=True))
     return int(any(result["status"] != "complete" for result in results))

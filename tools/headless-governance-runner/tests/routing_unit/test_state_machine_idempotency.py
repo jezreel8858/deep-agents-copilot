@@ -9,6 +9,8 @@ Subtask 16 do PLANO_DECOMPOSICAO_COPILOT_SDK_HEADLESS_RUNNER.md.
 
 from __future__ import annotations
 
+from functools import partial
+
 import pytest
 
 from governance_runner.routing.model import (
@@ -20,6 +22,8 @@ from governance_runner.routing.model import (
     Workflow,
 )
 from governance_runner.routing.state_machine import transicionar
+
+transicionar_projecao = partial(transicionar, projection_only=True)
 
 
 class TestStateMachineIdempotency:
@@ -44,8 +48,8 @@ class TestStateMachineIdempotency:
         )
 
         # Act
-        resultado_1 = transicionar(sessao_inicial, evento, tabela_real)
-        resultado_2 = transicionar(sessao_inicial, evento, tabela_real)
+        resultado_1 = transicionar_projecao(sessao_inicial, evento, tabela_real)
+        resultado_2 = transicionar_projecao(sessao_inicial, evento, tabela_real)
 
         # Assert
         assert resultado_1 == resultado_2
@@ -73,7 +77,7 @@ class TestStateMachineIdempotency:
         )
 
         # Act
-        nova_sessao = transicionar(sessao_inicial, evento, tabela_real)
+        nova_sessao = transicionar_projecao(sessao_inicial, evento, tabela_real)
 
         # Assert
         assert sessao_inicial.fase is Fase.EM_WORKFLOW
@@ -97,8 +101,8 @@ class TestStateMachineIdempotency:
         evento_deriva = Evento(origem="drift-detector", tipo=TipoEvento.DERIVA_DETECTADA)
 
         # Act
-        res_1 = transicionar(sessao, evento_deriva, tabela_real)
-        res_2 = transicionar(sessao, evento_deriva, tabela_real)
+        res_1 = transicionar_projecao(sessao, evento_deriva, tabela_real)
+        res_2 = transicionar_projecao(sessao, evento_deriva, tabela_real)
 
         # Assert
         assert res_1 == res_2
@@ -127,8 +131,8 @@ class TestStateMachineIdempotency:
         )
 
         # Act
-        res_1 = transicionar(sessao, evento_conclusao, tabela_real)
-        res_2 = transicionar(sessao, evento_conclusao, tabela_real)
+        res_1 = transicionar_projecao(sessao, evento_conclusao, tabela_real)
+        res_2 = transicionar_projecao(sessao, evento_conclusao, tabela_real)
 
         # Assert
         assert res_1 == res_2

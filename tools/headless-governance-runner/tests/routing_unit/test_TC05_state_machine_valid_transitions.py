@@ -8,6 +8,8 @@ Subtask 12 do PLANO_DECOMPOSICAO_COPILOT_SDK_HEADLESS_RUNNER.md.
 
 from __future__ import annotations
 
+from functools import partial
+
 import pytest
 
 from governance_runner.routing.model import (
@@ -19,6 +21,8 @@ from governance_runner.routing.model import (
     Workflow,
 )
 from governance_runner.routing.state_machine import transicionar
+
+transicionar_projecao = partial(transicionar, projection_only=True)
 
 
 class TestTC05StateMachineValidTransitions:
@@ -36,7 +40,7 @@ class TestTC05StateMachineValidTransitions:
             workflow_solicitado=Workflow.BUG_FIX,
             agente_solicitado="debugger",
         )
-        s1 = transicionar(sessao_0, ev_1, tabela_real)
+        s1 = transicionar_projecao(sessao_0, ev_1, tabela_real)
         assert s1.fase is Fase.EM_WORKFLOW
         assert s1.workflow is Workflow.BUG_FIX
         assert s1.etapa == 1
@@ -49,7 +53,7 @@ class TestTC05StateMachineValidTransitions:
             etapa_solicitada=2,
             agente_solicitado="test-engineer",
         )
-        s2 = transicionar(s1, ev_2, tabela_real)
+        s2 = transicionar_projecao(s1, ev_2, tabela_real)
         assert s2.etapa == 2
         assert s2.agente_ativo == "test-engineer"
 
@@ -60,7 +64,7 @@ class TestTC05StateMachineValidTransitions:
             etapa_solicitada=3,
             agente_solicitado="arch-advisor",
         )
-        s3 = transicionar(s2, ev_3, tabela_real)
+        s3 = transicionar_projecao(s2, ev_3, tabela_real)
         assert s3.etapa == 3
         assert s3.agente_ativo == "arch-advisor"
 
@@ -71,7 +75,7 @@ class TestTC05StateMachineValidTransitions:
             etapa_solicitada=4,
             agente_solicitado="developer",
         )
-        s4 = transicionar(s3, ev_4, tabela_real)
+        s4 = transicionar_projecao(s3, ev_4, tabela_real)
         assert s4.etapa == 4
         assert s4.agente_ativo == "developer"
 
@@ -82,7 +86,7 @@ class TestTC05StateMachineValidTransitions:
             etapa_solicitada=5,
             agente_solicitado="test-engineer",
         )
-        s5 = transicionar(s4, ev_5, tabela_real)
+        s5 = transicionar_projecao(s4, ev_5, tabela_real)
         assert s5.etapa == 5
         assert s5.agente_ativo == "test-engineer"
 
@@ -93,7 +97,7 @@ class TestTC05StateMachineValidTransitions:
             etapa_solicitada=6,
             agente_solicitado="code-review",
         )
-        s6 = transicionar(s5, ev_6, tabela_real)
+        s6 = transicionar_projecao(s5, ev_6, tabela_real)
         assert s6.etapa == 6
         assert s6.agente_ativo == "code-review"
 
@@ -104,7 +108,7 @@ class TestTC05StateMachineValidTransitions:
             etapa_solicitada=6,
             agente_solicitado="code-review",
         )
-        s_fim = transicionar(s6, ev_fim, tabela_real)
+        s_fim = transicionar_projecao(s6, ev_fim, tabela_real)
         assert s_fim.fase is Fase.ROUTER
         assert s_fim.workflow is None
         assert s_fim.etapa == 0
@@ -122,7 +126,7 @@ class TestTC05StateMachineValidTransitions:
             workflow_solicitado=Workflow.REFACTORING,
             agente_solicitado="docs-engineer",
         )
-        s1 = transicionar(sessao_0, ev_1, tabela_real)
+        s1 = transicionar_projecao(sessao_0, ev_1, tabela_real)
         assert s1.workflow is Workflow.REFACTORING
         assert s1.etapa == 1
         assert s1.agente_ativo == "docs-engineer"
@@ -134,7 +138,7 @@ class TestTC05StateMachineValidTransitions:
             etapa_solicitada=2,
             agente_solicitado="codegraph-engine",
         )
-        s2 = transicionar(s1, ev_2, tabela_real)
+        s2 = transicionar_projecao(s1, ev_2, tabela_real)
         assert s2.etapa == 2
 
         # 3. Etapa 3 (arch-advisor, modo refactoring_planning)
@@ -144,7 +148,7 @@ class TestTC05StateMachineValidTransitions:
             etapa_solicitada=3,
             agente_solicitado="arch-advisor",
         )
-        s3 = transicionar(s2, ev_3, tabela_real)
+        s3 = transicionar_projecao(s2, ev_3, tabela_real)
         assert s3.etapa == 3
 
         # 4. Etapa 4 (arch-advisor)
@@ -154,7 +158,7 @@ class TestTC05StateMachineValidTransitions:
             etapa_solicitada=4,
             agente_solicitado="arch-advisor",
         )
-        s4 = transicionar(s3, ev_4, tabela_real)
+        s4 = transicionar_projecao(s3, ev_4, tabela_real)
         assert s4.etapa == 4
 
         # 5. Etapa 5 (developer)
@@ -164,7 +168,7 @@ class TestTC05StateMachineValidTransitions:
             etapa_solicitada=5,
             agente_solicitado="developer",
         )
-        s5 = transicionar(s4, ev_5, tabela_real)
+        s5 = transicionar_projecao(s4, ev_5, tabela_real)
         assert s5.etapa == 5
 
         # 6. Etapa 6 (docs-engineer)
@@ -174,7 +178,7 @@ class TestTC05StateMachineValidTransitions:
             etapa_solicitada=6,
             agente_solicitado="docs-engineer",
         )
-        s6 = transicionar(s5, ev_6, tabela_real)
+        s6 = transicionar_projecao(s5, ev_6, tabela_real)
         assert s6.etapa == 6
 
         # 7. Conclusão
@@ -184,7 +188,7 @@ class TestTC05StateMachineValidTransitions:
             etapa_solicitada=6,
             agente_solicitado="docs-engineer",
         )
-        s_fim = transicionar(s6, ev_fim, tabela_real)
+        s_fim = transicionar_projecao(s6, ev_fim, tabela_real)
         assert s_fim.fase is Fase.ROUTER
         assert s_fim.workflow is None
 
@@ -200,7 +204,7 @@ class TestTC05StateMachineValidTransitions:
             workflow_solicitado=Workflow.RELEASE_READINESS,
             agente_solicitado="arch-advisor",
         )
-        s1 = transicionar(sessao_0, ev_1, tabela_real)
+        s1 = transicionar_projecao(sessao_0, ev_1, tabela_real)
         assert s1.workflow is Workflow.RELEASE_READINESS
         assert s1.etapa == 1
 
@@ -211,7 +215,7 @@ class TestTC05StateMachineValidTransitions:
             etapa_solicitada=2,
             agente_solicitado="code-review",
         )
-        s2 = transicionar(s1, ev_2, tabela_real)
+        s2 = transicionar_projecao(s1, ev_2, tabela_real)
         assert s2.etapa == 2
         assert s2.agente_ativo == "code-review"
 
@@ -222,7 +226,7 @@ class TestTC05StateMachineValidTransitions:
             etapa_solicitada=3,
             agente_solicitado="security-reviewer",
         )
-        s3 = transicionar(s2, ev_3, tabela_real)
+        s3 = transicionar_projecao(s2, ev_3, tabela_real)
         assert s3.etapa == 3
 
         # 4. Etapa 4 (pr-gatekeeper)
@@ -232,7 +236,7 @@ class TestTC05StateMachineValidTransitions:
             etapa_solicitada=4,
             agente_solicitado="pr-gatekeeper",
         )
-        s4 = transicionar(s3, ev_4, tabela_real)
+        s4 = transicionar_projecao(s3, ev_4, tabela_real)
         assert s4.etapa == 4
 
         # 5. Etapa 5 (code-review)
@@ -242,7 +246,7 @@ class TestTC05StateMachineValidTransitions:
             etapa_solicitada=5,
             agente_solicitado="code-review",
         )
-        s5 = transicionar(s4, ev_5, tabela_real)
+        s5 = transicionar_projecao(s4, ev_5, tabela_real)
         assert s5.etapa == 5
 
         # 6. Conclusão
@@ -252,7 +256,7 @@ class TestTC05StateMachineValidTransitions:
             etapa_solicitada=5,
             agente_solicitado="code-review",
         )
-        s_fim = transicionar(s5, ev_fim, tabela_real)
+        s_fim = transicionar_projecao(s5, ev_fim, tabela_real)
         assert s_fim.fase is Fase.ROUTER
 
     def test_deve_permitir_permanencia_na_mesma_etapa_com_agente_valido(
@@ -274,7 +278,7 @@ class TestTC05StateMachineValidTransitions:
         )
 
         # Act
-        nova = transicionar(sessao, evento, tabela_real)
+        nova = transicionar_projecao(sessao, evento, tabela_real)
 
         # Assert
         assert nova.etapa == 1
@@ -294,7 +298,46 @@ def test_headless_scoped_dispatch_requires_graph_receipt(tabela_real):
     start = Evento(origem="usuario", tipo=TipoEvento.DECISAO_ROTEAMENTO, workflow_solicitado=Workflow.BUG_FIX,
                    agente_solicitado="debugger", graph_dispatch=dispatch)
     session = Sessao(fase=Fase.ROUTER, workflow=None, etapa=0, agente_ativo="agent-router")
-    started = transicionar(session, start, tabela_real)
+    started = transicionar_projecao(session, start, tabela_real)
     with pytest.raises(TransicaoInvalidaError, match="graph_evidence_required"):
-        transicionar(started, Evento(origem="usuario", agente_solicitado="debugger",
+        transicionar_projecao(started, Evento(origem="usuario", agente_solicitado="debugger",
                                      graph_completion=GraphCompletion(1, "@codegraph-engine", {})), tabela_real)
+
+
+def test_headless_compiles_and_replans_from_the_checkout(tabela_real):
+    from pathlib import Path
+
+    from governance_runner.routing.model import GraphCompletion
+    from governance_runner.routing.state_machine import TransicaoInvalidaError
+
+    root = next(parent for parent in Path(__file__).resolve().parents if (parent / ".github/agents/workflows").is_dir())
+    session = Sessao(fase=Fase.ROUTER, workflow=None, etapa=0, agente_ativo="agent-router")
+    with pytest.raises(TransicaoInvalidaError, match="graph_policy_unavailable"):
+        transicionar(session, Evento(
+            origem="usuario", tipo=TipoEvento.DECISAO_ROTEAMENTO, workflow_solicitado=Workflow.BUG_FIX,
+            agente_solicitado="debugger",
+        ), tabela_real)
+    started = transicionar(session, Evento(
+        origem="usuario", tipo=TipoEvento.DECISAO_ROTEAMENTO, workflow_solicitado=Workflow.BUG_FIX,
+        agente_solicitado="debugger", workflow_root=root, execution_profile="FAST",
+    ), tabela_real)
+    assert started.graph_dispatch.pipeline["etapas"][0]["nome"] == "triagem_rca"
+    assert started.graph_dispatch.pipeline["template_version"] == 3
+    with pytest.raises(TransicaoInvalidaError, match="graph_step_out_of_order"):
+        transicionar(started, Evento(origem="usuario", agente_solicitado="debugger"), tabela_real)
+    completed = transicionar(started, Evento(
+        origem="usuario", agente_solicitado="debugger", graph_completion=GraphCompletion(1, "@debugger", {}),
+    ), tabela_real)
+    replanned = transicionar(completed, Evento(
+        origem="usuario", tipo=TipoEvento.REPLANEJAMENTO_ESTRUTURAL,
+        structural={"kind": "structural", "project": "api", "endpoints": ["GET /orders"]},
+    ), tabela_real)
+    assert replanned.graph_progress == 1
+    assert replanned.graph_dispatch.profile == "FAST"
+    stages = replanned.graph_dispatch.pipeline["etapas"]
+    assert [stage["step_id"] for stage in stages[:2]] == ["triagem_rca", "graph_grounding"]
+    with pytest.raises(TransicaoInvalidaError, match="graph_evidence_required"):
+        transicionar(replanned, Evento(
+            origem="usuario", agente_solicitado="debugger",
+            graph_completion=GraphCompletion(2, "@codegraph-engine", {}),
+        ), tabela_real)

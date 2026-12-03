@@ -1,6 +1,6 @@
 > **Fonte de verdade operacional:** [`CLAUDE.md`](../../../CLAUDE.md) § R-050, R-041 e R-042.  
 
-> As etapas finas de grounding e delta seguem o [procedimento Graph-First](../../../docs/agent-context/graph-first-evidence.md). O template de pipeline aplica o perfil e o escopo sem alterar os checkpoints canônicos.
+> As etapas finas de grounding e delta seguem o [procedimento Graph-First](../../../docs/agent-context/graph-first-evidence.md). O template de pipeline aplica o perfil e o escopo sem alterar os checkpoints canônicos. O compilador posiciona grounding antes do RCA quando existe escopo de código utilizável. Runtime, intermitência e alvo desconhecido iniciam pelo debugger e o recibo pode informar um alvo verificado para replanejamento.
 > **Índice completo:** [`.github/agents/workflows.md`](../workflows.md).
 
 ---
@@ -18,7 +18,10 @@
 <!-- workflow-sync:begin workflow-bug-fix-mermaid -->
 ```mermaid
 flowchart TD
-    Start(["⚡ Solicitação de Bug (Fast-Path)"]) --> Triage["<b>1. Triagem & RCA Estruturado</b><br/>Agente: @debugger<br/>Ação: RCA 5 Whys/Fishbone + 2 fontes independentes"]
+    Start(["⚡ Solicitação de Bug (Fast-Path)"]) --> StructuralScope{"Grounding estrutural selecionado pelo pipeline?"}
+    StructuralScope -- "Requerido" --> Grounding["@codegraph-engine consulta projeto e alvos disponíveis"]
+    StructuralScope -- "Runtime ou escopo diferido" --> Triage["<b>1. Triagem & RCA Estruturado</b><br/>Agente: @debugger<br/>Ação: RCA 5 Whys/Fishbone + 2 fontes independentes"]
+    Grounding --> Triage
     Triage --> CheckRepro{"Reprodução clara<br/>e determinística?"}
     CheckRepro -- "Não (Intermitente/Sem Logs)" --> ReproGate["<b>1b. Repro Gate & Probe</b><br/>Agente: @debugger / ask_questions<br/>Ação: Logpoint em runtime ou coleta de payload mínimo (tentativa N/2)"]
     ReproGate --> CheckReproCap{"Tentativas de<br/>reprodução < 2?"}

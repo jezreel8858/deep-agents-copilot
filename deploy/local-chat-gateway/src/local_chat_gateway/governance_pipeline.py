@@ -497,7 +497,8 @@ def avaliar_transicao(
         preenchida, ou `sucesso=False` com `erro` preenchido.
     """
     try:
-        nova_sessao = governance.transicionar(sessao, evento, tabela)
+        # O gateway persiste as fases canonicas e aplica seus guardas no despacho.
+        nova_sessao = governance.transicionar(sessao, evento, tabela, projection_only=True)
     except governance.TransicaoInvalidaError as exc:
         return ResultadoTransicao(
             sucesso=False,

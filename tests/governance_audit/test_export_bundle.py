@@ -40,6 +40,22 @@ def test_bundle_copilot_distribui_mcp_consultivo_para_ambos_os_hosts(tmp_path: P
             "evidence": {"mutates": False, "scope_verified": True, "high_confidence": True, "impacts": []},
         }}},
     ]
+    chamadas.append(
+        {"id": 5, "method": "tools/call", "params": {"name": "assess_execution_profile", "arguments": {
+            "workflow": "WORKFLOW-TECHNICAL-ANALYSIS",
+            "evidence": {"mutates": False, "scope_verified": True, "high_confidence": True, "impacts": []},
+        }}}
+    )
+    for relative in ("tools/bootstrap/graph_evidence.py", "tools/bootstrap/integrations.py",
+                     "tools/codegraph-visualizer/generator/contract_parser.py",
+                     ".github/schemas/graph-evidence.schema.json"):
+        assert (bundle / relative).is_file()
+    collector = subprocess.run(
+        [sys.executable, "-B", "-m", "tools.bootstrap.graph_evidence", "--help"],
+        cwd=bundle, capture_output=True, text=True, timeout=15, check=False,
+    )
+    assert collector.returncode == 0, collector.stderr
+    assert "--target-file" in collector.stdout
     entrada = "".join(json.dumps({"jsonrpc": "2.0", **c}) + "\n" for c in chamadas)
     for host, raiz in (("idea", "{WORKSPACE_ROOT}"), ("vscode", "${workspaceFolder}")):
         modelo = bundle / ".config" / f"{host}_governance_receipt.json"
@@ -52,7 +68,13 @@ def test_bundle_copilot_distribui_mcp_consultivo_para_ambos_os_hosts(tmp_path: P
             [node, *args], cwd=tmp_path, input=entrada, capture_output=True,
             text=True, timeout=30, check=True, env=os.environ | {"DAC_PYTHON": sys.executable},
         )
-        inicializacao, lista, chamada, avaliacao = map(json.loads, resultado.stdout.splitlines())
+        inicializacao, lista, chamada, avaliacao, graph = map(json.loads, resultado.stdout.splitlines())
+        server = inicializacao["result"]["serverInfo"]
+        assert server["version"] == "2.6.0" and len(server["runtimeFingerprint"]) == 64
+        compiled = json.loads(graph["result"]["content"][0]["text"])
+        assert compiled["runtime_fingerprint"] == server["runtimeFingerprint"]
+        assert compiled["pipeline_version"] == 3
+        assert compiled["pipeline"]["etapas"][0]["agent"] == "@codegraph-engine"
         assert not resultado.stderr
         assert inicializacao["result"]["protocolVersion"] == "2025-03-26"
         assert [tool["name"] for tool in lista["result"]["tools"]] == [

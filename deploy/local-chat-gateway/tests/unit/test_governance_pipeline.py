@@ -372,7 +372,7 @@ def test_avaliar_transicao_retorna_sucesso_com_sessao_atualizada() -> None:
         resultado = governance_pipeline.avaliar_transicao(sessao, evento, tabela)
 
     # Assert
-    mock_transicionar.assert_called_once_with(sessao, evento, tabela)
+    mock_transicionar.assert_called_once_with(sessao, evento, tabela, projection_only=True)
     assert resultado.sucesso is True
     assert resultado.sessao_atualizada == nova_sessao
     assert resultado.erro is None

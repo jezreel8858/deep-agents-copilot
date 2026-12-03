@@ -95,6 +95,8 @@ class TestSmokeEndToEndCasoFeliz:
             tipo=TipoEvento.DECISAO_ROTEAMENTO,
             workflow_solicitado=decisao.workflow,
             agente_solicitado=decisao.escolhido,
+            workflow_root=REAL_GRAPH_PATH.parents[2],
+            structural={"kind": "runtime"},
         )
 
         nova_sessao = transicionar(sessao_inicial, evento, tabela_real)
@@ -103,6 +105,7 @@ class TestSmokeEndToEndCasoFeliz:
         assert nova_sessao.workflow is Workflow.BUG_FIX
         assert nova_sessao.etapa == 1
         assert nova_sessao.agente_ativo == "debugger"
+        assert nova_sessao.graph_dispatch.pipeline["etapas"][0]["agent"] == "@debugger"
 
 
 class TestSmokeEndToEndDerivaDetectada:

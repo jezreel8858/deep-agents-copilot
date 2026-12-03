@@ -2,6 +2,9 @@ version: "1.0"
 description: >
   Grafo de roteamento declarado — fonte de verdade estrutural para o agent-router.
   Nós = agents disponíveis; arestas = condições de roteamento (keywords, sinais R-006, score threshold).
+  As fases canônicas e os gates humanos são projeções de intenção.
+  O compilador graph_policy.py aplica pipeline-templates.json versão 3 a cada workflow e seleciona
+  grounding e delta conforme a necessidade estrutural, independentemente do perfil de risco.
   A Decision Tree em agent-router.agent.md é documentação derivada deste arquivo.
 last_updated: "2026-09-22 (v10 — WORKFLOW-PROMPT-SYNTHESIS: inclusão do workflow de síntese e refino de prompts para novo chat via /craft-prompt)"
 
@@ -1899,6 +1902,12 @@ documentacao_workflows:
       Start:
         forma: terminal
         rotulo: ⚡ Solicitação de Bug (Fast-Path)
+      StructuralScope:
+        forma: decisao
+        rotulo: Grounding estrutural selecionado pelo pipeline?
+      Grounding:
+        forma: processo
+        rotulo: '@codegraph-engine consulta projeto e alvos disponíveis'
       Triage:
         forma: processo
         rotulo:
@@ -2052,6 +2061,14 @@ documentacao_workflows:
         terminal: true
     transicoes:
     - de: Start
+      para: StructuralScope
+    - de: StructuralScope
+      para: Grounding
+      condicao: Requerido
+    - de: StructuralScope
+      para: Triage
+      condicao: Runtime ou escopo diferido
+    - de: Grounding
       para: Triage
     - de: Triage
       para: CheckRepro

@@ -33,11 +33,15 @@ def test_graph_policy_orders_first_and_last_and_leaves_runtime_debug_first():
     assert gate["n"] < review["n"] and gate["graph_requirement"]["mode"] == "structural_delta"
     assert [row["nome"] for row in stages if row["gate"] == "human_explicit"] == ["red_test_caracterizacao"]
     assert compile_for("BUG-FIX", "runtime")["etapas"][0]["agent"] == "@debugger"
+    cosmetic = compile_for("BUG-FIX", "cosmetic")
+    assert cosmetic["operational_workflow"] == "WORKFLOW-UI-LAYOUT"
+    assert any(item["nome"] == "loop_vfl" for item in cosmetic["etapas"])
+    assert not any(item.get("graph_requirement") for item in cosmetic["etapas"])
     assert compile_for("BUG-FIX", "structural")["etapas"][0]["agent"] == "@debugger"
 
     feature = compile_for("FEATURE-DEVELOPMENT", "cross_repo", project="api")
     before_blueprint = next(row for row in feature["etapas"] if row["nome"] == "graph_grounding")
-    assert before_blueprint["graph_requirement"]["mode"] == "cross_repo"
+    assert before_blueprint["graph_requirement"]["modes"] == ["architecture_analysis", "cross_repo"]
     assert before_blueprint["n"] < next(row["n"] for row in feature["etapas"] if row["nome"] == "blueprint_tecnico")
 
 
@@ -50,7 +54,8 @@ def test_graph_policy_orders_first_and_last_and_leaves_runtime_debug_first():
     ("UI-LAYOUT", "cosmetic", False), ("UI-LAYOUT", "structural", True),
 ])
 def test_remaining_workflows_use_proportionate_grounding(workflow, kind, active):
-    stages = compile_for(workflow, kind, project="api", symbols=["loadConfig"])["etapas"]
+    selectors = {"symbols": ["loadConfig"]} if active else {}
+    stages = compile_for(workflow, kind, project="api", **selectors)["etapas"]
     assert any(row.get("graph_requirement") for row in stages) is active
     if workflow == "DEPENDENCY-VULNERABILITY-REMEDIATION":
         assert stages[0]["nome"] == "triagem_vulnerabilidade"
@@ -63,6 +68,62 @@ def test_shared_completion_rejects_missing_required_evidence_and_drift():
     assert validate_step(ROOT, pipeline, {}, 2, second["agent"], {})["reasonCode"] == "graph_prerequisite_missing"
     assert validate_step(ROOT, pipeline, {}, 1, first["agent"], {"graph_evidence_ref": "bad"},
                          verify=lambda *_: "graph_evidence_stale")["reasonCode"] == "graph_evidence_stale"
+
+
+@pytest.mark.parametrize("target", [{}, {"symbols": ["getOrder"]}, {"target_files": ["src/orders.ts"]},
+                                     {"target_modules": ["orders"]}, {"endpoints": ["GET /orders"]}])
+def test_fast_bug_grounding_preserves_non_symbol_targets(target):
+    templates = json.loads(TEMPLATES.read_text(encoding="utf-8"))
+    result = compile_pipeline(templates, "WORKFLOW-BUG-FIX", "FAST", [],
+                              {"kind": "structural", "project": "api", **target})
+    first = result["pipeline"]["etapas"][0]
+    assert first["agent"] == "@codegraph-engine"
+    assert first["graph_requirement"]["level"] == "required"
+    assert first["graph_requirement"]["mode"] == ("context_grounding" if "symbols" in target else "architecture_analysis")
+    assert all(first["graph_requirement"][key] == value for key, value in target.items())
+
+
+def test_technical_analysis_fast_can_end_at_graph_when_only_facts_are_requested():
+    templates = json.loads(TEMPLATES.read_text(encoding="utf-8"))
+    scope = {"kind": "local", "project": "api", "target_modules": ["orders"]}
+    result = compile_pipeline(templates, "WORKFLOW-TECHNICAL-ANALYSIS", "FAST", [], scope)
+    assert [stage["agent"] for stage in result["pipeline"]["etapas"]] == ["@codegraph-engine", "@arch-advisor"]
+    factual = compile_pipeline(templates, "WORKFLOW-TECHNICAL-ANALYSIS", "FAST", [], scope | {"facts_only": True})
+    assert [stage["agent"] for stage in factual["pipeline"]["etapas"]] == ["@codegraph-engine"]
+
+
+def test_cross_repo_requires_both_modes():
+    pipeline = compile_for("BUG-FIX", "cross_repo", project="api", symbols=["getOrder"])
+    stage = pipeline["etapas"][0]
+    calls = []
+
+    def verify_claim(root, claim, requirement):
+        calls.append(requirement["mode"])
+        return "allowed" if claim == requirement["mode"] else "graph_evidence_scope_mismatch"
+
+    def validate(claim):
+        return validate_step(ROOT, pipeline, {}, 1, stage["agent"], {"graph_evidence": claim}, verify=verify_claim)
+
+    assert validate("context_grounding")["reasonCode"] == "graph_evidence_required"
+    assert validate(["context_grounding", "cross_repo"])["reasonCode"] == "allowed"
+    assert calls == ["context_grounding", "cross_repo"]
+
+
+def test_cross_repo_only_verifies_participants_of_the_selected_endpoint(monkeypatch):
+    from tools.bootstrap import __main__, graph_evidence
+
+    revisions = {"frontend": {"commit_sha": "a"}, "api": {"commit_sha": "b"}}
+    edge = {"id": "orders", "protocol": "http", "consumer": {"project": "frontend"},
+            "provider": {"project": "api"}, "route": "/orders", "method": "GET",
+            "status": "observed", "approval": "pending",
+            "evidence": [{"project": "frontend", "revision": "a"}, {"project": "api", "revision": "b"}]}
+    state = {"projects": {name: {} for name in ("frontend", "api", "unrelated")}, "catalog_key": "resolved",
+             "catalog": {"integrations": [edge, edge | {"provider": {"project": "unrelated"}, "route": "/other"}]}}
+    monkeypatch.setattr(__main__, "catalog_key", lambda *_: "resolved")
+    monkeypatch.setattr(graph_evidence, "published_snapshot", lambda root, name, roots: (revisions[name], None))
+    facts, peers = graph_evidence.cross_repo(ROOT, "frontend", state, (), ["GET /orders"])
+    assert [fact["id"] for fact in facts] == ["orders"]
+    assert peers == {"frontend": "a", "api": "b"}
 
 
 @pytest.mark.skipif(not graph_command(), reason="native CodeGraph unavailable")
@@ -104,6 +165,12 @@ def test_native_evidence_tracks_baseline_consent_and_dirty_tree(tmp_path, capsys
                           ("architecture_analysis", []), ("cross_repo", [])):
         other = result_for(root, "api", mode, symbols, roots=roots)
         assert other["status"] == "complete", other
+    targeted = result_for(root, "api", "architecture_analysis", (), roots=roots,
+                          selectors={"target_files": ["main.ts"]})
+    assert targeted["status"] == "complete", targeted
+    jsonschema.validate(targeted, schema)
+    assert verify(root, targeted, {"project": "api", "mode": "architecture_analysis",
+                                   "target_files": ["main.ts"], "replay": True}) == "allowed"
     flow = result_for(root, "api", "dataflow", ["add"], roots=roots)
     assert flow["status"] in {"complete", "partial"}, flow
 
@@ -126,6 +193,9 @@ def test_native_evidence_tracks_baseline_consent_and_dirty_tree(tmp_path, capsys
     verified = {"project": "api", "mode": "structural_delta", "baseline": baseline, "allowed_files": ["main.ts"]}
     assert not proof["facts"]["removed_symbols"]
     assert verify(root, proof, {**verified, "replay": True}) == "allowed", proof
+    release = result_for(root, "api", "structural_delta", (), baseline, roots=roots, comparison_scope="release")
+    assert verify(root, release, {"project": "api", "mode": "structural_delta", "baseline": baseline,
+                                  "comparison_scope": "release", "replay": True}) == "allowed"
     migration = result_for(root, "api", "migration_validation", (), baseline, roots=roots,
                            allowed_files=["elsewhere.ts"])
     assert migration["facts"]["out_of_scope_files"] == ["main.ts"]

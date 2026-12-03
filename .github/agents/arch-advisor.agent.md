@@ -84,6 +84,8 @@ Use o schema de recibo e delta de `agent-contracts`. Registre o escopo, evidênc
 
 </execution_protocol>
 
+Use o grounding do pipeline antes de decidir sobre arquitetura. Se a elicitação verificar um novo alvo ou uma pergunta conceitual, envie `step_delta.structural_observation` para reavaliação.
+
 ## Retorno ao Router (R-042 — Anti Sticky-Session)
 
 **Banner obrigatório (visibilidade de fluxo)**: toda resposta deste agent abre com a linha `Agente Ativo: arch-advisor` antes de qualquer outro conteúdo — mesmo sem handoff neste turno. Se esta resposta é resultado de handoff/re-triagem recebido, adicionar `Handoff: <agent-origem> → arch-advisor (motivo: <motivo>)` na linha seguinte. Padrão de mercado: OpenAI Agents SDK (`HandoffOutputItem` — "Handed off from X to Y") e LangGraph (campo `active_agent` streamado ao usuário) — ver `agent-contracts/SKILL.md` seção 0.

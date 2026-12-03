@@ -12,6 +12,8 @@ Subtask 13 do PLANO_DECOMPOSICAO_COPILOT_SDK_HEADLESS_RUNNER.md.
 
 from __future__ import annotations
 
+from functools import partial
+
 import pytest
 
 from governance_runner.routing.model import (
@@ -23,6 +25,8 @@ from governance_runner.routing.model import (
     Workflow,
 )
 from governance_runner.routing.state_machine import TransicaoInvalidaError, transicionar
+
+transicionar_projecao = partial(transicionar, projection_only=True)
 
 
 class TestTC06StateMachineIllegalTransition:
@@ -48,7 +52,7 @@ class TestTC06StateMachineIllegalTransition:
 
         # Act & Assert
         with pytest.raises(TransicaoInvalidaError, match="R-050"):
-            transicionar(sessao, evento, tabela_real)
+            transicionar_projecao(sessao, evento, tabela_real)
 
     def test_deve_bloquear_transicao_quando_retroceder_etapa_com_transicao_invalida_error(
         self, tabela_real: TabelaTransicao
@@ -70,7 +74,7 @@ class TestTC06StateMachineIllegalTransition:
 
         # Act & Assert
         with pytest.raises(TransicaoInvalidaError, match="R-050"):
-            transicionar(sessao, evento, tabela_real)
+            transicionar_projecao(sessao, evento, tabela_real)
 
     def test_deve_bloquear_transicao_quando_agente_solicitado_fora_de_agent_permitidos(
         self, tabela_real: TabelaTransicao
@@ -92,7 +96,7 @@ class TestTC06StateMachineIllegalTransition:
 
         # Act & Assert
         with pytest.raises(TransicaoInvalidaError, match="não está entre os agentes permitidos"):
-            transicionar(sessao, evento, tabela_real)
+            transicionar_projecao(sessao, evento, tabela_real)
 
     def test_deve_bloquear_transicao_quando_falta_aprovacao_humana_em_etapa_com_checkpoint(
         self, tabela_real: TabelaTransicao
@@ -115,7 +119,7 @@ class TestTC06StateMachineIllegalTransition:
 
         # Act & Assert
         with pytest.raises(TransicaoInvalidaError, match="R-064"):
-            transicionar(sessao, evento, tabela_real)
+            transicionar_projecao(sessao, evento, tabela_real)
 
     def test_deve_permitir_avanco_quando_aprovacao_humana_concedida_em_etapa_com_checkpoint(
         self, tabela_real: TabelaTransicao
@@ -137,7 +141,7 @@ class TestTC06StateMachineIllegalTransition:
         )
 
         # Act
-        nova = transicionar(sessao, evento, tabela_real)
+        nova = transicionar_projecao(sessao, evento, tabela_real)
 
         # Assert
         assert nova.etapa == 3
@@ -164,7 +168,7 @@ class TestTC06StateMachineIllegalTransition:
 
         # Act & Assert
         with pytest.raises(TransicaoInvalidaError, match="R-037"):
-            transicionar(sessao, evento, tabela_real)
+            transicionar_projecao(sessao, evento, tabela_real)
 
     def test_deve_bloquear_quando_etapa_solicitada_inexistente_no_workflow(
         self, tabela_real: TabelaTransicao
@@ -186,4 +190,4 @@ class TestTC06StateMachineIllegalTransition:
 
         # Act & Assert
         with pytest.raises(TransicaoInvalidaError, match="R-050"):
-            transicionar(sessao, evento, tabela_real)
+            transicionar_projecao(sessao, evento, tabela_real)

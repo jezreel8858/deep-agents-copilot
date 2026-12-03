@@ -1180,12 +1180,12 @@ def test_mcp_devolve_pipeline_do_molde_filtrado_pelo_perfil(tmp_path: Path) -> N
     assert not stderr
     agentes = [e["agent"] for e in strict["pipeline"]["etapas"]]
     assert agentes == [
-        "@docs-engineer", "@codegraph-engine", "@arch-advisor", "@security-reviewer",
+        "@codegraph-engine", "@docs-engineer", "@arch-advisor", "@security-reviewer",
         "@docs-engineer", "@plan-critic", "@test-engineer", "@developer",
-        "@docs-engineer", "@code-review", "@security-reviewer",
+        "@docs-engineer", "@codegraph-engine", "@code-review", "@security-reviewer",
     ]
     gates = [e["n"] for e in strict["pipeline"]["etapas"] if e["gate"] == "human_explicit"]
-    assert gates == [7] and strict["pipeline"]["ordem_execucao"] == list(range(1, 12))
+    assert gates == [7] and strict["pipeline"]["ordem_execucao"] == list(range(1, 13))
     assert "@security-reviewer" not in [e["agent"] for e in standard["pipeline"]["etapas"]]
     assert sem_molde["pipeline"] is None and sem_molde["pipeline_error"] == "workflow_sem_molde"
     assert "WORKFLOW-TECHNICAL-ANALYSIS" in sem_molde["workflows_com_molde"] and "pipeline" not in sem_workflow
@@ -1195,7 +1195,8 @@ def test_mcp_devolve_pipeline_do_molde_filtrado_pelo_perfil(tmp_path: Path) -> N
 def test_mcp_devolve_molde_consultivo_com_alternativas(tmp_path: Path) -> None:
     base = {"mutates": False, "scope_verified": True, "high_confidence": True, "impacts": []}
     (fast,), stderr = _mcp(tmp_path, [
-        ("assess_execution_profile", {"evidence": base, "workflow": "WORKFLOW-TECHNICAL-ANALYSIS"}),
+        ("assess_execution_profile", {"evidence": base, "workflow": "WORKFLOW-TECHNICAL-ANALYSIS",
+                                     "structural": {"kind": "conceptual"}}),
     ])
     resultado = _tool_result(fast)
     assert not stderr and resultado["execution_profile"] == "FAST", resultado
@@ -1339,4 +1340,48 @@ def test_mcp_binds_approved_graph_baseline_on_first_lock(tmp_path: Path) -> None
     gate = next(stage for stage in stages if stage["nome"] == "structural_impact_gate")
     assert gate["graph_requirement"]["baseline"] == "a" * 40
     assert gate["graph_requirement"]["allowed_files"] == ["src/**"]
-    assert attempted_widening["pipeline"] == locked["pipeline"]
+    assert attempted_widening["pipeline"] is None
+    assert attempted_widening["pipeline_error"] == "structural_scope_locked"
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node unavailable")
+def test_mcp_replans_with_verified_debugger_observation_and_preserves_receipt(tmp_path: Path) -> None:
+    trace = "structural-rediscovery"
+    assessment = {"trace": trace, "evidence": LEITURA_VERIFICADA, "workflow": "WORKFLOW-BUG-FIX"}
+    debugger = {"trace": trace, "n": 1, "agent": "@debugger", "handoff_seq": 1}
+    receipt = _recibo_etapa("done", NOTA_FAST).replace("docs-engineer", "debugger")
+    receipt = receipt.replace("    plan_conformance:", "    structural_observation:\n"
+                              "      project: api\n      target_files: [src/orders.ts]\n    plan_conformance:")
+    graph = {"trace": trace, "n": 2, "agent": "@codegraph-engine", "handoff_seq": 1}
+    missing = _recibo_etapa("done", NOTA_FAST, n=2).replace("docs-engineer", "codegraph-engine")
+    replies, _ = _mcp(tmp_path, [
+        ("assess_execution_profile", assessment),
+        ("validate_step_receipt", debugger | {"text": receipt}),
+        ("validate_step_receipt", debugger | {"text": receipt}),
+        ("assess_execution_profile", assessment),
+        ("validate_step_receipt", graph | {"text": missing}),
+    ])
+    initial, observed, blocked, replanned, rejected = map(_tool_result, replies)
+    assert initial["structural_decision"]["need"] == "deferred" and initial["pipeline_version"] == 3
+    assert observed["replan_required"] and blocked["reasonCode"] == "structural_replan_required"
+    assert replanned["change"] == "unchanged" and replanned["replan_required"] and replanned["pipeline_changed"]
+    assert replanned["runtime_fingerprint"] == initial["runtime_fingerprint"]
+    assert replanned["completed_step_ids"] == ["triagem_rca"]
+    assert [stage["agent"] for stage in replanned["pipeline"]["etapas"][:2]] == ["@debugger", "@codegraph-engine"]
+    assert rejected["reasonCode"] == "graph_evidence_required"
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node unavailable")
+def test_mcp_fails_closed_on_compiler_unavailable(tmp_path: Path) -> None:
+    trace = "missing-compiler"
+    assessment = {"trace": trace, "evidence": LEITURA_VERIFICADA, "workflow": "WORKFLOW-TECHNICAL-ANALYSIS"}
+    proof = _recibo_etapa("done", "Perfil: STRICT | Risco: UNKNOWN | Status: PROVISIONAL")
+    proof = proof.replace("docs-engineer", "codegraph-engine")
+    replies, _ = _mcp(tmp_path, [
+        ("assess_execution_profile", assessment),
+        ("validate_step_receipt", {"trace": trace, "n": 1, "agent": "@codegraph-engine", "handoff_seq": 1,
+                                   "text": proof}),
+    ], python=str(tmp_path / "missing-python"))
+    assessment, blocked = map(_tool_result, replies)
+    assert assessment["pipeline"] is None and assessment["pipeline_error"] == "graph_policy_unavailable"
+    assert not blocked["canAdvance"] and blocked["reasonCode"] == "graph_policy_unavailable"
