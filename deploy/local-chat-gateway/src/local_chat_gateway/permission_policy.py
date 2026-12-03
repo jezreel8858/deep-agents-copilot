@@ -655,13 +655,13 @@ def decidir_chamada_escopada(
             return WriteDecision(True, "scoped_command")
         sandbox_cwd = params.get("_verified_shell_cwd")
         if (command is not None and verification_authorizer is not None and isinstance(sandbox_cwd, str)
-            and Path(sandbox_cwd).is_absolute() and verification_command_is_supported(command.strip())):
+            and Path(sandbox_cwd).is_absolute() and verification_command_is_supported(command)):
             bound_cwd = resolver_caminho_escopado(sandbox_cwd, workspace_root)
             resolved_paths = params.get("_verified_shell_paths")
             if bound_cwd is not None and isinstance(resolved_paths, list) and all(
                 isinstance(path, str) and Path(path).is_absolute()
                 and resolver_caminho_escopado(path, bound_cwd) is not None for path in resolved_paths
-            ) and verification_authorizer(command.strip(), bound_cwd):
+            ) and verification_authorizer(command, bound_cwd):
                 return WriteDecision(True, "attested_verification")
         return WriteDecision(False, "unsupported_command")
     if name.startswith("mcp_codegraph_") and not any(

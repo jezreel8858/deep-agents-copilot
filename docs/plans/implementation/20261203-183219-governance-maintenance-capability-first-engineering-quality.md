@@ -210,3 +210,17 @@ Os testes de SDK usam cliente simulado e os de MCP executam o servidor stdio, se
 | Templates e estilos de frontend | A detecção inicial de contexto ignorava estilos e HTML quando eram os únicos alvos. | Considerar tipo de operação, workflow e evidências do módulo no escopo. Preservar resolução da stack e isenção de tarefa documental. | Fixtures de HTML externo e CSS/SCSS/SASS/LESS em módulo Angular com entrega de adapter, e negativas documentais. | O despacho encaminha as instructions Angular apenas ao módulo resolvido. Documentos sem evidência de implementação não exigem carga técnica. | Corrigido. |
 
 **Delta dos aceites.** Os aceites 5 a 7 e 10 a 12 recebem evidência de fase e contexto obrigatório em alterações visuais de frontend. Os aceites 14 a 18 e 24 recebem regressões de verificação atestada, papéis, gates e canais equivalentes. Os aceites 22, 23 e 25 a 27 mantêm as limitações documentadas de mutação nativa e avaliação com agentes reais. Os aceites 28 a 31 recebem as novas provas negativas e o escopo desta correção. A validação local focada passou, assim como os comandos npm na fixture. Na suíte ampla do gateway houve uma falha intermitente de concorrência em publicação de conhecimento, que passou na reexecução isolada. O plano continua em DRAFT. Revisão independente e avaliação A/B real permanecem pendentes.
+
+
+## Compatibilidade da atestação de verificação no PR #100
+
+O gateway lê as microtarefas Markdown do template canônico de implementação. Ele vincula o ID da microtarefa e o papel de proprietário ao comando literal do bloco bash e aos alvos declarados. Todos os alvos devem constar do escopo da etapa Graph-First ainda pendente, estar no módulo técnico resolvido e passar pela allowlist do plano aprovado cujo SHA-256 foi atestado pelo operador. IDs duplicados, proprietários ambíguos e blocos com múltiplas linhas não concedem permissão de execução. Planos legados em YAML continuam sujeitos às regras existentes de atestação de arquivos. Para atestar comandos, a microtarefa precisa seguir o template Markdown.
+
+| Papel | Comandos de verificação cobertos no gateway | Condições |
+| --- | --- | --- |
+| Developer | `npm run build`, `npm run lint`, `npm run type-check`, `npm run typecheck`, `npm run test`, `npm test` e `npm ls`. | Comando exato atestado, etapa aprovada com fase terminal e SDK com sandbox estrito e caminho resolvido no módulo. |
+| Test-engineer | `npm run test` e `npm test`. | Mesmas condições, com a microtarefa atribuída ao test-engineer. |
+
+Comandos de verificação como `python -m pytest`, Maven, Gradle e `dotnet test` ficam fora da allowlist atual do gateway, mesmo quando declarados em um plano. Essa cobertura depende do SDK nativo que fornece as provas de sandbox e diretório. Context Mode executável continua condicionado a prova territorial equivalente. A verificação não concede permissões de alteração de arquivos.
+
+A regressão usa uma seção extraída do template canônico para exercitar a ponte de autorização do SDK, o armazenamento de sessão e a leitura da autoridade do operador. Cobre build npm, as demais variantes cobertas e rejeições por falta ou divergência do comando, proprietário, alvos, etapa, módulo, hash e sandbox. A evidência é de integração com uma solicitação SDK simulada. Execução por agente real, avaliação A/B e revisão independente permanecem pendentes.

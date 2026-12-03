@@ -909,6 +909,48 @@ def _build_write_authorizer(
     return authorize
 
 
+def _build_verification_authorizer(
+    plan_authorizer: WriteAuthorizer,
+    store: SessionStore,
+    *,
+    session_id: str,
+    step_id: str,
+    agent: str,
+    project_root: Path,
+    module: Path,
+    stage_targets: tuple[str, ...],
+) -> Callable[[str, Path], bool]:
+    def authorize(command: str, cwd: Path) -> bool:
+        if cwd != module:
+            return False
+        session = store.get_session(session_id)
+        graph = session.graph_workflow if session is not None else None
+        if not graph or not graph.get("locked"):
+            return False
+        stage = next((item for item in graph["pipeline"]["etapas"]
+                      if item["step_id"] not in graph["completed"]), None)
+        if stage is None or stage["step_id"] != step_id:
+            return False
+        rule = stage.get("technical_context", {}).get("@" + agent)
+        if rule is None or tuple(rule["target_files"]) != stage_targets:
+            return False
+
+        approvals = {}
+        for target in stage_targets:
+            path = resolver_caminho_escopado(target, project_root, relative_to=project_root)
+            if path is not None and path == project_root / target and path.is_relative_to(module):
+                approval = plan_authorizer(path, None, None)
+                if approval is not None:
+                    approvals[target] = approval
+        for approval in set(approvals.values()):
+            for task in approval.plan.verification_commands:
+                if (task.owner_agent == approval.plan.agent == agent and task.command == command
+                        and all(approvals.get(target) == approval for target in task.target_files)):
+                    return True
+        return False
+
+    return authorize
+
 async def _preparar_turno_de_governanca(
     *,
     request: Request,
@@ -1374,19 +1416,17 @@ async def _preparar_turno_de_governanca(
             agent=sessao_nova.agente_ativo,
         )
 
-    def authorize_verification(command: str, cwd: Path) -> bool:
-        if not verification_ready or plan_authorizer is None or technical_rule is None:
-            return False
-        module = resolver_caminho_escopado(technical_delivery["context"]["module"], project_root, relative_to=project_root)
-        if module is None or cwd != module:
-            return False
-        for target in technical_rule["target_files"]:
-            path = resolver_caminho_escopado(target, project_root, relative_to=project_root)
-            if path is not None and path.is_relative_to(module):
-                authorization = plan_authorizer(path, None, None)
-                if authorization is not None and (target, command) in authorization.plan.verification_commands:
-                    return True
-        return False
+    authorize_verification = None
+    if verification_ready and plan_authorizer is not None:
+        module = resolver_caminho_escopado(
+            technical_delivery["context"]["module"], project_root, relative_to=project_root,
+        )
+        if module is not None:
+            authorize_verification = _build_verification_authorizer(
+                plan_authorizer, session_store, session_id=session_id,
+                step_id=graph_stage["step_id"], agent=role, project_root=project_root,
+                module=module, stage_targets=tuple(technical_rule["target_files"]),
+            )
 
     permission_handler = _governance_permission_handler(
         sessao=sessao_nova, evento=evento_turno, tabela=tabela_transicao, catalogo=catalogo,
@@ -1398,7 +1438,7 @@ async def _preparar_turno_de_governanca(
         enable_workflow_writes=settings.gateway_governance_permissions and compiled_write_ready,
         compiled_stage_approved=graph_state["locked"] if graph_stage is not None and graph_state is not None else None,
         technical_phases=phases,
-        verification_authorizer=authorize_verification if verification_ready and plan_authorizer is not None else None,
+        verification_authorizer=authorize_verification,
     )
     write_authorizer = plan_authorizer if compiled_write_ready else None
 
