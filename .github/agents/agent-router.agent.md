@@ -4,7 +4,7 @@ description: >-
   Entry point obrigatório agent-first para classificar solicitações e delegar ao
   agent downstream correto, com fallback para pesquisa e análise de integração.
   Aplica re-triagem obrigatória por turno (R-042 — anti sticky-session).
-model: Gemini 4 Hydrogen
+model: Claude Sonnet 5.5
 tools: ['read_file', 'file_search', 'grep_search', 'list_dir', 'ask_questions', 'run_subagent', 'context-mode/ctx_search', 'governance-receipt/assess_execution_profile', 'governance-receipt/resolve_target_project']
 ---
 

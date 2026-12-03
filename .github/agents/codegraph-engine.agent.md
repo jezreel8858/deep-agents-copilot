@@ -7,7 +7,7 @@ description: >-
   puramente determinístico — nunca invoca LLM. Motor único: lib externa
   `@optave/codegraph` via MCP Server enxuto (Least-Tools) para consultas
   e CLI local para build/indexação.
-model: "MAI Code 2 Flash"
+model: "MAI Code 2"
 tools: ['run_in_terminal', 'context-mode/ctx_execute', 'context-mode/ctx_batch', 'context-mode/ctx_index', 'context-mode/ctx_search', 'context-mode/ctx_resume', 'codegraph/query', 'codegraph/module_map', 'codegraph/fn_impact', 'codegraph/find_cycles', 'codegraph/context', 'codegraph-query', 'codegraph-module_map', 'codegraph-fn_impact', 'codegraph-find_cycles', 'codegraph-context']
 ---
 

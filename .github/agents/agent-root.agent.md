@@ -3,7 +3,7 @@ name: agent-root
 description: >-
   Identidade oficial do turno raiz: invoca o @agent-router (R-063) e executa o
   pipeline emitido (R-068). Não classifica nem executa o trabalho das etapas.
-model: Gemini 4 Hydrogen
+model: Claude Sonnet 5.5
 tools: ['ask_questions', 'run_subagent', 'context-mode/ctx_index', 'context-mode/ctx_search', 'context-mode/ctx_resume', 'context-mode/ctx_stats', 'governance-receipt/assess_execution_profile', 'governance-receipt/validate_advisory_receipt', 'governance-receipt/validate_step_receipt']
 ---
 # Perfil Operacional

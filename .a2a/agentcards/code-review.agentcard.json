@@ -49,7 +49,7 @@
     "data_sensitivity": "internal"
   },
   "model_preferences": {
-    "recommended_model": "GPT-6.2 Sol",
+    "recommended_model": "Gemini 4 Hydrogen",
     "cost_tier": "1x"
   },
   "input_contract": {

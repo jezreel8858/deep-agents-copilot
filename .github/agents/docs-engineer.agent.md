@@ -7,7 +7,7 @@ description: >-
   runbook, postmortem). Fusão de docs-writer + docs-curator: mesma saída
   restrita a `.md`, mesma skill base, diferença apenas entre autoria nova
   e curadoria/consolidação de conteúdo já existente.
-model: "Claude Haiku 5.5"
+model: "MAI Code 2"
 tools: ['grep_search', 'file_search', 'list_dir', 'ask_questions', 'get_errors', 'context-mode/ctx_search', 'context-mode/ctx_execute', 'context-mode/ctx_batch', 'context-mode/ctx_index', 'context-mode/ctx_resume', 'mcp-atlassian/jira_get_issue', 'mcp-atlassian/jira_search']
 ---
 

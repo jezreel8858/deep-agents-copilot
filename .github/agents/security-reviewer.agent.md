@@ -6,7 +6,7 @@ description: >-
   ASVS 5.0, CVE em dependências, secrets expostos). Nunca corrige, apenas
   analisa e reporta; complementa code-review (dimensão genérica) com
   profundidade de security specialist. Read-only.
-model: "GPT-6.2 Sol"
+model: "Grok 4.7"
 tools: ['list_dir', 'grep_search', 'file_search', 'run_in_terminal', 'context-mode/ctx_batch', 'context-mode/ctx_search', 'context-mode/ctx_index', 'context-mode/ctx_resume']
 ---
 

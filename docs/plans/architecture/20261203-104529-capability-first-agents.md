@@ -52,11 +52,14 @@ allowed_files:
 - .github/agents/code-review.agent.md
 - .github/agents/codegraph-engine.agent.md
 - .github/agents/debugger.agent.md
+- .github/agents/deep-search.agent.md
 - .github/agents/developer.agent.md
 - .github/agents/docs-engineer.agent.md
 - .github/agents/governance-maintainer.agent.md
+- .github/agents/plan-critic.agent.md
 - .github/agents/pr-gatekeeper.agent.md
 - .github/agents/routing-graph.yaml
+- .github/agents/security-reviewer.agent.md
 - .github/agents/test-engineer.agent.md
 - .github/agents/workflows.md
 - .github/agents/workflows/invariantes-e-protocolos.md
@@ -91,6 +94,7 @@ allowed_files:
 - docs/guides/synth-routing-eval-copilot-sdk-guide.md
 - docs/plans/architecture/20261203-104529-capability-first-agents.md
 - model-capabilities.yaml
+- model-profiles.yaml
 - tests/bootstrap/test_ecosystem.py
 - tests/bootstrap/test_graph_first.py
 - tests/bootstrap/test_protocol_extensions.py
@@ -1199,3 +1203,7 @@ A autorização de execução direta foi registrada após a explicitação do pa
 Verificação de publicação: o pre-push limpa as variáveis Git locais herdadas antes de rodar fixtures em repositórios temporários. Os checks continuam obrigatórios; escopo técnico desta correção: `.githooks/pre-push`.
 
 Verificação do PR #98: corrigir compatibilidade do bundle Copilot e cenários de integração do gateway e do catálogo. Alvos: `tests/governance_audit/test_consolidacao_orfaos.py`, `deploy/local-chat-gateway/tests/unit/test_governance_pipeline.py`, `tools/export_bundle.py`. A exportação usa o catálogo e as skills necessárias ao pipeline vigente.
+
+### Regularização do perfil default para os Actions do PR #98
+
+A pedido do usuário, o default volta às atribuições exatas da baseline legada `39f49df73b30c83cbe6a54cf1dd4653eb034ecb7`. Dez atribuições são sincronizadas entre perfil, frontmatters, catálogo e AgentCards. Os contratos de modo são preservados. Os perfis balanceado/economico e os prompts conservam seu comportamento. A allowlist, a matriz candidata e os gates de elegibilidade permanecem em vigor. Validação de candidatos na IDE continua separada da configuração canônica.
