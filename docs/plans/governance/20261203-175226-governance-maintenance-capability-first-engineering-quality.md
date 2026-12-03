@@ -115,6 +115,10 @@ allowed_files:
 - tools/hooks/receipt_mcp.js
 - tests/operational_flow/test_stop_hook_receipt_validator.py
 - tools/headless-governance-runner/src/governance_runner/routing/graph_policy.py
+- deploy/local-chat-gateway/src/local_chat_gateway/permission_policy.py
+- deploy/local-chat-gateway/src/local_chat_gateway/plan_attestation.py
+- deploy/local-chat-gateway/src/local_chat_gateway/sdk_session.py
+- deploy/local-chat-gateway/tests/unit/test_plan_attestation.py
 related-planning-doc: N/A — plano raiz (WORKFLOW-GOVERNANCE-MAINTENANCE)
 ---
 
@@ -489,3 +493,5 @@ Em ambiente isolado e autorizado, tornar indisponível somente o resolvedor/via 
 A revisão técnica do PR #100 detalha o delta autorizado e a evidência por aceite no [plano executivo](../implementation/20261203-183219-governance-maintenance-capability-first-engineering-quality.md#revisão-técnica-do-pr-100).
 
 As correções residuais foram registradas na [matriz do plano executivo](../implementation/20261203-183219-governance-maintenance-capability-first-engineering-quality.md#correções-residuais-do-pr-100).
+
+As regressões finais de terminal e escopo visual estão na [matriz do plano executivo](../implementation/20261203-183219-governance-maintenance-capability-first-engineering-quality.md#correção-pontual-final-do-pr-100).

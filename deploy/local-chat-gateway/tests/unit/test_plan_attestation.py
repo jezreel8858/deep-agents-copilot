@@ -358,3 +358,80 @@ def test_operator_source_requires_os_trust_boundary(monkeypatch, scenario, allow
         del platform.fstatvfs
     monkeypatch.setattr(plan_attestation, "os", platform)
     assert plan_attestation._operator_source_is_read_only(source, 123) is allowed
+
+@pytest.mark.parametrize("agent,command,allowed", [
+    ("developer", "npm run build", True),
+    ("developer", "npm run lint", True),
+    ("developer", "npm run type-check", True),
+    ("developer", "npm test", True),
+    ("developer", "npm ls", True),
+    ("test-engineer", "npm run test", True),
+    ("test-engineer", "npm run build", False),
+    ("arch-advisor", "npm run build", False),
+    ("developer", "npm exec something", False),
+    ("developer", "npm run build && git reset", False),
+])
+def test_attested_verification_through_the_gateway_sdk_bridge(evidence, monkeypatch, agent, command, allowed):
+    from local_chat_gateway import sdk_session
+    from local_chat_gateway.api.routes import _governance_permission_handler
+
+    module = evidence.project
+    task = {
+        "id": "T-01", "target_files": [TARGET], "allowed_files": [TARGET],
+        "verification_command": command,
+    }
+    content = evidence.plan.read_text(encoding="utf-8") + "\n```yaml\n" + yaml.safe_dump(task) + "```\n"
+    evidence.plan.write_bytes(content.replace("\n", "\r\n").encode("utf-8"))
+    evidence.record["plan_sha256"] = hashlib.sha256(evidence.plan.read_bytes()).hexdigest()
+    evidence.record["agent"] = agent
+    evidence.write_provider()
+
+    def authorize(value, cwd):
+        approved = evidence.load(agent=agent)
+        return approved is not None and cwd == module and (TARGET, value) in approved.verification_commands
+
+    def handler(phases, approved=True):
+        return _governance_permission_handler(
+            sessao=SimpleNamespace(agente_ativo=agent), evento=None, tabela=None, catalogo=None,
+            checkpoint_aberto=False, workspace_root=module, permission_mode="apply",
+            governance_root=module / ".github", working_directory=module,
+            enable_workflow_writes=False, compiled_stage_approved=approved,
+            technical_phases=frozenset(phases), verification_authorizer=authorize,
+        )
+
+    def native(request, _):
+        return sdk_session._native_non_write_allowed(request, {}, handler({"terminal"}), "apply")
+
+    monkeypatch.setattr(sdk_session, "_identificador_e_seguro_nativo", lambda request: ("shell", False))
+    request = SimpleNamespace(full_command_text=command, commands=[object()],
+                              resolved_working_directory=str(module),
+                              request_sandbox_bypass=False, request_sandbox_permissive=False,
+                              has_write_file_redirection=False, possible_paths=[], possible_urls=[])
+    assert native(request, {}) is allowed
+    assert not sdk_session._native_non_write_allowed(request, {}, handler(set()), "apply")
+    assert not sdk_session._native_non_write_allowed(request, {}, handler({"terminal"}, approved=False), "apply")
+    assert not handler({"terminal"})("write", {"path": str(module / TARGET)})
+    assert not handler({"terminal"})("mcp_context-mode_ctx_execute", {"code": "anything"})
+    assert not handler({"terminal"})("mcp_context-mode_ctx_batch", {"commands": [command]})
+    assert handler({"terminal"})("mcp_context-mode_ctx_search", {"query": "test"})
+    request.request_sandbox_permissive = True
+    assert not native(request, {})
+    request.request_sandbox_permissive = False
+    request.possible_paths = ["outside"]
+    request.resolved_paths = {"outside": str(module.parent / "outside")}
+    assert not native(request, {})
+    request.possible_paths = []
+    request.resolved_paths = {}
+    request.full_command_text = "npm run typecheck" if command != "npm run typecheck" else "npm run build"
+    assert not native(request, {})
+
+
+def test_verification_command_outside_microtask_allowlist_is_not_attested(evidence):
+    block = {"id": "T-01", "target_files": [TARGET], "allowed_files": ["src/other.py"],
+             "verification_command": "npm run build"}
+    with evidence.plan.open("a", encoding="utf-8") as stream:
+        stream.write("\n```yaml\n" + yaml.safe_dump(block) + "```\n")
+    evidence.record["plan_sha256"] = hashlib.sha256(evidence.plan.read_bytes()).hexdigest()
+    evidence.write_provider()
+    approved = evidence.load()
+    assert approved is not None and approved.verification_commands == ()

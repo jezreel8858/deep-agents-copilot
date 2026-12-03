@@ -477,10 +477,31 @@ def _native_non_write_allowed(
     identifier, native_safe = _identificador_e_seguro_nativo(request)
     if requires_jira_write_authorization(identifier):
         return False
+    params = _permission_params(request, invocation)
+    # Only the SDK request can supply evidence of a bound shell sandbox.
+    params.pop("_verified_shell_cwd", None)
+    params.pop("_verified_shell_paths", None)
+    if (identifier == "shell" and mode == "apply"
+        and getattr(handler, "allows_attested_verification", False)
+        and getattr(request, "request_sandbox_bypass", None) is False
+        and getattr(request, "request_sandbox_permissive", None) is False
+        and not getattr(request, "managed_approval_required", False)
+        and getattr(request, "sandbox_path_grant", None) is None
+        and getattr(request, "has_write_file_redirection", None) is False
+        and not getattr(request, "possible_urls", ())
+        and len(getattr(request, "commands", ()) or ()) == 1):
+        working_directory = getattr(request, "resolved_working_directory", None)
+        paths = getattr(request, "possible_paths", None) or ()
+        resolved = getattr(request, "resolved_paths", None) or {}
+        if isinstance(working_directory, str) and working_directory and isinstance(resolved, Mapping) and all(
+            isinstance(item, str) and isinstance(resolved.get(item), str) for item in paths
+        ):
+            params["_verified_shell_cwd"] = working_directory
+            params["_verified_shell_paths"] = list(resolved.values())
     allowed = (
         identifier != "write"
-        and (identifier != "shell" or native_safe)
-        and handler(identifier, _permission_params(request, invocation))
+        and (identifier != "shell" or native_safe or "_verified_shell_cwd" in params)
+        and handler(identifier, params)
     )
     if identifier in {"shell", "mcp"}:
         logger.info(

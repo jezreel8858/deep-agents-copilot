@@ -84,6 +84,10 @@ allowed_files:
 - tools/headless-governance-runner/tests/runner_unit/test_sdk_adapter.py
 - tests/operational_flow/test_stop_hook_receipt_validator.py
 - tools/headless-governance-runner/src/governance_runner/routing/graph_policy.py
+- deploy/local-chat-gateway/src/local_chat_gateway/permission_policy.py
+- deploy/local-chat-gateway/src/local_chat_gateway/plan_attestation.py
+- deploy/local-chat-gateway/src/local_chat_gateway/sdk_session.py
+- deploy/local-chat-gateway/tests/unit/test_plan_attestation.py
 ---
 
 # Capability-First Engineering Quality — execução direta e evidências
@@ -197,3 +201,12 @@ Os testes de SDK usam cliente simulado e os de MCP executam o servidor stdio, se
 | 5. Validação e encerramento | As evidências do commit anterior não exercitavam a omissão simultânea ou a raiz ausente. | Novas regressões, atualização da matriz e validação dos gates canônicos. | Estrutural: preflight, sincronização, JS e bundle. Componente: regra de fases, resolver e orçamento. Integração: MCP real via stdio, SDK com cliente simulado e gateway. | Execução real por agente e A/B não foram executados. Codex CLI detectado, Claude ausente no PATH e invocação de outros agentes vedada pelo usuário. | Revisão independente e conformidade formal pendentes. |
 
 **Delta na matriz dos 31 aceites.** Os aceites 5, 6 e 7 ganham evidências de vínculo de fase e bloqueio por omissão de contexto. Os aceites 10 e 11 ganham recusa de módulo divergente e preservação de tarefas sem stack. Os aceites 14, 15, 16, 17 e 18 ganham a classificação da operação pelo despacho, controle de fases, preservação de Graph-First e regressões de receipts legados. Os aceites 22 e 23 mantêm geração nativa e mutação degradada. O aceite 24 inclui as regressões dos gates. Os aceites 25 a 27 continuam com a execução comportamental real ou comparação A/B pendentes. Os aceites 28 a 31 incluem as provas negativas, escopo do diff, vínculos e limitação da revisão independente. Para os demais aceites, permanece a evidência individual da matriz anterior. Os 15 perfis e o estado DRAFT foram preservados. A regularização de escopo identifica o delta aprovado no pedido, sem promoção de veredito ou registro fictício de revisão.
+
+## Correção pontual final do PR #100
+
+| Achado | Causa raiz | Correção | Teste | Evidência | Status |
+| --- | --- | --- | --- | --- | --- |
+| Terminal em tarefas de engenharia | A fase dependia de modos e nomes de etapa. O gateway também só autorizava comandos Git de leitura no caminho escopado. | A fase deriva da operação e do catálogo, usando a classificação de execução compartilhada. O gateway só autoriza verificações npm suportadas quando o comando consta da microtarefa no plano atestado, a etapa está aprovada e o SDK comprova sandbox estrito e diretório do módulo. O test-engineer só pode executar os testes autorizados. | Integração da ponte de permissão, atestação e política em testes. Smoke de npm build, lint, type-check, testes e dependências em fixture local. | Comando divergente, cadeia de shell, fase ausente, sandbox permissivo, caminho externo e papel incompatível foram bloqueados. Context Mode executável continua sem autorização neste caminho quando falta prova de sandbox territorial. | Corrigido no gateway para verificações npm atestadas. |
+| Templates e estilos de frontend | A detecção inicial de contexto ignorava estilos e HTML quando eram os únicos alvos. | Considerar tipo de operação, workflow e evidências do módulo no escopo. Preservar resolução da stack e isenção de tarefa documental. | Fixtures de HTML externo e CSS/SCSS/SASS/LESS em módulo Angular com entrega de adapter, e negativas documentais. | O despacho encaminha as instructions Angular apenas ao módulo resolvido. Documentos sem evidência de implementação não exigem carga técnica. | Corrigido. |
+
+**Delta dos aceites.** Os aceites 5 a 7 e 10 a 12 recebem evidência de fase e contexto obrigatório em alterações visuais de frontend. Os aceites 14 a 18 e 24 recebem regressões de verificação atestada, papéis, gates e canais equivalentes. Os aceites 22, 23 e 25 a 27 mantêm as limitações documentadas de mutação nativa e avaliação com agentes reais. Os aceites 28 a 31 recebem as novas provas negativas e o escopo desta correção. A validação local focada passou, assim como os comandos npm na fixture. Na suíte ampla do gateway houve uma falha intermitente de concorrência em publicação de conhecimento, que passou na reexecução isolada. O plano continua em DRAFT. Revisão independente e avaliação A/B real permanecem pendentes.

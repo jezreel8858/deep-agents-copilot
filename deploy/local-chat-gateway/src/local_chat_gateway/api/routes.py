@@ -31,6 +31,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.exc import SQLAlchemyError
 
 from governance_runner.execution_profile import Impact
+from governance_runner.routing.graph_policy import execution_tool_kind
 from governance_runner.routing.stack_context import (
     operation_phase,
     StackContextError,
@@ -259,6 +260,8 @@ def _governance_permission_handler(
     working_directory: Path,
     enable_workflow_writes: bool,
     compiled_stage_approved: bool | None = None,
+    technical_phases: frozenset[str] | None = None,
+    verification_authorizer: Callable[[str, Path], bool] | None = None,
 ) -> Callable[[str, Mapping[str, Any]], bool]:
     """Use the same scoped authorization regardless of the governance flag."""
     policy = (
@@ -267,11 +270,32 @@ def _governance_permission_handler(
         else None
     )
 
+    role = sessao.agente_ativo.removeprefix("@")
+    verification_enabled = (verification_authorizer is not None and role in {"developer", "test-engineer"}
+                            and permission_mode == "apply" and compiled_stage_approved is True and not checkpoint_aberto)
+
+    def verify(command: str, cwd: Path) -> bool:
+        if not verification_enabled or verification_authorizer is None:
+            return False
+        if role == "test-engineer" and command not in {"npm test", "npm run test"}:
+            return False
+        return verification_authorizer(command, cwd)
+
     def _handler(tool_name: str, params: Mapping[str, Any]) -> bool:
+        execution = execution_tool_kind(tool_name)
+        if technical_phases is not None:
+            if execution is not None and "terminal" not in technical_phases:
+                return False
+            if (execution == "batch" and enable_workflow_writes and isinstance(params.get("commands"), list)
+                and len(params["commands"]) > 1 and "lote" not in technical_phases):
+                return False
+            if tool_name == "write" and "gate_plano" not in technical_phases:
+                return False
         if tool_name != "write":
             return decidir_chamada_escopada(
                 tool_name, params, workspace_root=workspace_root, governance_root=governance_root,
                 working_directory=working_directory,
+                verification_authorizer=verify if verification_enabled else None,
             ).allowed
         if policy is None:
             return False
@@ -284,6 +308,7 @@ def _governance_permission_handler(
             compiled_stage_approved=compiled_stage_approved,
         ).allowed
 
+    _handler.allows_attested_verification = verification_enabled
     return _handler
 
 
@@ -1322,43 +1347,23 @@ async def _preparar_turno_de_governanca(
         )
     project_root = Path(projeto.path_container).resolve() if projeto is not None else None
     compiled_write_ready = graph_stage is not None and graph_stage.get("mutates", False) and graph_state["locked"]
-    permission_handler = _governance_permission_handler(
-        sessao=sessao_nova, evento=evento_turno, tabela=tabela_transicao, catalogo=catalogo,
-        checkpoint_aberto=checkpoint_aberto,
-        workspace_root=project_root,
-        permission_mode=settings.gateway_permission_mode,
-        governance_root=settings.governance_github_dir,
-        working_directory=Path(settings.gateway_workspace_dir),
-        enable_workflow_writes=settings.gateway_governance_permissions and compiled_write_ready,
-        compiled_stage_approved=graph_state["locked"] if graph_stage is not None and graph_state is not None else None,
-    )
-    if technical_rule is not None:
-        authorized_operation = permission_handler
-        phases = set(technical_delivery["context"]["operation_phases"])
-
-        def permission_handler(tool_name, params):
-            name = tool_name.lower()
-            if (name in {"shell", "terminal", "run_in_terminal"} and "terminal" not in phases
-                or ("ctx_batch" in name and len(params.get("commands") or ()) > 1
-                    and graph_stage.get("mutates") and "lote" not in phases)
-                or (name in {"write", "edit", "apply_patch"} and "gate_plano" not in phases)):
-                return False
-            return authorized_operation(tool_name, params)
-
+    phases = frozenset(technical_delivery["context"]["operation_phases"]) if technical_rule is not None else None
+    verification_ready = bool(phases and "terminal" in phases and role in {"developer", "test-engineer"}
+                              and graph_state["locked"] and not checkpoint_aberto)
     custom_agents = getattr(request.app.state, "custom_agents", None)
-    write_authorizer = None
+    plan_authorizer = None
     if (
         settings.gateway_permission_mode == "apply"
         and settings.gateway_governance_permissions
         and settings.gateway_approved_plan_attestations_path is not None
         and operator_credential_fingerprint(settings) is not None
-        and compiled_write_ready
+        and (compiled_write_ready or verification_ready)
         and role in {"developer", "test-engineer", "docs-engineer", "governance-maintainer"}
         and projeto is not None
         and project_root is not None
         and sessao_nova.workflow is not None
     ):
-        write_authorizer = _build_write_authorizer(
+        plan_authorizer = _build_write_authorizer(
             lambda: request.app.state.settings,
             session_store,
             session_id=session_id,
@@ -1368,6 +1373,34 @@ async def _preparar_turno_de_governanca(
             workflow=sessao_nova.workflow.value,
             agent=sessao_nova.agente_ativo,
         )
+
+    def authorize_verification(command: str, cwd: Path) -> bool:
+        if not verification_ready or plan_authorizer is None or technical_rule is None:
+            return False
+        module = resolver_caminho_escopado(technical_delivery["context"]["module"], project_root, relative_to=project_root)
+        if module is None or cwd != module:
+            return False
+        for target in technical_rule["target_files"]:
+            path = resolver_caminho_escopado(target, project_root, relative_to=project_root)
+            if path is not None and path.is_relative_to(module):
+                authorization = plan_authorizer(path, None, None)
+                if authorization is not None and (target, command) in authorization.plan.verification_commands:
+                    return True
+        return False
+
+    permission_handler = _governance_permission_handler(
+        sessao=sessao_nova, evento=evento_turno, tabela=tabela_transicao, catalogo=catalogo,
+        checkpoint_aberto=checkpoint_aberto,
+        workspace_root=project_root,
+        permission_mode=settings.gateway_permission_mode,
+        governance_root=settings.governance_github_dir,
+        working_directory=Path(settings.gateway_workspace_dir),
+        enable_workflow_writes=settings.gateway_governance_permissions and compiled_write_ready,
+        compiled_stage_approved=graph_state["locked"] if graph_stage is not None and graph_state is not None else None,
+        technical_phases=phases,
+        verification_authorizer=authorize_verification if verification_ready and plan_authorizer is not None else None,
+    )
+    write_authorizer = plan_authorizer if compiled_write_ready else None
 
     return _ContextoTurno(
         system_message=system_message,

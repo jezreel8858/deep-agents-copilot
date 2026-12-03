@@ -565,7 +565,40 @@ _CODE_MANIFESTS = {"pyproject.toml", "package.json", "angular.json", "requiremen
                    "pom.xml", "build.gradle.kts", "flyway.toml", "alembic.ini", "liquibase.properties"}
 
 
-def technical_stage_requirement(stage, scope, workflow, agent, mode):
+_SHELL_TOOLS = frozenset({"shell", "run_in_terminal", "execute"})
+_CONTEXT_EXECUTION_TOOLS = frozenset({"ctx_execute", "ctx_batch"})
+_FRONTEND_ASSETS = {".html", ".htm", ".css", ".scss", ".sass", ".less"}
+_FRONTEND_SOURCE_DIRS = {"src", "app", "apps", "client", "components", "frontend", "web"}
+
+
+def execution_tool_kind(name):
+    """Classify native shell requests and the existing Context Mode execution tools."""
+    normalized = name.casefold()
+    if normalized in _SHELL_TOOLS:
+        return "shell"
+    normalized = normalized.removeprefix("mcp_context-mode_").removeprefix("context-mode/")
+    if normalized in _CONTEXT_EXECUTION_TOOLS:
+        return "batch" if normalized == "ctx_batch" else "context_execute"
+    return None
+
+
+def _frontend_implementation_scope(files, scope, workflow):
+    candidates = [Path(file) for file in files if Path(file).suffix.lower() in _FRONTEND_ASSETS]
+    if not candidates or scope.get("kind") in {"documentary", "conceptual"}:
+        return False
+    if workflow == "WORKFLOW-UI-LAYOUT":
+        return True
+    return (
+        bool(scope.get("target_modules"))
+        or any(Path(file).name in {"angular.json", "package.json"} for file in files)
+        or (scope.get("source") in {"binding", "step_verified"} and any(
+            _FRONTEND_SOURCE_DIRS.intersection(file.parts[:-1]) and "docs" not in file.parts[:-1]
+            for file in candidates
+        ))
+    )
+
+
+def technical_stage_requirement(stage, scope, workflow, agent, mode, *, tools=()):
     """Derive the contract from the selected operation and authorized structural scope."""
     if (agent not in _TECHNICAL_ROLES or mode in _NON_TECHNICAL_MODES
         or workflow == "WORKFLOW-PROMPT-SYNTHESIS"):
@@ -574,7 +607,7 @@ def technical_stage_requirement(stage, scope, workflow, agent, mode):
     modules = scope.get("target_modules", ())
     is_code = any(Path(file).suffix.lower() in _CODE_TARGET_SUFFIXES
                   or Path(file).name in _CODE_MANIFESTS for file in files)
-    if not (is_code or modules or mode == "database" or (
+    if not (is_code or modules or mode == "database" or _frontend_implementation_scope(files, scope, workflow) or (
         scope.get("source") in {"binding", "step_verified"} and (scope.get("symbols") or scope.get("endpoints"))
         and scope.get("kind") in STRUCTURAL | {"runtime"}
     )):
@@ -586,9 +619,11 @@ def technical_stage_requirement(stage, scope, workflow, agent, mode):
         if len(files) > 1 or stage.get("batch"):
             phases.append("lote")
     stage_name = stage.get("step_id") or stage.get("nome") or ""
-    if mode == "database" or (agent == "@test-engineer" and stage_name.startswith(
-        ("validacao", "testes_", "red_test", "characterization_tests")
-    )):
+    verifies = bool(stage.get("mutates")) or mode == "database" or (
+        agent == "@test-engineer" and stage_name.startswith(("validacao", "testes_", "red_test", "characterization_tests"))
+    )
+    if (agent in {"@developer", "@test-engineer"} and verifies
+        and any(execution_tool_kind(tool) is not None for tool in tools)):
         phases.append("terminal")
     phases.append("resultado")
     return {
@@ -680,7 +715,10 @@ def compile_pipeline(templates, workflow, profile, impacts, scope=None, *,
                                                           target_files=resolved.get("target_files", ()))
                                        for agent, mode in modes.items()})
             technical = {agent: rule for agent, mode in modes.items()
-                         if (rule := technical_stage_requirement(stage, bound, workflow, agent, mode))}
+                         if (rule := technical_stage_requirement(
+                             stage, bound, workflow, agent, mode,
+                             tools=(capability_catalog or {}).get(agent.removeprefix("@"), {}).get("tools", ()),
+                         ))}
             if technical:
                 entry["technical_context"] = technical
             outputs = {agent: contract for agent, contract in stage.get("output_contracts", {}).items()

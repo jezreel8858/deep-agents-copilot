@@ -241,11 +241,22 @@ def test_required_phases_are_derived_from_operation_without_loading_every_phase(
     from governance_runner.routing.graph_policy import technical_stage_requirement
 
     scope = {"kind": "local", "project": "api", "target_files": ["a.py", "b.py"]}
-    developer = technical_stage_requirement({"mutates": True}, scope, "WORKFLOW-FEATURE-DEVELOPMENT", "@developer", "default")
-    assert developer["phases"] == ["seguranca", "autoria", "gate_plano", "lote", "resultado"]
-    technical = technical_stage_requirement({}, scope, "WORKFLOW-TECHNICAL-ANALYSIS", "@arch-advisor", "solution")
+    stage = {"mutates": True}
+    developer = technical_stage_requirement(
+        stage, scope, "WORKFLOW-FEATURE-DEVELOPMENT", "@developer", "default", tools=("run_in_terminal",),
+    )
+    assert developer["phases"] == ["seguranca", "autoria", "gate_plano", "lote", "terminal", "resultado"]
+    assert "terminal" not in technical_stage_requirement(
+        stage, scope, "WORKFLOW-FEATURE-DEVELOPMENT", "@developer", "default", tools=("context-mode/ctx_search",),
+    )["phases"]
+    technical = technical_stage_requirement(
+        {}, scope, "WORKFLOW-TECHNICAL-ANALYSIS", "@arch-advisor", "solution", tools=("context-mode/ctx_batch",),
+    )
     assert technical["phases"] == ["seguranca", "parecer", "resultado"]
-    validation = technical_stage_requirement({"step_id": "validacao_green"}, scope, "WORKFLOW-BUG-FIX", "@test-engineer", "default")
+    validation = technical_stage_requirement(
+        {"step_id": "validacao_green"}, scope, "WORKFLOW-BUG-FIX", "@test-engineer", "default",
+        tools=("context-mode/ctx_execute",),
+    )
     assert "terminal" in validation["phases"] and "gate_plano" not in validation["phases"]
     assert technical_stage_requirement({}, {**scope, "kind": "documentary", "target_files": ["README.md"]}, "WORKFLOW-TECHNICAL-ANALYSIS", "@arch-advisor", "solution") is None
     assert technical_stage_requirement({}, {**scope, "kind": "documentary"}, "WORKFLOW-TECHNICAL-ANALYSIS", "@arch-advisor", "solution") is not None
@@ -274,3 +285,36 @@ def test_authorized_module_must_exist_instead_of_falling_back_to_project_root(tm
     dispatch = {"trace": "t", "step_id": "s", "agent_modes": {"@arch-advisor": "default"}}
     with pytest.raises(StackContextError, match="technical_module_unbound"):
         scoped_dispatch_context(GITHUB, tmp_path, scope, dispatch, "arch-advisor")
+
+@pytest.mark.parametrize("filename", ["app.component.html", "app.css", "app.scss", "app.sass", "app.less"])
+def test_bound_frontend_visual_changes_require_the_actual_module_context(tmp_path, filename):
+    from governance_runner.routing.graph_policy import technical_stage_requirement
+    from governance_runner.routing.stack_context import scoped_dispatch_context
+
+    scope = {"kind": "cosmetic", "source": "binding", "project": "ui",
+             "target_files": [f"src/app/{filename}"]}
+    stage = {"mutates": False}
+    workflow = "WORKFLOW-UI-LAYOUT"
+    req = technical_stage_requirement(stage, scope, workflow, "@arch-advisor", "solution")
+    assert req["target_files"] == scope["target_files"]
+    assert technical_stage_requirement(stage, scope, "WORKFLOW-FEATURE-DEVELOPMENT", "@arch-advisor", "solution")
+    (tmp_path / "angular.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "src/app").mkdir(parents=True)
+    (tmp_path / scope["target_files"][0]).touch()
+    delivery = scoped_dispatch_context(GITHUB, tmp_path, scope, {
+        "step_id": "plano_ui", "trace": "fixture", "agent_modes": {"@arch-advisor": "solution"},
+        "technical_context": {"@arch-advisor": req},
+    }, "arch-advisor", phase="parecer")
+    assert delivery["context"]["stack"] == "angular"
+    assert any("angular-v21-frontend.instructions.md" in item["path"]
+               for item in delivery["content"]["adapter_artifacts"])
+
+
+@pytest.mark.parametrize("file", ["docs/guide.html", "docs/styles.css", "handbook.less"])
+def test_documentary_assets_do_not_imply_frontend_implementation(file):
+    from governance_runner.routing.graph_policy import technical_stage_requirement
+
+    scope = {"kind": "documentary", "source": "binding", "project": "site", "target_files": [file]}
+    assert technical_stage_requirement({}, scope, "WORKFLOW-UI-LAYOUT", "@arch-advisor", "solution") is None
+    ambiguous = {**scope, "kind": "local", "source": "declared"}
+    assert technical_stage_requirement({}, ambiguous, "WORKFLOW-TECHNICAL-ANALYSIS", "@arch-advisor", "solution") is None

@@ -46,6 +46,7 @@ class PlanAttestation:
     plan_sha256: str
     allowed_files_sha256: str
     allowed_files: tuple[str, ...]
+    verification_commands: tuple[tuple[str, str], ...] = ()
 
 
 class _InvalidAttestation(ValueError):
@@ -258,6 +259,28 @@ def _plan_allowed_files(content: bytes, *, plan_ref: str, workflow: str) -> tupl
     return tuple(files)
 
 
+def _verification_commands(content: bytes, plan_files: tuple[str, ...]) -> tuple[tuple[str, str], ...]:
+    """Read verification_command from the existing YAML microtask records in the pinned plan."""
+    records = []
+    body = "\n".join(content.decode("utf-8").splitlines())
+    for block in re.findall(r"(?m)^```(?:yaml|yml)[ \t]*\n([\s\S]*?)^```[ \t]*$", body):
+        try:
+            task = yaml.load(block, Loader=_UniquePlanLoader)
+        except yaml.YAMLError:
+            continue
+        if not isinstance(task, dict) or not re.fullmatch(r"T-[0-9]+(?:[.-][0-9]+)*", str(task.get("id", ""))):
+            continue
+        command, targets, allowed = (task.get(k) for k in ("verification_command", "target_files", "allowed_files"))
+        if not isinstance(command, str) or not isinstance(targets, list) or not isinstance(allowed, list):
+            continue
+        for target in targets:
+            if isinstance(target, str) and any(isinstance(mask, str) and _match_scope(target, mask) for mask in allowed) and any(
+                _match_scope(target, mask) for mask in plan_files
+            ):
+                records.append((target, command))
+    return tuple(dict.fromkeys(records))
+
+
 def load_plan_attestation(
     settings: Settings,
     *,
@@ -322,7 +345,7 @@ def load_plan_attestation(
         return PlanAttestation(
             project_id, root, workflow, agent,
             _required_text(record, "authorizer"), _required_text(record, "revision"),
-            expires_at, plan_ref, plan_sha256, scope_sha256, files,
+            expires_at, plan_ref, plan_sha256, scope_sha256, files, _verification_commands(content, files),
         )
     except _InvalidAttestation as exc:
         _LOG.info("gateway_plan_attestation_denied reason_code=%s", exc)
