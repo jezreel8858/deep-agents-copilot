@@ -21,7 +21,8 @@
         "remove",
         "connect",
         "query",
-        "setup-mcp"
+        "setup-mcp",
+        "contracts"
       ]
     },
     "status": {
