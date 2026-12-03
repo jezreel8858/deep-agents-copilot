@@ -707,7 +707,8 @@ class PermissionPolicyStub:
 
         # Modo apply — 4 guardas, nesta ordem exata.
         try:
-            transicionar(sessao, evento, tabela)
+            # Aqui a transicao valida a fase; os guardas seguintes autorizam a escrita.
+            transicionar(sessao, evento, tabela, projection_only=True)
         except TransicaoInvalidaError:
             return self._decidir(allowed=False, reason="phase_forbids_write")
 
