@@ -50,7 +50,7 @@ def classify(paths: Iterable[str]) -> set[str]:
                 "tests/evals/", "tests/otel_langfuse/", "tools/otel-langfuse/",
                 "tests/codegraph_visualizer/", "tests/context_insight_visualizer/",
                 "tools/codegraph-visualizer/", "tools/context-insight-visualizer/",
-                "tools/bootstrap/", "tests/bootstrap/", ".github/schemas/graph-evidence.schema.json",
+                "tools/bootstrap/", "tests/bootstrap/", ".github/schemas/",
                 ".github/agents/evals/", "tools/hooks/",
             )
         ) or path in {".github/agents/routing-graph.yaml", "tools/audit_log_query.py"}:

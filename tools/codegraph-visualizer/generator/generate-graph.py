@@ -133,8 +133,9 @@ def bootstrap_projection(workspace_root: Path):
                 "src_proj": edge["consumer"]["project"], "src_symbol": edge["consumer"]["symbol"],
                 "tgt_proj": edge["provider"]["project"], "tgt_symbol": edge["provider"]["symbol"],
                 "src_file": edge["evidence"][0]["file"], "tgt_file": edge["evidence"][1]["file"],
-                "label": f"{edge['method']}: {edge['route']}",
+                "label": f"{edge.get('method', edge['protocol'])}: {edge['route']}",
                 "description": f"Approval: {edge['approval']}",
+                "protocol": edge["protocol"],
                 "status": "UNVERIFIED",
             })
         return graph_projects, bridges
@@ -576,7 +577,9 @@ def build_unified_visualization(
                 "id": f"bridge_{idx}",
                 "from": src_id,
                 "to": tgt_id,
-                "kind": "cross_repo_rest",
+                "kind": {"grpc": "cross_repo_grpc", "messaging": "cross_repo_messaging"}.get(
+                    b.get("protocol"), "cross_repo_rest"
+                ),
                 "crossRepo": True,
                 "label": b.get("label", "REST Call"),
                 "description": b.get("description", ""),

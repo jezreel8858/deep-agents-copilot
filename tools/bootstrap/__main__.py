@@ -20,7 +20,9 @@ from local_chat_gateway.project_overlay import OverlayError, PROJECT_ID
 
 from tools.runtime_readiness import readiness
 
-from .integrations import catalog, parser_stamp
+from .integrations import catalog, make_edge, parser_stamp
+from . import compatibility, telemetry
+from .protocols import label
 from .mcp import CLIENTS, inspect_mcps, read_template
 from .projects import (
     GRAPH_ROOT, graph_command, graph_runtime_stamp, graph_settings_stamp, graph_version,
@@ -35,7 +37,7 @@ from .storage import (
 )
 
 
-MODES = ("reconcile", "full", "repair", "status", "dry-run", "add", "remove", "connect", "query", "setup-mcp")
+MODES = ("reconcile", "full", "repair", "status", "dry-run", "add", "remove", "connect", "query", "setup-mcp", "contracts")
 REQUIRED_FILES = [
     "CLAUDE.md", ".github/copilot-instructions.md", ".github/projects.local.yaml.example",
     ".github/instructions/README.md", "tools/hooks/receipt_mcp.js",
@@ -57,6 +59,10 @@ def parser() -> argparse.ArgumentParser:
     command.add_argument("--approval-token", help="token displayed in the read-only binding proposal")
     command.add_argument("--approve-integration")
     command.add_argument("--project", help="filter a federated query by project ID")
+    command.add_argument("--trace-file", type=Path, help="OTLP JSON export under .context")
+    command.add_argument("--environment", help="deployment environment in the trace export")
+    command.add_argument("--fail-unverified", action="store_true", help="return 2 when compatibility cannot be verified")
+    command.add_argument("--baseline-ref", help="local baseline Git ref for contract comparison")
     command.add_argument("--symbol", help="query the selected project's structural graph")
     return command
 
@@ -94,9 +100,12 @@ def validate_project(root: Path, entry: dict, roots: tuple[Path, ...]) -> dict:
     project = project_model(entry, roots)
     _, branch, commit = project_revision(project)
     adapter = entry.get("adapter_local")
+    services = entry.get("trace_services", [entry["id"]])
+    if not isinstance(services, list) or not services or not all(label(service) for service in services):
+        raise OverlayError("invalid trace service aliases")
     return {
         "path": project.path_container, "branch": branch, "commit": commit, "stack": project.stack,
-        "http_rewrites": http_rewrites(entry),
+        "http_rewrites": http_rewrites(entry), "trace_services": sorted(set(services)),
         "origins": sorted({canonical_origin(origin) for origin in entry.get("origins", [])}),
         "adapter_status": ("VALID" if adapter and local_path(root, Path(adapter)).is_file()
                            else "MISSING" if adapter else "NOT_CONFIGURED"),
@@ -115,7 +124,7 @@ def check_projects(root, entries, roots, issues):
 
 def catalog_key(root: Path, projects: dict) -> str:
     inputs = {
-        name: {key: value[key] for key in ("path", "branch", "commit", "origins", "http_rewrites")}
+        name: {key: value[key] for key in ("path", "branch", "commit", "origins", "http_rewrites", "trace_services")}
         for name, value in projects.items()
     }
     return hashlib.sha256(json.dumps([parser_stamp(root), inputs], sort_keys=True).encode()).hexdigest()
@@ -186,8 +195,14 @@ def query(root, args, result, state, projects, registered):
     if args.project and args.project not in projects:
         raise OverlayError("unknown project")
     known = state["catalog"]
+    visible_edges = [*known["integrations"]]
+    if args.trace_file:
+        observed = telemetry.runtime_edges(root, args.trace_file, projects, args.environment, make_edge)
+        visible_edges.extend(observed)
+        if not observed:
+            result["issues"].append({"code": "NO_MATCHING_RUNTIME_EVIDENCE"})
     result["integrations"] = {
-        **known, "integrations": [edge for edge in known["integrations"] if not args.project or args.project in {
+        **known, "integrations": [edge for edge in visible_edges if not args.project or args.project in {
             edge["consumer"]["project"], edge["provider"]["project"],
         }],
     }
@@ -242,7 +257,7 @@ def perform(root: Path, args, result, roots):
         "status": "READY" if governed["status"] == "PASS" else "BLOCKED",
         "binding_valid": True, "receipt_sha256": governed["checks_sha256"],
     }
-    writes = args.mode not in {"status", "dry-run", "query"}
+    writes = args.mode not in {"status", "dry-run", "query", "contracts"}
     proposal = not args.confirmed and (args.mode in {"add", "remove"} or bool(args.approve_integration))
     result["mcps"] = inspect_mcps(
         root, args.client, verify=writes and not proposal, full=args.mode in {"full", "repair"},
@@ -265,6 +280,20 @@ def perform(root: Path, args, result, roots):
             rows = [row for row in rows if row["id"] != entry["id"]]
         data = {**data, "projetos": rows}
     projects = check_projects(root, data["projetos"], roots, result["issues"])
+    if args.mode == "contracts":
+        if args.project and args.project not in projects:
+            raise OverlayError("unknown project")
+        selected = {name: record for name, record in projects.items() if not args.project or name == args.project}
+        reports = compatibility.compare_projects(root, projects, args.baseline_ref, selected, state)
+        result["integrations"] = {"compatibility": reports}
+        severities = {item["severity"] for report in reports for item in report["findings"]}
+        if "BREAKING" in severities:
+            result["status"] = "BLOCKED"
+        elif not reports or severities & {"UNVERIFIED", "POTENTIAL_BREAKING"} or len(projects) != len(data["projetos"]):
+            result["status"] = "NOT_VERIFIED"
+        else:
+            result["status"] = "READY"
+        return
     if args.mode == "query":
         query(root, args, result, state, projects, len(data["projetos"]))
         return
@@ -388,6 +417,12 @@ def main(argv=None, root=ROOT) -> int:
         command.error("setup-mcp requires one or more --server options")
     if args.approve_integration and args.mode != "connect":
         command.error("--approve-integration requires connect")
+    if args.fail_unverified and args.mode != "contracts":
+        command.error("--fail-unverified requires contracts")
+    if bool(args.baseline_ref) != (args.mode == "contracts"):
+        command.error("contracts requires --baseline-ref")
+    if (args.trace_file or args.environment) and not (args.mode == "query" and args.trace_file and label(args.environment)):
+        command.error("runtime evidence requires query --trace-file and --environment")
     if args.symbol and args.mode != "query":
         command.error("--symbol requires query")
     result = build_result(args)
@@ -395,7 +430,7 @@ def main(argv=None, root=ROOT) -> int:
     try:
         root = root.resolve(strict=True)
         roots = tuple(path.resolve(strict=True) for path in args.allow_root)
-        may_write = args.mode not in {"status", "dry-run", "query"} and not (
+        may_write = args.mode not in {"status", "dry-run", "query", "contracts"} and not (
             not args.confirmed and (args.mode in {"add", "remove"} or args.approve_integration)
         )
         if args.mode == "setup-mcp":
@@ -414,6 +449,8 @@ def main(argv=None, root=ROOT) -> int:
         result["issues"].append({"code": "BOOTSTRAP_INPUT_OR_STATE_INVALID"})
     result["execution"]["elapsed_ms"] = round((perf_counter() - start) * 1000)
     print(json.dumps(result, ensure_ascii=True))
+    if args.fail_unverified and result["status"] == "NOT_VERIFIED":
+        return 2
     return int(result["status"] == "BLOCKED")
 
 

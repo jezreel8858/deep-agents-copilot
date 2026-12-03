@@ -140,7 +140,7 @@ jobs:
         run: python -m pytest -q -n 2 tests/evals tests/otel_langfuse --junitxml=evals-junit.xml
       - name: CodeGraph visualizer
         run: python -m pytest -q -n 0 tests/codegraph_visualizer --junitxml=codegraph-junit.xml
-      - name: Bootstrap and Graph-First policy
+      - name: Ecosystem bootstrap and contract evidence
         run: python -m pytest -q -n 0 tests/bootstrap --junitxml=bootstrap-junit.xml
       - name: Context insight visualizer
         run: python -m pytest -q -n 0 tests/context_insight_visualizer --junitxml=context-insight-junit.xml
