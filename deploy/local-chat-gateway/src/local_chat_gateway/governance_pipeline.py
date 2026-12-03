@@ -28,7 +28,7 @@ from typing import Any
 
 import governance_runner.routing as _routing_facade
 from governance_runner.execution_profile import RiskAssessment, RiskEvidence, assess_execution
-from governance_runner.routing.stack_context import StackContext
+from governance_runner.routing.stack_context import StackContext, render_technical_delivery
 
 from local_chat_gateway import governance
 from local_chat_gateway.knowledge import KnowledgeContext
@@ -502,7 +502,7 @@ def gateway_graph_dispatch(root, workflow, profile, scope, trace, saved=None, di
     return state, pending
 
 
-def gateway_graph_receipt(root, state, stage, content):
+def gateway_graph_receipt(root, state, stage, content, *, technical_delivery=None):
     import re
 
     from yaml import YAMLError, load
@@ -520,6 +520,19 @@ def gateway_graph_receipt(root, state, stage, content):
     if len(receipts) != 1:
         return None
     receipt = receipts[0]
+    requirement = stage.get("technical_context", {}).get(receipt.get("agent"))
+    if requirement is not None and technical_delivery is None:
+        return None
+    if requirement is not None:
+        context = technical_delivery["context"]
+        if (technical_delivery["step_id"] != stage["step_id"] or technical_delivery["trace"] != state["trace"]
+            or context["project"] != requirement["project"] or "@" + context["role"] != receipt["agent"]
+            or context["mode"] != requirement["mode"] or context["operation_phases"] != requirement["phases"]):
+            return None
+    if technical_delivery is not None:
+        delta = receipt.get("step_delta")
+        if not isinstance(delta, dict) or delta.get("technical_context_digest") != technical_delivery["technical_context_digest"]:
+            return None
     from hashlib import sha256
     from governance_runner.routing.graph_policy import graph_json, receipt_matches_dispatch
 
@@ -863,6 +876,7 @@ def compilar_contexto(
     require_core: bool = False,
     selected_skills: frozenset[str] = frozenset(),
     knowledge: KnowledgeContext | None = None,
+    technical_delivery: dict | None = None,
 ) -> CompiledContext:
     """Compile complete trusted blocks and keep omissions in separate metadata."""
     leitor = leitor_arquivo if leitor_arquivo is not None else _leitor_versionado
@@ -926,7 +940,14 @@ def compilar_contexto(
     if used > budget_bytes:
         raise ContextCompilationError("required_context_exceeds_budget")
 
-    if stack_context is not None:
+    if technical_delivery is not None:
+        block = render_technical_delivery(technical_delivery)
+        used += len(block.encode("utf-8"))
+        if used > budget_bytes:
+            raise ContextCompilationError("required_context_exceeds_budget")
+        partes.append(block)
+        sources.extend(row["path"] for rows in technical_delivery["artifacts"].values() for row in rows)
+    elif stack_context is not None:
         manifest = stack_context.manifest.resolve().relative_to(base_github).as_posix()
         sources.append(manifest)
         stack_block = (

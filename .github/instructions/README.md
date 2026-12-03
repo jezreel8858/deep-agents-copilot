@@ -32,7 +32,7 @@ Este ecossistema adota o padrão consolidado de 3 camadas para injeção de cont
 ┌────────────────────────────────────────────────────────┐
 │ Camada 2: ADAPTER DE STACK (Priority 50 — Condicional) │
 │ ├─ .github/instructions/*.instructions.md (raiz)       │
-│ └─ Injeção nativa via frontmatter YAML 'applyTo' glob   │
+│ └─ Seleção por manifesto ou applyTo independente       │
 └──────────────────────────┬─────────────────────────────┘
                            ↓
 ┌────────────────────────────────────────────────────────┐
@@ -57,13 +57,13 @@ Este ecossistema adota o padrão consolidado de 3 camadas para injeção de cont
 
 ## 4) Instruções Convencionais (Adapters Compartilhados Ativos)
 
-Cada arquivo de adapter declara um **frontmatter YAML nativo com `applyTo`**, lido automaticamente pelo GitHub Copilot:
+Adapters de framework com extensões compartilhadas exigem ativação por manifesto do módulo. As demais regras ainda podem declarar `applyTo` quando o glob identifica uma convenção independente do framework.
 
 | Documento | Stack | ApplyTo Glob Patterns |
 |---|---|---|
-| [`spring-boot-backend.instructions.md`](spring-boot-backend.instructions.md) | Java / Spring Boot (genérico) | `**/*.java` |
-| [`angular-v21-frontend.instructions.md`](angular-v21-frontend.instructions.md) | Frontend Angular 21 (genérico) | `**/*.ts`, `**/*.js` |
-| [`react-frontend.instructions.md`](react-frontend.instructions.md) | Frontend React 19+ (genérico) | `**/*.tsx`, `**/*.jsx`, `**/*.ts`, `**/*.js` |
+| [`spring-boot-backend.instructions.md`](spring-boot-backend.instructions.md) | Java / Spring Boot (genérico) | Manifesto do módulo |
+| [`angular-v21-frontend.instructions.md`](angular-v21-frontend.instructions.md) | Frontend Angular 21 (genérico) | Manifesto do módulo |
+| [`react-frontend.instructions.md`](react-frontend.instructions.md) | Frontend React 19+ (genérico) | Manifesto do módulo |
 | [`python-backend.instructions.md`](python-backend.instructions.md) | Backend Python (genérico) | `**/*.py`, `**/requirements*.txt`, `**/pyproject.toml` |
 | [`database.instructions.md`](database.instructions.md) | Banco de Dados / Migrações (genérico) | `migrations/**`, `schema/**`, `**/*.sql` |
 | [`devops.instructions.md`](devops.instructions.md) | DevOps / CI-CD / Containers (genérico) | `**/Dockerfile*`, `kubernetes/**`, `.github/workflows/**` |
@@ -140,3 +140,14 @@ cp .github/projects.local.yaml.example .github/projects.local.yaml
 O catálogo raiz registra `arch-advisor`, `developer` e `test-engineer`. Os manifestos em `stack-contexts/<stack>.yaml` indicam as skills disponíveis para cada papel. Identifique o módulo e aplique o adapter, o overlay local e as referências técnicas necessárias ao turno. O manifesto contém nomes de skills, não agentes, e também é utilizado pelo exportador de bundles.
 
 O campo opcional `ordem_testes: test-last` registra Implementation-First para o módulo identificado. Na ausência dele, siga a ordem canônica do workflow e o plano aprovado.
+
+
+### Resolução por fase em runtimes interativos
+
+O servidor local de receipts aceita `resolve_target_project` com `id`, `module` (relativo à raiz registrada), `role` e `phase`; `mode` e `contextual_skills` são opcionais. Solicite skills contextuais somente após confirmar a condição de ativação. O retorno `technical_context` identifica caminhos canônicos de contexto, skills obrigatórias/selecionadas e evidências técnicas. Propague essas referências no handoff existente e confirme a leitura pelo agente de destino. Após troca de módulo, retomada ou compactação, use Context Hydration para revalidar o escopo da prova.
+
+Em um host sem o serviço, use leitura explícita do binding, manifestos, lockfile e configuração do módulo, de acordo com [technical-context-resolution](../skills/technical-context-resolution/SKILL.md). O script `tools/headless-governance-runner/src/governance_runner/routing/stack_context.py` também pode ser executado isoladamente com Python e PyYAML, sem iniciar o runner. O resultado identifica seleção de conteúdo. No despacho governado, informe `trace` e `step_id` e registre apenas o digest devolvido no recibo da etapa. A carga, aplicação e verificação dependem de evidência do consumidor. Projete regras específicas de um framework pela stack confirmada, inclusive no Java, TS e JS.
+
+Os bundles Copilot, Claude Code e Codex conservam os manifestos de contexto e projetam agents e skills em formatos nativos. Recursos opcionais e enforcement dependem da configuração e versão do host. Só declare suporte operacional após teste ponta a ponta com a tarefa positiva e a recusa correspondente.
+
+Para carga explícita no MCP, o consumidor pode usar `load_required: true` na fase corrente. O resultado retorna artefatos L1 e L2 obrigatórios para a operação e instructions do módulo, com conteúdo e SHA-256 dentro do limite de fase. Use o evento de entrega no consumidor como evidência e registre apenas referências e hashes na trilha. Quando a leitura ultrapassar o limite, aplique o fallback canônico proporcional ou bloqueie a dependência.

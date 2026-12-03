@@ -13,10 +13,11 @@ seguranca final de producao.
 from __future__ import annotations
 
 from governance_runner.policy import decide_path_scope
+from governance_runner.routing.graph_policy import execution_tool_kind
 
 import logging
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -607,6 +608,11 @@ def _leitura_governanca_permitida(path: str, governance_root: Path) -> bool:
     )
 
 
+def verification_command_is_supported(command: str) -> bool:
+    """Recognize an exact verification invocation, without a shell program or free flags."""
+    return bool(re.fullmatch(r"npm (?:run (?:build|lint|type-check|typecheck|test)|test|ls)", command))
+
+
 def decidir_chamada_escopada(
     tool_name: str,
     params: Mapping[str, object],
@@ -614,9 +620,11 @@ def decidir_chamada_escopada(
     workspace_root: Path | None,
     governance_root: Path,
     working_directory: Path,
+    verification_authorizer: Callable[[str, Path], bool] | None = None,
 ) -> WriteDecision:
     """Authorize recognized read capabilities within the active project's boundary."""
     name = tool_name.casefold()
+    execution = execution_tool_kind(name)
     if name in {"ask_user", "request_user_input"}:
         return WriteDecision(True, "interaction_allowed")
     path_keys = (
@@ -635,16 +643,27 @@ def decidir_chamada_escopada(
             for path in paths
         )
         return WriteDecision(allowed, "scoped_read" if allowed else "path_blocked")
-    if name not in _SCOPED_QUERY_TOOLS and name not in {"shell", "run_in_terminal", "execute"}:
+    if name not in _SCOPED_QUERY_TOOLS and execution != "shell":
         return WriteDecision(False, "unknown_or_unsupported_operation")
     if resolver_caminho_escopado(str(working_directory), workspace_root) is None:
         return WriteDecision(False, "project_scope_required")
     if any(resolver_caminho_escopado(path, workspace_root, relative_to=working_directory) is None for path in paths):
         return WriteDecision(False, "path_blocked")
-    if name in {"shell", "run_in_terminal", "execute"}:
+    if execution == "shell":
         command = _extrair_comando(params)
-        allowed = command is not None and bool(_LOCAL_GIT_READS.fullmatch(command.strip()))
-        return WriteDecision(allowed, "scoped_command" if allowed else "unsupported_command")
+        if command is not None and _LOCAL_GIT_READS.fullmatch(command.strip()):
+            return WriteDecision(True, "scoped_command")
+        sandbox_cwd = params.get("_verified_shell_cwd")
+        if (command is not None and verification_authorizer is not None and isinstance(sandbox_cwd, str)
+            and Path(sandbox_cwd).is_absolute() and verification_command_is_supported(command)):
+            bound_cwd = resolver_caminho_escopado(sandbox_cwd, workspace_root)
+            resolved_paths = params.get("_verified_shell_paths")
+            if bound_cwd is not None and isinstance(resolved_paths, list) and all(
+                isinstance(path, str) and Path(path).is_absolute()
+                and resolver_caminho_escopado(path, bound_cwd) is not None for path in resolved_paths
+            ) and verification_authorizer(command, bound_cwd):
+                return WriteDecision(True, "attested_verification")
+        return WriteDecision(False, "unsupported_command")
     if name.startswith("mcp_codegraph_") and not any(
         key in params for key in ("project", "project_path", "projectPath")
     ):

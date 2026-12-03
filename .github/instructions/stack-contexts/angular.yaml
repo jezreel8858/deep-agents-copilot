@@ -1,4 +1,8 @@
 stack: angular
+primary_skill:
+  arch-advisor: angular-frontend-patterns
+  developer: angular-frontend-patterns
+  test-engineer: test-implementation-frontend
 ordem_testes: test-last
 skills:
   arch-advisor:

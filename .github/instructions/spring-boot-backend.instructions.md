@@ -1,5 +1,4 @@
 ---
-applyTo: ["**/*.java"]
 ---
 
 # Convenções de Código — Java/Spring Boot

@@ -3,7 +3,7 @@
   "domain": "governanca-ai-generica",
   "generated_at": "2026-12-01",
   "summary": {
-    "total_skills": 82
+    "total_skills": 62
   },
   "skills": [
     {
@@ -552,7 +552,7 @@
       "name": "specialist-hybrid-advisory-implementation-patterns",
       "tier": 1,
       "category": "governance",
-      "description": "Define diretrizes e padrões para template canônico do \"perfil híbrido\" (Advisory + Implementação) para agents especialistas de stack técnico — critério de desambiguação de modo, formatos de saída de cada modo e checklist unificado \"Antes de Analisar/Implementar\", parametrizável por domínio técnico. Use quando atuar em perfil híbrido, modo advisory, modo implementação. Não use para tarefas fora do escopo de specialist-hybrid-advisory-implementation-patterns ou implementação direta de código de negócio não relacionado.",
+      "description": "Alias histórico para resolução de contexto e acesso a templates de planos preservados. Use quando for necessário consultar um template histórico preservado. Não use quando for necessário resolver contexto técnico atual.",
       "path": ".github/skills/specialist-hybrid-advisory-implementation-patterns/SKILL.md",
       "related_agents": [
         "@arch-advisor",
@@ -858,6 +858,97 @@
         "@test-engineer"
       ],
       "description": "Verifica pré-requisitos locais e emite recibo JSON somente leitura."
+    },
+    {
+      "name": "technical-context-resolution",
+      "tier": 2,
+      "category": "engineering",
+      "path": ".github/skills/technical-context-resolution/SKILL.md",
+      "tools": [],
+      "related_agents": [
+        "@arch-advisor",
+        "@developer",
+        "@test-engineer"
+      ],
+      "description": "Resolver contexto por módulo, aplicar skills por fase e reidratar evidências em runtimes interativos e headless. Use quando o papel precisa confirmar módulo, fase ou reidratação. Não use quando o pedido não depende de contexto técnico."
+    },
+    {
+      "name": "software-engineering-patterns",
+      "tier": 2,
+      "category": "engineering",
+      "path": ".github/skills/software-engineering-patterns/SKILL.md",
+      "tools": [],
+      "related_agents": [
+        "@arch-advisor",
+        "@developer",
+        "@test-engineer"
+      ],
+      "description": "Implementar alterações de produção simples, compatíveis e verificáveis, preservando contratos e regras de negócio. Use quando houver implementação de produção aprovada. Não use quando a ação pertencer à autoria exclusiva de testes."
+    },
+    {
+      "name": "test-engineering-patterns",
+      "tier": 2,
+      "category": "engineering",
+      "path": ".github/skills/test-engineering-patterns/SKILL.md",
+      "tools": [],
+      "related_agents": [
+        "@arch-advisor",
+        "@developer",
+        "@test-engineer"
+      ],
+      "description": "Projetar testes comportamentais determinísticos, proporcionais ao risco e capazes de detectar regressões reais. Use quando houver desenho, implementação ou avaliação de testes. Não use quando o pedido exigir alteração indevida de produção."
+    },
+    {
+      "name": "architecture-engineering-patterns",
+      "tier": 2,
+      "category": "engineering",
+      "path": ".github/skills/architecture-engineering-patterns/SKILL.md",
+      "tools": [],
+      "related_agents": [
+        "@arch-advisor",
+        "@developer",
+        "@test-engineer"
+      ],
+      "description": "Fundamentar decisões de arquitetura read-only e produzir planos proporcionais, verificáveis e reversíveis. Use quando houver decisão ou planejamento técnico read-only. Não use quando a ação solicitada for editar a implementação."
+    },
+    {
+      "name": "python-backend-patterns",
+      "tier": 2,
+      "category": "engineering",
+      "path": ".github/skills/python-backend-patterns/SKILL.md",
+      "tools": [],
+      "related_agents": [
+        "@arch-advisor",
+        "@developer",
+        "@test-engineer"
+      ],
+      "description": "Aplicar padrões Python por módulo, versão e framework comprovados. Use quando o manifesto confirmar um módulo Python. Não use quando o framework ou módulo for apenas presumido."
+    },
+    {
+      "name": "ejb-backend-patterns",
+      "tier": 2,
+      "category": "engineering",
+      "path": ".github/skills/ejb-backend-patterns/SKILL.md",
+      "tools": [],
+      "related_agents": [
+        "@arch-advisor",
+        "@developer",
+        "@test-engineer"
+      ],
+      "description": "Evoluir módulos EJB respeitando container, transações, concorrência e compatibilidade Java EE/Jakarta EE. Use quando o binding e o manifesto confirmarem módulo EJB. Não use quando o módulo Java não usar EJB."
+    },
+    {
+      "name": "struts-backend-patterns",
+      "tier": 2,
+      "category": "engineering",
+      "path": ".github/skills/struts-backend-patterns/SKILL.md",
+      "tools": [],
+      "related_agents": [
+        "@arch-advisor",
+        "@developer",
+        "@test-engineer"
+      ],
+      "description": "Evoluir módulos Struts com fronteiras MVC e compatibilidade de versão verificadas. Use quando o módulo confirmar Struts e sua versão. Não use quando o código Java pertencer a outro framework."
     }
   ],
   "metadata": {

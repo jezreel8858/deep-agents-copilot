@@ -520,6 +520,7 @@ def replan_graph_history(selected, previous_pipeline, completed):
             old.get("graph_requirement") != replacement.get("graph_requirement")
             or old.get("gate") != replacement.get("gate")
             or old.get("agent_modes") != replacement.get("agent_modes")
+                or old.get("technical_context") != replacement.get("technical_context")
             or old.get("agent_skills") != replacement.get("agent_skills")
             or old.get("output_contracts") != replacement.get("output_contracts")
             or previous_inputs != next_inputs
@@ -552,6 +553,83 @@ def completed_graph_ids(receipt):
     claim = receipt.get("claim")
     return [item["evidence_id"] for item in (claim if isinstance(claim, list) else [claim])
             if isinstance(item, dict) and item.get("evidence_id")]
+
+
+_TECHNICAL_ROLES = {"@arch-advisor", "@developer", "@test-engineer"}
+_NON_TECHNICAL_MODES = {"prompt_synthesis", "requirements"}
+_CODE_TARGET_SUFFIXES = {
+    ".py", ".java", ".kt", ".groovy", ".gradle", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs",
+    ".sql", ".vue", ".svelte", ".go", ".rs", ".cs", ".rb", ".php", ".xml",
+}
+_CODE_MANIFESTS = {"pyproject.toml", "package.json", "angular.json", "requirements.txt",
+                   "pom.xml", "build.gradle.kts", "flyway.toml", "alembic.ini", "liquibase.properties"}
+
+
+_SHELL_TOOLS = frozenset({"shell", "run_in_terminal", "execute"})
+_CONTEXT_EXECUTION_TOOLS = frozenset({"ctx_execute", "ctx_batch"})
+_FRONTEND_ASSETS = {".html", ".htm", ".css", ".scss", ".sass", ".less"}
+_FRONTEND_SOURCE_DIRS = {"src", "app", "apps", "client", "components", "frontend", "web"}
+
+
+def execution_tool_kind(name):
+    """Classify native shell requests and the existing Context Mode execution tools."""
+    normalized = name.casefold()
+    if normalized in _SHELL_TOOLS:
+        return "shell"
+    normalized = normalized.removeprefix("mcp_context-mode_").removeprefix("context-mode/")
+    if normalized in _CONTEXT_EXECUTION_TOOLS:
+        return "batch" if normalized == "ctx_batch" else "context_execute"
+    return None
+
+
+def _frontend_implementation_scope(files, scope, workflow):
+    candidates = [Path(file) for file in files if Path(file).suffix.lower() in _FRONTEND_ASSETS]
+    if not candidates or scope.get("kind") in {"documentary", "conceptual"}:
+        return False
+    if workflow == "WORKFLOW-UI-LAYOUT":
+        return True
+    return (
+        bool(scope.get("target_modules"))
+        or any(Path(file).name in {"angular.json", "package.json"} for file in files)
+        or (scope.get("source") in {"binding", "step_verified"} and any(
+            _FRONTEND_SOURCE_DIRS.intersection(file.parts[:-1]) and "docs" not in file.parts[:-1]
+            for file in candidates
+        ))
+    )
+
+
+def technical_stage_requirement(stage, scope, workflow, agent, mode, *, tools=()):
+    """Derive the contract from the selected operation and authorized structural scope."""
+    if (agent not in _TECHNICAL_ROLES or mode in _NON_TECHNICAL_MODES
+        or workflow == "WORKFLOW-PROMPT-SYNTHESIS"):
+        return None
+    files = scope.get("target_files", ())
+    modules = scope.get("target_modules", ())
+    is_code = any(Path(file).suffix.lower() in _CODE_TARGET_SUFFIXES
+                  or Path(file).name in _CODE_MANIFESTS for file in files)
+    if not (is_code or modules or mode == "database" or _frontend_implementation_scope(files, scope, workflow) or (
+        scope.get("source") in {"binding", "step_verified"} and (scope.get("symbols") or scope.get("endpoints"))
+        and scope.get("kind") in STRUCTURAL | {"runtime"}
+    )):
+        return None
+    phase = "parecer" if agent == "@arch-advisor" else "autoria"
+    phases = ["seguranca", phase]
+    if stage.get("mutates"):
+        phases.append("gate_plano")
+        if len(files) > 1 or stage.get("batch"):
+            phases.append("lote")
+    stage_name = stage.get("step_id") or stage.get("nome") or ""
+    verifies = bool(stage.get("mutates")) or mode == "database" or (
+        agent == "@test-engineer" and stage_name.startswith(("validacao", "testes_", "red_test", "characterization_tests"))
+    )
+    if (agent in {"@developer", "@test-engineer"} and verifies
+        and any(execution_tool_kind(tool) is not None for tool in tools)):
+        phases.append("terminal")
+    phases.append("resultado")
+    return {
+        "project": scope.get("project"), "target_files": list(files), "target_modules": list(modules),
+        "phase": phase, "phases": phases, "mode": mode,
+    }
 
 
 def compile_pipeline(templates, workflow, profile, impacts, scope=None, *,
@@ -636,6 +714,13 @@ def compile_pipeline(templates, workflow, profile, impacts, scope=None, *,
                          agent_skills={agent: mode_skills(capability_root, capability_catalog, agent, mode,
                                                           target_files=resolved.get("target_files", ()))
                                        for agent, mode in modes.items()})
+            technical = {agent: rule for agent, mode in modes.items()
+                         if (rule := technical_stage_requirement(
+                             stage, bound, workflow, agent, mode,
+                             tools=(capability_catalog or {}).get(agent.removeprefix("@"), {}).get("tools", ()),
+                         ))}
+            if technical:
+                entry["technical_context"] = technical
             outputs = {agent: contract for agent, contract in stage.get("output_contracts", {}).items()
                        if agent in modes}
             if capability_catalog:
@@ -943,6 +1028,8 @@ def graph_dispatch_context(pipeline, completed, stage, trace, budget=GRAPH_CONTE
     dispatch = {"trace": trace, "step_id": identity, "n": stage["n"], "agent": stage["agent"],
                 "gate": stage.get("gate"), "alternativas": stage.get("alternativas", []),
                 "mutates": bool(stage.get("mutates")), "structural_context": context}
+    if stage.get("technical_context"):
+        dispatch["technical_context"] = stage["technical_context"]
     if stage.get("agent_mode_contract") is not None:
         dispatch.update(agent_mode_contract=stage["agent_mode_contract"], agent_mode=stage["agent_mode"],
                         agent_modes=stage["agent_modes"], agent_skills=stage["agent_skills"], handoff_seq=stage["n"])
@@ -980,6 +1067,8 @@ def format_graph_dispatch(dispatch, agent):
         payload.update(agent=agent, agent_mode=mode, agent_mode_contract=dispatch["agent_mode_contract"],
                        handoff_seq=dispatch["handoff_seq"],
                        skills_dispatched=dispatch["agent_skills"][agent], skills_application="not_observable")
+        if requirement := dispatch.get("technical_context", {}).get(agent):
+            payload["technical_context_required"] = requirement
         if agent in dispatch.get("output_contracts", {}):
             payload["output_contract"] = dispatch["output_contracts"][agent]
             payload["output_scope"] = dispatch.get("output_scope", {})

@@ -167,25 +167,43 @@ def test_missing_sdk_delegation_is_reported_without_registering_a_tool(
     assert "task" in options["excluded_tools"]
 
 
-@pytest.mark.parametrize("case", ["read_only", "insufficient", "mutation"])
+@pytest.mark.parametrize("case", ["read_only", "insufficient", "mutation", "technical", "technical-developer", "technical-test-engineer", "technical-unbound", "technical-wrong-root"])
 def test_sdk_transports_graph_facts_and_keeps_read_only_permissions(monkeypatch, tmp_path, case):
     import json
 
     from governance_runner.routing.model import Fase, GraphDispatch, Sessao, Workflow
 
+    from pathlib import Path
+
+    technical = case.startswith("technical")
+    role = {"technical-developer": "developer", "technical-test-engineer": "test-engineer"}.get(case, "arch-advisor")
     trace, evidence_id = "headless-delivery", "a" * 64
     producer = {"n": 1, "step_id": "grounding", "agent": "@codegraph-engine", "gate": "none",
                 "graph_requirement": {"level": "required", "mode": "architecture_analysis", "project": "api"}}
-    stage = {"n": 2, "step_id": "parecer", "nome": "parecer", "agent": "@arch-advisor", "gate": "none",
+    stage = {"n": 2, "step_id": "parecer", "nome": "parecer", "agent": "@" + role, "gate": "none",
              "graph_inputs": ["grounding"], "mutates": case == "mutation"}
     claim = {"evidence_id": evidence_id, "mode": "architecture_analysis",
              "scope": {"project": "api", "workflow_trace_id": trace, "target_files": ["service.py"]},
              "facts": {"service.py": {"dependencies": ["policy.py"]}}, "provenance": {"verbose": "x" * 8000}}
     if case == "insufficient":
         claim["facts"] = {}
-    graph_dispatch = GraphDispatch(tmp_path, Workflow.TECHNICAL_ANALYSIS,
-                                   {"etapas": [producer, stage], "workflow_trace_id": trace}, trace=trace)
-    graph_session = Sessao(Fase.EM_WORKFLOW, Workflow.TECHNICAL_ANALYSIS, 2, "arch-advisor",
+    if technical:
+        (tmp_path / "pyproject.toml").write_text("[tool.pytest.ini_options]\n", encoding="utf-8")
+    scope = {"source": "binding", "project": "api", "target_files": ["service.py"]} if technical else {}
+    governance_root = tmp_path
+    if technical:
+        from shutil import copytree
+
+        source = Path(__file__).resolve().parents[4] / ".github"
+        governance_root = tmp_path / "governance"
+        for folder in ("agents", "instructions", "skills"):
+            copytree(source / folder, governance_root / ".github" / folder)
+        (governance_root / ".github/projects.local.yaml").write_text(
+            json.dumps({"projetos": [{"id": "api", "path_externo": str(tmp_path)}]}), encoding="utf-8",
+        )
+    graph_dispatch = GraphDispatch(governance_root, Workflow.TECHNICAL_ANALYSIS,
+                                   {"etapas": [producer, stage], "workflow_trace_id": trace}, scope=scope, trace=trace)
+    graph_session = Sessao(Fase.EM_WORKFLOW, Workflow.TECHNICAL_ANALYSIS, 2, role,
                            graph_dispatch=graph_dispatch, graph_progress=1,
                            graph_completed=(("grounding", {"claim": claim}),))
     payloads, options = [], {}
@@ -227,21 +245,35 @@ def test_sdk_transports_graph_facts_and_keeps_read_only_permissions(monkeypatch,
                         SimpleNamespace(AssistantMessageData=type("AssistantMessage", (), {}), AssistantIdleData=Idle))
     request = SDKRequest("Analise servico", ("ler_arquivo",),
                          sdk_adapter.construir_permission_handler_read_only(("service.py",)),
-                         graph_session=graph_session)
+                         graph_session=graph_session, technical_project_root=(
+                             governance_root if case == "technical-wrong-root" else
+                             tmp_path if technical and case != "technical-unbound" else None
+                         ))
     client = sdk_adapter._ClienteSDKReal("test-token")
-    if case != "read_only":
-        reason = "graph_context_facts_missing" if case == "insufficient" else "graph_headless_read_only"
+    if case in {"insufficient", "mutation", "technical-unbound", "technical-wrong-root"}:
+        reason = {"insufficient": "graph_context_facts_missing", "mutation": "graph_headless_read_only",
+                  "technical-unbound": "technical_project_binding_required",
+                  "technical-wrong-root": "technical_project_binding_required"}[case]
         with pytest.raises(sdk_adapter.SDKAdapterUnavailableError, match=reason):
             client.invoke(request)
         assert payloads == []
         return
     client.invoke(request)
     assert len(payloads) == 1
-    payload = json.loads(payloads[0].splitlines()[-1])
-    assert payload["trace"] == trace and payload["agent"] == "@arch-advisor" and payload["handoff_seq"] == 2
+    lines = payloads[0].splitlines()
+    payload = json.loads(lines[-1] if not technical else next(line for line in lines if line.startswith('{"agent"')))
+    if technical:
+        delivered = json.loads(lines[-1])
+        assert delivered["trace"] == trace and delivered["context"]["role"] == role
+        assert delivered["context"]["test_runner"] == "pytest"
+        assert {"seguranca", "resultado"} <= set(delivered["context"]["operation_phases"])
+        assert any("verification-before-completion" in row["path"] for row in delivered["content"]["phase_resultado"])
+        assert any("python-backend-patterns" in row["path"] for row in delivered["content"]["contextual_skill_artifacts"])
+        assert any("python-backend.instructions.md" in row["path"] for row in delivered["content"]["adapter_artifacts"])
+    assert payload["trace"] == trace and payload["agent"] == "@" + role and payload["handoff_seq"] == 2
     assert payload["structural_context"]["evidence"][0]["facts"] == claim["facts"]
     assert "x" * 8000 not in payloads[0]
-    assert payload["graph_delivery_digest"] == graph_session.next_dispatch["delivery_digests"]["@arch-advisor"]
+    assert payload["graph_delivery_digest"] == graph_session.next_dispatch["delivery_digests"]["@" + role]
     bridge = options["on_permission_request"]
     assert bridge(SimpleNamespace(tool_name="write_file"), {"path": "service.py"})["permissionDecision"] == "deny"
     assert bridge(SimpleNamespace(tool_name="ler_arquivo"), {"path": "service.py"})["permissionDecision"] == "allow"

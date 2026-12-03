@@ -1452,3 +1452,101 @@ def test_capability_trace_cannot_be_reopened_after_mcp_restart(tmp_path):
         "@code-review", "performance", []
     )
     assert {_tool_result(reply)["pipeline_error"] for reply in restarted} == {"trace_authority_unavailable"}
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node unavailable")
+def test_mcp_requires_prepared_technical_context_for_the_bound_dispatch(tmp_path):
+    import sys
+
+    for folder in ("api", "ui"):
+        module = tmp_path / folder
+        module.mkdir()
+        (module / "pyproject.toml").write_text("[tool.pytest.ini_options]\n", encoding="utf-8")
+    registry = tmp_path / "local.yaml"
+    registry.write_text(
+        "projetos:\n  - id: fixture\n    path_externo: " + json.dumps(str(tmp_path)) + "\n", encoding="utf-8",
+    )
+    env = os.environ | {
+        "DAC_PYTHON": sys.executable, "DAC_PROJECTS_FILE": str(registry),
+        "DAC_AUDIT_DIR": str(tmp_path / "audit"),
+    }
+    with subprocess.Popen(
+        [NODE_EXECUTABLE, str(HOOK_SCRIPT.with_name("receipt_mcp.js"))],
+        cwd=tmp_path, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8",
+    ) as process:
+        def call(name, args):
+            message = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                       "params": {"name": name, "arguments": args}}
+            process.stdin.write(json.dumps(message) + "\n")
+            process.stdin.flush()
+            return _tool_result(json.loads(process.stdout.readline()))
+
+        try:
+            trace = "technical-runtime-stage"
+            assessment = call("assess_execution_profile", {
+                "trace": trace, "evidence": LEITURA_VERIFICADA,
+                "workflow": "WORKFLOW-TECHNICAL-ANALYSIS",
+                "structural": {"project": "fixture", "kind": "runtime",
+                               "source": "binding", "target_files": ["api/service.py"]},
+            })
+            stage = assessment["next_dispatch"]
+            role = stage["agent"]
+            mode = stage["agent_mode"]
+            rule = stage["technical_context"][role]
+            expected = {"trace": trace, "n": stage["n"], "agent": role, "handoff_seq": stage["n"]}
+
+            def receipt(digest=None):
+                text = _with_capability(
+                    _recibo_etapa("done", NOTA_FAST, n=stage["n"]).replace("@docs-engineer", role),
+                    trace, stage["step_id"], mode, stage["n"],
+                )
+                if digest is not None:
+                    text = text.replace("    notes_for_next_step:", f"    technical_context_digest: {digest}\n    notes_for_next_step:")
+                return call("validate_step_receipt", expected | {"text": text})
+
+            def prepare(phase, **changes):
+                args = {"id": "fixture", "role": role.removeprefix("@"), "mode": mode,
+                        "phase": phase, "trace": trace, "step_id": stage["step_id"],
+                        "module": "api", "load_required": True}
+                return call("resolve_target_project", args | changes)["technical_context"]
+
+            assert receipt()["reasonCode"] == "technical_delivery_required"
+            assert prepare(rule["phase"])["reason"] == "technical_phase_prerequisite_missing"
+            assert prepare("seguranca", step_id="another-step")["reason"] == "technical_dispatch_mismatch"
+            assert prepare("seguranca", role="developer")["reason"] == "technical_dispatch_mismatch"
+            assert prepare("seguranca", mode="default")["reason"] == "technical_dispatch_mismatch"
+            assert prepare("seguranca", module="ui")["reason"] == "technical_module_mismatch"
+            assert prepare("seguranca", module=".")["reason"] == "technical_module_mismatch"
+            assert prepare("entrada")["context_status"] == "resolved"
+            assert prepare("contexto")["reason"] == "technical_phase_prerequisite_missing"
+            assert prepare("seguranca")["context_status"] == "resolved"
+            hydration = prepare("contexto")
+            assert hydration["context_status"] == "resolved"
+            assert any("context-mode" in row["path"] for row in hydration["required_skill_artifacts"])
+            primary = prepare(rule["phase"])
+            assert primary["context_status"] == "resolved"
+            digest = primary["technical_context_digest"]
+            assert receipt()["reasonCode"] == "technical_delivery_mismatch"
+            assert receipt("1" * 64)["reasonCode"] == "technical_delivery_mismatch"
+            assert receipt(digest)["reasonCode"] == "technical_phase_required"
+            assert prepare("resultado")["context_status"] == "resolved"
+            assert receipt(digest)["canAdvance"] is True
+            assert receipt(digest)["replayed"] is True
+
+            generic_trace = "generic-documentary-stage"
+            generic = call("assess_execution_profile", {
+                "trace": generic_trace, "evidence": LEITURA_VERIFICADA,
+                "workflow": "WORKFLOW-TECHNICAL-ANALYSIS",
+                "structural": {"project": "fixture", "kind": "documentary", "target_files": ["README.md"]},
+            })["next_dispatch"]
+            assert "technical_context" not in generic
+            generic_note = _with_capability(
+                _recibo_etapa("done", NOTA_FAST, n=generic["n"]).replace("@docs-engineer", generic["agent"]),
+                generic_trace, generic["step_id"], generic["agent_mode"], generic["n"],
+            )
+            assert call("validate_step_receipt", {
+                "trace": generic_trace, "n": generic["n"], "agent": generic["agent"],
+                "handoff_seq": generic["n"], "text": generic_note,
+            })["canAdvance"] is True
+        finally:
+            process.stdin.close()
+            process.wait(timeout=12)

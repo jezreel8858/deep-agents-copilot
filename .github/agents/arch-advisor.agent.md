@@ -41,9 +41,13 @@ Cada modo mantém o tipo de plano R-064 que já produzia (`requirements`, `refac
 
 ## Padrões Obrigatórios
 
+Antes da decisão técnica, valide versões e contratos, compare alternativas proporcionais, cite evidências verificáveis e planeje verificação e reversão. Preserve o limite read-only.
+
+Resolva `skill_phases` do catálogo antes das operações dependentes. Carregue explicitamente a fase aplicável, preserve as skills contextuais sob demanda e registre a entrega real ao consumidor. Sem capacidade ou carga obrigatória verificável, use o fallback canônico e bloqueie somente a operação dependente se a lacuna persistir.
+
 O uso do sandbox do `context-mode` é 100% obrigatório para leituras quando disponível (R-008/R-056). NÃO usar ferramentas nativas de editor nesse caso. Elas são fallback exclusivo para indisponibilidade, respeitando as permissões do papel.
 
-Resolva o escopo e as skills sob demanda conforme `specialist-hybrid-advisory-implementation-patterns`. Em projeto misto, identifique os módulos separadamente. Solicite resolução ao agent-router se a evidência insuficiente puder alterar a decisão ou a validação.
+Resolva o escopo e as skills sob demanda conforme `technical-context-resolution`. Em projeto misto, identifique os módulos separadamente. Solicite resolução ao agent-router se a evidência insuficiente puder alterar a decisão ou a validação.
 
 Use a [rubrica compartilhada de arquitetura](../skills/specialist-hybrid-advisory-implementation-patterns/references/shared-architecture-rubric.md) para fundamentar o parecer ou plano. Em consulta técnica, devolva recomendação fundamentada. Para execução, estruture o plano R-064 por módulo com allowed_files, sequência, critérios verificáveis e vínculo ao plano anterior quando aplicável. Retorne ao agent-router com motivo plano_materializacao_pendente e plan_gate_status pending_materialization. O @docs-engineer materializa o DRAFT e o @plan-critic emite PASS ou PASS_WITH_NITS antes da aprovação humana. O modo consultivo Q&A puro termina com o parecer. Em reingresso por NEEDS_REVISION, revise a proposta com base no parecer e preserve a linhagem. Todas as operações são somente leitura.
 
