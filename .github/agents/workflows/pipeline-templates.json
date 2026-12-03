@@ -116,6 +116,7 @@
         },
         {
           "nome": "plan_materialization",
+          "output_contracts": {"@docs-engineer": "materialized_plan"},
           "graph_inputs": ["refactor_plan"],
           "agent": "@docs-engineer",
           "agent_mode": "author"

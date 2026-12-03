@@ -368,6 +368,11 @@ agents:
     - context-mode/ctx_search
     - context-mode/ctx_batch
     - context-mode/ctx_index
+    required_skills:
+      - plan-conformance-patterns
+    required_skill_references:
+      plan-conformance-patterns:
+        - references/pre-hitl-skeptical-review-rubric.md
     related_skills:
     - plan-conformance-patterns
     - verification-before-completion
@@ -680,6 +685,11 @@ agents:
     - ask_questions
     - mcp-atlassian/jira_get_issue
     - mcp-atlassian/jira_search
+    required_skills:
+      - code-tracing
+    required_skill_references:
+      code-tracing:
+        - references/diagnostic-workflow.md
     related_skills:
     - code-tracing
     - structured-intake-patterns
@@ -823,6 +833,8 @@ agents:
     - context-mode/ctx_search
     - context-mode/ctx_execute
     - context-mode/ctx_index
+    required_skills:
+      - security-review-patterns
     related_skills:
     - security-review-patterns
     - code-review-patterns
@@ -1054,6 +1066,8 @@ agents:
     - get_errors
     - run_in_terminal
     - context-mode/ctx_execute
+    required_skills:
+      - test-coverage-governance
     related_skills:
     - verification-before-completion
     - agent-contracts

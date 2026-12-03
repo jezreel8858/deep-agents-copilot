@@ -136,7 +136,7 @@ def select_stage_capability(stages, requested, catalog):
     return {"step_id": stage["nome"], "agent": agent, "mode": mode}
 
 
-def mode_skills(root, catalog, agent, mode):
+def mode_skills(root, catalog, agent, mode, *, target_files=()):
     import yaml
 
     if catalog is None:
@@ -145,15 +145,26 @@ def mode_skills(root, catalog, agent, mode):
     common = [skill for skill in definition.get("related_skills", ()) if skill in TRANSVERSE_SKILLS]
     base = definition.get("required_skills", ())
     specific = definition.get("modes", {}).get(mode, {}).get("skills", ())
-    skills = list(dict.fromkeys([*common, *base, *specific]))
+    conditional = []
+    if agent == "@test-engineer":
+        targets = [Path(file) for file in target_files]
+        if any(target.suffix in {".py", ".java", ".kt", ".go", ".cs", ".rb", ".rs", ".php"} for target in targets):
+            conditional.append("test-implementation-backend")
+        if any(target.suffix in {".tsx", ".jsx", ".vue", ".svelte"} for target in targets):
+            conditional.append("test-implementation-frontend")
+    skills = list(dict.fromkeys([*common, *base, *specific, *conditional]))
+    required_references = definition.get("required_skill_references", {})
     for skill in skills:
         if not isinstance(skill, str) or not SKILL_NAME.fullmatch(skill):
             raise ValueError("invalid capability skill")
         if root is not None:
-            folder = (root / ".github/skills").resolve()
-            source = (folder / skill / "SKILL.md").resolve()
-            if not source.is_relative_to(folder) or not source.is_file():
-                raise PermissionError("capability_skill_unavailable")
+            try:
+                folder = (root / ".github/skills").resolve()
+                source = (folder / skill / "SKILL.md").resolve()
+                if not folder.is_relative_to(root.resolve()) or not source.is_relative_to(folder) or not source.is_file():
+                    raise PermissionError("capability_skill_unavailable")
+            except (OSError, RuntimeError) as exc:
+                raise PermissionError("capability_skill_unavailable") from exc
             try:
                 frontmatter = re.match(r"^---\n(.*?)\n---(?:\n|$)", source.read_text(encoding="utf-8-sig"), re.S)
                 metadata = yaml.safe_load(frontmatter[1]) if frontmatter else None
@@ -163,7 +174,120 @@ def mode_skills(root, catalog, agent, mode):
                 isinstance(metadata.get(key), str) and metadata[key].strip() for key in ("name", "description")
             ):
                 raise PermissionError("capability_skill_invalid")
+            if metadata["name"] not in {skill, {"project-scanner": "project-scanner-governance"}.get(skill)}:
+                raise PermissionError("capability_skill_identity_mismatch")
+            skill_root = folder / skill
+            if not source.is_relative_to(skill_root):
+                raise PermissionError("capability_skill_unavailable")
+            for reference in required_references.get(skill, ()):
+                relative = Path(reference)
+                try:
+                    artifact = (skill_root / relative).resolve()
+                except (OSError, RuntimeError) as exc:
+                    raise PermissionError("capability_skill_reference_unavailable") from exc
+                if relative.is_absolute() or ".." in relative.parts or not artifact.is_relative_to(skill_root):
+                    raise PermissionError("capability_skill_reference_invalid")
+                if not artifact.is_file():
+                    raise PermissionError("capability_skill_reference_unavailable")
     return skills
+
+
+def validate_materialized_plan(root, scope, ref):
+    import yaml
+    from tools.plan_lineage_query.schema import validate_plan_v2_frontmatter
+    from tools.bootstrap.storage import UniqueKeysLoader
+
+    match = isinstance(ref, str) and re.fullmatch(
+        r"docs/plans/([a-z-]+)/[A-Za-z0-9][A-Za-z0-9._-]{0,190}\.md", ref
+    )
+    if not match or match[1] not in scope.get("plan_types", ()):
+        return False
+    workspace = root.resolve()
+    artifact = workspace / ref
+    try:
+        if artifact.resolve(strict=True) != artifact or not artifact.is_file() or artifact.stat().st_size > 128 * 1024:
+            return False
+        frontmatter = re.match(r"^---\n(.*?)\n---(?:\n|$)", artifact.read_text(encoding="utf-8-sig"), re.S)
+        metadata = yaml.load(frontmatter[1], Loader=UniqueKeysLoader) if frontmatter else None
+    except (OSError, RuntimeError, UnicodeError, ValueError, yaml.YAMLError):
+        return False
+    if not isinstance(metadata, dict) or validate_plan_v2_frontmatter(metadata, ref, workspace):
+        return False
+    workflow = metadata.get("workflow_id", metadata.get("workflow"))
+    authorized = scope.get("allowed_files", ())
+    files = metadata.get("allowed_files")
+    return bool(
+        metadata.get("plan_type") == match[1] and metadata.get("status") == "DRAFT"
+        and isinstance(metadata.get("author"), str) and bool(metadata["author"].strip())
+        and metadata.get("approved") is False and workflow == scope.get("workflow")
+        and (not scope.get("trace") or scope["trace"] == metadata.get("workflow_trace_id"))
+        and (not scope.get("project") or scope["project"] == metadata.get("project"))
+        and (not scope.get("baseline") or scope["baseline"] == metadata.get("baseline"))
+        and isinstance(files, list) and files
+        and all(isinstance(file, str) and PATH.fullmatch(file) and not file.startswith("/")
+                and ".." not in file.split("/") and (not authorized or any(
+                    file == mask or not any(char in file for char in "*?") and fnmatch.fnmatchcase(file, mask)
+                    for mask in authorized
+                )) for file in files)
+    )
+
+
+BR_RULE = re.compile(r"BR-[0-9]{3,}")
+BR_SEVERITY = {"VAL": "alta", "AUTH": "alta", "DOM": "alta", "CALC": "alta",
+               "FLOW": "média", "CSTR": "média", "INTG": "média", "AUD": "média"}
+
+
+def rule_evidence_files(refs, permitted, read_source):
+    if not isinstance(refs, list) or not refs or len(refs) > 250:
+        return None
+    files = set()
+    for ref in refs:
+        match = isinstance(ref, str) and re.fullmatch(r"([A-Za-z0-9_./ -]{1,220}):([1-9][0-9]{0,6})", ref)
+        if not match or match[1] not in permitted:
+            return None
+        text = read_source(match[1])
+        if text is None or int(match[2]) > len(text.splitlines()):
+            return None
+        files.add(match[1])
+    return files
+
+
+def validate_business_rules_result(result, permitted, read_source, baseline_ids):
+    if not isinstance(result, dict) or not permitted:
+        return False
+    rows = result.get("rule_results")
+    if not isinstance(rows, list) or len(rows) > 250:
+        return False
+    assessment = result.get("assessment")
+    if assessment == "no_rules":
+        return bool(
+            not rows and not baseline_ids and result.get("verdict") == "APROVADO"
+            and isinstance(result.get("rationale"), str) and result["rationale"].strip()
+            and rule_evidence_files(result.get("evidence_refs"), permitted, read_source) == permitted
+        )
+    if assessment != "validated" or not rows:
+        return False
+    seen = set()
+    changed = False
+    for row in rows:
+        if not isinstance(row, dict):
+            return False
+        rule_id, state, category = row.get("rule_id"), row.get("verdict"), row.get("category")
+        if (not isinstance(rule_id, str) or not BR_RULE.fullmatch(rule_id) or rule_id in seen
+                or state not in ("preserved", "changed", "violated", "new") or not isinstance(category, str)
+                or category not in BR_SEVERITY
+                or not rule_evidence_files(row.get("evidence_refs"), permitted, read_source)
+                or (rule_id in baseline_ids) == (state == "new")):
+            return False
+        if state in ("changed", "violated"):
+            if row.get("severity") != BR_SEVERITY[category] or row["severity"] == "alta" or state == "violated":
+                return False
+            changed = True
+        elif row.get("severity") not in (None, "nenhuma"):
+            return False
+        seen.add(rule_id)
+    expected = "APROVADO COM RESSALVAS" if changed else "APROVADO"
+    return baseline_ids <= seen and result.get("verdict") == expected
 
 
 def validate_output_contract(root, stage, agent, delta):
@@ -172,52 +296,14 @@ def validate_output_contract(root, stage, agent, delta):
         return True
     if not isinstance(delta, dict):
         return False
+    scope = stage.get("output_scope", {})
     if contract == "materialized_plan":
-        from tools.plan_lineage_query.schema import _extract_frontmatter
-
-        ref = delta.get("materialized_plan_ref")
-        match = isinstance(ref, str) and re.fullmatch(
-            r"docs/plans/(architecture|bug-triage|feature|governance|implementation|refactor|requirements|test-strategy)/"
-            r"[A-Za-z0-9][A-Za-z0-9._-]{0,190}\.md", ref
-        )
-        if not match:
-            return False
-        workspace = root.resolve()
-        artifact = (workspace / ref).resolve()
-        if not artifact.is_relative_to(workspace / "docs" / "plans" / match[1]) or not artifact.is_file():
-            return False
-        try:
-            metadata = _extract_frontmatter(artifact)
-        except (OSError, UnicodeError, ValueError):
-            return False
-        return metadata.get("plan_type") == match[1] and metadata.get("status") == "DRAFT" and (
-            metadata.get("approved") is False
-        )
-    if contract != "business_rules_validation":
-        return False
-    result = delta.get("business_rules_validation")
-    if not isinstance(result, dict) or result.get("verdict") not in ("APROVADO", "APROVADO COM RESSALVAS"):
-        return False
-    rows = result.get("rule_results")
-    if not isinstance(rows, list) or not rows or len(rows) > 250:
-        return False
-    seen = set()
-    for row in rows:
-        if not isinstance(row, dict):
-            return False
-        rule_id = row.get("rule_id")
-        evidence = row.get("evidence_refs")
-        if (not isinstance(rule_id, str) or not re.fullmatch(r"BR-[0-9]{3,}", rule_id)
-                or rule_id in seen or not isinstance(evidence, list) or not evidence
-                or not all(isinstance(ref, str) and len(ref) <= 250
-                           and re.fullmatch(r"[A-Za-z0-9_./ -]+:[1-9][0-9]*", ref)
-                           and not ref.startswith("/") and ".." not in ref.split(":", 1)[0].split("/")
-                           for ref in evidence)
-                or not all(isinstance(row.get(key), str) and row[key].strip()
-                           for key in ("verdict", "category", "severity"))):
-            return False
-        seen.add(rule_id)
-    return True
+        return validate_materialized_plan(root, scope, delta.get("materialized_plan_ref"))
+    if contract == "business_rules_validation":
+        provider = load_evidence_provider(root)
+        return provider.validate_business_rules_snapshot(root, scope, delta.get("business_rules_validation"),
+                                                        validate_business_rules_result)
+    return False
 
 
 def receipt_matches_dispatch(receipt, stage, trace):
@@ -547,7 +633,8 @@ def compile_pipeline(templates, workflow, profile, impacts, scope=None, *,
                 entry.pop("alternativas", None)
                 modes = {selection["agent"]: selection["mode"]}
             entry.update(agent_mode_contract=contract, agent_mode=modes[entry["agent"]], agent_modes=modes,
-                         agent_skills={agent: mode_skills(capability_root, capability_catalog, agent, mode)
+                         agent_skills={agent: mode_skills(capability_root, capability_catalog, agent, mode,
+                                                          target_files=resolved.get("target_files", ()))
                                        for agent, mode in modes.items()})
             outputs = {agent: contract for agent, contract in stage.get("output_contracts", {}).items()
                        if agent in modes}
@@ -558,6 +645,17 @@ def compile_pipeline(templates, workflow, profile, impacts, scope=None, *,
                         outputs[agent] = definition["output_contract"]
             if outputs:
                 entry["output_contracts"] = outputs
+                entry["output_scope"] = {
+                    "workflow": operational_workflow,
+                    "trace": workflow_trace_id,
+                    **{key: resolved[key] for key in ("project", "baseline", "allowed_files", "target_files")
+                       if resolved.get(key)},
+                }
+                if "materialized_plan" in outputs.values():
+                    entry["output_scope"]["plan_types"] = (
+                        ["governance", "implementation"]
+                        if operational_workflow == "WORKFLOW-GOVERNANCE-MAINTENANCE" else ["implementation"]
+                    )
         if stage.get("batch"):
             entry["migration_batch"] = stage["batch"]
         if graph:
@@ -850,6 +948,7 @@ def graph_dispatch_context(pipeline, completed, stage, trace, budget=GRAPH_CONTE
                         agent_modes=stage["agent_modes"], agent_skills=stage["agent_skills"], handoff_seq=stage["n"])
         if stage.get("output_contracts"):
             dispatch["output_contracts"] = stage["output_contracts"]
+            dispatch["output_scope"] = stage.get("output_scope", {})
     if context["required_evidence_ids"]:
         dispatch["handoff_seq"] = stage["n"]
         dispatch["delivery_digests"] = {
@@ -883,6 +982,7 @@ def format_graph_dispatch(dispatch, agent):
                        skills_dispatched=dispatch["agent_skills"][agent], skills_application="not_observable")
         if agent in dispatch.get("output_contracts", {}):
             payload["output_contract"] = dispatch["output_contracts"][agent]
+            payload["output_scope"] = dispatch.get("output_scope", {})
 
     digest = dispatch.get("delivery_digests", {}).get(agent)
     if digest:

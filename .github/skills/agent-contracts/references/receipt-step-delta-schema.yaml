@@ -90,7 +90,7 @@ schema:
           description: "Quando o despacho exigir materialized_plan, caminho relativo do plano DRAFT efetivamente gravado no diretório canônico."
         business_rules_validation:
           type: mapping
-          description: "Obrigatório para despacho com output_contract business_rules_validation. Inclui verdict e rule_results. Cada resultado exige rule_id BR-NNN, verdict, category, severity e evidence_refs no formato arquivo:linha."
+          description: "Obrigatório para business_rules_validation. assessment validated exige verdict e rule_results com rule_id BR-NNN, verdict individual, category, severity quando aplicável e evidence_refs. assessment no_rules exige rule_results vazio, rationale e evidence_refs para todos os arquivos autorizados. assessment insufficient não conclui etapa."
         mode:
           type: enum
           required: true

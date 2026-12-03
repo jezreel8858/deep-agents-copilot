@@ -153,27 +153,45 @@ def test_fixed_stage_and_ambiguous_legacy_rules_reject_incompatible_capability(m
 
 def test_business_rules_validation_requires_structured_receipt_output(monkeypatch):
     monkeypatch.syspath_prepend(str(REPO_ROOT / "tools/headless-governance-runner/src"))
-    from governance_runner.routing.graph_policy import validate_step
+    from governance_runner.routing.graph_policy import validate_business_rules_result, validate_step
 
     stage = {"n": 1, "agent": "@code-review", "step_id": "validation", "nome": "validation", "gate": "none",
              "output_contracts": {"@code-review": "business_rules_validation"}}
     pipeline = {"etapas": [stage]}
     required = "receipt_output_contract_unsatisfied"
     assert validate_step(REPO_ROOT, pipeline, {}, 1, "@code-review", {})["reasonCode"] == required
-    row = {"rule_id": "BR-001", "verdict": "preserved", "category": "domain", "severity": "low",
-           "evidence_refs": ["src/order.py:15"]}
-    delta = {"business_rules_validation": {"verdict": "APROVADO", "rule_results": [row]}}
-    assert validate_step(REPO_ROOT, pipeline, {}, 1, "@code-review", delta)["reasonCode"] == "allowed"
-    row["evidence_refs"] = ["../other.py:15"]
-    assert validate_step(REPO_ROOT, pipeline, {}, 1, "@code-review", delta)["reasonCode"] == required
+    sources = {"src/order.py": "class Order: pass\n"}
+    row = {"rule_id": "BR-001", "verdict": "preserved", "category": "DOM", "evidence_refs": ["src/order.py:1"]}
+    result = {"assessment": "validated", "verdict": "APROVADO", "rule_results": [row]}
+    assert validate_business_rules_result(result, set(sources), sources.get, {"BR-001"})
+    assert not validate_business_rules_result(result, set(sources), sources.get, {"BR-001", "BR-002"})
+    assert not validate_business_rules_result({**result, "verdict": "APROVADO COM RESSALVAS"},
+                                              set(sources), sources.get, {"BR-001"})
+    for ref in ("../other.py:1", "src/order.py:15", "src/absent.py:1"):
+        row["evidence_refs"] = [ref]
+        assert not validate_business_rules_result(result, set(sources), sources.get, {"BR-001"})
 
+
+def test_no_business_rules_requires_full_scoped_evidence(monkeypatch):
+    monkeypatch.syspath_prepend(str(REPO_ROOT / "tools/headless-governance-runner/src"))
+    from governance_runner.routing.graph_policy import validate_business_rules_result
+
+    sources = {"src/order.py": "# adapter only", "src/io.py": "# I/O only"}
+    result = {"assessment": "no_rules", "verdict": "APROVADO", "rationale": "I/O adapters",
+              "rule_results": [], "evidence_refs": ["src/order.py:1", "src/io.py:1"]}
+    assert validate_business_rules_result(result, set(sources), sources.get, set())
+    assert not validate_business_rules_result(result, set(sources), sources.get, {"BR-001"})
+    assert not validate_business_rules_result({**result, "evidence_refs": ["src/order.py:1"]},
+                                              set(sources), sources.get, set())
 
 
 def test_materialized_plan_requires_existing_artifact_with_matching_type(monkeypatch, tmp_path):
     monkeypatch.syspath_prepend(str(REPO_ROOT / "tools/headless-governance-runner/src"))
     from governance_runner.routing.graph_policy import validate_output_contract
 
-    stage = {"output_contracts": {"@docs-engineer": "materialized_plan"}}
+    stage = {"output_contracts": {"@docs-engineer": "materialized_plan"},
+             "output_scope": {"plan_types": ["implementation"], "workflow": "WORKFLOW-REFACTORING",
+                              "trace": "trace-plan", "allowed_files": ["src/*"]}}
     ref = "docs/plans/implementation/20261203-130000-example.md"
     artifact = tmp_path / ref
     delta = {"materialized_plan_ref": ref}
@@ -181,8 +199,16 @@ def test_materialized_plan_requires_existing_artifact_with_matching_type(monkeyp
     artifact.parent.mkdir(parents=True)
     artifact.write_text("---\nstatus: DRAFT\napproved: false\nplan_type: feature\n---\n", encoding="utf-8")
     assert not validate_output_contract(tmp_path, stage, "@docs-engineer", delta)
-    artifact.write_text("---\nstatus: DRAFT\napproved: false\nplan_type: implementation\n---\n", encoding="utf-8")
+    metadata = ("---\nstatus: DRAFT\napproved: false\nplan_type: implementation\nauthor: '@arch-advisor'\n"
+                "workflow: WORKFLOW-REFACTORING\nworkflow_trace_id: trace-plan\nallowed_files: [src/test.py]\n---\n")
+    # Use the legacy workflow field with the dispatch's trace enforced independently of the schema version.
+    artifact.write_text(metadata.replace("workflow_trace_id: trace-plan\n", ""), encoding="utf-8")
+    assert not validate_output_contract(tmp_path, stage, "@docs-engineer", delta)
+    stage["output_scope"].pop("trace")
     assert validate_output_contract(tmp_path, stage, "@docs-engineer", delta)
+    artifact.write_text(metadata.replace("workflow_trace_id: trace-plan\n", "")
+                        .replace("src/test.py", "outside.py"), encoding="utf-8")
+    assert not validate_output_contract(tmp_path, stage, "@docs-engineer", delta)
 
 
 
@@ -198,3 +224,13 @@ def test_required_skill_missing_or_invalid_blocks_before_dispatch(monkeypatch, t
     path.write_text("---\nname: verification-before-completion\n---\n", encoding="utf-8")
     with pytest.raises(PermissionError, match="capability_skill_invalid"):
         mode_skills(tmp_path, catalog, "@developer", "default")
+
+def test_test_engineer_uses_stack_skills_only_for_matching_targets(monkeypatch):
+    monkeypatch.syspath_prepend(str(REPO_ROOT / "tools/headless-governance-runner/src"))
+    from governance_runner.routing.graph_policy import mode_skills
+
+    default = mode_skills(REPO_ROOT, CATALOG["agents"], "@test-engineer", "default")
+    mixed = mode_skills(REPO_ROOT, CATALOG["agents"], "@test-engineer", "default",
+                        target_files=["api/orders.py", "web/orders.tsx"])
+    assert "test-coverage-governance" in default
+    assert mixed == [*default, "test-implementation-backend", "test-implementation-frontend"]

@@ -14,6 +14,7 @@ import pytest
 
 from test_ecosystem import ROOT, fixture_root, git, invoke, repo
 
+from tools.bootstrap import graph_evidence
 from tools.bootstrap.graph_evidence import CACHE, result_for, retain_baseline, verify
 from tools.bootstrap.projects import graph_command
 from governance_runner.routing.graph_policy import compile_pipeline, graph_dispatch_context, graph_json, validate_step
@@ -355,6 +356,10 @@ def install_fixture_mcp(root):
     ]
     skill_descriptors = (ROOT / ".github/skills").glob("*/SKILL.md")
     modules.extend(descriptor.relative_to(ROOT).as_posix() for descriptor in skill_descriptors)
+    modules.extend([
+        ".github/skills/code-tracing/references/diagnostic-workflow.md",
+        ".github/skills/plan-conformance-patterns/references/pre-hitl-skeptical-review-rubric.md",
+    ])
     for name in modules:
         destination = root / name
         destination.parent.mkdir(parents=True, exist_ok=True)
@@ -833,7 +838,7 @@ def test_bug_fix_mcp_red_green_lock_delta_and_review(tmp_path, capsys):
                    "evidence": {"mutates": True, "scope_verified": True, "high_confidence": True, "impacts": []}}
         assessment = call("assess_execution_profile", request)
         completed = set()
-        assert "next_dispatch" in assessment, assessment
+        assert "next_dispatch" in assessment, assessment.get("pipeline_error", assessment)
         next_dispatch = assessment["next_dispatch"]
         saw_red = saw_green = saw_delta = saw_review = False
         while True:
@@ -870,10 +875,9 @@ def test_bug_fix_mcp_red_green_lock_delta_and_review(tmp_path, capsys):
                 delta["graph_evidence"] = native
             elif next_dispatch.get("output_contracts", {}).get(agent) == "materialized_plan":
                 draft_ref = "docs/plans/implementation/20261203-130000-bug-native-draft.md"
-                (root / draft_ref).write_text(
-                    "---\nstatus: DRAFT\napproved: false\nplan_type: implementation\n---\n",
-                    encoding="utf-8",
-                )
+                original = (root / plan_ref).read_text(encoding="utf-8")
+                draft = original.replace(plan_ref, draft_ref).replace("status: APPROVED", "status: DRAFT")
+                (root / draft_ref).write_text(draft.replace("approved: true", "approved: false"), encoding="utf-8")
                 delta["materialized_plan_ref"] = draft_ref
             elif name == "red_test_caracterizacao":
                 (project / "regression.ts").write_text(
@@ -978,3 +982,76 @@ def test_migration_pins_each_batch_and_detects_cross_batch_edits(tmp_path, capsy
         stream.write(b"tampered")
     with pytest.raises(PermissionError, match="baseline_index_changed"):
         prepare_baselines(root, pipeline, roots=roots)
+
+def test_lexical_graph_identity_preserves_homonyms_and_edge_integrity_across_snapshots():
+    first = "def alpha():\n    def worker(): pass\ndef beta():\n    def worker(): pass\n"
+    second = "\n" + first.replace("pass", "return 1", 1)
+    def exported(lines, ids):
+        return {"nodes": [
+            {"id": number, "name": "worker", "kind": "function", "file": "src/jobs.py", "line": line}
+            for number, line in zip(ids, lines)
+        ], "edges": [{"source": ids[0], "target": ids[1], "kind": "calls"}]}
+    before, after = exported([2, 4], [1, 2]), exported([3, 5], [50, 40])
+    collisions = graph_evidence.ambiguous_graph_keys(before, after)
+    old = graph_evidence.graph_sets(before, graph_evidence.graph_identity_resolver(collisions, lambda _: first))
+    new = graph_evidence.graph_sets(after, graph_evidence.graph_identity_resolver(collisions, lambda _: second))
+    assert set(old[0]) == set(new[0]) == {
+        ("src/jobs.py", "function", "alpha.worker"), ("src/jobs.py", "function", "beta.worker")
+    }
+    assert old[1] == new[1] == {
+        (("src/jobs.py", "function", "alpha.worker"), ("src/jobs.py", "function", "beta.worker"), "calls")
+    }
+    after["edges"][0]["target"] = 999
+    with pytest.raises(graph_evidence.EvidenceUnavailable, match="OUTSIDE_EVIDENCE_COVERAGE"):
+        graph_evidence.graph_sets(after, graph_evidence.graph_identity_resolver(collisions, lambda _: second))
+
+
+def test_lexical_graph_identity_keeps_true_same_scope_duplicates_blocked():
+    source = "def work(): pass\ndef work(): pass\n"
+    data = {"nodes": [
+        {"id": i, "file": "src/jobs.py", "kind": "function", "name": "work", "line": i}
+        for i in (1, 2)
+    ], "edges": []}
+    collisions = graph_evidence.ambiguous_graph_keys(data)
+    resolve = graph_evidence.graph_identity_resolver(collisions, lambda _: source)
+    with pytest.raises(graph_evidence.EvidenceUnavailable, match="GRAPH_EXPORT_AMBIGUOUS_SYMBOL_IDENTITY"):
+        graph_evidence.graph_sets(data, resolve)
+
+def test_python_overload_identity_depends_on_signature_and_not_body_or_location():
+    overloads = "@overload\ndef get(key: int): ...\n@overload\ndef get(key: str): ...\n"
+    prior = graph_evidence.lexical_python_names(overloads)
+    shifted = graph_evidence.lexical_python_names("\n" + overloads.replace("...", "return 0"))
+    assert set(prior.values()) == set(shifted.values())
+    assert len(set(prior.values())) == 2
+
+
+def test_business_rules_snapshot_checks_baseline_coverage_and_scoped_source_lines(tmp_path, monkeypatch):
+    from governance_runner.routing.graph_policy import validate_business_rules_result
+
+    project = repo(tmp_path / "api", {"other.py": "print('unrelated')\n"})
+    files = {
+        "src/orders.py": "class Order: pass\n",
+        "docs/business-rules/business-rules-orders.md": (
+            "---\nsource_files: [src/orders.py]\n---\n## BR-001 Order\n## BR-002 Customer\n"
+        ),
+    }
+    for name, content in files.items():
+        path = project / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+    git(project, "add", ".")
+    git(project, "commit", "--no-gpg-sign", "-m", "rules baseline")
+    head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=project, text=True).strip()
+    monkeypatch.setattr(graph_evidence, "snapshot_state", lambda *_args, **_kwargs: (
+        {"snapshot_kind": "published", "commit_sha": head}, (None, project, None, None, None)
+    ))
+    scope = {"project": "api", "baseline": head, "target_files": ["src/orders.py"], "allowed_files": ["src/*"]}
+    row = {"verdict": "preserved", "category": "DOM", "evidence_refs": ["src/orders.py:1"]}
+    rows = [{**row, "rule_id": key} for key in ("BR-001", "BR-002")]
+    receipt = {"assessment": "validated", "verdict": "APROVADO", "rule_results": rows}
+    assert graph_evidence.validate_business_rules_snapshot(tmp_path, scope, receipt, validate_business_rules_result)
+    assert not graph_evidence.validate_business_rules_snapshot(
+        tmp_path, scope, {**receipt, "rule_results": rows[:1]}, validate_business_rules_result
+    )
+    rows[0]["evidence_refs"] = ["other.py:1"]
+    assert not graph_evidence.validate_business_rules_snapshot(tmp_path, scope, receipt, validate_business_rules_result)

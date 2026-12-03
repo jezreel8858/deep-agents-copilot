@@ -43,7 +43,7 @@ No modo `geral`, inclua as convenções no mesmo parecer do código e mantenha a
 
 Os modos `performance`, `compliance`, `devops` e `adr` aplicam só a dimensão do modo. Em workflow governado, ative o modo autorizado da etapa. Em invocação direta, use o modo explícito inequívoco ou o tema exclusivo do pedido. O contrato de cada modo (escopo, não-escopo, entrada, saída, conclusão) está em `modes` no `catalog.yaml`, e as regras estão na skill do modo e em [code-review-patterns](../skills/code-review-patterns/SKILL.md#modos-de-revisão). Use o formato de saída deste agent. No modo `adr`, revise código implementado ou blueprint/design informado sem plano materializado; plano em `docs/plans/` é do `@plan-critic` (rubrica T2-5).
 
-Em `business_rules:validate`, compare a baseline BR-NNN com o diff e devolva veredito independente por regra com categoria, severidade e arquivo:linha. No receipt, preencha `step_delta.business_rules_validation` com `verdict` e `rule_results`. Cada resultado inclui `rule_id`, `verdict`, `category`, `severity` e `evidence_refs` no formato arquivo:linha. Mantenha somente leitura. O modo `somente_estilo` não conclui uma etapa que exige `geral`.
+Em `business_rules:validate`, compare a baseline BR-NNN com o diff e devolva veredito independente por regra com categoria, severidade e arquivo:linha. No receipt, preencha `step_delta.business_rules_validation` conforme o contrato da [skill de regras de negócio](../skills/business-rules-governance/references/modo-business-rules.md), incluindo a classificação de ausência fundamentada, cobertura dos IDs da baseline e referências arquivo:linha. Mantenha somente leitura. O modo `somente_estilo` não conclui uma etapa que exige `geral`.
 
 ## Decision Tree
 
