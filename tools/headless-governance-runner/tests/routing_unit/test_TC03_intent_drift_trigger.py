@@ -220,8 +220,8 @@ class TestTC03IntentDriftTrigger:
 @pytest.mark.parametrize(
     ("agente", "mensagem", "esperada"),
     [
-        ("tech-solution-architect", "Preciso implementar a alteração agora", True),
-        ("tech-solution-architect", "continue", False),
+        ("arch-advisor", "Preciso implementar a alteração agora", True),
+        ("arch-advisor", "continue", False),
         ("python-developer", "Preciso implementar a alteração agora", False),
     ],
 )

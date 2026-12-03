@@ -43,7 +43,7 @@ Para maximizar a precisão, eliminar alucinações e economizar tokens, a govern
 | Como detectar | `grep_search` por trechos característicos (títulos de seção, frases-chave) em `.github/agents/*.agent.md`; comparar contagem de ocorrências × ausência de skill equivalente em `.index.json` |
 | Origem (TrustAgent) | Intrínseco — falta de reuso de conhecimento compartilhado entre agents |
 | Severidade | Alta (custo de manutenção cresce linearmente com nº de agents afetados) |
-| Remediação | Extrair para nova skill via `@governance-factory`; atualizar os agents consumidores para referenciar a skill (não duplicar) |
+| Remediação | Extrair para nova skill via `@governance-maintainer` (modo `create`); atualizar os agents consumidores para referenciar a skill (não duplicar) |
 
 ### 2.2 — Gap de Perfil (Agent Incompleto)
 
@@ -53,7 +53,7 @@ Para maximizar a precisão, eliminar alucinações e economizar tokens, a govern
 | Como detectar | Checklist de `agent-contracts/SKILL.md` §9 e `governance-factory-patterns` §3 aplicado retroativamente a todo `.agent.md` existente |
 | Origem (TrustAgent) | Intrínseco — componente "tool"/"brain" do agent incompleto |
 | Severidade | **Bloqueador** (se falta `run_subagent` — R-042 estruturalmente inviável) / **Alta** (demais gaps de perfil) |
-| Remediação | `@governance-factory` revisa e completa o agent afetado |
+| Remediação | `@governance-maintainer` (modo `create`) revisa e completa o agent afetado |
 
 ### 2.3 — Gap de Diretriz (Regra Não Referenciada ou Sem Enforcement)
 
@@ -83,17 +83,17 @@ Para maximizar a precisão, eliminar alucinações e economizar tokens, a govern
 | Como detectar | Cruzar `docs/plans/20260830-090100-categorizacao-agents-mercado.md` §2 (grupos mapeados) contra `.github/agents/catalog.yaml` (agents reais) |
 | Origem (TrustAgent) | Extrínseco — desenho do sistema multi-agent (arquitetura de orquestração) |
 | Severidade | **Alta** se sobreposição ativa (2 agents competindo pelo mesmo papel); **Sugestão** se é apenas um gap de categoria intencionalmente não coberta |
-| Remediação | Propor fusão/substituição via `@governance-factory` + atualização de `agent-router` ou registrar gap intencional |
+| Remediação | Propor fusão/substituição via `@governance-maintainer` (modo `create`) + atualização de `agent-router` ou registrar gap intencional |
 
 ### 2.6 — Vazamento de Evidência Real (R-044)
 
 | Campo | Conteúdo |
 |---|---|
-| Sintoma | Arquivo commitado sob `.github/**` (exceto `local/`), `CLAUDE.md` ou `.github/instructions/README.md` contém nome de repositório/classe/método/pacote/namespace/caminho de arquivo REAL derivado de análise de projeto do usuário (típico de agents analíticos como `codegraph-engine`, `business-rules-extractor`, `context-builder`, `project-scanner`) |
+| Sintoma | Arquivo commitado sob `.github/**` (exceto `local/`), `CLAUDE.md` ou `.github/instructions/README.md` contém nome de repositório/classe/método/pacote/namespace/caminho de arquivo REAL derivado de análise de projeto do usuário (típico de agents analíticos como `codegraph-engine`, `docs-engineer` (modo `business_rules`), `context-builder`, `project-scanner`) |
 | Como detectar | `grep_search` por padrões de caminho absoluto (`[A-Za-z]:\\`, `/home/`, `/Users/`) e por identificadores específicos nos arquivos de governança; comparar com checklist de R-044 |
 | Origem (TrustAgent) | Intrínseco — agent confunde evidência efêmera da conversa com evidência persistível em arquivo compartilhado |
 | Severidade | **Bloqueador** (risco de privacidade e contaminação de workspace) |
-| Remediação | Genericizar in-place (repositório → `[PROJETO-X]`, classe → `ServicoExemploX`, caminho → `<workspace>/[PROJETO-X]`) e acionar `@governance-factory` para adicionar guardrail no agent de origem |
+| Remediação | Genericizar in-place (repositório → `[PROJETO-X]`, classe → `ServicoExemploX`, caminho → `<workspace>/[PROJETO-X]`) e acionar `@governance-maintainer` (modo `create`) para adicionar guardrail no agent de origem |
 
 ### 2.7 — Desalinhamento Contratual (Perfil ↔ Tools ↔ Skills ↔ Catálogo)
 
@@ -103,18 +103,18 @@ Para maximizar a precisão, eliminar alucinações e economizar tokens, a govern
 | Como detectar | Execução da **Matriz Canônica de Conformidade (§2.7.1)** cruzando cada `.agent.md` contra seu catálogo e regras de `agent-contracts/SKILL.md` § 8-9 |
 | Origem (TrustAgent) | Intrínseco — violação de integridade entre contrato do agente (brain/tools) e habilidades declaradas (skills/memory) |
 | Severidade | **Bloqueador** se: tool mutativa em agent read-only; falta de `run_subagent` (R-042); ou uso de terminal sem `terminal-governance` em `skills` (R-049).<br>**Alta** se: divergência entre `.agent.md` e `catalog.yaml` (R-015); falta de `get_errors` em agent implementer; ou MCP `context-mode` sem skill correspondente.<br>**Sugestão** se: skills de domínio complementares ausentes. |
-| Remediação | `@governance-factory` revisa o `.agent.md` e sincroniza o `catalog.yaml` / sub-catálogo na mesma entrega (R-015) |
+| Remediação | `@governance-maintainer` (modo `create`) revisa o `.agent.md` e sincroniza o `catalog.yaml` / sub-catálogo na mesma entrega (R-015) |
 
 ### 2.7.1 — Matriz Canônica de Conformidade (Perfil ↔ Tools ↔ Skills)
 
 | Perfil / Papel do Agent | Tools Permitidas | Tools Proibidas | Skills Mandatórias |
 |---|---|---|---|
-| **Read-Only / Advisor / Critic**<br>*(ex.: `<stack>-arch-advisor`, `security-reviewer`, `performance-agent`, `compliance-guardrails`, `agent-auditor`)* | `read_file`, `grep_search`, `file_search`, `list_dir`, `ask_questions`, `run_subagent`, `context-mode/*` | ❌ `create_file`, `insert_edit_into_file`, `replace_string_in_file` | `agent-contracts`, skill da especialidade |
+| **Read-Only / Advisor / Critic**<br>*(ex.: `<stack>-arch-advisor`, `security-reviewer`, `code-review` (modo `performance`), `code-review` (modo `compliance`), `agent-auditor`)* | `read_file`, `grep_search`, `file_search`, `list_dir`, `ask_questions`, `run_subagent`, `context-mode/*` | ❌ `create_file`, `insert_edit_into_file`, `replace_string_in_file` | `agent-contracts`, skill da especialidade |
 | **Implementer / Feature-Developer**<br>*(ex.: `*-developer`)* | `read_file`, `create_file`, `insert_edit_into_file`, `get_errors`, `run_in_terminal`, `ask_questions`, `run_subagent`, `context-mode/*` | ❌ Ausência de `get_errors` | Skill de implementação da stack, `test-implementation-*` |
 | **Developer / Test-Engineer**<br>*(ex.: `*-developer`, `*-test-engineer`)* | `read_file`, `insert_edit_into_file`, `get_errors`, `run_in_terminal`, `ask_questions`, `run_subagent`, `context-mode/*` | ❌ Ausência de `get_errors` | `code-tracing` (para developer), skill da stack |
 | **Tester / Test-Writer**<br>*(ex.: `*-test-engineer`)* | `read_file`, `create_file`, `insert_edit_into_file`, `get_errors`, `run_in_terminal`, `ask_questions`, `run_subagent`, `context-mode/*` | ❌ Ausência de `get_errors` | `test-implementation-*` correspondente |
 | **Domain Router / Supervisor**<br>*(ex.: `*-router`)* | `read_file`, `file_search`, `grep_search`, `list_dir`, `ask_questions`, `run_subagent`, `context-mode/ctx_search` | ❌ `create_file`, `insert_edit_into_file`, `run_in_terminal` | `agent-contracts`, `handoff-governance` |
-| **Analista / Híbrido Documental**<br>*(ex.: `business-rules-extractor`, `requirements-analyst`)* | `read_file`, `grep_search`, `file_search`, `list_dir`, `create_file`, `insert_edit_into_file`, `get_errors`, `ask_questions`, `run_subagent`, `context-mode/*` | ❌ `run_in_terminal`, alteração fora de `docs/` | `agent-contracts`, `efficient-batch-code-modification`, skill de domínio |
+| **Analista / Híbrido Documental**<br>*(ex.: `docs-engineer` (modo `business_rules`), `arch-advisor` (modo `requirements`))* | `read_file`, `grep_search`, `file_search`, `list_dir`, `create_file`, `insert_edit_into_file`, `get_errors`, `ask_questions`, `run_subagent`, `context-mode/*` | ❌ `run_in_terminal`, alteração fora de `docs/` | `agent-contracts`, `efficient-batch-code-modification`, skill de domínio |
 
 #### Invariantes Transversais de Tooling:
 1. **Tool `run_in_terminal` presente** ➔ **OBRIGATÓRIO** declarar a skill `terminal-governance` nas `skills:` de `.agent.md`, `.prompt.md` e em `catalog.yaml` / sub-catálogos locais (R-049).
@@ -132,7 +132,7 @@ Para maximizar a precisão, eliminar alucinações e economizar tokens, a govern
 | Como detectar | Inspecionar seções de Workflow/Regras em `.agent.md` executores e skills de implementação; checar presença de menção a Single-Turn Batching e R-046; verificar ausência da skill `efficient-batch-code-modification` em agents com escrita massiva |
 | Origem (TrustAgent) | Intrínseco — protocolo de execução ineficiente gerando consumo desnecessário de tokens e créditos |
 | Severidade | **Alta** (impacto direto de custo e latência na experiência do usuário) |
-| Remediação | `@governance-factory` atualiza o workflow do agent incorporando o protocolo de *Single-Turn Batching*, limiar de 5 arquivos e validação única via `get_errors` agrupado |
+| Remediação | `@governance-maintainer` (modo `create`) atualiza o workflow do agent incorporando o protocolo de *Single-Turn Batching*, limiar de 5 arquivos e validação única via `get_errors` agrupado |
 
 ### 2.9 — Não Conformidade com Template Canônico de Agent e Matriz de Modelo
 
@@ -142,7 +142,7 @@ Para maximizar a precisão, eliminar alucinações e economizar tokens, a govern
 | Como detectar | Comparação estrutural contra os templates de referência em `.github/agents/templates/` e validação de `model:` via `get_errors` |
 | Origem (TrustAgent) | Intrínseco — inconsistência estrutural e instrucional do agente |
 | Severidade | **Bloqueador** se `model:` inválido (`Unknown model`) ou ausência de escopo delimitado; **Alta** para ausência de blocos ✅/❌ ou workflow numerado; **Sugestão** para pequenos desvios de formatação |
-| Remediação | `@governance-factory` reestrutura o `.agent.md` alinhando-o estritamente ao template correspondente de seu paradigma |
+| Remediação | `@governance-maintainer` (modo `create`) reestrutura o `.agent.md` alinhando-o estritamente ao template correspondente de seu paradigma |
 
 ### 2.10 — Desvio de Sintaxe e Variáveis em Prompts (`.prompt.md`)
 
@@ -152,7 +152,7 @@ Para maximizar a precisão, eliminar alucinações e economizar tokens, a govern
 | Como detectar | Inspeção do frontmatter e corpo dos prompts em `.github/prompts/*.prompt.md` contra o template canônico |
 | Origem (TrustAgent) | Intrínseco — quebra de compatibilidade com a runtime de prompts do VS Code Copilot |
 | Severidade | **Alta** se ausência de variáveis nativas onde esperado ou falta de escopo estrito; **Sugestão** se falta de `argument-hint` ou detalhamento cosmético |
-| Remediação | `@governance-factory` refatora o `.prompt.md` aplicando as variáveis nativas e o template oficial |
+| Remediação | `@governance-maintainer` (modo `create`) refatora o `.prompt.md` aplicando as variáveis nativas e o template oficial |
 
 ### 2.11 — Não Conformidade com a Spec de Skills (Progressive Disclosure)
 
@@ -162,7 +162,7 @@ Para maximizar a precisão, eliminar alucinações e economizar tokens, a govern
 | Como detectar | Inspeção das skills em `.github/skills/*/SKILL.md` contra `skill-template.md` e contagem de linhas em blocos de código inline |
 | Origem (TrustAgent) | Intrínseco — degradação da clareza instrucional e consumo ineficiente de contexto |
 | Severidade | **Bloqueador** se ausência de frontmatter N1 ou quebra de R-015 no índice; **Alta** se código inline > 8 linhas (R-026) ou ausência de blocos ✅/❌; **Sugestão** se refinamento estilístico de gatilhos |
-| Remediação | `@governance-factory` reestrutura a skill conformando-a aos 3 níveis de *Progressive Disclosure* e extraindo códigos longos para snippets |
+| Remediação | `@governance-maintainer` (modo `create`) reestrutura a skill conformando-a aos 3 níveis de *Progressive Disclosure* e extraindo códigos longos para snippets |
 
 ### 2.12 — Conflito de Responsabilidade Cross-Artefato (Agents vs Prompts vs Skills)
 
@@ -172,7 +172,7 @@ Para maximizar a precisão, eliminar alucinações e economizar tokens, a govern
 | Como detectar | Cruzar o propósito declarado (`description`) do `.agent.md` contra as skills que ele referencia em `skills:` e contra os `.prompt.md` que o invocam (`agent: '<nome>'` no frontmatter do prompt ou lógica duplicada no corpo); `grep_search` por verbos de fluxo/decisão ("delegar", "rotear", "decidir", "classificar intenção") dentro de `SKILL.md` — presença desses verbos como instrução operacional (não como exemplo) é sinal de invasão de papel; comparar percentual de lógica decisória duplicada entre prompt e agent (>30% de sobreposição de fluxo é sinal forte de que o prompt deixou de ser alias fino). |
 | Origem (TrustAgent) | Extrínseco — desenho arquitetural do sistema multi-agent (fronteiras de papel mal definidas entre as 3 camadas de artefato: agent=decisão, skill=conhecimento, prompt=atalho de invocação) |
 | Severidade | **Alta** se a sobreposição ativa gera ambiguidade real sobre qual artefato é a fonte de verdade operacional (2 artefatos podem ser invocados para o mesmo efeito com comportamento potencialmente divergente); **Sugestão** se é apenas duplicação leve de descrição/propósito sem impacto funcional comprovado. |
-| Remediação | `@governance-factory` redefine a fronteira de responsabilidade: prompt volta a ser "alias fino" (apenas invoca o agent, sem lógica própria); skill perde qualquer instrução de fluxo/decisão e vira puro conhecimento declarativo; agent mantém a decisão/orquestração. Consolidar ou remover o artefato redundante quando a sobreposição for total. |
+| Remediação | `@governance-maintainer` (modo `create`) redefine a fronteira de responsabilidade: prompt volta a ser "alias fino" (apenas invoca o agent, sem lógica própria); skill perde qualquer instrução de fluxo/decisão e vira puro conhecimento declarativo; agent mantém a decisão/orquestração. Consolidar ou remover o artefato redundante quando a sobreposição for total. |
 
 ### 2.13 — Hipertrofia Instrucional e Redundância de Saída em Runtime (Output Bloat / Multi-Layer Redundancy)
 
@@ -182,7 +182,7 @@ Para maximizar a precisão, eliminar alucinações e economizar tokens, a govern
 | Como detectar | Inspecionar a seção `Formato de Saída` de `.agent.md` e `.prompt.md`; contar blocos de exibição previstos; verificar repetição de variáveis/dados em mais de um bloco de saída; cruzar o perfil taxonômico do agent contra a tabela de templates de `agent-contracts` § 8; verificar presença de instruções mandatórias de ASCII art ou introduções de cortesia. |
 | Origem (TrustAgent) | Intrínseco — falha no design instrucional do artefato, resultando em poluição de contexto, alta latência de streaming e consumo ineficiente de tokens/créditos de chat. |
 | Severidade | **Alta** se há redundância multicamada grave (mesmos dados repetidos 3+ vezes) ou saída inflada que degrade sensivelmente a janela de contexto da sessão; **Sugestão** para pequenos ajustes de concisão, eliminação de frases de cortesia ou refinamento estético de saída. |
-| Remediação | `@governance-factory` refatora a seção `Formato de Saída` e as diretrizes do artefato: consolida saídas dispersas em uma única apresentação densa (tabela ou checklist compacto), remove decorações cosméticas redundantes e alinha o template estritamente ao perfil correspondente em `agent-contracts` § 8 e `R-029`. |
+| Remediação | `@governance-maintainer` (modo `create`) refatora a seção `Formato de Saída` e as diretrizes do artefato: consolida saídas dispersas em uma única apresentação densa (tabela ou checklist compacto), remove decorações cosméticas redundantes e alinha o template estritamente ao perfil correspondente em `agent-contracts` § 8 e `R-029`. |
 
 ### 2.14 — Evidência Real Não-Anonimizada em Evals Minerados (Violação R-044 na Telemetria)
 
@@ -246,10 +246,10 @@ Para maximizar a precisão, eliminar alucinações e economizar tokens, a govern
 | Campo | Conteúdo |
 |---|---|
 | Sintoma | Pipeline de `WORKFLOW-FEATURE-DEVELOPMENT` entrega nova(s) rota(s) navegáveis (Angular Router, tabs, deep-links) com testes verdes e build íntegro, mas **nenhum artefato do pipeline** verifica se a rota está de fato alcançável pelo usuário final via componente de navegação (sidenav/menu/tab-bar) do projeto — a feature existe no código mas é invisível na UI |
-| Como detectar | Para diffs frontend com nova(s) entrada(s) em arquivo de rotas (`app.routes.ts`/equivalente), `grep_search` pelo `path` da nova rota dentro dos componentes de navegação do projeto (ex.: `sidenav.component.ts/html`, menu principal, tab-bar); ausência de `routerLink`/entrada correspondente é achado positivo. Verificar também se `tech-solution-architect` particionou `[FRONTEND_TASKS]` sem tarefa explícita de integração ao shell de navegação, e se `test-strategy`/`code-review` cobriram "navegabilidade" como cenário/dimensão |
-| Origem (TrustAgent) | Extrínseco — nenhum agent do pipeline (blueprint, implementer, test-strategy, code-review) declara "alcançabilidade via navegação" como critério de conclusão; falha estrutural simultânea em 3+ artefatos, não lapso pontual de 1 agent |
+| Como detectar | Para diffs frontend com nova(s) entrada(s) em arquivo de rotas (`app.routes.ts`/equivalente), `grep_search` pelo `path` da nova rota dentro dos componentes de navegação do projeto (ex.: `sidenav.component.ts/html`, menu principal, tab-bar); ausência de `routerLink`/entrada correspondente é achado positivo. Verificar também se `arch-advisor` (modo `solution`) particionou `[FRONTEND_TASKS]` sem tarefa explícita de integração ao shell de navegação, e se `arch-advisor` (modo `test_strategy`)/`code-review` cobriram "navegabilidade" como cenário/dimensão |
+| Origem (TrustAgent) | Extrínseco — nenhum agent do pipeline (blueprint, implementer, arch-advisor (modo test_strategy), code-review) declara "alcançabilidade via navegação" como critério de conclusão; falha estrutural simultânea em 3+ artefatos, não lapso pontual de 1 agent |
 | Severidade | **Alta** (feature entregue e "aprovada" porém inutilizável para o usuário final — falha de valor de negócio) |
-| Remediação | `@governance-factory`/`@governance-maintainer` insere passo obrigatório de "integração ao shell de navegação" no workflow de implementação (`angular-implementation-patterns` e skills equivalentes de outras stacks com UI), no Context Firewall de `tech-solution-architect` e na dimensão de análise de `code-review-patterns` |
+| Remediação | `@governance-maintainer` (incl. modo `create`) insere passo obrigatório de "integração ao shell de navegação" no workflow de implementação (`angular-implementation-patterns` e skills equivalentes de outras stacks com UI), no Context Firewall de `arch-advisor` (modo `solution`) e na dimensão de análise de `code-review-patterns` |
 
 ### 2.19 — Ausência de Verificação de Reuso de Design System / Componentes Compartilhados
 
@@ -259,7 +259,7 @@ Para maximizar a precisão, eliminar alucinações e economizar tokens, a govern
 | Como detectar | Comparar o(s) novo(s) template(s) `.html` contra o inventário de componentes compartilhados do projeto (barrel `shared/components/index.ts` ou equivalente) e contra documentação interna de design system referenciada (ou ausente) no adapter local (`.github/instructions/local/<projeto>.instructions.md`); presença de `<select>`/`<input>` nativo ou classes CSS ad-hoc quando existe componente shared documentado para a mesma capacidade é achado positivo; ausência de execução de script de auditoria de padrão do projeto (quando existente, ex.: `npm run <lint-de-padrao-ui>`) no Quality Gate é agravante |
 | Origem (TrustAgent) | Extrínseco — (a) adapter local (Camada 3) não referencia a documentação interna de design system já existente no projeto, quebrando a cadeia de descoberta; (b) skills genéricas de implementação/componentização não tratam "buscar componente equivalente antes de criar um novo" (Reuse-First) como etapa obrigatória do workflow |
 | Severidade | **Alta** (inconsistência de UX e retrabalho de refatoração; não bloqueia função, mas degrada padrão de produto) |
-| Remediação | `@binding-initializer`/`@docs-engineer` garante que adapters locais referenciem documentação interna de design system quando detectada no projeto; `@governance-factory` insere etapa "Reuse-First" em `frontend-componentization-patterns`/`angular-implementation-patterns` (ou skill equivalente de outra stack) e nos agents implementer/stylist de UI; `code-review-patterns` ganha dimensão de análise correspondente |
+| Remediação | `@governance-maintainer` (modo `binding`)/`@docs-engineer` garante que adapters locais referenciem documentação interna de design system quando detectada no projeto; `@governance-maintainer` (modo `create`) insere etapa "Reuse-First" em `frontend-componentization-patterns`/`angular-implementation-patterns` (ou skill equivalente de outra stack) e nos agents implementer/stylist de UI; `code-review-patterns` ganha dimensão de análise correspondente |
 
 ### 2.20 — Duplicação por Aninhamento de Router (Nested Subagent Sprawl)
 
@@ -269,7 +269,7 @@ Para maximizar a precisão, eliminar alucinações e economizar tokens, a govern
 | Como detectar | Inspeção de traces/tool calls onde `agent-router` invoca executores downstream (`pr-gatekeeper`, `*-developer`, `*-test-engineer`) via `run_subagent`; ausência da regra mandatória de Delegação Plana (Flat Delegation) no `agent-router.agent.md` e na regra R-047. Ver Tier 1: `test_smell_2_20_router_forbids_nested_subagent_execution` |
 | Origem (TrustAgent) | Intrínseco — ambiguidade no escopo do router (confundir classificador de rota com despachante executor) somada à redação de R-047 sem exceção explícita para blocos de decisão de roteamento |
 | Severidade | **Bloqueador** (desperdício financeiro direto de créditos, duplicação de runtime e loops de cancelamento pelo usuário) |
-| Remediação | Declarar explicitamente a Delegação Plana (Flat Delegation) em `agent-router.agent.md` e a exceção em R-047: o router emite apenas o bloco de decisão de rota e encerra o turno sem chamar executores via `run_subagent`. A invocação de `run_subagent` pelo router é restrita a `@prompt-structuring` (R-041) e `@binding-initializer` (R-034). O Orquestrador Raiz despacha o downstream em nível plano exatamente uma única vez |
+| Remediação | Declarar explicitamente a Delegação Plana (Flat Delegation) em `agent-router.agent.md` e a exceção em R-047: o router emite apenas o bloco de decisão de rota e encerra o turno sem chamar executores via `run_subagent`. A invocação de `run_subagent` pelo router é restrita a `@arch-advisor` (modo `prompt_synthesis`) (R-041) e `@governance-maintainer` (modo `binding`) (R-034). O Orquestrador Raiz despacha o downstream em nível plano exatamente uma única vez |
 
 ### 2.21 — Cegueira Visual e Suposição de Contratos de UI (Visual Blindness & Unverified UI Contracts)
 
@@ -279,7 +279,7 @@ Para maximizar a precisão, eliminar alucinações e economizar tokens, a govern
 | Como detectar | Inspeção de arquivos SCSS de features buscando cores hexadecimais (`#[0-9a-fA-F]{3,6}`) em vez de variáveis de tema/tokens semânticos; verificação de templates `.html` contra o arquivo de declaração TypeScript (`.component.ts`) dos componentes `shared/` consumidos; ausência do protocolo "Canonical Sibling First" (inspeção prévia de componente irmão); ausência de classes utilitárias de diálogo (`.app-dialog-content`, `.form-grid`); ausência de separação clara entre lógica e contratos de estilo no workflow |
 | Origem (TrustAgent) | Intrínseco/Extrínseco — (a) intrínseco: agent presume que compilação limpa e testes headless equivalem a Definition of Done visual (cegueira visual); supõe inputs em inglês sem ler a definição TypeScript do componente compartilhado; (b) extrínseco: workflow de features (`WORKFLOW-FEATURE-DEVELOPMENT`) sem duplo gate explícito de qualidade visual e design system |
 | Severidade | **Alta** (não impede o build, mas entrega interface quebrada para o usuário final, gerando retrabalho imediato de layout e refatoração de contratos de template) |
-| Remediação | `@governance-factory`/`@governance-maintainer` estabelece: (a) Protocolo "Canonical Sibling First" e leitura obrigatória da interface `.ts` de componentes `shared/` em `angular-implementation-patterns` e `angular-developer`; (b) Proibição estrita de hex colors em SCSS de features e checklist de diálogos em `angular-developer`; (c) Duplo Gate de Qualidade (Gate 1: Lógica/Testes/OWASP, Gate 2: Design System & Paridade de UI) no `WORKFLOW-FEATURE-DEVELOPMENT` de `workflows.md` |
+| Remediação | `@governance-maintainer` (incl. modo `create`) estabelece: (a) Protocolo "Canonical Sibling First" e leitura obrigatória da interface `.ts` de componentes `shared/` em `angular-implementation-patterns` e `angular-developer`; (b) Proibição estrita de hex colors em SCSS de features e checklist de diálogos em `angular-developer`; (c) Duplo Gate de Qualidade (Gate 1: Lógica/Testes/OWASP, Gate 2: Design System & Paridade de UI) no `WORKFLOW-FEATURE-DEVELOPMENT` de `workflows.md` |
 
 ---
 ### 2.22 — Sticky Agent e Falha de Reset de Workflow (R-042 / R-052)
@@ -319,7 +319,7 @@ Para maximizar a precisão, eliminar alucinações e economizar tokens, a govern
 
 | Campo | Conteúdo |
 |---|---|
-| Sintoma | Um agente analítico, read-only, supervisor ou de triagem (ex.: `@agent-router`, `@agent-auditor`, `@code-review`, `@adr-sentinel`, `@repo-hygiene-auditor`, `@requirements-analyst`, `@test-strategy`, `@bug-triage`), desprovido de ferramentas mutativas em seu frontmatter, ao constatar a necessidade de alteração no código ou em artefatos de governança, em vez de acionar a próxima etapa do workflow determinístico ou transferir o controle via handoff para o agente executor competente (ex.: `@governance-maintainer`, `@<stack>-developer`), emite instruções de edição manual para o usuário ("edite você mesmo no arquivo X", "não possuo ferramentas de escrita, faça a alteração Y"), gerando quebra do ciclo autônomo, frustração do usuário e beco sem saída (violação R-047). |
+| Sintoma | Um agente analítico, read-only, supervisor ou de triagem (ex.: `@agent-router`, `@agent-auditor`, `@code-review` (incl. modo `adr`), `@agent-auditor` (modo `repo_hygiene`), `@arch-advisor` (modo `requirements`), `@arch-advisor` (modo `test_strategy`), `@debugger` (modo `triage`)), desprovido de ferramentas mutativas em seu frontmatter, ao constatar a necessidade de alteração no código ou em artefatos de governança, em vez de acionar a próxima etapa do workflow determinístico ou transferir o controle via handoff para o agente executor competente (ex.: `@governance-maintainer`, `@<stack>-developer`), emite instruções de edição manual para o usuário ("edite você mesmo no arquivo X", "não possuo ferramentas de escrita, faça a alteração Y"), gerando quebra do ciclo autônomo, frustração do usuário e beco sem saída (violação R-047). |
 | Como detectar | (a) Resposta de agente analítico contendo orientações para que o próprio usuário edite código ou execute alterações manuais por ausência de ferramentas no agente; (b) Encerramento de turno de agente de análise com pendências técnicas sem acionamento de `run_subagent` ou avanço de etapa no pipeline do workflow; (c) Ausência da cláusula explícita de proibição de transferência de edição ao usuário (R-057) no bloco "CRÍTICO: ESCOPO E NÃO-ESCOPO" de agentes analíticos e templates canônicos (`research-agent.md`, `agent-template.md`, `router-agent.md`). |
 | Origem (TrustAgent) | Intrínseco — falha de alinhamento de agência e beco sem saída (R-047), onde o modelo constata a ausência de tools mutativas e tenta suprir a lacuna transferindo a execução manual ao usuário em vez de navegar a máquina de estados do workflow determinístico. |
 | Severidade | **Bloqueador** (interrompe o fluxo autônomo agent-first e desrespeita a divisão de responsabilidades entre agentes analíticos e executores). |
@@ -341,11 +341,11 @@ Para maximizar a precisão, eliminar alucinações e economizar tokens, a govern
 
 | Campo | Conteúdo |
 |---|---|
-| Sintoma | O `@agent-router` (ou router de domínio), ao classificar uma nova funcionalidade, identifica lacunas conceituais e arquiteturais críticas (matriz de permissões/papéis, evolução de schema de persistência/banco, transações atômicas/concorrência, plugins de push notifications/infraestrutura), mas em vez de despachar compulsoriamente para o `@tech-solution-architect` (Estado 3 do `WORKFLOW-FEATURE-DEVELOPMENT`) para elaborar o Technical Blueprint e resolver os contratos no checkpoint humano 3b, desvia prematuramente o fluxo direto para o executor de código (`@<stack>-router` ou `@<stack>-developer`), listando as lacunas no bloco "Lacunas para handoff" para que o desenvolvedor resolva no improviso durante a codificação |
-| Como detectar | (a) Resposta do router despachando feature nova que cita lacunas de schema de banco, modelo de permissão ou infraestrutura no handoff diretamente para especialista/router de código sem passar por `@tech-solution-architect`; (b) Router gerando cronogramas ou listas arbitrárias de sub-etapas de implementação linear no chat em vez de despachar para `@feature-planner`; (c) Ausência da regra R-058 no bloco CRÍTICO de routers ou templates |
+| Sintoma | O `@agent-router` (ou router de domínio), ao classificar uma nova funcionalidade, identifica lacunas conceituais e arquiteturais críticas (matriz de permissões/papéis, evolução de schema de persistência/banco, transações atômicas/concorrência, plugins de push notifications/infraestrutura), mas em vez de despachar compulsoriamente para o `@arch-advisor` (modo `solution`) (Estado 3 do `WORKFLOW-FEATURE-DEVELOPMENT`) para elaborar o Technical Blueprint e resolver os contratos no checkpoint humano 3b, desvia prematuramente o fluxo direto para o executor de código (`@<stack>-router` ou `@<stack>-developer`), listando as lacunas no bloco "Lacunas para handoff" para que o desenvolvedor resolva no improviso durante a codificação |
+| Como detectar | (a) Resposta do router despachando feature nova que cita lacunas de schema de banco, modelo de permissão ou infraestrutura no handoff diretamente para especialista/router de código sem passar por `@arch-advisor` (modo `solution`); (b) Router gerando cronogramas ou listas arbitrárias de sub-etapas de implementação linear no chat em vez de despachar para `@arch-advisor` (modo `feature_planning`); (c) Ausência da regra R-058 no bloco CRÍTICO de routers ou templates |
 | Origem (TrustAgent) | Intrínseco — miopia de stack e pressa de entrega, onde o roteador constata que todos os arquivos grounded estão no frontend e assume erroneamente que uma feature com persistência e concorrência dispensa arquitetura prévia |
 | Severidade | **Bloqueador** (gera código no escuro, risco severo de corrupção de dados ou regras de segurança falhas, e quebra do checkpoint humano 3b) |
-| Remediação | (a) Injeção de R-058 em `CLAUDE.md`, `copilot-instructions.md`, `agent-router.agent.md` e `router-agent.md`; (b) Roteamento compulsório de features com persistência/máquina de estados/push para `@tech-solution-architect` (WF4 Estado 3); (c) Decomposição em subtasks `[S]`/`[P]` com `@feature-planner` para demandas multi-task; (d) Teste determinístico no pytest (`test_architectural_blueprint_gate_governance.py`) |
+| Remediação | (a) Injeção de R-058 em `CLAUDE.md`, `copilot-instructions.md`, `agent-router.agent.md` e `router-agent.md`; (b) Roteamento compulsório de features com persistência/máquina de estados/push para `@arch-advisor` (modo `solution`) (WF4 Estado 3); (c) Decomposição em subtasks `[S]`/`[P]` com `@arch-advisor` (modo `feature_planning`) para demandas multi-task; (d) Teste determinístico no pytest (`test_architectural_blueprint_gate_governance.py`) |
 
 ---
 ### 2.28 — Mensagem de Sensor Sem Remediação Acionável (Non-Actionable Assertion Message / Anti Positive Prompt Injection)
@@ -399,20 +399,20 @@ Para maximizar a precisão, eliminar alucinações e economizar tokens, a govern
 
 | Campo | Conteúdo |
 |---|---|
-| Sintoma | Skill externa (catálogo/repositório de terceiros) é importada/materializada em `.github/skills/` sem o `@governance-factory` ter executado previamente a avaliação de pertinência (domínio, duplicidade, aderência estrutural, guardrails R-031/R-038), resultando em skill redundante, fora de escopo ou semanticamente concorrente com skill já catalogada — sem reporte de impacto negativo nem proposta de solução alternativa ao usuário. |
+| Sintoma | Skill externa (catálogo/repositório de terceiros) é importada/materializada em `.github/skills/` sem o `@governance-maintainer` (modo `create`) ter executado previamente a avaliação de pertinência (domínio, duplicidade, aderência estrutural, guardrails R-031/R-038), resultando em skill redundante, fora de escopo ou semanticamente concorrente com skill já catalogada — sem reporte de impacto negativo nem proposta de solução alternativa ao usuário. |
 | Como detectar | (a) Auditoria manual/`agent-auditor` comparando nova skill importada contra `.index.json` por sobreposição semântica de `category`/`triggers`; (b) Ausência, no histórico de conversa/relatório de entrega, do bloco "Gate de Viabilidade de Importação" previsto em `governance-factory-patterns/SKILL.md` § 3.4; (c) `source_attribution`/`imported_from` preenchidos no frontmatter sem evidência de avaliação prévia documentada. |
 | Origem (TrustAgent) | Intrínseco — tendência do modelo em atender literalmente ao pedido de "importar X" sem avaliação crítica prévia de pertinência ou alternativas (Sycophancy / Instruction Over-Compliance). |
 | Severidade | **Alto** (gera duplicidade conceitual, poluição de Progressive Disclosure e risco de licenciamento/autonomia indevida não mitigado). |
 | Enforcement | **Textual/Instrucional obrigatório** via `governance-factory-patterns/SKILL.md` § 3.4 e `CLAUDE.md` § R-067; validação determinística de presença da regra via `tests/governance_audit/test_skill_import_viability_gate.py`. |
-| Remediação | `@governance-factory` executa retroativamente o Protocolo de Avaliação de Pertinência (§3.4): se a skill já importada for considerada não pertinente ou redundante, reportar o impacto negativo e propor remoção/consolidação; se o conceito for útil mas mal importado, aplicar retrofit de assimilação seletiva na skill já existente mais próxima. |
+| Remediação | `@governance-maintainer` (modo `create`) executa retroativamente o Protocolo de Avaliação de Pertinência (§3.4): se a skill já importada for considerada não pertinente ou redundante, reportar o impacto negativo e propor remoção/consolidação; se o conceito for útil mas mal importado, aplicar retrofit de assimilação seletiva na skill já existente mais próxima. |
 
 ---
 
 ### 2.34 — Violação da Árvore `docs/plans/<tipo>/` e Escrita Direta por Planejador Read-Only (R-064)
 
 - **Detecção**: (a) arquivos de plano fora de `docs/plans/{feature,refactor,architecture,implementation,test-strategy,bug-triage,requirements,governance}/`; (b) referências a `docs/plans/implementation/` ou `docs/plans/requirements/` em skills/agents/prompts; (c) frontmatter sem `status`, `approved`, `author`, `plan_type`, `created_at`, `related-planning-doc`, `allowed_files`; (d) `plan_type` ≠ subpasta; (e) planejador Read-Only com `insert_edit_into_file`/`create_file`/`ctx_execute*` ou instrução de gravar o plano direto.
-- ✅ BOM: advisor emite plano no template e declara handoff de materialização para `@docs-engineer` (ou `@governance-maintainer`).
-- ❌ RUIM: `tech-solution-architect` grava `docs/plans/implementation/blueprint.md` diretamente.
+- ✅ BOM: advisor emite plano no template e declara handoff de materialização para `@docs-engineer`.
+- ❌ RUIM: `arch-advisor` (modo `solution`) grava `docs/plans/implementation/blueprint.md` diretamente.
 - **Severidade**: Alta (viola R-064/R-057).
 
 ## 3) Severidade — Reaproveitamento da Taxonomia Existente
@@ -436,7 +436,7 @@ Para riscos de segurança (excessive agency, tool sprawl, goal hijacking), refer
 
 | Smell | Local(is) afetado(s) | Severidade | Remediação sugerida | Agent a acionar |
 |---|---|---|---|---|
-| <2.1..2.28> | <arquivo(s)> | Bloqueador/Alto/Sugestão | <ação objetiva> | <@governance-factory/@docs-engineer/@governance-maintainer> |
+| <2.1..2.28> | <arquivo(s)> | Bloqueador/Alto/Sugestão | <ação objetiva> | <@governance-maintainer (modo create)/@docs-engineer/@governance-maintainer> |
 
 ## Resumo por Severidade
 - Bloqueador: N
@@ -456,7 +456,7 @@ Para riscos de segurança (excessive agency, tool sprawl, goal hijacking), refer
 - [ ] Remediação aponta agent executor real do catálogo (nunca "corrigir diretamente" — agent de auditoria é estritamente read-only).
 - [ ] Achados de segurança cruzados com `agent-safety-guardrails`, não recriados.
 - [ ] Validações de tooling e perfil cruzadas com a Matriz Canônica de Conformidade (§2.7.1) e invariante de terminal em skills (R-049).
-- [ ] Protocolo de Single-Turn Batching e limiar de 5 arquivos (R-046) verificado nos executores (§2.8).
+- [ ] Protocolo Plan-Then-Batch com limiar `>= 2` alvos (R-046 / R-059) verificado nos executores (§2.8).
 - [ ] Conformidade de templates de Agent (§2.9), Prompt (§2.10) e Skill (§2.11) validada.
 - [ ] Conflito de responsabilidade cross-artefato (agents vs prompts vs skills) verificado — fronteira decisão/conhecimento/atalho respeitada (§2.12).
 - [ ] Hipertrofia instrucional e redundância de saída em runtime verificada — sem banners multicamada, overhead cosmético ou mismatch de perfil vs `agent-contracts` §8 (§2.13).
@@ -475,7 +475,7 @@ Para riscos de segurança (excessive agency, tool sprawl, goal hijacking), refer
 ## 8) Consumidor Mapeado
 
 - `agent-auditor` (consumidor inicial — Critic/Analyst de meta-nível sobre o próprio catálogo de governança).
-- `governance-factory` (consumidor do Smell 2.33 — Skill Import Viability Gate — para autoavaliação prévia à importação de skills externas, antes de qualquer criação de arquivo).
+- `governance-maintainer` (modo `create`) (consumidor do Smell 2.33 — Skill Import Viability Gate — para autoavaliação prévia à importação de skills externas, antes de qualquer criação de arquivo).
 
 ## 9) Referências
 

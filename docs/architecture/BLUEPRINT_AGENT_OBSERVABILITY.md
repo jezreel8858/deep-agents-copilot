@@ -1,6 +1,6 @@
 # Blueprint Técnico — Observabilidade de Agents de IA (Copilot + MCP + OTel/Langfuse)
 
-> **Estado**: WF4_BLUEPRINT_SPEC · **Autor**: tech-solution-architect · **Status**: PROPOSTO (aguarda ADR via @docs-engineer)
+> **Estado**: WF4_BLUEPRINT_SPEC · **Autor**: arch-advisor (modo solution) · **Status**: PROPOSTO (aguarda ADR via @docs-engineer)
 > **Base normativa**: [agent-observability-otel](../../.github/skills/agent-observability-otel/SKILL.md) (OTel GenAI Semconv v1.41+) · [handoff-governance](../../.github/skills/handoff-governance/SKILL.md) (schema v1.3) · [agent-evals-lab](../../.github/skills/agent-evals-lab/SKILL.md) · [ARCHITECTURE_AND_GOVERNANCE_GUIDE](./ARCHITECTURE_AND_GOVERNANCE_GUIDE.md) (arc42 §7/§8.3)
 > **Infra existente**: [tools/otel-langfuse](../../tools/otel-langfuse/README.md) (Collector Contrib :4317/:4318 Proxy Local → Langfuse Cloud SaaS :443 + `traces.json` opcional)
 
@@ -99,7 +99,7 @@ Adota **Langfuse Cloud** (cloud.langfuse.com ou us.cloud.langfuse.com) como back
 [invoke_agent agent-router]                          SERVER · raiz da interação do usuário (IDE)
   ├── [chat <modelo>]                                CLIENT · tokens in/out, finish_reasons
   ├── [execute_tool runSubagent]                     INTERNAL · handoff (IDE)
-  │     └── [invoke_agent tech-solution-architect]   CLIENT · gen_ai.agent.name = destino
+  │     └── [invoke_agent arch-advisor (modo solution)]   CLIENT · gen_ai.agent.name = destino
   │           ├── [chat <modelo>]
   │           └── [execute_tool context-mode/ctx_execute]      INTERNAL · IDE (type=mcp)
   │                 └── [tools/call context-mode/ctx_execute]  CLIENT · proxy (quando o traceparent chega)
@@ -122,7 +122,7 @@ spans:
     attributes:
       gen_ai.operation.name:      { req: true, value: invoke_agent }
       gen_ai.provider.name:       { req: true, example: github.copilot }   # NUNCA gen_ai.system
-      gen_ai.agent.name:          { req: true, example: tech-solution-architect }
+      gen_ai.agent.name:          { req: true, example: arch-advisor (modo solution) }
       gen_ai.agent.id:            { req: false }
       gen_ai.conversation.id:     { req: true, note: "id da sessão de chat; alias legado agent.conversation.id" }
       gen_ai.request.model:       { req: recommended }
@@ -366,11 +366,11 @@ service:
 3. **MCP-03** — Truncamento e mascaramento local (PX-07, PX-08).
 4. **MCP-04** — Ciclo de vida, flush e Windows (PX-09); `MCP_OTEL_DISABLED` como chave de rollback.
 5. **MCP-05** — Atualizar `.vscode/mcp.json` conforme §4.1 e o `.gitignore` (`tools/mcp-otel-proxy/node_modules/`).
-6. **MCP-06** — Testes do proxy com um servidor MCP falso (eco): transparência byte a byte, timeout, `isError`, filho encerrado, Collector fora do ar (fail-open) e overhead (PX-10). — Estratégia: `@test-strategy`
+6. **MCP-06** — Testes do proxy com um servidor MCP falso (eco): transparência byte a byte, timeout, `isError`, filho encerrado, Collector fora do ar (fail-open) e overhead (PX-10). — Estratégia: `@arch-advisor` (modo `test_strategy`)
 7. **MCP-07** — Confirmar os nomes `gen_ai.*` / `mcp.*` e se o Copilot envia `_meta.traceparent`, contra a spec vigente. — `@deep-search`
 
 ### [EVALS_TASKS]
-1. **EVALS-01** — Extrator `tests/evals/langfuse_traces.py` (API pública do Langfuse, filtro por `langfuse.session.id` / intervalo de tempo). — `@test-strategy` → implementador Python
+1. **EVALS-01** — Extrator `tests/evals/langfuse_traces.py` (API pública do Langfuse, filtro por `langfuse.session.id` / intervalo de tempo). — `@arch-advisor` (modo `test_strategy`) → implementador Python
 2. **EVALS-02** — Job de correlação IDE↔proxy por `tool.call.id` / nome / janela de tempo (fallback da §3.3).
 3. **EVALS-03** — Métricas da §4.4 como testes pytest/DeepEval ligados a `casos-roteamento.yaml` e `tests/operational_flow/casos-workflows.yaml`; publicação dos scores no Langfuse.
 4. **EVALS-04** — Integrar em `.github/prompts/eval-workflows.prompt.md` (execução local e em CI com Collector temporário).

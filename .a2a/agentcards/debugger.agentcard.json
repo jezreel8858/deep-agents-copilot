@@ -4,9 +4,9 @@
   "id": "debugger",
   "name": "Debugger",
   "version": "1.0.0",
-  "description": "Investiga causa raiz de comportamento inesperado a partir de stack trace, log ou sintoma reportado — navegação de call graph, hipótese de causa raiz e reprodução mínima. Não corrige o código (isso é do agent especializado por stack); complementa bug-triage com investigação mais profunda.",
+  "description": "Investiga causa raiz de comportamento inesperado a partir de stack trace, log ou sintoma reportado — navegação de call graph, hipótese de causa raiz e reprodução mínima. Não corrige o código (isso é do agent especializado por stack); inclui o modo triage (reprodução, blast radius e plano mínimo de correção).",
   "domain": "Investigacao de causa raiz a partir de sintoma/stack trace",
-  "role": "specialist",
+  "role": "fixer",
   "capabilities": [
     "investigar bug",
     "stack trace",
@@ -17,6 +17,8 @@
   ],
   "skills": [
     "code-tracing",
+    "structured-intake-patterns",
+    "jira-mcp",
     "terminal-governance",
     "agent-contracts",
     "context-mode"
@@ -31,11 +33,16 @@
     "run_subagent",
     "context-mode/ctx_search",
     "context-mode/ctx_execute",
-    "context-mode/ctx_index"
+    "context-mode/ctx_index",
+    "get_errors",
+    "ask_questions",
+    "mcp-atlassian/jira_get_issue",
+    "mcp-atlassian/jira_search"
   ],
   "security_profile": {
     "tool_zones": [
       "read-only",
+      "mutating",
       "execution"
     ],
     "least_privilege_level": "elevated",

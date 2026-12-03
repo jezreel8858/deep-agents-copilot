@@ -1,6 +1,6 @@
 """Idempotência e determinismo da máquina de estados.
 
-Gap identificado pelo @test-strategy:
+Gap identificado pelo @arch-advisor (modo test_strategy):
 Garante que aplicar o MESMO evento de transição duas vezes seguidas sobre a mesma
 Sessão de entrada produz o MESMO resultado idêntico, comprovando a pureza funcional
 e a ausência de mutação colateral em state_machine.transicionar.
@@ -8,6 +8,8 @@ Subtask 16 do PLANO_DECOMPOSICAO_COPILOT_SDK_HEADLESS_RUNNER.md.
 """
 
 from __future__ import annotations
+
+from functools import partial
 
 import pytest
 
@@ -20,6 +22,8 @@ from governance_runner.routing.model import (
     Workflow,
 )
 from governance_runner.routing.state_machine import transicionar
+
+transicionar_projecao = partial(transicionar, projection_only=True)
 
 
 class TestStateMachineIdempotency:
@@ -40,19 +44,19 @@ class TestStateMachineIdempotency:
             origem="usuario",
             tipo=TipoEvento.DECISAO_ROTEAMENTO,
             workflow_solicitado=Workflow.BUG_FIX,
-            agente_solicitado="bug-triage",
+            agente_solicitado="debugger",
         )
 
         # Act
-        resultado_1 = transicionar(sessao_inicial, evento, tabela_real)
-        resultado_2 = transicionar(sessao_inicial, evento, tabela_real)
+        resultado_1 = transicionar_projecao(sessao_inicial, evento, tabela_real)
+        resultado_2 = transicionar_projecao(sessao_inicial, evento, tabela_real)
 
         # Assert
         assert resultado_1 == resultado_2
         assert resultado_1.fase is Fase.EM_WORKFLOW
         assert resultado_1.workflow is Workflow.BUG_FIX
         assert resultado_1.etapa == 1
-        assert resultado_1.agente_ativo == "bug-triage"
+        assert resultado_1.agente_ativo == "debugger"
 
     def test_deve_garantir_imutabilidade_da_sessao_de_entrada_apos_transicao(
         self, tabela_real: TabelaTransicao
@@ -63,7 +67,7 @@ class TestStateMachineIdempotency:
             fase=Fase.EM_WORKFLOW,
             workflow=Workflow.BUG_FIX,
             etapa=1,
-            agente_ativo="bug-triage",
+            agente_ativo="debugger",
         )
         evento = Evento(
             origem="usuario",
@@ -73,13 +77,13 @@ class TestStateMachineIdempotency:
         )
 
         # Act
-        nova_sessao = transicionar(sessao_inicial, evento, tabela_real)
+        nova_sessao = transicionar_projecao(sessao_inicial, evento, tabela_real)
 
         # Assert
         assert sessao_inicial.fase is Fase.EM_WORKFLOW
         assert sessao_inicial.workflow is Workflow.BUG_FIX
         assert sessao_inicial.etapa == 1
-        assert sessao_inicial.agente_ativo == "bug-triage"
+        assert sessao_inicial.agente_ativo == "debugger"
         assert nova_sessao.etapa == 2
 
     def test_deve_manter_idempotencia_em_evento_de_deriva_detectada(
@@ -97,8 +101,8 @@ class TestStateMachineIdempotency:
         evento_deriva = Evento(origem="drift-detector", tipo=TipoEvento.DERIVA_DETECTADA)
 
         # Act
-        res_1 = transicionar(sessao, evento_deriva, tabela_real)
-        res_2 = transicionar(sessao, evento_deriva, tabela_real)
+        res_1 = transicionar_projecao(sessao, evento_deriva, tabela_real)
+        res_2 = transicionar_projecao(sessao, evento_deriva, tabela_real)
 
         # Assert
         assert res_1 == res_2
@@ -127,8 +131,8 @@ class TestStateMachineIdempotency:
         )
 
         # Act
-        res_1 = transicionar(sessao, evento_conclusao, tabela_real)
-        res_2 = transicionar(sessao, evento_conclusao, tabela_real)
+        res_1 = transicionar_projecao(sessao, evento_conclusao, tabela_real)
+        res_2 = transicionar_projecao(sessao, evento_conclusao, tabela_real)
 
         # Assert
         assert res_1 == res_2

@@ -5,25 +5,25 @@ cases:
     stack: python
     kind: route
     input: {text: "Falha em Python no runtime: bug, exceção, traceback, erro, falha, travamento e regressão. Preciso corrigir o bug."}
-    expected: {agent: bug-triage}
+    expected: {agent: debugger}
   - id: feature-react
     category: feature
     stack: react
     kind: route
     input: {text: "Preciso criar uma nova funcionalidade em React. Faça levantamento de requisitos e plano de feature."}
-    expected: {agent: feature-planner}
+    expected: {agent: arch-advisor}
   - id: refactor-spring-boot
     category: refactoring
     stack: spring-boot
     kind: route
     input: {text: "Refatorar Spring Boot: refatoração, legado, smell, duplicação, extração e dívida técnica."}
-    expected: {agent: refactor-planner}
+    expected: {agent: arch-advisor, modo: refactoring_planning}
   - id: plan-angular
     category: planning
     stack: angular
     kind: route
     input: {text: "Planejar estratégia de testes para o módulo Angular e avaliar cenários de risco e cobertura."}
-    expected: {agent: test-strategy}
+    expected: {agent: arch-advisor, modo: test_strategy}
   - id: review-ejb
     category: review
     stack: ejb
@@ -41,31 +41,31 @@ cases:
     stack: spring-reactive
     kind: route
     input: {text: "Medir desempenho Spring Reactive: performance, latência, profiling, gargalo, tempo de resposta e throughput."}
-    expected: {agent: performance-agent}
+    expected: {agent: code-review}
   - id: business-database
     category: business_rules
     stack: database
     kind: route
     input: {text: "Extração de regras de negócio Oracle: regras de negócio, regra de negócio, regra implícita, business rules, domínio e regra legada."}
-    expected: {agent: business-rules-extractor}
+    expected: {agent: docs-engineer}
   - id: integration-mixed
     category: integration
     stack: mixed
     kind: route
     input: {text: "Integração entre sistemas Python e Angular: contrato de API, breaking change de contrato, OpenAPI, AsyncAPI, gRPC, blast radius, fluxo de dados cross-sistema, acoplamento entre serviços, blueprint técnico e divisão de tarefas por stack."}
-    expected: {agent: tech-solution-architect, workflow: WORKFLOW-TECHNICAL-ANALYSIS}
+    expected: {agent: arch-advisor, workflow: WORKFLOW-TECHNICAL-ANALYSIS}
   - id: migration-angular
     category: stack_change
     stack: angular
     kind: route
     input: {text: "Integração entre sistemas para migração Angular: contrato de API, breaking change de contrato, OpenAPI, AsyncAPI, gRPC, blast radius, fluxo de dados cross-sistema, acoplamento entre serviços, blueprint técnico e divisão de tarefas por stack."}
-    expected: {agent: tech-solution-architect, workflow: WORKFLOW-FRAMEWORK-MIGRATION}
+    expected: {agent: arch-advisor, workflow: WORKFLOW-FRAMEWORK-MIGRATION}
   - id: ambiguity-release
     category: ambiguity
     stack: mixed
     kind: route
     input: {text: "Impacto, risco, dependências, o que muda, quem é afetado, breaking change, blueprint, blueprint técnico, technical blueprint e desenho de arquitetura. Preparar release e migração Angular."}
-    expected: {agent: tech-solution-architect, workflow: WORKFLOW-TECHNICAL-ANALYSIS}
+    expected: {agent: arch-advisor, workflow: WORKFLOW-TECHNICAL-ANALYSIS}
   - id: drift-approval
     category: drift
     stack: python

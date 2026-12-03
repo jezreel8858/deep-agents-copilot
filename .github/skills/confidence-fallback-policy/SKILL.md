@@ -43,7 +43,7 @@ Esta skill resolve o problema de **alucinação e deduções precipitadas ("solu
 ### ❌ Quando NÃO Usar
 - Em tarefas com intenção e escopo perfeitamente claros (score ≥ 0.90) — não criar atrito desnecessário.
 - Para adiar indefinidamente a execução por excesso de cautela (máximo 3 perguntas, R-012).
-- No agent `prompt-structuring`, que já possui seu próprio protocolo de loop controlado (R-041).
+- No agent `arch-advisor` (modo `prompt_synthesis`), que já possui seu próprio protocolo de loop controlado (R-041).
 
 ---
 
@@ -94,7 +94,7 @@ Score: 0.55 (duas intenções)
 Fallback:
   → ask_questions:
     "Qual é a prioridade?"
-    A) Testes primeiro → @test-strategy → @test-engineer
+    A) Testes primeiro → @arch-advisor (modo test_strategy) → @test-engineer
     B) Documentação primeiro → @docs-engineer
     C) Ambos em sequência → plano dividido em fases
 ```
@@ -150,7 +150,7 @@ Comportamento Obrigatório (Fallback Determinístico do Router):
   1. Recusa imediata e estruturada declarando ausência de especialista para a stack no catálogo.
   2. Oferecer caminhos válidos:
      - Dúvida conceitual ou documentação externa → delegar para @deep-search.
-     - Suporte definitivo no repositório → orientar expansão de governança via @governance-factory (para criar novo agent/adapter) ou /add-project-context.
+     - Suporte definitivo no repositório → orientar expansão de governança via @governance-maintainer (modo create) (para criar novo agent/adapter) ou /add-project-context.
 ```
 
 ---

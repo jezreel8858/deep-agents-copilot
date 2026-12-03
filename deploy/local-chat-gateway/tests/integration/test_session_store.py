@@ -304,7 +304,7 @@ def test_banco_com_schema_antigo_pre_t4_e_migrado_automaticamente(
     # normalmente apos a migracao.
     store.create_session("sessao-nova-pos-migracao")
     store.atualizar_estado_governanca(
-        "sessao-nova-pos-migracao", None, "WORKFLOW-BUG-FIX", 1, "bug-triage", None
+        "sessao-nova-pos-migracao", None, "WORKFLOW-BUG-FIX", 1, "debugger", None
     )
     record_novo = store.get_session("sessao-nova-pos-migracao")
     assert record_novo is not None
@@ -409,8 +409,8 @@ class TestTurnsTable:
             ended_at=1005,
             duration_ms=5000,
             prompt="altere 5 linhas do README",
-            response_text="Agente Ativo: bug-triage\n\nFeito.",
-            agent_name="bug-triage",
+            response_text="Agente Ativo: debugger\n\nFeito.",
+            agent_name="debugger",
             agent_model="Claude Sonnet 5.5",
             workflow="WORKFLOW-BUG-FIX",
             etapa=2,
@@ -423,7 +423,7 @@ class TestTurnsTable:
             detected_intent="fix_bug",
             tools_executados=[{"nome": "read_file", "duracao_ms": 120}],
             subagents_executados=[
-                {"nome": "bug-triage", "duracao_ms": 4300, "outcome": "sucesso"}
+                {"nome": "debugger", "duracao_ms": 4300, "outcome": "sucesso"}
             ],
             retries_count=2,
             retry_reasons=["timeout", "rate_limit"],
@@ -448,14 +448,14 @@ class TestTurnsTable:
         recuperado = store.get_turn("turn-completo")
         assert recuperado is not None
         assert recuperado.prompt == "altere 5 linhas do README"
-        assert recuperado.agent_name == "bug-triage"
+        assert recuperado.agent_name == "debugger"
         assert recuperado.workflow == "WORKFLOW-BUG-FIX"
         assert recuperado.score_roteamento == 0.93
         assert recuperado.drift_detectado is False
         assert recuperado.checkpoint_aberto is True
         assert recuperado.tools_executados == [{"nome": "read_file", "duracao_ms": 120}]
         assert recuperado.subagents_executados == [
-            {"nome": "bug-triage", "duracao_ms": 4300, "outcome": "sucesso"}
+            {"nome": "debugger", "duracao_ms": 4300, "outcome": "sucesso"}
         ]
         assert recuperado.retries_count == 2
         assert recuperado.retry_reasons == ["timeout", "rate_limit"]
@@ -559,7 +559,7 @@ def _persistir_checkpoint_de_teste(store, esperado, checkpoint_id: str) -> bool:
         fase="em_workflow",
         workflow="WORKFLOW-BUG-FIX",
         etapa=2,
-        agente_ativo="bug-triage",
+        agente_ativo="debugger",
         aprovacoes={"2": True},
     )
 
@@ -654,3 +654,19 @@ def test_write_revision_is_single_use_bound_to_project_and_checkpoint(tmp_db_pat
     assert not store.consume_write_revision(
         **{**fields, "revision": written.write_revision}, nonce="after-checkpoint",
     )
+
+
+def test_graph_receipt_can_only_consume_the_current_dispatch_once(tmp_db_path):
+    store = SessionStore(tmp_db_path)
+    record = store.create_session("graph-session")
+    state = {"dispatch_id": "current", "completed": {}}
+    assert store.persistir_estado_turno(
+        record, checkpoint_id=None, fase="em_workflow", workflow="WORKFLOW-BUG-FIX",
+        etapa=1, agente_ativo="codegraph-engine", aprovacoes={}, graph_workflow=state,
+    )
+    done = {**state, "completed": {"graph_grounding": {"claim": "accepted"}}}
+    assert not store.persist_graph_receipt("graph-session", "older", done)
+    assert store.persist_graph_receipt("graph-session", "current", done)
+    assert not store.persist_graph_receipt("graph-session", "current", done)
+    persisting = SessionStore(tmp_db_path).get_session("graph-session")
+    assert persisting.graph_workflow["completed"] == done["completed"]

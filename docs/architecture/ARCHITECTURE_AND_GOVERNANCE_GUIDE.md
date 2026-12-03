@@ -57,7 +57,7 @@ flowchart TB
     subgraph DeepAgents["deep-agents-copilot (Governança Central)"]
         Root["agent-root\n(Orquestrador Plano — R-068)"]
         Router["@agent-router\n(Triagem & Health Check R-034)"]
-        Graph["Grafo de Roteamento\n(routing-graph.yaml — 33 nós)"]
+        Graph["Grafo de Roteamento\n(routing-graph.yaml — 15 nós)"]
         Workflows["10 Workflows Canônicos\n(Máquinas de Estados)"]
         Agents["64 Agents Totais\n(40 no catalog.yaml raiz + 8 Stacks)"]
         Skills["82 Skills Especializadas\n(15 Tier 1, 66 Tier 2, 1 Tier 3)"]
@@ -111,8 +111,8 @@ graph TD
     subgraph Camada1["Camada 1: Orquestração Raiz, Entrada e Triagem"]
         ROOT["agent-root (Orquestrador Plano R-068)"]
         AR["@agent-router (Roteador Universal R-037/R-054)"]
-        PS["@prompt-structuring (Loop de Refinamento R-041)"]
-        BI["@binding-initializer (Health Check R-034)"]
+        PS["@arch-advisor (modo prompt_synthesis) (Loop de Refinamento R-041)"]
+        BI["@governance-maintainer (modo binding) (Health Check R-034)"]
     end
 
     subgraph Camada2["Camada 2: Supervisores de Domínio (Domain Routers)"]
@@ -136,8 +136,8 @@ graph TD
     subgraph Camada4["Camada 4: Agentes Transversais de Governança & Qualidade"]
         CKG["@codegraph-engine (Grafo de Código)"]
         SR["@security-reviewer (OWASP/CVE)"]
-        PA["@performance-agent (CWV/N+1)"]
-        TSA["@tech-solution-architect (Blueprints)"]
+        PA["@code-review (modo performance) (CWV/N+1)"]
+        TSA["@arch-advisor (modo solution) (Blueprints)"]
         PC["@plan-critic (Gate Pré-HITL R-064)"]
         PRG["@pr-gatekeeper (Release & PR)"]
         DOCS["@docs-engineer (Documentação .md)"]
@@ -169,9 +169,9 @@ graph TD
 | **Backend Reativo** | `@spring-reactive-router` | spring-reactive-arch-advisor, spring-reactive-developer, spring-reactive-test-engineer |
 | **Backend Legado Java** | `@ejb-router` / `@struts-router` | Especialistas canônicos para EJB (2.x/3.x, CMT/JTA) e Struts (1.x/2.x, Actions, FormBeans) |
 | **Backend Python** | `@python-router` | python-arch-advisor, python-developer, python-test-engineer |
-| **Banco de Dados** | `@database-router` | database-specialist, oracle-migration-dev, oracle-plsql-expert, oracle-query-tuner, informix-migration-dev, informix-spl-expert, informix-query-tuner |
-| **Qualidade, Planos & Segurança** | Transversais | `@plan-critic`, `@security-reviewer`, `@performance-agent`, `@code-review`, `@compliance-guardrails` |
-| **Arquitetura & Grafo** | Transversais | `@codegraph-engine`, `@tech-solution-architect`, `@ddd-bounded-context-mapper`, `@adr-sentinel` |
+| **Banco de Dados** | `@database-router` | developer (modo database), oracle-migration-dev, oracle-plsql-expert, oracle-query-tuner, informix-migration-dev, informix-spl-expert, informix-query-tuner |
+| **Qualidade, Planos & Segurança** | Transversais | `@plan-critic`, `@security-reviewer`, `@code-review` (incl. modo `performance`) (incl. modo `compliance`) |
+| **Arquitetura & Grafo** | Transversais | `@codegraph-engine`, `@arch-advisor` (modo `solution`), `@arch-advisor` (modo `ddd`), `@code-review` (modo `adr`) |
 
 ---
 
@@ -181,14 +181,14 @@ graph TD
 
 Todo desenvolvimento de software é executado através de uma máquina de estados finitos que proíbe desvios informais:
 
-1. **`WORKFLOW-BUG-FIX`**: Triagem com RCA estruturado (5 Whys / Fishbone) e regra *evidence before hypothesis* (mínimo de 2 fontes independentes de evidência observável) + classificação determinística `flaky` vs `regressao_real` (`@bug-triage`) → Caracterização e Reprodução Automatizada via Red Test isolado ou spec de layout/VFL (`<stack>-test-engineer`/`<stack>-developer`) com pré-voo de baseline → Declaração antecipada de `blast_radius_estimado` e `rollback_plan` atômico + Correção Cirúrgica Mínima (`<stack>-developer`) → Green Test, Linter e **Mini Mutation-Check** proporcional ao risco (1 a 3 mutantes sintéticos eliminados pelo Red Test contra falsos-verdes) (`runtime-verifier`) → Quality Gate com **Loop de Revisão de Qualidade** (R-050.4, máx. 3 iterações), autorreflexão documental (R-033) e **Observação Pós-Fix / Canary Gate** para defeitos críticos (P0/P1, auth, integridade de dados) (`@code-review` / `@pr-gatekeeper`).
-2. **`WORKFLOW-REFACTORING`**: Mapeamento de Regras Vigentes / Ground Truth (`@business-rules-extractor`) → Blast Radius determinístico via grafo (`@codegraph-engine`, R-045) com **Contract Testing (Pact-style consumer-driven ou OpenAPI / JSON Schema Diff)** no gate de contratos (Estado 2a) e Golden Master Safety Net (Estado 2b) → Plano Macro Mikado com árvore de pré-requisitos e pontos de rollback (`@refactor-planner` + `@test-strategy`) com checkpoint humano se alto risco → Execução Incremental em Lote cirúrgico (`domain router / specialists`, R-046) → Validação de Ground Truth (100% preservadas), **Loop de Revisão de Qualidade** (R-050.4) e **Camada de Redundância Proporcional ao Blast Radius** (Auditoria Reversa de Símbolos `reverse_symbol_audit` via grafo, Mini Mutation Gate `mini_mutation_gate` e Differential Replay Leve `differential_replay_leve`) (`@business-rules-extractor` + `@code-review`), com governança de Rollback no Estado 5b calculando e registrando formalmente o **`blast_radius_revertido`** (nós Mikado, arquivos e callers restaurados) no `workflow_state`.
+1. **`WORKFLOW-BUG-FIX`**: Triagem com RCA estruturado (5 Whys / Fishbone) e regra *evidence before hypothesis* (mínimo de 2 fontes independentes de evidência observável) + classificação determinística `flaky` vs `regressao_real` (`@debugger` (modo `triage`)) → Caracterização e Reprodução Automatizada via Red Test isolado ou spec de layout/VFL (`<stack>-test-engineer`/`<stack>-developer`) com pré-voo de baseline → Declaração antecipada de `blast_radius_estimado` e `rollback_plan` atômico + Correção Cirúrgica Mínima (`<stack>-developer`) → Green Test, Linter e **Mini Mutation-Check** proporcional ao risco (1 a 3 mutantes sintéticos eliminados pelo Red Test contra falsos-verdes) (`test-engineer`) → Quality Gate com **Loop de Revisão de Qualidade** (R-050.4, máx. 3 iterações), autorreflexão documental (R-033) e **Observação Pós-Fix / Canary Gate** para defeitos críticos (P0/P1, auth, integridade de dados) (`@code-review` / `@pr-gatekeeper`).
+2. **`WORKFLOW-REFACTORING`**: Mapeamento de Regras Vigentes / Ground Truth (`@docs-engineer` (modo `business_rules`)) → Blast Radius determinístico via grafo (`@codegraph-engine`, R-045) com **Contract Testing (Pact-style consumer-driven ou OpenAPI / JSON Schema Diff)** no gate de contratos (Estado 2a) e Golden Master Safety Net (Estado 2b) → Plano Macro Mikado com árvore de pré-requisitos e pontos de rollback (`@arch-advisor` (modo `refactoring_planning`) + `@arch-advisor` (modo `test_strategy`)) com checkpoint humano se alto risco → Execução Incremental em Lote cirúrgico (`domain router / specialists`, R-046) → Validação de Ground Truth (100% preservadas), **Loop de Revisão de Qualidade** (R-050.4) e **Camada de Redundância Proporcional ao Blast Radius** (Auditoria Reversa de Símbolos `reverse_symbol_audit` via grafo, Mini Mutation Gate `mini_mutation_gate` e Differential Replay Leve `differential_replay_leve`) (`@docs-engineer` (modo `business_rules`) + `@code-review`), com governança de Rollback no Estado 5b calculando e registrando formalmente o **`blast_radius_revertido`** (nós Mikado, arquivos e callers restaurados) no `workflow_state`.
 3. **`WORKFLOW-TECHNICAL-ANALYSIS`**: Despacho analítico Read-Only → Coleta determinística via AST/Grafo → Relatório com Propostas Acionáveis (`[PROPOSTA-1..N]`) → Fast-Chaining (R-050.1).
-4. **`WORKFLOW-FEATURE-DEVELOPMENT`**: Elicitação de Requisitos (`@requirements-analyst`) → Technical Blueprint (`@tech-solution-architect`) → Estratégia de Testes (`@test-strategy`) → Implementação Domain TDD (com desenvolvimento de UI via `@angular-developer`) → Duplo Quality Gate (Gate 1: Lógica/OWASP; Gate 2: Design System & Paridade UI) com **Loop de Revisão de Qualidade** (R-050.4, máx. 3 iterações).
+4. **`WORKFLOW-FEATURE-DEVELOPMENT`**: Elicitação de Requisitos (`@arch-advisor` (modo `requirements`)) → Technical Blueprint (`@arch-advisor` (modo `solution`)) → Estratégia de Testes (`@arch-advisor` (modo `test_strategy`)) → Implementação Domain TDD (com desenvolvimento de UI via `@angular-developer`) → Duplo Quality Gate (Gate 1: Lógica/OWASP; Gate 2: Design System & Paridade UI) com **Loop de Revisão de Qualidade** (R-050.4, máx. 3 iterações).
 5. **`WORKFLOW-GOVERNANCE-MAINTENANCE`**: Auditoria estrutural de smells (`@agent-auditor`) → Aprovação humana → Execução atômica em lote (`@governance-maintainer`) → Quality Gate de Governança (Tier 1) com **Loop de Revisão de Qualidade** (R-050.4).
 6. **`WORKFLOW-DEPENDENCY-VULNERABILITY-REMEDIATION`**: Scan e triagem de severidade (`@security-reviewer`) → Blast Radius de breaking changes → Bump cirúrgico → Adaptação de código → Quality Gate SCA com **Loop de Revisão de Qualidade** (R-050.4).
-7. **`WORKFLOW-FRAMEWORK-MIGRATION`**: Pre-Flight Assessment com 5D e Symbol Exhaustion Gate (`@tech-solution-architect` + `@codegraph-engine` + router de origem) → Migration Phasing com Matriz De-Para → Codemod em Lote por Fase com Anti-Omission AST Validator → Paridade Funcional Dual-Verification → Baseline Quality Gate → Post-Migration Verification & Redundancy Gate (Estado 6: Tríplice Redundância com Reverse Orphan Audit, Mutation Parity e Differential Shadow Replay) com **Loop de Revisão de Qualidade** (R-050.4).
-8. **`WORKFLOW-RELEASE-READINESS`**: Verificação de contratos de API e integridade de schema → Auditoria de segurança e higiene de repositório (`@repo-hygiene-auditor`) → Geração de CHANGELOG e PR (`@pr-gatekeeper`) → Veredito de Release.
+7. **`WORKFLOW-FRAMEWORK-MIGRATION`**: Pre-Flight Assessment com 5D e Symbol Exhaustion Gate (`@arch-advisor` (modo `solution`) + `@codegraph-engine` + router de origem) → Migration Phasing com Matriz De-Para → Codemod em Lote por Fase com Anti-Omission AST Validator → Paridade Funcional Dual-Verification → Baseline Quality Gate → Post-Migration Verification & Redundancy Gate (Estado 6: Tríplice Redundância com Reverse Orphan Audit, Mutation Parity e Differential Shadow Replay) com **Loop de Revisão de Qualidade** (R-050.4).
+8. **`WORKFLOW-RELEASE-READINESS`**: Verificação de contratos de API e integridade de schema → Auditoria de segurança e higiene de repositório (`@agent-auditor`, modo `repo_hygiene`) → Geração de CHANGELOG e PR (`@pr-gatekeeper`) → Veredito de Release.
 
 ### 6.2 Ciclo de Vida do Handoff, Banner Universal & Contrato `receipt` + `step_delta` (R-042 / R-048 / R-068)
 
@@ -232,7 +232,7 @@ O ecossistema multi-agente estabelece **paridade horizontal de rigor determinís
 
 | Conceito-Chave | `WORKFLOW-BUG-FIX` | `WORKFLOW-REFACTORING` | `WORKFLOW-FRAMEWORK-MIGRATION` |
 |---|---|---|---|
-| **Investigação Baseada em Fatos** | **RCA Estruturado (5 Whys / Fishbone)** com regra estrita de *evidence before hypothesis* (mínimo de 2 fontes observáveis: stack trace, runtime log, payload HTTP, APM). | **Mapeamento de Regras Vigentes / Ground Truth** extraído formalmente via `@business-rules-extractor` antes de qualquer mutação. | **Symbol Exhaustion Gate**: inventário mecânico via AST/Grafo de 100% dos métodos públicos/privados, queries e nós. |
+| **Investigação Baseada em Fatos** | **RCA Estruturado (5 Whys / Fishbone)** com regra estrita de *evidence before hypothesis* (mínimo de 2 fontes observáveis: stack trace, runtime log, payload HTTP, APM). | **Mapeamento de Regras Vigentes / Ground Truth** extraído formalmente via `@docs-engineer` (modo `business_rules`) antes de qualquer mutação. | **Symbol Exhaustion Gate**: inventário mecânico via AST/Grafo de 100% dos métodos públicos/privados, queries e nós. |
 | **Classificação & Pré-Voo** | **Classificação `flaky` vs `regressao_real`** no Estado 1; pré-voo limpo na suíte vizinha para isolar instabilidade de ambiente/concorrência. | **Análise de Blast Radius via Grafo** (`@codegraph-engine`, R-045) identificando callers, callees e acoplamento transitivo. | **5 Dimensões Críticas & Brownfield Delta**: reconciliação delta obrigatória antes do blueprint. |
 | **Blindagem de Contratos** | **Pré-declaração de `blast_radius_estimado` e `rollback_plan`** no `workflow_state` antes de autorizar qualquer diff cirúrgico. | **Contract Testing (Pact-style / consumer-driven ou OpenAPI / JSON Schema Diff)** no Estado 2a para APIs públicas e contratos compartilhados. | **Matriz De-Para Unívoca**: rastreabilidade 100% dos contratos e entidades mapeadas entre origem e destino. |
 | **Resiliência contra Falsos-Verdes** | **Mini Mutation-Check** proporcional ao risco no Estado 4 (1 a 3 mutantes sintéticos eliminados pelo Red Test). | **Mini Mutation Gate** no Estado 5 validando a sensibilidade e precisão da suíte Golden Master / caracterização. | **Mutation Parity Resilience**: injeção de mutantes sintéticos comprovando resiliência da suíte Golden Master. |
@@ -369,7 +369,7 @@ graph LR
 - **Agent Router**: Ponto de entrada obrigatório (`R-037`) que classifica a intenção do usuário e decide a rota ideal no catálogo.
 - **Flat Delegation**: Padrão de orquestração onde o router apenas declara a rota e o `agent-root` despacha cada especialista em nível plano, sem aninhamento de subagentes.
 - **Step Delta (`step_delta`)**: Sub-bloco estruturado do `receipt` (`receipt-step-delta-schema.yaml`) contendo arquivos modificados/criados, assinaturas exportadas, `plan_conformance` e `overflow_ref` (claim-check para lotes > 10 itens).
-- **Fast-Path**: Atalho determinístico de roteamento que direciona pedidos claros de bugs, refatorações com alvo ou análises técnicas diretamente para a etapa 1 do workflow canônico, sem passar por `@prompt-structuring`.
+- **Fast-Path**: Atalho determinístico de roteamento que direciona pedidos claros de bugs, refatorações com alvo ou análises técnicas diretamente para a etapa 1 do workflow canônico, sem passar por `@arch-advisor` (modo `prompt_synthesis`).
 - **Fast-Chaining**: Transição imediata de um diagnóstico analítico (Etapa 3 do `WORKFLOW-TECHNICAL-ANALYSIS`) para a execução tática em `WORKFLOW-REFACTORING` ou `FEATURE-DEVELOPMENT` com transporte de estado.
 - **Typed State Bag (`workflow_state`)**: Estrutura tipada de dados compartilhada entre etapas de um workflow para preservar artefatos, hipóteses e resultados sem perda de fidelidade.
 - **Context Offloading**: Técnica de substituir grandes cargas úteis de dados no chat por referências tipadas por ponteiro (`tipo: "pointer"`) associadas a arquivos ou hashes do `context-mode`.

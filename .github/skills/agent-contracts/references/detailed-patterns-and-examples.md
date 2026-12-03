@@ -7,7 +7,7 @@
 
 entrada_minima:
   obrigatorio:
-    - estrategia: "matriz de cenários do test-strategy"
+    - estrategia: "matriz de cenários do arch-advisor (modo test_strategy)"
     - escopo: "lista de arquivos/classes a testar"
     - stack: "backend | frontend | fullstack"
   opcional:
@@ -25,7 +25,7 @@ saida_esperada:
 
 nao_escopo:
   - alterar lógica de negócio (reportar bug, não corrigir)
-  - definir estratégia de testes (usar @test-strategy antes)
+  - definir estratégia de testes (usar @arch-advisor (modo test_strategy) antes)
   - ignorar testes falhando
   - instalar dependências sem confirmação
 

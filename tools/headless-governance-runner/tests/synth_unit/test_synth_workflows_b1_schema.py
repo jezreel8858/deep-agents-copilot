@@ -45,12 +45,12 @@ def _criar_banco_v2(db: Path, *, com_linhas: bool = True) -> None:
                 conn.execute(
                     "INSERT INTO synth_prompts (prompt_id, run_id, text, text_norm, sha256, expected_route,"
                     " agente_alvo, dimensao_perturbacao, max_similarity, created_at) "
-                    "VALUES (?, 'r-v2', 't', 't', ?, 'bug-triage', 'bug-triage', 'parafrase', 0.1, '2026-01-01T00:00:00Z')",
+                    "VALUES (?, 'r-v2', 't', 't', ?, 'debugger', 'debugger', 'parafrase', 0.1, '2026-01-01T00:00:00Z')",
                     (f"p{i}", f"sha{i}"),
                 )
             conn.execute(
                 "INSERT INTO synth_evaluations (eval_id, run_id, prompt_id, observed_route, route_source,"
-                " verdict, passed, created_at) VALUES ('e0','r-v2','p0','bug-triage','text_banner','matched',1,"
+                " verdict, passed, created_at) VALUES ('e0','r-v2','p0','debugger','text_banner','matched',1,"
                 "'2026-01-01T00:00:00Z')"
             )
         conn.execute("PRAGMA user_version = 2")
@@ -65,12 +65,12 @@ def _contagens(conn: sqlite3.Connection) -> dict[str, int]:
 
 
 # ---------------------------------------------------------------- banco novo
-def test_banco_novo_nasce_v4(tmp_path: Path) -> None:
+def test_banco_novo_nasce_v5(tmp_path: Path) -> None:
     with SynthRepository(tmp_path / "novo.db", repo_root=tmp_path) as r:
-        assert r.migrar() == "4"
-        assert storage.SCHEMA_VERSION == "4"
-        assert r.obter_schema_version() == "4"
-        assert r.connection.execute("PRAGMA user_version").fetchone()[0] == 4
+        assert r.migrar() == "5"
+        assert storage.SCHEMA_VERSION == "5"
+        assert r.obter_schema_version() == "5"
+        assert r.connection.execute("PRAGMA user_version").fetchone()[0] == 5
         assert COLUNAS_PROMPTS_V3 <= _cols(r.connection, "synth_prompts")
         assert COLUNAS_EVAL_V3 <= _cols(r.connection, "synth_evaluations")
         assert _cols(r.connection, "routing_graph_workflows") >= {
@@ -80,11 +80,11 @@ def test_banco_novo_nasce_v4(tmp_path: Path) -> None:
     assert not Path(f"{tmp_path / 'novo.db'}.bak-v2").exists()
 
 
-def test_banco_memoria_nasce_v4_sem_backup() -> None:
+def test_banco_memoria_nasce_v5_sem_backup() -> None:
     conn = sqlite3.connect(":memory:")
     try:
-        assert migrar_conexao(conn) == "4"
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 4
+        assert migrar_conexao(conn) == "5"
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 5
     finally:
         conn.close()
 
@@ -101,10 +101,10 @@ def test_v2_migra_sem_perda_de_linhas_e_cria_backup(tmp_path: Path) -> None:
     bytes_v2 = db.read_bytes()
 
     with SynthRepository(db, repo_root=tmp_path) as r:
-        assert r.migrar() == "4"
+        assert r.migrar() == "5"
         assert _contagens(r.connection) == antes
-        assert r.connection.execute("PRAGMA user_version").fetchone()[0] == 4
-        assert r.obter_schema_version() == "4"
+        assert r.connection.execute("PRAGMA user_version").fetchone()[0] == 5
+        assert r.obter_schema_version() == "5"
         assert COLUNAS_PROMPTS_V3 <= _cols(r.connection, "synth_prompts")
         assert COLUNAS_EVAL_V3 <= _cols(r.connection, "synth_evaluations")
         nulos = r.connection.execute(
@@ -130,23 +130,23 @@ def test_backup_existente_nao_e_sobrescrito(tmp_path: Path) -> None:
     bak = Path(f"{db}.bak-v2")
     bak.write_bytes(b"sentinela")
     with SynthRepository(db, repo_root=tmp_path) as r:
-        assert r.migrar() == "4"
+        assert r.migrar() == "5"
     assert bak.read_bytes() == b"sentinela"
 
 
-def test_v4_reaberto_e_noop(tmp_path: Path) -> None:
-    db = tmp_path / "v4.db"
+def test_v5_reaberto_e_noop(tmp_path: Path) -> None:
+    db = tmp_path / "v5.db"
     _criar_banco_v2(db)
     with SynthRepository(db, repo_root=tmp_path) as r:
         r.migrar()
     Path(f"{db}.bak-v2").unlink()
     estado1 = db.read_bytes()
     with SynthRepository(db, repo_root=tmp_path) as r:
-        assert r.migrar() == "4"
-        assert r.migrar() == "4"
+        assert r.migrar() == "5"
+        assert r.migrar() == "5"
         assert _contagens(r.connection)["synth_prompts"] == 3
-    assert db.read_bytes() == estado1, "reabrir v4 nao deve alterar o arquivo"
-    assert not Path(f"{db}.bak-v2").exists(), "v4 reaberto nao gera novo backup"
+    assert db.read_bytes() == estado1, "reabrir v5 nao deve alterar o arquivo"
+    assert not Path(f"{db}.bak-v2").exists(), "v5 reaberto nao gera novo backup"
 
 
 def test_v2_em_memoria_migra_sem_backup_em_disco(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -162,7 +162,7 @@ def test_v2_em_memoria_migra_sem_backup_em_disco(tmp_path: Path, monkeypatch: py
             conn.execute(f"ALTER TABLE synth_evaluations DROP COLUMN {c}")
         conn.execute("DROP TABLE routing_graph_workflows")
         conn.execute("PRAGMA user_version = 2")
-        assert migrar_conexao(conn) == "4"
+        assert migrar_conexao(conn) == "5"
         assert COLUNAS_PROMPTS_V3 <= _cols(conn, "synth_prompts")
     finally:
         conn.close()
@@ -178,7 +178,7 @@ def test_alters_v3_idempotentes_com_colunas_parciais(tmp_path: Path) -> None:
     conn.commit()
     conn.close()
     with SynthRepository(db, repo_root=tmp_path) as r:
-        assert r.migrar() == "4"
+        assert r.migrar() == "5"
         assert COLUNAS_PROMPTS_V3 <= _cols(r.connection, "synth_prompts")
 
 
@@ -245,7 +245,7 @@ def test_snapshot_real_tem_9_workflows_com_etapa1_nao_vazia() -> None:
         assert len(w.workflow_hash) == 64
     fd = next(w for w in snap.workflows if w.workflow_id == "WORKFLOW-FEATURE-DEVELOPMENT")
     assert fd.fast_path is False
-    assert "prompt-structuring" in fd.etapa1_padroes
+    assert "arch-advisor" in fd.etapa1_padroes
     assert next(w for w in snap.workflows if w.workflow_id == "WORKFLOW-BUG-FIX").fast_path is True
 
 
@@ -295,7 +295,7 @@ def test_v3_adds_skill_ab_schema_without_losing_prompts(tmp_path: Path) -> None:
         repo.connection.execute("PRAGMA user_version = 3")
         repo.connection.commit()
     with SynthRepository(db, repo_root=tmp_path) as repo:
-        assert repo.migrar() == "4"
+        assert repo.migrar() == "5"
         assert _contagens(repo.connection) == before
         assert "run_id" in _cols(repo.connection, "synth_skill_ab_evals")
         assert repo.connection.execute("PRAGMA foreign_key_check").fetchall() == []

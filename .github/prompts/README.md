@@ -53,7 +53,7 @@ Prompts operacionais para workflow de execução no chat.
 |---------|---------|-----------|-----------|
 | `/add-project-context` | `.github/prompts/add-project-context.prompt.md` | Auto-carregar contexto estruturado de um projeto (intent + RRF) com descoberta de stack e criação de artefatos | **N×** (1/projeto) |
 | `/del-project-context` | `.github/prompts/del-project-context.prompt.md` | Remover contexto de um projeto do binding e cache (operação destrutiva, com confirmação) | **Conforme necessário** |
-| `/connect-integration-graphs` | `.github/prompts/connect-integration-graphs.prompt.md` | ⭐ **(NEW)** Audita e conecta integrações cross-repo entre projetos já registrados — levanta contratos/endpoints (`@tech-solution-architect`), confirma no grafo existente restrito ao fluxo de integração (`@codegraph-engine`) e aplica as fronteiras (`manifesto.boundaries`) que faltam em `.codegraphrc.json` até fechar todo gap. | **Conforme necessário** |
+| `/connect-integration-graphs` | `.github/prompts/connect-integration-graphs.prompt.md` | ⭐ **(NEW)** Audita e conecta integrações cross-repo entre projetos já registrados — levanta contratos/endpoints (`@arch-advisor` (modo `solution`)), confirma no grafo existente restrito ao fluxo de integração (`@codegraph-engine`) e aplica as fronteiras (`manifesto.boundaries`) que faltam em `.codegraphrc.json` até fechar todo gap. | **Conforme necessário** |
 | `/visualize-graph` | `.github/prompts/visualize-graph.prompt.md` | ⭐ **(NEW)** Compila e abre o visualizador web interativo do grafo de conhecimento multi-repo (Material 3, 2D/3D, multi-select, filtros de isolados/papéis/camadas e pontes REST). | **Conforme necessário** |
 
 ---
@@ -75,7 +75,7 @@ Prompts operacionais para workflow de execução no chat.
 
 ---
 
-| `/strategic-review` | `.github/prompts/strategic-review.prompt.md` | ⭐ **(NEW)** Revisão estratégica sob demanda do próprio framework (prompt chaining R-033): pesquisa de mercado (`@deep-search`) → diagnóstico read-only (`@agent-auditor`) → plano de simplificação sem execução (`@refactor-planner`) → handoff condicional pós-aprovação humana (`@governance-factory`/`@governance-maintainer`). Nunca fixa model premium permanente (R-021). |
+| `/strategic-review` | `.github/prompts/strategic-review.prompt.md` | ⭐ **(NEW)** Revisão estratégica sob demanda do próprio framework (prompt chaining R-033): pesquisa de mercado (`@deep-search`) → diagnóstico read-only (`@agent-auditor`) → plano de simplificação sem execução (`@arch-advisor` (modo `refactoring_planning`)) → handoff condicional pós-aprovação humana (`@governance-maintainer` (incl. modo `create`)). Nunca fixa model premium permanente (R-021). |
 
 ## Prompts de Context Mode
 
@@ -121,7 +121,7 @@ Use esta lista para revisar qualquer prompt `.prompt.md` antes de publicar:
 
 ## ✅ Checklist de Conformidade de Frontmatter (padrão Copilot 2026)
 
-Use `@governance-factory` para auditar e corrigir automaticamente:
+Use `@governance-maintainer` (modo `create`) para auditar e corrigir automaticamente:
 
 | Campo | Status | Significado |
 |---|---|---|
@@ -132,4 +132,4 @@ Use `@governance-factory` para auditar e corrigir automaticamente:
 
 **Template de referência**: `.github/prompts/templates/prompt-template.md`
 
-**Para criar ou auditar prompts**: use `@governance-factory`
+**Para criar ou auditar prompts**: use `@governance-maintainer` (modo `create`)

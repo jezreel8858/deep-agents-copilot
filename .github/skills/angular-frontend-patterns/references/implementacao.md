@@ -28,7 +28,7 @@
    - **Inspeção por Paridade (Canonical Sibling First)**: antes de escrever qualquer `*DialogComponent` ou `*PageComponent` novo, ler um componente equivalente 100% funcional no repositório para clonar hierarquia de tags, grid responsivo de 2 colunas, envelopamento de empty-state e classes utilitárias de scroll (`.app-dialog-content`, `.form-grid`).
    - **Zero Cores Hexadecimais**: proibido utilizar cores hexadecimais arbitrárias inline em SCSS de feature; utilizar estritamente variáveis CSS de tema ou tokens semânticos do projeto.
    - **Auditoria de Padrão de UI**: Se o projeto tiver script de auditoria de padrão de UI (ex.: `npm run <lint-de-padrao-ui>`), executá-lo antes de reportar conclusão.
-1. Confirmar escopo com `@requirements-analyst`/handoff recebido (critério de aceite testável).
+1. Confirmar escopo com `@arch-advisor` (modo `requirements`)/handoff recebido (critério de aceite testável).
 2. **Implementar a funcionalidade primeiro (Implementation-First)**: construir com **standalone components**, `ChangeDetectionStrategy.OnPush`, `inject()` e Signals.
 3. Aplicar convenções do adapter do projeto (`.github/instructions/<projeto>-frontend.instructions.md` ou `frontend.instructions.md` genérico) para naming, SCSS e organização.
 4. Validar compilação limpa via `get_errors` no(s) arquivo(s) editado(s).
@@ -38,7 +38,7 @@
 
 ## Workflow — Correção de Bug
 
-1. Exigir causa raiz com evidência (`arquivo:linha`) — se ausente, delegar para `@bug-triage` primeiro.
+1. Exigir causa raiz com evidência (`arquivo:linha`) — se ausente, delegar para `@debugger` (modo `triage`) primeiro.
 2. **Rastrear de fora para dentro**: auditar o momento de montagem no DOM (`@if` no componente pai) e o ciclo de vida das entradas (`input()`) antes de alterar a máquina de estados interna do filho.
 3. **Não mascarar o sintoma visual**: proibido forçar flags de prontidão/loading (`isLoading = false`) para sumir com spinners; resolver a Promise ou stream subjacente que não resolveu.
 4. **Respeitar invariantes e contratos**: garantir que o fluxo produtor emita estado terminal em todos os ramos (sucesso, erro ou vazio), sem nunca afrouxar travas ou validações de componentes consumidores vizinhos.

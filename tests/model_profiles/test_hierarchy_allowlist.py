@@ -46,7 +46,7 @@ def test_load_edges_le_arestas_do_routing_graph(repo):
     h = load("hierarchy")
     edges = h.load_edges(repo / ".github/agents/routing-graph.yaml")
     assert ("agent-router", "python-developer") in edges
-    assert ("agent-router", "tech-solution-architect") in edges
+    assert ("agent-router", "premium-architect") in edges
 
 
 # ------------------------------------------------------------------ D6 via CLI
@@ -68,7 +68,7 @@ def test_apply_recusa_perfil_que_viola_hierarquia(repo, capsys, originals):
 
 
 def test_excecao_so_vale_com_model_exception_reason(repo, capsys):
-    path = repo / AGENTS / "tech-solution-architect.agent.md"
+    path = repo / AGENTS / "premium-architect.agent.md"
     data = path.read_bytes()
     lines = [ln for ln in data.split(b"\n") if not ln.startswith(b"model_exception_reason")]
     path.write_bytes(b"\n".join(lines))

@@ -4,13 +4,13 @@ title: "MCP Server Java framework-agnóstico com MCP Java SDK + LangChain4j Agen
 status: Aceito
 date: 2026-09-28
 decision-makers:
-  - tech-solution-architect
+  - arch-advisor (modo solution)
   - docs-engineer
 consulted:
   - codegraph-engine
   - deep-search
 informed:
-  - adr-sentinel
+  - code-review
   - pr-gatekeeper
 type: explanation
 diataxis: explanation
@@ -22,7 +22,7 @@ diataxis: explanation
 > **Data de Referência**: 2026-09-28  
 > **Área / Módulo**: `tools/mcp-agentic-server`  
 > **Workflow**: `WF3_TECH_ANALYSIS` (concluído e aprovado por humano) $\rightarrow$ `WF4_BLUEPRINT_SPEC`  
-> **Origem**: Handoff de `tech-solution-architect` para persistência de Architectural Decision Record (ADR)
+> **Origem**: Handoff de `arch-advisor` (modo `solution`) para persistência de Architectural Decision Record (ADR)
 
 ---
 

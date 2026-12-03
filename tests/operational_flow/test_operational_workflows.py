@@ -10,6 +10,7 @@ Cobre:
 """
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 import pytest
@@ -40,18 +41,11 @@ LEGACY_DEPRECATED_AGENTS = {
 
 READONLY_ADVISORY_AGENTS = {
     "agent-auditor",
-    "adr-sentinel",
-    "ddd-bounded-context-mapper",
-    "compliance-guardrails",
     "security-reviewer",
-    "performance-agent",
     "code-review",
-    "runtime-verifier",
     # Ampliação carry-forward (auditoria Workflow 3 — 2026-09): especialistas read-only
     # despachados por WORKFLOW-TECHNICAL-ANALYSIS sem cobertura de teste equivalente.
     "codegraph-engine",
-    "devops-engineer",
-    "tech-solution-architect",
     "arch-advisor",
     "arch-advisor",
     "arch-advisor",
@@ -177,35 +171,35 @@ def test_when_delegating_targets_are_real_agents(all_existing_agents):
 
 
 def test_operational_golden_path_router_to_prompt_structuring(routing_graph):
-    """Golden Path 1 (R-041): agent-router deve obrigatoriamente rotear primeiro para prompt-structuring"""
+    """Golden Path 1 (R-041): agent-router deve obrigatoriamente rotear primeiro para arch-advisor (modo prompt_synthesis)"""
     arestas = routing_graph["arestas"]
     has_r041_edge = any(
-        a.get("de") == "agent-router" and a.get("para") == "prompt-structuring"
+        a.get("de") == "agent-router" and a.get("para") == "arch-advisor" and a.get("modo") == "prompt_synthesis"
         for a in arestas
     )
     assert has_r041_edge
 
 
 def test_operational_golden_path_refactor_requires_codegraph(all_existing_agents):
-    """Golden Path 2 (R-045): refactor-planner deve delegar compulsoriamente para codegraph-engine"""
-    planner_file = all_existing_agents.get("refactor-planner")
-    assert planner_file is not None
+    """Golden Path 2 (R-045): arch-advisor (modo refactoring_planning) deve delegar compulsoriamente para codegraph-engine"""
+    planner_file = REPO_ROOT / ".github" / "skills" / "refactoring-planning-patterns" / "references" / "modo-refactoring-planning.md"
+    assert planner_file.is_file()
     content = planner_file.read_text(encoding="utf-8")
     assert "codegraph-engine" in content
 
 
-def test_operational_golden_path_governance_factory_requires_deep_search(all_existing_agents):
-    """Golden Path 3: governance-factory deve delegar pesquisa prévia de mercado para deep-search"""
-    factory_file = all_existing_agents.get("governance-factory")
+def test_operational_golden_path_governance_maintainer_create_requires_deep_search(all_existing_agents):
+    """Golden Path 3: governance-maintainer (modo create) deve exigir pesquisa prévia do deep-search"""
+    factory_file = all_existing_agents.get("governance-maintainer")
     assert factory_file is not None
     content = factory_file.read_text(encoding="utf-8")
     assert "deep-search" in content
 
 
 def test_operational_golden_path_ddd_mapper_requires_codegraph(all_existing_agents):
-    """Golden Path 4: ddd-bounded-context-mapper deve consumir o mapa estrutural de codegraph-engine"""
-    ddd_file = all_existing_agents.get("ddd-bounded-context-mapper")
-    assert ddd_file is not None
+    """Golden Path 4: arch-advisor (modo ddd) deve consumir o mapa estrutural de codegraph-engine"""
+    ddd_file = REPO_ROOT / ".github" / "skills" / "refactoring-planning-patterns" / "references" / "modo-ddd.md"
+    assert ddd_file.is_file()
     content = ddd_file.read_text(encoding="utf-8")
     assert "codegraph-engine" in content
 
@@ -256,14 +250,14 @@ def test_routing_graph_declares_all_five_workflows(routing_graph):
         assert len(wf["estados"]) >= 3, f"Workflow {wf['id']} deve ter ao menos 3 etapas de execução"
         assert "gatilhos" in wf, f"Workflow {wf['id']} deve listar gatilhos de ativação"
 def test_fast_path_bypass_in_prompt_structuring_edge(routing_graph):
-    """Valida que a aresta de prompt-structuring possui gatilho de fast_path_bypass configurado."""
+    """Valida que a aresta de arch-advisor (modo prompt_synthesis) possui gatilho de fast_path_bypass configurado."""
     structuring_edge = next(
-        (a for a in routing_graph["arestas"] if a.get("para") == "prompt-structuring"),
+        (a for a in routing_graph["arestas"] if a.get("para") == "arch-advisor" and a.get("modo") == "prompt_synthesis"),
         None,
     )
-    assert structuring_edge is not None, "Aresta para prompt-structuring não encontrada"
+    assert structuring_edge is not None, "Aresta para arch-advisor (modo prompt_synthesis) não encontrada"
     condicoes = structuring_edge.get("condicoes", {})
-    assert "fast_path_bypass" in condicoes, "Aresta prompt-structuring deve declarar 'fast_path_bypass'"
+    assert "fast_path_bypass" in condicoes, "Aresta arch-advisor (modo prompt_synthesis) deve declarar 'fast_path_bypass'"
 def test_r050_and_r041_normative_rules_in_claude_md():
     """Valida que CLAUDE.md possui R-050 formalizada e R-041 com Fast-Path determinístico."""
     content = CLAUDE_MD_PATH.read_text(encoding="utf-8")
@@ -329,7 +323,7 @@ def test_workflow_bug_fix_edge_scenarios_and_state_bag(routing_graph):
     content_wf = read_workflows_full_content(REPO_ROOT)
     assert "Repro Gate" in content_wf, "workflows.md deve especificar o Repro Gate para bugs intermitentes"
     assert "Layout Spec" in content_wf, "workflows.md deve especificar a ramificação de Layout/CSS"
-    assert "Migração DDL" in content_wf, "workflows.md deve cobrir dependência de DDL via database-specialist"
+    assert "Migração DDL" in content_wf, "workflows.md deve cobrir dependência de DDL via developer"
     assert "workflow_state:" in content_wf, "workflows.md deve definir o Typed State Bag do Workflow 1"
     assert "RCA estruturado" in content_wf or "5 Whys" in content_wf or "Fishbone" in content_wf, "workflows.md deve especificar RCA estruturado"
     assert "evidence before hypothesis" in content_wf, "workflows.md deve exigir evidence before hypothesis com 2 fontes independentes"
@@ -350,7 +344,7 @@ def test_workflow_bug_fix_edge_scenarios_and_state_bag(routing_graph):
 
     estados = wf1.get("estados", [])
     assert any("developer" in e.get("agent", "") for e in estados), "Workflow 1 deve incluir developer para layout"
-    assert any("database-specialist" in str(e.get("sub_rotinas_permitidas", [])) for e in estados), "Workflow 1 deve suportar database-specialist"
+    assert any("developer" in str(e.get("sub_rotinas_permitidas", [])) for e in estados), "Workflow 1 deve suportar developer"
     
     etapa1 = next((e for e in estados if e["etapa"] == 1), {})
     assert "rca_gate" in etapa1, "Etapa 1 deve definir rca_gate"
@@ -393,8 +387,8 @@ def test_workflow_refactoring_edge_scenarios_and_state_bag(routing_graph):
 
     estados = wf2.get("estados", [])
     assert any("golden master" in str(e.get("safety_net_gate", "")) for e in estados), "Workflow 2 deve ter safety_net_gate"
-    assert any("tech-solution-architect" in str(e.get("sub_rotinas_permitidas", [])) for e in estados), "Workflow 2 deve ter sub-rotina de contratos"
-    assert any("database-specialist" in str(e.get("sub_rotinas_permitidas", [])) for e in estados), "Workflow 2 deve suportar database-specialist"
+    assert any("arch-advisor" in str(e.get("sub_rotinas_permitidas", [])) for e in estados), "Workflow 2 deve ter sub-rotina de contratos"
+    assert any("developer" in str(e.get("sub_rotinas_permitidas", [])) for e in estados), "Workflow 2 deve suportar developer"
     assert any("mikado_method" in str(e.get("estrategia_decomposicao", "")) for e in estados), "Workflow 2 deve declarar mikado_method"
 
     etapa2 = next((e for e in estados if e["etapa"] == 2), {})
@@ -515,7 +509,7 @@ def test_workflow_framework_migration_edge_scenarios_and_state_bag(routing_graph
     assert wf7 is not None, "WORKFLOW-FRAMEWORK-MIGRATION deve existir no routing-graph.yaml"
     estados = wf7.get("estados", [])
     etapa1 = next((e for e in estados if e["etapa"] == 1), {})
-    assert "tech-solution-architect" in etapa1.get("agent", "")
+    assert "arch-advisor" in etapa1.get("agent", "")
     etapa2 = next((e for e in estados if e["etapa"] == 2), {})
     assert "aprovacao_fases_migracao" in str(etapa2.get("checkpoint_humano", ""))
 
@@ -560,9 +554,14 @@ def test_workflow_release_readiness_edge_scenarios_and_state_bag(routing_graph):
     assert wf8 is not None, "WORKFLOW-RELEASE-READINESS deve existir no routing-graph.yaml"
     estados = wf8.get("estados", [])
     etapa1 = next((e for e in estados if e["etapa"] == 1), {})
-    assert "tech-solution-architect" in etapa1.get("agent", "")
+    assert "arch-advisor" in etapa1.get("agent", "")
     etapa2 = next((e for e in estados if e["etapa"] == 2), {})
-    assert "database-specialist" in etapa2.get("agent", "")
+    assert etapa2["agent"] == "code-review"
+    assert {"idempotencia_ddl", "script_rollback_testado", "sem_drop_destrutivo"} <= set(etapa2["verificacoes"])
+    templates = json.loads((REPO_ROOT / ".github/agents/workflows/pipeline-templates.json").read_text(encoding="utf-8"))
+    db_stage = next(stage for stage in templates["workflows"][wf8["id"]]["stages"] if stage["nome"] == "preflight_banco")
+    assert db_stage["agent"] == "@code-review"
+    assert not db_stage.get("mutates", False)
     etapa4 = next((e for e in estados if e["etapa"] == 4), {})
     assert "pr-gatekeeper" in etapa4.get("agent", "")
 
@@ -580,12 +579,11 @@ def test_workflow_prompt_synthesis_edge_scenarios_and_state_bag(routing_graph):
     assert wf9 is not None, "WORKFLOW-PROMPT-SYNTHESIS deve existir no routing-graph.yaml"
     estados = wf9.get("estados", [])
     etapa1 = next((e for e in estados if e["etapa"] == 1), {})
-    assert "requirements-analyst" in etapa1.get("agent", "") or "requirements-analyst" in str(etapa1.get("co_agentes", []))
-    assert "prompt-structuring" in etapa1.get("agent", "") or "prompt-structuring" in str(etapa1.get("co_agentes", []))
+    assert "arch-advisor" in etapa1.get("agent", "") or "arch-advisor" in str(etapa1.get("co_agentes", []))
     etapa2 = next((e for e in estados if e["etapa"] == 2), {})
     assert "codegraph-engine" in etapa2.get("agent", "")
     etapa4 = next((e for e in estados if e["etapa"] == 4), {})
-    assert "prompt-structuring" in etapa4.get("agent", "")
+    assert "arch-advisor" in etapa4.get("agent", "")
     etapa5 = next((e for e in estados if e["etapa"] == 5), {})
     assert etapa5.get("formato_entrega") == "markdown_code_block"
     assert "Invariante de Visibilidade Progressiva" in content_wf, "workflows.md deve exigir visibilidade progressiva no Workflow 9"

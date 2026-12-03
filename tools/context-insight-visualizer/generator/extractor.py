@@ -28,22 +28,22 @@ def load_known_agents() -> set:
     """Carrega dinamicamente a lista de agentes do catálogo e inclui agentes canônicos."""
     known = {
         "adapter-generator", "agent-auditor", "agent-router",
-        "analysis-architect", "angular-arch-advisor", "angular-developer",
+        "analysis-architect", "arch-advisor", "angular-arch-advisor", "angular-developer",
         "angular-router", "angular-test-engineer",
-        "binding-initializer", "bug-triage", "business-rules-extractor", "codegraph-engine",
-        "code-review", "code-summarizer", "compliance-guardrails",
-        "context-builder", "database-specialist", "debugger", "deep-search", "devops-engineer",
+        "governance-maintainer", "debugger", "docs-engineer", "codegraph-engine",
+        "code-review", "code-summarizer",
+        "context-builder", "developer", "debugger", "deep-search",
         "docs-engineer", "ejb-arch-advisor", "ejb-developer",
         "ejb-perf-tuner", "ejb-router",
-        "ejb-test-engineer", "feature-planner", "governance-factory", "performance-agent",
-        "pr-gatekeeper", "prompt-structuring", "refactor-planner", "requirements-analyst",
-        "runtime-verifier", "security-reviewer", "spring-boot-arch-advisor", "spring-boot-developer",
+        "ejb-test-engineer", "arch-advisor",
+        "pr-gatekeeper",
+        "security-reviewer", "spring-boot-arch-advisor", "spring-boot-developer",
         "spring-boot-perf-tuner",
         "spring-boot-router", "spring-boot-test-engineer",
         "spring-reactive-arch-advisor", "spring-reactive-developer",
         "spring-reactive-resilience-tuner",
         "spring-reactive-router", "spring-reactive-test-engineer",
-        "test-strategy", "search", "angular-engineer", "docs-curator", "docs-writer", "agent-factory",
+        "search", "angular-engineer", "docs-curator", "docs-writer", "agent-factory",
         "prompt-factory", "code-summarizer"
     }
     current_path = Path(__file__).resolve().parent

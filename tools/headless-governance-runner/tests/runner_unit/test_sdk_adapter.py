@@ -167,6 +167,86 @@ def test_missing_sdk_delegation_is_reported_without_registering_a_tool(
     assert "task" in options["excluded_tools"]
 
 
+@pytest.mark.parametrize("case", ["read_only", "insufficient", "mutation"])
+def test_sdk_transports_graph_facts_and_keeps_read_only_permissions(monkeypatch, tmp_path, case):
+    import json
+
+    from governance_runner.routing.model import Fase, GraphDispatch, Sessao, Workflow
+
+    trace, evidence_id = "headless-delivery", "a" * 64
+    producer = {"n": 1, "step_id": "grounding", "agent": "@codegraph-engine", "gate": "none",
+                "graph_requirement": {"level": "required", "mode": "architecture_analysis", "project": "api"}}
+    stage = {"n": 2, "step_id": "parecer", "nome": "parecer", "agent": "@arch-advisor", "gate": "none",
+             "graph_inputs": ["grounding"], "mutates": case == "mutation"}
+    claim = {"evidence_id": evidence_id, "mode": "architecture_analysis",
+             "scope": {"project": "api", "workflow_trace_id": trace, "target_files": ["service.py"]},
+             "facts": {"service.py": {"dependencies": ["policy.py"]}}, "provenance": {"verbose": "x" * 8000}}
+    if case == "insufficient":
+        claim["facts"] = {}
+    graph_dispatch = GraphDispatch(tmp_path, Workflow.TECHNICAL_ANALYSIS,
+                                   {"etapas": [producer, stage], "workflow_trace_id": trace}, trace=trace)
+    graph_session = Sessao(Fase.EM_WORKFLOW, Workflow.TECHNICAL_ANALYSIS, 2, "arch-advisor",
+                           graph_dispatch=graph_dispatch, graph_progress=1,
+                           graph_completed=(("grounding", {"claim": claim}),))
+    payloads, options = [], {}
+
+    class Idle:
+        pass
+
+    class Session:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_):
+            return False
+
+        def on(self, callback):
+            self.callback = callback
+
+        async def send(self, prompt):
+            payloads.append(prompt)
+            self.callback(SimpleNamespace(data=Idle()))
+
+    class Client:
+        def __init__(self, **_):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_):
+            return False
+
+        async def create_session(self, **kwargs):
+            options.update(kwargs)
+            return Session()
+
+    monkeypatch.setitem(sys.modules, "copilot.generated.rpc", None)
+    monkeypatch.setitem(sys.modules, "copilot", SimpleNamespace(CopilotClient=Client))
+    monkeypatch.setitem(sys.modules, "copilot.session_events",
+                        SimpleNamespace(AssistantMessageData=type("AssistantMessage", (), {}), AssistantIdleData=Idle))
+    request = SDKRequest("Analise servico", ("ler_arquivo",),
+                         sdk_adapter.construir_permission_handler_read_only(("service.py",)),
+                         graph_session=graph_session)
+    client = sdk_adapter._ClienteSDKReal("test-token")
+    if case != "read_only":
+        reason = "graph_context_facts_missing" if case == "insufficient" else "graph_headless_read_only"
+        with pytest.raises(sdk_adapter.SDKAdapterUnavailableError, match=reason):
+            client.invoke(request)
+        assert payloads == []
+        return
+    client.invoke(request)
+    assert len(payloads) == 1
+    payload = json.loads(payloads[0].splitlines()[-1])
+    assert payload["trace"] == trace and payload["agent"] == "@arch-advisor" and payload["handoff_seq"] == 2
+    assert payload["structural_context"]["evidence"][0]["facts"] == claim["facts"]
+    assert "x" * 8000 not in payloads[0]
+    assert payload["graph_delivery_digest"] == graph_session.next_dispatch["delivery_digests"]["@arch-advisor"]
+    bridge = options["on_permission_request"]
+    assert bridge(SimpleNamespace(tool_name="write_file"), {"path": "service.py"})["permissionDecision"] == "deny"
+    assert bridge(SimpleNamespace(tool_name="ler_arquivo"), {"path": "service.py"})["permissionDecision"] == "allow"
+
+
 def test_adapter_failure_keeps_cli_exit_code_and_only_reports_safe_reason(
     monkeypatch, capsys, grafo_agent_audit
 ) -> None:
@@ -233,3 +313,88 @@ def test_read_scope_checks_the_physical_file_when_the_requested_name_is_a_link(
 
     both_in_scope = construir_permission_handler_read_only(("alias.py", "target.py"))
     assert both_in_scope(LEITURA, {"path": "alias.py", "resolved_path": str(target)}).permitido
+
+
+def test_deve_usar_timeout_do_ambiente_quando_variavel_valida(monkeypatch: pytest.MonkeyPatch) -> None:
+    from governance_runner.runner import sdk_adapter
+
+    monkeypatch.setenv("GOVERNANCE_RUNNER_SDK_TIMEOUT_S", "300")
+    assert sdk_adapter._timeout_sessao_segundos() == 300.0
+
+
+@pytest.mark.parametrize("valor", ["", "abc", "0", "-5"])
+def test_deve_usar_timeout_padrao_quando_variavel_invalida(monkeypatch: pytest.MonkeyPatch, valor: str) -> None:
+    from governance_runner.runner import sdk_adapter
+
+    monkeypatch.setenv("GOVERNANCE_RUNNER_SDK_TIMEOUT_S", valor)
+    assert sdk_adapter._timeout_sessao_segundos() == sdk_adapter._TIMEOUT_SESSAO_PADRAO_SEGUNDOS
+
+
+def test_deve_preservar_causa_quando_adapter_indisponivel() -> None:
+    from governance_runner.runner.sdk_adapter import SDKAdapterUnavailableError
+
+    exc = SDKAdapterUnavailableError("RuntimeError: Sessao do Copilot SDK nao concluiu em 120.0s")
+    assert str(exc).startswith("adapter_unavailable")
+    assert "nao concluiu" in str(exc)
+    assert str(SDKAdapterUnavailableError()) == "adapter_unavailable"
+
+
+def test_model_identity_distinguishes_confirmation_mismatch_and_missing_evidence():
+    from types import SimpleNamespace
+
+    from governance_runner.runner.sdk_adapter import ModelCall, SDKResponse
+
+    def response(*models):
+        return SDKResponse((), 1, requested_model="model-a", model_calls=tuple(models))
+
+    observed = ModelCall.from_usage(SimpleNamespace(
+        model="requested", response_model="model-a", model_provider="provider-a",
+        reasoning_effort="medium", input_tokens=10, output_tokens=2, cost=0.5,
+    ))
+    assert observed == ModelCall("model-a", "provider-a", "medium", 10, 2, 0.5)
+    assert response(observed).effective_model == "model-a"
+    assert response(observed).model_identity == "confirmed"
+    assert response(observed, ModelCall("model-b")).model_identity == "mismatch"
+    assert response(observed, ModelCall(None)).model_identity == "unconfirmed"
+    assert response().effective_model is None
+    assert response().model_identity == "unconfirmed"
+
+
+def test_sdk_quota_failure_is_not_an_empty_success(monkeypatch):
+    class SessionError:
+        error_code = "quota_exceeded"
+        status_code = 402
+
+    class Session:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_):
+            return False
+
+        def on(self, callback):
+            self.callback = callback
+
+        async def send(self, _):
+            self.callback(SimpleNamespace(data=SessionError()))
+
+    class Client:
+        def __init__(self, **_):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_):
+            return False
+
+        async def create_session(self, **_):
+            return Session()
+
+    monkeypatch.setitem(sys.modules, "copilot", SimpleNamespace(CopilotClient=Client))
+    monkeypatch.setitem(sys.modules, "copilot.session_events", SimpleNamespace(
+        AssistantMessageData=type("Message", (), {}), AssistantIdleData=type("Idle", (), {}),
+        SessionErrorData=SessionError,
+    ))
+    with pytest.raises(sdk_adapter.SDKSessionError, match=r"quota_exceeded \(HTTP 402\)"):
+        sdk_adapter._ClienteSDKReal("test-token").avaliar("Test")

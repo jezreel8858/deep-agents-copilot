@@ -42,7 +42,7 @@ Este prompt utiliza as variáveis de contexto nativas do VS Code / JetBrains Cop
 - ✅ O uso de `context-mode` (`ctx_batch`, `ctx_execute`, `ctx_search`) é **100% OBRIGATÓRIO** quando disponível; ferramentas nativas são **fallback exclusivo** de indisponibilidade (`R-056`).
 - ✅ **APENAS** refinar requisitos, minerar contexto determinístico no codebase e sintetizar o prompt canônico final em bloco de código Markdown (`.md`).
 - ✅ **SEMPRE** tratar o prompt sintetizado como de **consumo exclusivo downstream** por outros agents e workflows em uma nova sessão limpa, nunca como resposta ou solução final direta ao usuário.
-- ✅ **SEMPRE** avaliar a natureza da solicitação no Passo 1: se envolver nova feature, regras de negócio ou demanda aberta, assumir compulsoriamente a postura de `@requirements-analyst` e disparar `ask_questions` para validar decisões e regras de domínio com o usuário antes de avançar (R-027 / Invariante 19).
+- ✅ **SEMPRE** avaliar a natureza da solicitação no Passo 1: se envolver nova feature, regras de negócio ou demanda aberta, assumir compulsoriamente a postura de `@arch-advisor` (modo `requirements`) e disparar `ask_questions` para validar decisões e regras de domínio com o usuário antes de avançar (R-027 / Invariante 19).
 - ✅ **SEMPRE** invocar compulsoriamente o subagente `@codegraph-engine` via `run_subagent` no Passo 2 para grounding determinístico de arquivos e dependências (R-045 / Invariante 18).
 - ✅ **SEMPRE** garantir **Visibilidade Progressiva (Anti-Blackbox Execution)**: detalhar obrigatoriamente no chat os achados e decisões de cada uma das 5 etapas antes de emitir o prompt final.
 - ✅ **SEMPRE** operar no **Problem Space** durante o refino, formalizando Critérios de Aceitação (DoD) e Não-Escopo antes da síntese.
@@ -64,16 +64,16 @@ Este prompt utiliza as variáveis de contexto nativas do VS Code / JetBrains Cop
 
 O processamento segue rigorosamente as 5 etapas do **`WORKFLOW-PROMPT-SYNTHESIS`**, com **visibilidade total em cada etapa**:
 
-### Passo 1 — Elicitação & Intake com Usuário (`@requirements-analyst` / `@prompt-structuring`)
+### Passo 1 — Elicitação & Intake com Usuário (`@arch-advisor` (modo `requirements`) / `@arch-advisor` (modo `prompt_synthesis`))
 - Analise a solicitação inicial do usuário (`${selection}`, `${file}` ou texto fornecido).
 - **Via Funcional (Feature / Regras de Negócio / Demanda Aberta)**:
-  - Assuma compulsoriamente a postura investigativa de `@requirements-analyst`.
+  - Assuma compulsoriamente a postura investigativa de `@arch-advisor` (modo `requirements`).
   - Aplique *Five Whys* caso a solicitação venha com solução técnica prematura (*solution-jumping*).
   - Isole as ambiguidades fundamentais de negócio e formule de 5 a 10 rodadas estruturadas de desambiguação via `ask_questions` com opções claras + campo livre (padrão `structured-intake-patterns` e Invariante 19).
   - 🛑 **PARADA OBRIGATÓRIA**: Aguarde a resposta do usuário em cada rodada antes de avançar! É terminantemente proibido avançar para o Passo 2 ou alucinar regras de negócio sem confirmação do solicitante (R-027 / Invariante 19). Caso atinja a 10ª rodada com pontos ainda em aberto, aplique a cláusula de teto: declare as lacunas residuais formalmente na seção de restrições e prossiga.
   - Converta as definições validadas pelo usuário em Critérios de Aceitação (DoD em formato INVEST/Gherkin).
 - **Via Técnica (Refactor / Bugfix / Tarefa Direta com Alvo Claro)**:
-  - Conduza com `@prompt-structuring` diretamente no Problem Space técnico, delimitando o escopo sem inventar regras de negócio.
+  - Conduza com `@arch-advisor` (modo `prompt_synthesis`) diretamente no Problem Space técnico, delimitando o escopo sem inventar regras de negócio.
 - Registre o resumo executivo desta etapa na seção `### 🔍 Etapa 1: Elicitação & Problem Space`.
 
 ### Passo 2 — Mineração Determinística no Codebase via `@codegraph-engine` (R-045 / Invariante 18)
@@ -85,13 +85,13 @@ O processamento segue rigorosamente as 5 etapas do **`WORKFLOW-PROMPT-SYNTHESIS`
 - Se a tarefa envolver dependência externa nova, acione `run_subagent(agentName: 'deep-search', ...)` para obter versões e documentação oficial.
 - Registre a lista completa retornada pelo subagente na seção `#### 🗺️ Etapa 2: Context Grounding & AST Mining`.
 
-### Passo 3 — Mapeamento de Restrições e Não-Escopo (`@prompt-structuring`)
+### Passo 3 — Mapeamento de Restrições e Não-Escopo (`@arch-advisor` (modo `prompt_synthesis`))
 - Extraia explicitamente o que **NÃO** deve ser feito (não-escopo negativo, proibições de regressão, contratos imutáveis).
 - **Preservação Inegociável do Gate R-064**: Ao estruturar prompts (especialmente de governança, arquitetura, refatoração ou features), explicite que a restrição de *"não criar documentos/estudos avulsos em `docs/`"* refere-se apenas a textos teóricos fora de fluxo e **NUNCA** suprime a etapa obrigatória de materialização física do plano R-064 em `docs/plans/<tipo>/<AAAAMMDD-HHMMSS>-<workflow>-<slug>.md` antes do checkpoint `ask_questions`.
 - Injete as convenções normativas obrigatórias do repositório (ex.: R-046 para modificações em lote cirúrgico, R-064 para materialização física em `docs/plans/<tipo>/`, regras de modernização de framework, convenções de teste).
 - Registre as restrições na seção `### 🛑 Etapa 3: Mapeamento de Restrições e Não-Escopo`.
 
-### Passo 4 — Síntese Estruturada & Otimização de Caching (`@prompt-structuring`)
+### Passo 4 — Síntese Estruturada & Otimização de Caching (`@arch-advisor` (modo `prompt_synthesis`))
 - Monte o prompt canônico final estruturado no template Markdown canônico (`templates/prompt-synthesis-output.md`):
   - `# [Papel Especialista / Stack Detectada]`
   - `## Contexto do Projeto`: Dados estáticos da aplicação e convenções para alinhamento e Prompt Caching.
@@ -103,7 +103,7 @@ O processamento segue rigorosamente as 5 etapas do **`WORKFLOW-PROMPT-SYNTHESIS`
   - `## Formato de Saída Esperado`: Formato conciso de entrega sem narrativa ociosa.
 - Registre a estratégia de alinhamento para Prompt Caching na seção `### ⚡ Etapa 4: Síntese Estruturada & Caching`.
 
-### Passo 5 — Quality Gate & Emissão do Bloco Markdown (`@prompt-structuring`)
+### Passo 5 — Quality Gate & Emissão do Bloco Markdown (`@arch-advisor` (modo `prompt_synthesis`))
 - Execute um red-teaming analítico ativo contra o Solution Space avaliando os 4 critérios de corte excludentes:
   1. Classes ou métodos internos não solicitados;
   2. Bibliotecas, frameworks ou algoritmos não pedidos expressamente;
@@ -136,11 +136,11 @@ O processamento segue rigorosamente as 5 etapas do **`WORKFLOW-PROMPT-SYNTHESIS`
 
 ```markdown
 ### 🗺️ Pipeline de Execução: WORKFLOW-PROMPT-SYNTHESIS (5 etapas)
-- [✅] Etapa 1: Elicitação de Requisitos e Problem Space (@requirements-analyst / ask_questions)
+- [✅] Etapa 1: Elicitação de Requisitos e Problem Space (@arch-advisor (modo requirements) / ask_questions)
 - [✅] Etapa 2: Mineração de Contexto e Grounding (@codegraph-engine)
-- [✅] Etapa 3: Mapeamento de Restrições e Não-Escopo (@prompt-structuring)
-- [✅] Etapa 4: Síntese Estruturada e Otimização para Caching (@prompt-structuring)
-- [✅] Etapa 5: Quality Gate e Emissão do Bloco Markdown (@prompt-structuring)
+- [✅] Etapa 3: Mapeamento de Restrições e Não-Escopo (`@arch-advisor` (modo `prompt_synthesis`))
+- [✅] Etapa 4: Síntese Estruturada e Otimização para Caching (`@arch-advisor` (modo `prompt_synthesis`))
+- [✅] Etapa 5: Quality Gate e Emissão do Bloco Markdown (`@arch-advisor` (modo `prompt_synthesis`))
 
 ---
 
@@ -251,9 +251,9 @@ Copie o bloco de código abaixo e cole na mensagem inicial da sua nova sessão:
 
 **Orçamento de Turnos & Warm Start (R-060):** Teto de **5 tool turns** por ciclo (1: Batch Gather / Warm Start silencioso; 2: Execução em lote; 3: Validação). Ao atingir o Turno 4 sem conclusão, acione o Circuit Breaker, salve evidências no `ctx_index` e finalize ou use `ask_questions` (`R-027`: 1–4 perguntas, `header` ≤ 25 chars, `allowFreeformInput: true`, 2–4 opções reais, `description` com `[Consequência prática + Trade-off]` e 1ª opção `(Recomendado)`).
 
-**Recibo Estruturado de Etapa (R-068):** Encerre entregas de pipeline com bloco YAML `receipt` + `step_delta` conforme `.github/skills/agent-contracts/references/receipt-step-delta-schema.yaml` (`mode: readonly_analysis` para Score 0; máx. 10 itens inline; excedente em `ctx_index` `wf:<trace>:delta:step-<n>`).
+**Recibo de Etapa (R-068):** Se o `task` trouxer o molde `receipt`, encerre com **um único** bloco ```yaml preenchido a partir dele (schema `.github/skills/agent-contracts/references/receipt-step-delta-schema.yaml`): identidade do despacho inalterada, `status: done | failed | blocked` e `notes_for_next_step` iniciando com o `profile_note`, sem recalcular o perfil (`invariantes-e-protocolos.md` § 4.4); fatos de risco verificados diferentes dos despachados vão na linha seguinte como `Evidência verificada: <JSON de risk_evidence>`. Em etapa com escrita, preencha `files_modified`/`files_created` e `plan_conformance` contra `allowed_files` do `plan_ref`. Sem molde, a entrega está fora de pipeline: não emita recibo.
 
-**Pós-Mutação & Conformidade de Plano (R-051 / R-064):** Execute mutações em lote atômico, rode `get_errors` agrupado uma única vez ao final e preencha `step_delta.plan_conformance` (`within_allowed_files`, `out_of_scope_files`) contra `allowed_files` do `plan_ref` ativo.
+**Pós-Mutação (R-051 / R-064):** Execute mutações em lote atômico e rode `get_errors` agrupado uma única vez ao final; com `plan_ref` ativo, não altere arquivos fora de `allowed_files`.
 
 **Emissão Obrigatória de Telemetria de Handoff (R-042) & Hidratação:** A cada `run_subagent`, registre `telemetry_entry` (`[HANDOFF]`) via `ctx_index` com `session_id` e `sequence_index`.
   - **`CLAUSE_OTEL_PASSTHROUGH` (Routers):** Repasse inalterado `correlation_context` (`session_id`, `workflow_id`, `workflow_trace_id`, `active_plan_ref` (`N/A — pré-plano` se ausente), `parent_plan_ref`, `handoff_summary` ≤ 5 linhas/500 chars), mantendo `@agent-router` sem `context-mode` (`R-054`).

@@ -69,11 +69,11 @@ Invocação via comando slash `/agent-router` (argumento: `[solicitação-do-usu
 
 ### PASSO 0 — Health Check de Binding (R-034)
 
-Verificar se `.github/instructions/README.md` e `.github/projects.local.yaml.example` existem. Se **NÃO** → delegar a `@binding-initializer` e **parar o roteamento**.
+Verificar se `.github/instructions/README.md` e `.github/projects.local.yaml.example` existem. Se **NÃO** → delegar a `@governance-maintainer` (modo `binding`) e **parar o roteamento**.
 
 ### PASSO 0.5 — Prompt Structuring obrigatório (R-041)
 
-Se a solicitação ainda não retornou refinada por `@prompt-structuring`, delegar a ele (loop máx. 5 iterações) e aguardar retorno **antes** de classificar intenção.
+Se a solicitação ainda não retornou refinada por `@arch-advisor` (modo `prompt_synthesis`), delegar a ele (loop máx. 5 iterações) e aguardar retorno **antes** de classificar intenção.
 
 ### PASSO 1 — Classificação de Intenção
 
@@ -81,7 +81,7 @@ Aplicar a Decision Tree e a Matriz de Decisão R-006 definidas em [`agent-router
 
 ### PASSO 2 — Delegação
 
-Delegar para exatamente um agent downstream do catálogo real (`bug-triage`, `code-review`, `requirements-analyst`, `test-strategy`, `test-engineer`, `business-rules-extractor`, `refactor-planner`, `docs-engineer`, `docs-engineer`, `deep-search`, `tech-solution-architect`), ou fazer 1 pergunta objetiva via `ask_questions` em caso de ambiguidade real.
+Delegar para exatamente um agent downstream do catálogo real (`debugger` (modo `triage`), `code-review`, `arch-advisor` (modo `requirements`), `arch-advisor` (modo `test_strategy`), `test-engineer`, `docs-engineer` (modo `business_rules`), `arch-advisor` (modo `refactoring_planning`), `docs-engineer`, `docs-engineer`, `deep-search`, `arch-advisor` (modo `solution`)), ou fazer 1 pergunta objetiva via `ask_questions` em caso de ambiguidade real.
 
 ### PASSO 3 — Formato de Saída
 
@@ -137,8 +137,6 @@ Apresente o resultado consolidado da execução de `/agent-router` conforme a es
 **Limiar >= 2 — ENUMERAR & Consolidar (`>= 2` alvos):** ENUMERE todos os arquivos/comandos antes de agir (mesmo em prompts curtos). Se a tarefa envolver 2 (dois) ou mais arquivos ou comandos, é TERMINANTEMENTE PROIBIDO disparar chamadas unitárias de `ctx_execute` por alvo no chat. Use compulsoriamente `ctx_batch(commands, queries)` OU script iterativo consolidado em `ctx_execute`. No `ctx_execute`, use obrigatoriamente `language: "javascript"` (`fs`/`path` nativos do Node.js) para I/O, inspeção e mutação de arquivos (proibido `language: "python"` ou `python -c` para I/O, evitando bloqueio do `python.exe` pelo Windows Defender/AMSI); em `ctx_batch`, use apenas comandos shell leves com escopo restrito (proibido `python -c` inline ou varreduras recursivas irrestritas). Em caso de timeout (`ETIMEDOUT`/`timed out`/`taskkill`), aplica-se **Circuit Breaker Fail-Fast**: tolerância zero para repetir a mesma chamada/runtime — máximo de **1 retry** exigindo troca obrigatória de estratégia (migrar para `language: "javascript"` puro com `fs` ou reduzir o lote); no 2º timeout, aborte novos spawns e reporte em formato Compact Error Reporting (R-020).
 
 **Orçamento de Turnos & Warm Start (R-060):** Teto de **5 tool turns** por ciclo (1: Batch Gather / Warm Start silencioso; 2: Execução em lote; 3: Validação). Ao atingir o Turno 4 sem conclusão, acione o Circuit Breaker, salve evidências no `ctx_index` e finalize ou use `ask_questions` (`R-027`: 1–4 perguntas, `header` ≤ 25 chars, `allowFreeformInput: true`, 2–4 opções reais, `description` com `[Consequência prática + Trade-off]` e 1ª opção `(Recomendado)`).
-
-**Recibo Estruturado de Etapa (R-068):** Encerre entregas de pipeline com bloco YAML `receipt` + `step_delta` conforme `.github/skills/agent-contracts/references/receipt-step-delta-schema.yaml` (`mode: readonly_analysis` para Score 0; máx. 10 itens inline; excedente em `ctx_index` `wf:<trace>:delta:step-<n>`).
 
 **Emissão Obrigatória de Telemetria de Handoff (R-042) & Hidratação:** A cada `run_subagent`, registre `telemetry_entry` (`[HANDOFF]`) via `ctx_index` com `session_id` e `sequence_index`.
   - **`CLAUSE_OTEL_PASSTHROUGH` (Routers):** Repasse inalterado `correlation_context` (`session_id`, `workflow_id`, `workflow_trace_id`, `active_plan_ref` (`N/A — pré-plano` se ausente), `parent_plan_ref`, `handoff_summary` ≤ 5 linhas/500 chars), mantendo `@agent-router` sem `context-mode` (`R-054`).

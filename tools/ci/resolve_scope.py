@@ -13,7 +13,10 @@ PYTHON_JOBS = frozenset({"routing", "models", "gateway", "runner"})
 SUBPROJECTS = frozenset({"web", "gateway", "runner"})
 SHARED_PYTHON = {"pytest.ini", "pyproject.toml", "uv.lock", "tests/requirements.txt", "conftest.py", "tests/conftest.py"}
 ROUTING_INPUTS = {"AGENTS.md", "CLAUDE.md", "README.md", "CONTRIBUTING.md", ".github/copilot-instructions.md"}
-MODEL_INPUTS = {"model-allowlist.yaml", "model-profiles.yaml", "model-profiles.local.yaml.example"}
+MODEL_INPUTS = {
+    "model-allowlist.yaml", "model-capabilities.yaml",
+    "model-profiles.yaml", "model-profiles.local.yaml.example",
+}
 INDEPENDENT_DOCS = {"docs/guides/github-actions.md"}
 COMMIT_SHA = re.compile(r"[0-9a-f]{40}")
 
@@ -50,6 +53,7 @@ def classify(paths: Iterable[str]) -> set[str]:
                 "tests/evals/", "tests/otel_langfuse/", "tools/otel-langfuse/",
                 "tests/codegraph_visualizer/", "tests/context_insight_visualizer/",
                 "tools/codegraph-visualizer/", "tools/context-insight-visualizer/",
+                "tools/bootstrap/", "tests/bootstrap/", ".github/schemas/",
                 ".github/agents/evals/", "tools/hooks/",
             )
         ) or path in {".github/agents/routing-graph.yaml", "tools/audit_log_query.py"}:

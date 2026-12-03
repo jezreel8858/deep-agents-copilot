@@ -1,4 +1,6 @@
 > **Fonte de verdade operacional:** [`CLAUDE.md`](../../../CLAUDE.md) § R-050, R-041 e R-042.  
+
+> As etapas finas de grounding e delta seguem o [procedimento Graph-First](../../../docs/agent-context/graph-first-evidence.md). O template de pipeline aplica o perfil e o escopo sem alterar os checkpoints canônicos. O comparativo opcional de release exige baseline publicado quando solicitado. A consulta usa escopo de release, independente de allowlist de mutação.
 > **Índice completo:** [`.github/agents/workflows.md`](../workflows.md).
 
 ---
@@ -7,18 +9,18 @@
 
 - **Objetivo**: Executar a auditoria consolidada de pré-lançamento e prontidão operacional de uma release ou entrega principal, validando compatibilidade de contratos de API (OpenAPI/gRPC), idempotência e reversibilidade de migrações de banco DDL, ausência de segredos vazados (`.env`, credenciais), conformidade de licenças, integridade do changelog semântico e veredito formal de Go/No-Go para deploy.
 - **Gatilhos de Fast-Path**: `"preparar release"`, `"release readiness"`, `"pre-flight deploy"`, `"auditar release"`, `"prontidão de entrega"`, `"validar versão"`, `"tagging de release"`.
-- **Política R-041**: **Bypass Total** de `@prompt-structuring`.
+- **Política R-041**: **Bypass Total** de `@arch-advisor` (modo `prompt_synthesis`).
 
 <!-- workflow-sync:begin workflow-release-readiness-mermaid -->
 ```mermaid
 flowchart TD
-    Start(["⚡ Solicitação de Pre-Flight de Release / Deploy (Fast-Path)"]) --> ContractAudit["<b>1. Contract & API Compatibility Audit</b><br/>Agente: @tech-solution-architect<br/>Ação: Diff OpenAPI v3 contra breaking changes não-versionadas"]
+    Start(["⚡ Solicitação de Pre-Flight de Release / Deploy (Fast-Path)"]) --> ContractAudit["<b>1. Contract & API Compatibility Audit</b><br/>Agente: @arch-advisor<br/>Ação: Diff OpenAPI v3 contra breaking changes não-versionadas"]
     ContractAudit --> CheckContract{"Contratos 100%<br/>retrocompatíveis?"}
     CheckContract -- "Não (Breaking Change Ilegal)" --> BlockContract["🛑 Bloqueio: Exige versionamento de rota /v2/ ou deprecation plan"]
-    CheckContract -- "Sim" --> DBRollout["<b>2. Database Rollout Pre-Flight</b><br/>Agente: @database-specialist<br/>Ação: Confirmação de DDL idempotente e scripts de rollback testados"]
+    CheckContract -- "Sim" --> DBRollout["<b>2. Database Rollout Pre-Flight</b><br/>Agente: @code-review<br/>Ação: Confirmação de DDL idempotente e scripts de rollback testados"]
     DBRollout --> CheckDB{"DDL idempotente<br/>e reversível?"}
     CheckDB -- "Não" --> BlockDB["🛑 Bloqueio: Script DDL não possui rollback idempotente"]
-    CheckDB -- "Sim" --> SecScan["<b>3. Security, Secrets & Repository Hygiene Scan</b><br/>Agente: @security-reviewer + @repo-hygiene-auditor<br/>Ação: Varredura de credenciais expostas, .env commitado, CVEs, licenças e higiene do repositório"]
+    CheckDB -- "Sim" --> SecScan["<b>3. Security, Secrets & Repository Hygiene Scan</b><br/>Agente: @security-reviewer + @agent-auditor (modo repo_hygiene)<br/>Ação: Varredura de credenciais expostas, .env commitado, CVEs, licenças e higiene do repositório"]
     SecScan --> CheckSec{"Segredos ou CVEs<br/>detectados?"}
     CheckSec -- "Sim" --> BlockSec["🛑 Bloqueio: Segredos expostos ou CVE crítica não tratada"]
     CheckSec -- "Não" --> Packaging["<b>4. Changelog, SemVer, Docs & Release Packaging</b><br/>Agente: @pr-gatekeeper + @docs-engineer<br/>Ação: Validação SemVer, documentação técnica, compilação de changelog e draft de release"]
@@ -41,15 +43,15 @@ flowchart TD
 
 #### Cadeia Sequencial e Papéis:
 <!-- workflow-sync:begin workflow-release-readiness-estado-1 -->
-1. **Estado 1 — Contract & API Compatibility Audit (`@tech-solution-architect`)**:
+1. **Estado 1 — Contract & API Compatibility Audit (`@arch-advisor`)**:
    <!-- workflow-sync:end workflow-release-readiness-estado-1 -->
    - *Ação*: Validação de diffs de especificação OpenAPI v3 / contratos de integração entre a versão atual e a release pretendida. Verificação estrita de *breaking changes* não versionadas contra clientes consumidores.
 <!-- workflow-sync:begin workflow-release-readiness-estado-2 -->
-2. **Estado 2 — Database Rollout Pre-Flight & Rollback Check (`@database-specialist`)**:
+2. **Estado 2 — Database Rollout Pre-Flight & Rollback Check (`@code-review`)**:
    <!-- workflow-sync:end workflow-release-readiness-estado-2 -->
-   - *Ação*: Auditoria de scripts Flyway/DDL pendentes: confirmação de idempotência, ausência de `DROP` destrutivo sem fase de deprecação e existência de scripts de reversão (rollback) testados.
+   - *Ação*: Auditoria read-only de scripts de migração e evidências de teste: confirmar idempotência do DDL, compatibilidade de schema, integridade referencial, uso de bind parameters, deprecação antes de operações destrutivas e rollback testado. Bloquear o preflight se faltar evidência obrigatória. A revisão consultiva prescinde de plano de implementação e nunca aplica migrações ou DDL.
 <!-- workflow-sync:begin workflow-release-readiness-estado-3 -->
-3. **Estado 3 — Security, Secrets & Repository Hygiene Scan (`@security-reviewer` + `@repo-hygiene-auditor`)**:
+3. **Estado 3 — Security, Secrets & Repository Hygiene Scan (`@security-reviewer` + `@agent-auditor` (modo `repo_hygiene`))**:
    <!-- workflow-sync:end workflow-release-readiness-estado-3 -->
    - *Ação*: Varredura de diffs contra credenciais vazadas, variáveis `.env` expostas, pacotes de licença incompatível, CVEs nos pacotes e conformidade de arquivos essenciais (`README`, `CHANGELOG`, `.gitignore`).
 <!-- workflow-sync:begin workflow-release-readiness-estado-4 -->
@@ -78,4 +80,4 @@ workflow_state:
 
 > Antes de cada envio ao `@plan-critic`, aplicar o [portão de frontmatter R-064](invariantes-e-protocolos.md#107-quality-gate-universal-de-revisão-cética-pré-hitl-plan-critic--adr-0014) (§ 10.7).
 
-> **Diretórios Canônicos de Persistência R-064 (`docs/plans/<tipo>/`)**: Gate 1 (`plan_type: test-strategy`) em `docs/plans/test-strategy/` (e `docs/plans/requirements/` para requisitos, `docs/plans/architecture/` para arquitetura, `docs/plans/test-strategy/` para estratégia de testes); Gate 2 (`plan_type: implementation`) em `docs/plans/implementation/`. Agentes planejadores/advisors permanecem 100% Read-Only (com `author` preservando o autor intelectual real do plano e proibição de `@tech-solution-architect` materializar docs no `WORKFLOW-BUG-FIX`), delegando a escrita física do `.md` a `@docs-engineer` / `@governance-maintainer` antes da aprovação humana (`status: APPROVED`, `approved: true`, `allowed_files`).
+> **Diretórios Canônicos de Persistência R-064 (`docs/plans/<tipo>/`)**: Gate 1 (`plan_type: test-strategy`) em `docs/plans/test-strategy/` (e `docs/plans/requirements/` para requisitos, `docs/plans/architecture/` para arquitetura, `docs/plans/test-strategy/` para estratégia de testes); Gate 2 (`plan_type: implementation`) em `docs/plans/implementation/`. Agentes planejadores/advisors permanecem 100% Read-Only (com `author` preservando o autor intelectual real do plano e proibição de `@arch-advisor` (modo `solution`) materializar docs no `WORKFLOW-BUG-FIX`), delegando a escrita física do `.md` a `@docs-engineer` antes da aprovação humana (`status: APPROVED`, `approved: true`, `allowed_files`).

@@ -138,8 +138,36 @@ def _construir_nos(bruto: list[dict[str, Any]]) -> tuple[No, ...]:
             raise GraphValidationError(
                 f"Nó '{id_no}' possui tipo inválido: '{item.get('tipo')}'"
             ) from exc
-        nos.append(No(id=id_no, tipo=tipo, descricao=item.get("descricao", "")))
+        nos.append(No(
+            id=id_no, tipo=tipo, descricao=item.get("descricao", ""),
+            workflow_fallback=_ler_workflow_fallback(item, id_no, tipo),
+        ))
     return tuple(nos)
+
+
+def _ler_workflow_fallback(item: dict[str, Any], id_no: str, tipo: TipoNo) -> Workflow | None:
+    bruto = item.get("workflow_fallback")
+    if bruto is None:
+        return None
+    if tipo is not TipoNo.FALLBACK:
+        raise GraphValidationError(f"Nó '{id_no}' declara 'workflow_fallback' sem ser do tipo 'fallback'")
+    try:
+        return Workflow(bruto)
+    except ValueError as exc:
+        raise GraphValidationError(f"Nó '{id_no}' declara 'workflow_fallback' desconhecido: '{bruto}'") from exc
+
+
+def _validar_workflow_fallback(nos: tuple[No, ...], workflows: tuple[WorkflowSpec, ...]) -> None:
+    """O workflow de fallback precisa aceitar o nó na primeira etapa."""
+    por_id = {spec.id: spec for spec in workflows}
+    for no in nos:
+        if no.workflow_fallback is None:
+            continue
+        spec = por_id.get(no.workflow_fallback)
+        if spec is None or not spec.etapas or no.id not in spec.etapas[0].agent_permitidos:
+            raise GraphValidationError(
+                f"Nó '{no.id}': workflow_fallback '{no.workflow_fallback}' não aceita o nó na etapa 1"
+            )
 
 
 def _validar_entry_point_unico(nos: tuple[No, ...]) -> None:
@@ -400,6 +428,7 @@ def carregar_grafo(caminho_yaml: Path, caminho_schema: Path) -> Grafo:
 
     arestas = _construir_arestas(documento.get("arestas", []), nos_ids)
     workflows = _construir_workflows(documento.get("workflows", []), nos_ids)
+    _validar_workflow_fallback(nos, workflows)
 
     _validar_ausencia_de_ciclos(nos, arestas)
 

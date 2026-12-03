@@ -181,7 +181,7 @@ def observe(root: Path, case: dict) -> dict:
         from governance_runner.routing.model import Fase, Sessao, Turno, Workflow
         session = Sessao(
             Fase.EM_WORKFLOW, Workflow.TECHNICAL_ANALYSIS, 1,
-            inputs.get("active_agent", "tech-solution-architect"),
+            inputs.get("active_agent", "arch-advisor"),
         )
         result = detectar_deriva(session, Turno(texto=inputs["text"]), compilar_tabela_transicao(_graph(root)).catalogo)
         return {"drift": result.houve}

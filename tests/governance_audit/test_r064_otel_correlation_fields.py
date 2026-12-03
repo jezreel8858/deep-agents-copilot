@@ -109,7 +109,7 @@ def test_negative_cases_v2_frontmatter_validation():
     base_valid = {
         "status": "APPROVED",
         "approved": True,
-        "author": "@tech-solution-architect",
+        "author": "@arch-advisor",
         "plan_type": "architecture",
         "created_at": V2_CUTOFF_DATE,
         "related-planning-doc": REQ_PLAN_REL,
@@ -125,7 +125,7 @@ def test_negative_cases_v2_frontmatter_validation():
             "minors": 1,
             "nits": 0,
             "last_verdict": "PASS_WITH_NITS",
-            "author_ref": "@tech-solution-architect",
+            "author_ref": "@arch-advisor",
         },
         "review_verdict": "PASS_WITH_NITS",
         "review_rounds": 2,
@@ -166,7 +166,7 @@ def test_negative_cases_v2_frontmatter_validation():
     assert any("author_ref" in e for e in errs)
 
     # 6. Segregação de funções: reviewer == author
-    bad_segregation = {**base_valid, "reviewer": "@tech-solution-architect"}
+    bad_segregation = {**base_valid, "reviewer": "@arch-advisor"}
     errs = validate_plan_v2_frontmatter(bad_segregation, ARCH_PLAN_REL, REPO_ROOT)
     assert any("segregação de funções" in e for e in errs)
 

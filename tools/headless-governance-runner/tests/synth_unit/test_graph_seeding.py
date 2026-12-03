@@ -27,7 +27,7 @@ def test_default_seeding_off_gera_zero_prompts_do_grafo(repo) -> None:  # type: 
     rel = executar_synth_generate(
         repo=repo,
         generator_mode="template",
-        targets=["bug-triage"],
+        targets=["debugger"],
         dimensions=["parafrase"],
         per_stratum=1,
     )
@@ -54,7 +54,7 @@ def test_seeding_gaps_so_cobre_arestas_sem_prompt() -> None:
     r_parcial = RotaGrafo(
         edge_id="e-parcial00002",
         de="agent-router",
-        para="bug-triage",
+        para="debugger",
         tipo="keyword_based",
         regra=None,
         prioridade=2.0,
@@ -76,7 +76,7 @@ def test_seeding_gaps_so_cobre_arestas_sem_prompt() -> None:
     snap = GrafoSnapshot(
         sha256="b" * 64,
         rotas=(r_coberta, r_parcial, r_zerada),
-        nos=frozenset({"agent-router", "python-developer", "bug-triage", "sql-dba"}),
+        nos=frozenset({"agent-router", "python-developer", "debugger", "sql-dba"}),
         todas_rotas=(r_coberta, r_parcial, r_zerada),
     )
     cobertura = {"e-coberta00001": 3, "e-parcial00002": 1, "e-zerada000003": 0}
@@ -172,7 +172,7 @@ def test_sanitizacao_de_keywords_maliciosas_e_arestas_uncoverable() -> None:
     r_vazia = RotaGrafo(
         edge_id="e-vaz000000002",
         de="agent-router",
-        para="bug-triage",
+        para="debugger",
         tipo="keyword_based",
         regra="apenas_regra_interna",
         prioridade=2.0,
@@ -184,7 +184,7 @@ def test_sanitizacao_de_keywords_maliciosas_e_arestas_uncoverable() -> None:
     snap = GrafoSnapshot(
         sha256="e" * 64,
         rotas=(r_maliciosa, r_vazia),
-        nos=frozenset({"agent-router", "python-developer", "bug-triage"}),
+        nos=frozenset({"agent-router", "python-developer", "debugger"}),
         todas_rotas=(r_maliciosa, r_vazia),
     )
     assert identificar_arestas_uncoverable(snap) == ("e-vaz000000002",)

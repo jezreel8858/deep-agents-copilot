@@ -114,6 +114,55 @@ schema:
             out_of_scope_files:
               type: list[string]
               description: "Lista vazia []; qualquer item dispara Plan Drift Detection no agent-root"
+        graph_delivery_digest:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+          description: "Digest da entrega factual vigente para o agente e handoff_seq do despacho."
+        consumed_graph_evidence_ids:
+          type: array
+          uniqueItems: true
+          maxItems: 64
+          items:
+            type: string
+            pattern: '^[a-f0-9]{64}$'
+          description: "IDs consumidos do despacho atual, incluindo todos os IDs obrigatorios."
+        graph_evidence_ref:
+          type: string
+          pattern: '^\.context/bootstrap/evidence/[a-f0-9]{64}\.json$'
+          description: "Claim check for a consented CodeGraph evidence artifact."
+        graph_evidence:
+          oneOf:
+            - $ref: "../../../schemas/graph-evidence.schema.json"
+            - type: array
+              minItems: 2
+              maxItems: 8
+              items:
+                oneOf:
+                  - $ref: "../../../schemas/graph-evidence.schema.json"
+                  - type: string
+                    pattern: '^\.context/bootstrap/evidence/[a-f0-9]{64}\.json$'
+          description: "Evidencia individual ou provas na ordem de graph_requirement.modes."
+        structural_observation:
+          type: object
+          additionalProperties: false
+          properties:
+            kind:
+              enum: [local, structural, cross_repo, runtime, documentary, cosmetic, conceptual, unknown]
+            project:
+              type: string
+            symbols:
+              type: list[string]
+            target_files:
+              type: list[string]
+            target_modules:
+              type: list[string]
+            endpoints:
+              type: list[string]
+            target_hints:
+              type: list[string]
+          description: "Fatos verificados na etapa. O MCP reavalia a necessidade estrutural e preserva o recibo."
+        graph_skip_reason:
+          enum: [unsupported_capability, graph_unavailable, no_identifiable_symbol, scope_not_applicable]
         overflow_ref:
           type: string
           default: "N/A"
@@ -161,8 +210,8 @@ examples:
     receipt:
       receipt_id: "rcpt-001"
       n: 1
-      agent: "@business-rules-extractor"
-      banner_ref: "business-rules-extractor"
+      agent: "@docs-engineer"
+      banner_ref: "docs-engineer"
       handoff_seq: 1
       artefato: "docs/business-rules/pedidos.md"
       plan_ref: "N/A"

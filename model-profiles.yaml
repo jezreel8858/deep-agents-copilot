@@ -2,7 +2,6 @@ schema_version: 1
 
 tier_map:
   premium:
-    - tech-solution-architect
     - debugger
   orchestration:
     - agent-root
@@ -12,42 +11,25 @@ tier_map:
     - prompt:implement
   standard:
     - arch-advisor
-    - adr-sentinel
     - agent-auditor
-    - bug-triage
-    - business-rules-extractor
     - code-review
-    - compliance-guardrails
-    - database-specialist
-    - ddd-bounded-context-mapper
     - deep-search
-    - feature-planner
-    - governance-factory
-    - performance-agent
     - plan-critic
-    - refactor-planner
-    - repo-hygiene-auditor
-    - requirements-analyst
     - security-reviewer
-    - test-strategy
     - templates/research-agent
     - prompt:connect-integration-graphs
     - prompt:deep-search
     - prompt:plan
     - prompt:strategic-review
   execution:
-    - binding-initializer
     - codegraph-engine
     - developer
-    - devops-engineer
     - docs-engineer
     - governance-maintainer
-    - runtime-verifier
     - templates/operational-agent
     - test-engineer
   light:
     - pr-gatekeeper
-    - prompt-structuring
     - templates/agent-template
     - prompt:craft-prompt
     - prompt:eval-workflows
@@ -87,12 +69,10 @@ profiles:
 
   balanceado:
     extends: default
-    description: "Substitui Opus por Sonnet no tier premium e usa Gemini 4 Hydrogen na triagem de bugs."
+    description: "Substitui Opus por Sonnet no tier premium (inclui o modo triage do debugger)."
     quality_warning: "Arquitetura e debug profundo perdem raciocínio premium."
     tiers:
       premium: Claude Sonnet 5.5
-    agents:
-      bug-triage: Gemini 4 Hydrogen
 
   economico:
     extends: balanceado
@@ -108,4 +88,3 @@ profiles:
       plan-critic: Claude Haiku 5.5
       security-reviewer: Claude Haiku 5.5
       code-review: Claude Haiku 5.5
-      bug-triage: Claude Haiku 5.5

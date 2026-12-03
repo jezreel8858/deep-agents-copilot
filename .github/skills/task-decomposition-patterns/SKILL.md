@@ -1,6 +1,6 @@
 ---
 name: task-decomposition-patterns
-description: "Define diretrizes e padrões para padrões consolidados de decomposição de tarefas complexas em subtasks — decomposição sequencial/hierárquica/paralela, granularidade ideal (2-3 níveis), rastreamento de dependências e validação antes de execução. Base para planejamento genérico de features (distinto de refactor-planner, que é específico para refatoração de código existente). Use quando atuar em decompor tarefa, quebrar em subtarefas, task decomposition. Não use para tarefas fora do escopo de task-decomposition-patterns ou implementação direta de código de negócio não relacionado."
+description: "Define diretrizes e padrões para padrões consolidados de decomposição de tarefas complexas em subtasks — decomposição sequencial/hierárquica/paralela, granularidade ideal (2-3 níveis), rastreamento de dependências e validação antes de execução. Base para planejamento genérico de features (distinto de arch-advisor (modo refactoring_planning), que é específico para refatoração de código existente). Use quando atuar em decompor tarefa, quebrar em subtarefas, task decomposition. Não use para tarefas fora do escopo de task-decomposition-patterns ou implementação direta de código de negócio não relacionado."
 tier: 2
 category: process
 triggers:
@@ -21,7 +21,7 @@ tools: []
 
 # Task Decomposition Patterns
 
-> Base de conhecimento para agents que decompõem requisitos/features complexas em subtasks executáveis — distinto de `refactor-planner` (específico para refatoração de código existente com foco em risco/rollback).
+> Base de conhecimento para agents que decompõem requisitos/features complexas em subtasks executáveis — distinto de `arch-advisor` (modo `refactoring_planning`) (específico para refatoração de código existente com foco em risco/rollback).
 
 ## Quando NÃO Usar
 
@@ -150,8 +150,8 @@ Toda subtask gerada que referencie símbolos, dependências ou contratos de cód
 
 ## 5.1) Contrato de Plano R-064 — `feature` e `architecture`
 
-- **`plan_type: feature`** → `docs/plans/feature/` (decomposição de feature por `@feature-planner`).
-- **`plan_type: architecture`** → `docs/plans/architecture/` (blueprint macro de `@tech-solution-architect` e `<stack>-arch-advisor`).
+- **`plan_type: feature`** → `docs/plans/feature/` (decomposição de feature por `@arch-advisor` (modo `feature_planning`)).
+- **`plan_type: architecture`** → `docs/plans/architecture/` (blueprint macro de `@arch-advisor` (modo `solution`) e `<stack>-arch-advisor`).
 - Frontmatter YAML comum R-064 obrigatório (`status`, `approved`, `author`, `plan_type`, `created_at`, `related-planning-doc`, `allowed_files`).
 - Planejador/advisor **100% Read-Only**: emite o plano no template; `@docs-engineer` materializa o `.md` no step de persistência.
 - Template completo: `references/plan-template-feature.md`.
@@ -161,7 +161,7 @@ Toda subtask gerada que referencie símbolos, dependências ou contratos de cód
 - ❌ Decompor além de 3 níveis sem necessidade real (overhead de coordenação).
 - ❌ Marcar subtasks como paralelas quando compartilham arquivo/estado mutável.
 - ❌ Omitir critério de conclusão objetivo por subtask.
-- ❌ Confundir decomposição de feature nova (este skill) com planejamento de refactor de código existente (`refactor-planner`, que tem foco em risco/rollback).
+- ❌ Confundir decomposição de feature nova (este skill) com planejamento de refactor de código existente (`arch-advisor` (modo `refactoring_planning`), que tem foco em risco/rollback).
 - ❌ Gerar plano sem validar dependências circulares.
 
 ## 7) Reversibility Tiers (T1/T2/T3) e Matriz de Rollback
@@ -197,3 +197,10 @@ Toda subtask e todo plano de decomposição DEVE classificar seu nível de rever
 ## Procedimentos sob demanda
 
 - [Spikes e prototipos](references/spikes-e-prototipos.md) — Preservar critério de descarte e promoção mediante plano formal.
+
+## Modos do arch-advisor
+
+No modo `solution`, todo blueprint de feature separa o trabalho em `[BACKEND_TASKS]` e `[FRONTEND_TASKS]` (Context Firewall), cada tarefa com o especialista da stack; rota nova de frontend inclui tarefa de integração ao menu ou sidenav. Não gere código de domínio nem stubs.
+
+- [modo-solution.md](references/modo-solution.md) — Contrato detalhado do modo `solution` do arch-advisor: estados de workflow, blueprint e matriz De-Para.
+- [modo-feature-planning.md](references/modo-feature-planning.md) — Contrato detalhado do modo `feature_planning` do arch-advisor: micro-tarefas atômicas, DAG, checklist defensivo e formato de saída.

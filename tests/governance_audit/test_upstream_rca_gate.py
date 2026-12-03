@@ -17,7 +17,7 @@ WAVE_1_TARGET_FILES: tuple[str, ...] = (
     ".github/skills/plan-conformance-patterns/references/pre-hitl-skeptical-review-rubric.md",
     ".github/agents/plan-critic.agent.md",
     ".github/agents/agent-auditor.agent.md",
-    ".github/agents/governance-factory.agent.md",
+    ".github/agents/governance-maintainer.agent.md",
     ".github/skills/plan-conformance-patterns/references/planner-preflight-checklist.md",
     "CLAUDE.md",
     ".github/copilot-instructions.md",
@@ -75,7 +75,7 @@ TASK_ANCHORS_SPEC: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ),
     (
         "T5-factory",
-        ".github/agents/governance-factory.agent.md",
+        ".github/agents/governance-maintainer.agent.md",
         (
             "R-065",
             "Q0",

@@ -226,7 +226,7 @@ A mineração é executada sob demanda (ex.: auditoria periódica pelo `agent-au
   "source": "handoff-telemetry:*"
 }
 ```
-> **Finalidade (c)**: Localiza aninhamentos excessivos de subagentes ou esgotamento de loops operacionais, elegendo automaticamente os fluxos anômalos como candidatos primários à simplificação arquitetural e refatoração de roteamento (handoff imediato para `@refactor-planner`).
+> **Finalidade (c)**: Localiza aninhamentos excessivos de subagentes ou esgotamento de loops operacionais, elegendo automaticamente os fluxos anômalos como candidatos primários à simplificação arquitetural e refatoração de roteamento (handoff imediato para `@arch-advisor` (modo `refactoring_planning`)).
 
 ### 10.2) Protocolo de Extração e Estruturação
 

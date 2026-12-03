@@ -1,0 +1,255 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "evidence_id",
+    "mode",
+    "status",
+    "scope",
+    "snapshot",
+    "facts",
+    "coverage",
+    "provenance",
+    "cache_hit"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "evidence_id": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "mode": {
+      "enum": [
+        "context_grounding",
+        "impact_analysis",
+        "call_chain",
+        "dataflow",
+        "architecture_analysis",
+        "cross_repo",
+        "structural_delta",
+        "migration_validation",
+        "index_health"
+      ]
+    },
+    "status": {
+      "enum": [
+        "complete",
+        "partial",
+        "stale",
+        "unavailable",
+        "failed"
+      ]
+    },
+    "scope": {
+      "type": "object",
+      "required": [
+        "project",
+        "symbols",
+        "baseline",
+        "allowed_files"
+      ],
+      "properties": {
+        "project": {
+          "type": "string"
+        },
+        "symbols": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "baseline": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "allowed_files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "target_files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true,
+          "maxItems": 64
+        },
+        "target_modules": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true,
+          "maxItems": 64
+        },
+        "endpoints": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true,
+          "maxItems": 64
+        },
+        "target_hints": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true,
+          "maxItems": 64
+        },
+        "comparison_scope": {
+          "const": "release"
+        },
+        "workflow_trace_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$"
+        },
+        "plan_ref": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "batch_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "maxLength": 48
+        }
+      }
+    },
+    "snapshot": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "project_id",
+        "repository_id",
+        "commit_sha",
+        "working_tree_hash",
+        "graph_revision",
+        "index_timestamp",
+        "engine_version",
+        "config_hash",
+        "runtime_hash",
+        "graph_identity"
+      ],
+      "properties": {
+        "commit_sha": {
+          "pattern": "^[a-f0-9]{40}([a-f0-9]{24})?$"
+        },
+        "project_id": {
+          "type": "string"
+        },
+        "graph_revision": {
+          "type": "string"
+        },
+        "snapshot_kind": {
+          "enum": [
+            "published",
+            "working_tree"
+          ]
+        }
+      }
+    },
+    "facts": {
+      "type": [
+        "object",
+        "array",
+        "null"
+      ]
+    },
+    "coverage": {
+      "type": "object",
+      "required": [
+        "supported",
+        "limitations"
+      ],
+      "properties": {
+        "supported": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "limitations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "required": [
+        "engine",
+        "queries",
+        "generated_at"
+      ],
+      "properties": {
+        "engine": {
+          "const": "@optave/codegraph"
+        },
+        "queries": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "generated_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "query_fingerprint": {
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "cache_hit": {
+      "type": "boolean"
+    },
+    "evidence_ref": {
+      "pattern": "^\\.context/bootstrap/evidence/[a-f0-9]{64}\\.json$"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "complete"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "snapshot": {
+            "type": "object"
+          },
+          "facts": {
+            "type": [
+              "object",
+              "array"
+            ]
+          },
+          "coverage": {
+            "properties": {
+              "supported": {
+                "minItems": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

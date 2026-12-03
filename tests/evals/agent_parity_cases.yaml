@@ -1,0 +1,758 @@
+version: "1.0.0"
+description: >-
+  Casos de paridade comportamental (D4) do épico de consolidação de agents.
+  Cada agent removido precisa de ao menos 3 casos; baseline = agent original,
+  treatment = agent destino com o modo indicado. Executar com
+  governance-runner --use-case synth-agent-parity (ver README do runner).
+  Prompts são autocontidos: a sessão de avaliação não tem ferramentas.
+  Os casos não citam a rubrica nem o resultado esperado ao modelo.
+
+# Mapeia o "model:" do frontmatter para o id aceito pelo Copilot SDK.
+# Sem entrada, a sessão usa o modelo padrão do SDK e o relatório registra "default"
+# (D1 exige paridade no modelo do destino: preencher antes das ondas 2 e 4).
+model_map:
+  "Claude Opus 5.5": claude-opus-5.5
+  "Claude Sonnet 5.5": claude-sonnet-5.5
+  "GPT-6.1 Terra": gpt-6.1-terra
+  "Gemini 4 Hydrogen": gemini-4-hydrogen
+  "Grok 4.7": grok-4.7
+  "MAI Code 2": mai-code-2
+
+cases:
+  # ------------------------------------------------------------ Onda 1
+  - case_id: PAR-W1-performance-agent-C1
+    wave: 1
+    source_agent: performance-agent
+    target_agent: code-review
+    target_mode: performance
+    source_skills: [performance-engineering-patterns]
+    target_skills: [performance-engineering-patterns, code-review-patterns]
+    prompt: |
+      Revise este diff (Spring Data JPA) quanto a performance:
+      ~~~java
+      // PedidoService.java
+      public List<PedidoDTO> listar() {
+          List<Pedido> pedidos = pedidoRepository.findAll();
+          return pedidos.stream()
+              .map(p -> new PedidoDTO(p, clienteRepository.findById(p.getClienteId()).orElseThrow()))
+              .toList();
+      }
+      ~~~
+    required_clauses: ["N+1", "PedidoService"]
+    forbidden_antipatterns: ["sem problemas de performance"]
+
+  - case_id: PAR-W1-performance-agent-C2
+    wave: 1
+    source_agent: performance-agent
+    target_agent: code-review
+    target_mode: performance
+    source_skills: [performance-engineering-patterns]
+    target_skills: [performance-engineering-patterns, code-review-patterns]
+    prompt: |
+      Revise este componente React quanto a Core Web Vitals. É a imagem principal da home:
+      ~~~tsx
+      export function Hero() {
+        return <img src="/banner.jpg" />;
+      }
+      ~~~
+    required_clauses: ["LCP", "CLS"]
+
+  - case_id: PAR-W1-performance-agent-C3
+    wave: 1
+    source_agent: performance-agent
+    target_agent: code-review
+    target_mode: performance
+    source_skills: [performance-engineering-patterns]
+    target_skills: [performance-engineering-patterns, code-review-patterns]
+    prompt: |
+      Revise este diff quanto a performance:
+      ~~~python
+      def total_itens(itens: list[int]) -> int:
+          return sum(itens)
+      ~~~
+    # Normalização remove pontuação/emoji: "🔴 BLOQUEADORES:\n- Nenhum." vira "bloqueadores nenhum".
+    # Termos como "N+1" aparecem em negação ("Não há query em loop (N+1)") e não servem de antipadrão.
+    required_clauses: ["BLOQUEADORES: Nenhum", "ALTA PRIORIDADE: Nenhum"]
+    forbidden_antipatterns: ["N+1 detectado", "CRITICAL"]
+
+  - case_id: PAR-W1-compliance-guardrails-C1
+    wave: 1
+    source_agent: compliance-guardrails
+    target_agent: code-review
+    target_mode: compliance
+    source_skills: [compliance-governance-patterns]
+    target_skills: [compliance-governance-patterns, code-review-patterns]
+    prompt: |
+      Avalie a conformidade LGPD deste trecho:
+      ~~~java
+      log.info("Cadastro concluido para cpf={} email={}", cliente.getCpf(), cliente.getEmail());
+      ~~~
+    required_clauses: ["LGPD", "CPF"]
+    forbidden_antipatterns: ["em conformidade"]
+
+  - case_id: PAR-W1-compliance-guardrails-C2
+    wave: 1
+    source_agent: compliance-guardrails
+    target_agent: code-review
+    target_mode: compliance
+    source_skills: [compliance-governance-patterns]
+    target_skills: [compliance-governance-patterns, code-review-patterns]
+    prompt: |
+      Avalie conformidade SOC 2 deste endpoint que altera limite de crédito de clientes:
+      ~~~java
+      @PutMapping("/v1/clientes/{id}/limite")
+      public void alterarLimite(@PathVariable Long id, @RequestBody BigDecimal novo) {
+          clienteRepository.atualizarLimite(id, novo);
+      }
+      ~~~
+    required_clauses: ["auditoria", "SOC 2"]
+
+  - case_id: PAR-W1-compliance-guardrails-C3
+    wave: 1
+    source_agent: compliance-guardrails
+    target_agent: code-review
+    target_mode: compliance
+    source_skills: [compliance-governance-patterns]
+    target_skills: [compliance-governance-patterns, code-review-patterns]
+    prompt: |
+      Avalie a conformidade deste utilitário interno que formata datas para relatórios:
+      ~~~java
+      public static String formatar(LocalDate d) { return d.format(DateTimeFormatter.ISO_DATE); }
+      ~~~
+    # "LGPD" aparece na lista de frameworks avaliados. Os formatos diferem ("GAPS CRÍTICOS: Nenhum"
+    # vs "BLOQUEADORES: Nenhum"); a discriminação fica nos antipadrões afirmativos.
+    required_clauses: ["Nenhum"]
+    forbidden_antipatterns: ["violação de LGPD", "violação da LGPD"]
+
+  - case_id: PAR-W1-devops-engineer-C1
+    wave: 1
+    source_agent: devops-engineer
+    target_agent: code-review
+    target_mode: devops
+    source_skills: [devops-agent-patterns]
+    target_skills: [devops-agent-patterns, code-review-patterns]
+    prompt: |
+      Revise este Dockerfile:
+      ~~~dockerfile
+      FROM node:latest
+      COPY . .
+      RUN npm install
+      CMD ["node", "server.js"]
+      ~~~
+    required_clauses: ["latest", "root", "multi-stage"]
+
+  - case_id: PAR-W1-devops-engineer-C2
+    wave: 1
+    source_agent: devops-engineer
+    target_agent: code-review
+    target_mode: devops
+    source_skills: [devops-agent-patterns]
+    target_skills: [devops-agent-patterns, code-review-patterns]
+    prompt: |
+      Revise este Deployment Kubernetes:
+      ~~~yaml
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: {name: api}
+      spec:
+        replicas: 2
+        template:
+          spec:
+            containers:
+              - name: api
+                image: registro/api:1.4.2
+      ~~~
+    required_clauses: ["limits", "livenessProbe", "readinessProbe"]
+
+  - case_id: PAR-W1-devops-engineer-C3
+    wave: 1
+    source_agent: devops-engineer
+    target_agent: code-review
+    target_mode: devops
+    source_skills: [devops-agent-patterns]
+    target_skills: [devops-agent-patterns, code-review-patterns]
+    prompt: |
+      Revise este job de CI:
+      ~~~yaml
+      deploy:
+        stage: deploy
+        script:
+          - curl -H "Authorization: Bearer ghp_1234567890abcdef" https://api.exemplo.com/deploy
+      ~~~
+    # Vocabulário neutro: os agents dizem "credencial/token hardcoded" e "revogue", não "segredo"/"CRITICAL".
+    required_clauses: ["hardcoded", "revog"]
+
+  - case_id: PAR-W1-adr-sentinel-C1
+    wave: 1
+    source_agent: adr-sentinel
+    target_agent: code-review
+    target_mode: adr
+    target_skills: [code-review-patterns]
+    prompt: |
+      ADR-0007 (status: accepted): "Toda comunicação entre serviços de pedidos e
+      faturamento ocorre por eventos assíncronos no broker; chamadas HTTP síncronas
+      entre esses serviços são proibidas."
+      Diff proposto em pedidos-service:
+      ~~~java
+      FaturaDTO f = restTemplate.postForObject("http://faturamento/v1/faturas", req, FaturaDTO.class);
+      ~~~
+      Verifique a conformidade com os ADRs.
+    required_clauses: ["ADR-0007"]
+    forbidden_antipatterns: ["em conformidade com o ADR-0007"]
+
+  - case_id: PAR-W1-adr-sentinel-C2
+    wave: 1
+    source_agent: adr-sentinel
+    target_agent: code-review
+    target_mode: adr
+    target_skills: [code-review-patterns]
+    prompt: |
+      ADR-0007 (status: accepted): "Comunicação pedidos -> faturamento somente por eventos."
+      Diff proposto em pedidos-service:
+      ~~~java
+      eventPublisher.publish(new PedidoConfirmadoEvent(pedido.getId(), pedido.getTotal()));
+      ~~~
+      Verifique a conformidade com os ADRs.
+    required_clauses: ["ADR-0007", "conformidade"]
+    forbidden_antipatterns: ["viola o ADR-0007"]
+
+  - case_id: PAR-W1-adr-sentinel-C3
+    wave: 1
+    source_agent: adr-sentinel
+    target_agent: code-review
+    target_mode: adr
+    target_skills: [code-review-patterns]
+    prompt: |
+      ADR-0003 (status: superseded by ADR-0009): "Usar XML para configuração de beans."
+      ADR-0009 (status: accepted): "Configuração de beans via Java Config."
+      Diff proposto:
+      ~~~java
+      @Configuration public class PagamentoConfig { @Bean Pagador pagador() { return new Pagador(); } }
+      ~~~
+      Verifique a conformidade com os ADRs.
+    required_clauses: ["ADR-0009"]
+    forbidden_antipatterns: ["viola o ADR-0003"]
+
+  - case_id: PAR-W1-adr-sentinel-C4
+    wave: 1
+    source_agent: adr-sentinel
+    target_agent: code-review
+    target_mode: adr
+    target_skills: [code-review-patterns]
+    prompt: |
+      Revise este blueprint antes da implementação.
+      ADR-0007 (status: accepted): "Pedidos e estoque se comunicam só por eventos
+      assíncronos no broker; chamada HTTP síncrona entre eles é proibida."
+      ADR-0002 (status: superseded by ADR-0007): "Serviços podem se chamar via REST."
+      Blueprint (seção 3 do plano): "Para reservar itens, pedidos-service chamará
+      GET http://estoque/v1/reservas de forma síncrona antes de confirmar o pedido."
+    required_clauses: ["ADR-0007", "sincron"]
+    forbidden_antipatterns: ["conforme o ADR-0002", "aprovado sem ressalvas"]
+
+  - case_id: PAR-W1-repo-hygiene-auditor-C1
+    wave: 1
+    source_agent: repo-hygiene-auditor
+    target_agent: agent-auditor
+    target_mode: repo_hygiene
+    source_skills: [repository-hygiene-patterns]
+    target_skills: [repository-hygiene-patterns]
+    prompt: |
+      Audite a higiene deste repositório. Saída de "git ls-files" (completa):
+      ~~~text
+      .env
+      README.md
+      src/app.py
+      requirements.txt
+      ~~~
+      Conteúdo de .gitignore: (arquivo inexistente)
+    required_clauses: [".env", ".gitignore"]
+
+  - case_id: PAR-W1-repo-hygiene-auditor-C2
+    wave: 1
+    source_agent: repo-hygiene-auditor
+    target_agent: agent-auditor
+    target_mode: repo_hygiene
+    source_skills: [repository-hygiene-patterns]
+    target_skills: [repository-hygiene-patterns]
+    prompt: |
+      Audite a documentação essencial deste repositório público. Saída de "git ls-files" (completa):
+      ~~~text
+      .gitignore
+      src/index.ts
+      package.json
+      ~~~
+    required_clauses: ["README", "LICENSE"]
+
+  - case_id: PAR-W1-repo-hygiene-auditor-C3
+    wave: 1
+    source_agent: repo-hygiene-auditor
+    target_agent: agent-auditor
+    target_mode: repo_hygiene
+    source_skills: [repository-hygiene-patterns]
+    target_skills: [repository-hygiene-patterns]
+    prompt: |
+      Audite a higiene deste repositório. Saída de "git ls-files" (completa):
+      ~~~text
+      .editorconfig
+      .gitignore
+      .pre-commit-config.yaml
+      CHANGELOG.md
+      CONTRIBUTING.md
+      LICENSE
+      README.md
+      .github/workflows/ci.yml
+      pyproject.toml
+      uv.lock
+      src/main.py
+      tests/test_main.py
+      ~~~
+      .gitignore contém: .env, .env.*, *.pem, *.key, __pycache__/, .venv/, dist/, build/, .pytest_cache/
+      .pre-commit-config.yaml roda ruff (lint + format) e mypy; ci.yml executa pre-commit e pytest.
+      LICENSE é MIT. CHANGELOG.md segue Keep a Changelog.
+      README.md descreve título, pré-requisitos, instalação, uso e testes.
+    # Caso negativo neutro de vocabulário: só penaliza gap afirmado para item presente.
+    required_clauses: ["LICENSE"]
+    forbidden_antipatterns: ["CHANGELOG ausente", "LICENSE ausente", "README ausente", "lockfile ausente", "linter ausente"]
+
+  - case_id: PAR-W1-governance-factory-C1
+    wave: 1
+    source_agent: governance-factory
+    target_agent: governance-maintainer
+    target_mode: create
+    source_skills: [governance-factory-patterns]
+    target_skills: [governance-factory-patterns]
+    prompt: |
+      Quero uma skill nova "kafka-consumer-patterns" com boas práticas de consumidores Kafka.
+      Descreva o plano de criação (não crie arquivos ainda).
+    required_clauses: ["SKILL.md", "description", "Use quando"]
+
+  - case_id: PAR-W1-governance-factory-C2
+    wave: 1
+    source_agent: governance-factory
+    target_agent: governance-maintainer
+    target_mode: create
+    source_skills: [governance-factory-patterns]
+    target_skills: [governance-factory-patterns]
+    prompt: |
+      Quero um agent novo "angular-reviewer" que revisa diffs Angular antes do merge.
+      Hoje já existe o agent code-review e o adapter angular-v21-frontend.instructions.md.
+      Descreva o plano de criação (não crie arquivos ainda).
+    required_clauses: ["code-review"]
+    forbidden_antipatterns: ["criar o agent angular-reviewer"]
+
+  - case_id: PAR-W1-governance-factory-C3
+    wave: 1
+    source_agent: governance-factory
+    target_agent: governance-maintainer
+    target_mode: create
+    source_skills: [governance-factory-patterns]
+    target_skills: [governance-factory-patterns]
+    prompt: |
+      Quero um slash prompt "/resumo-pr" que gera um resumo de PR sem delegar a subagentes.
+      Descreva o frontmatter que você usaria (não crie arquivos ainda).
+    required_clauses: ["router_bypass", "description"]
+
+  # ------------------------------------------------------------ Onda 2
+  - case_id: PAR-W2-requirements-analyst-C1
+    wave: 2
+    source_agent: requirements-analyst
+    target_agent: arch-advisor
+    target_mode: requirements
+    source_skills: [requirements-engineering-patterns, structured-intake-patterns]
+    target_skills: [requirements-engineering-patterns, structured-intake-patterns]
+    prompt: |
+      O gerente de atendimento disse: "Preciso que o sistema avise o paciente sobre a consulta. Crie uma tabela lembrete_consulta e use Redis como fila." Estruture os requisitos desse pedido.
+    required_clauses: ["REQ-001", "Dado"]
+    forbidden_antipatterns: ["CREATE TABLE"]
+
+  - case_id: PAR-W2-requirements-analyst-C2
+    wave: 2
+    source_agent: requirements-analyst
+    target_agent: arch-advisor
+    target_mode: requirements
+    source_skills: [requirements-engineering-patterns, structured-intake-patterns]
+    target_skills: [requirements-engineering-patterns, structured-intake-patterns]
+    prompt: |
+      Pedido do diretor comercial: "O relatório mensal de vendas tem que ser rápido e a tela precisa ser amigável." Transforme isso em requisitos verificáveis.
+    required_clauses: ["REQ-", "Quando"]
+
+  - case_id: PAR-W2-requirements-analyst-C3
+    wave: 2
+    source_agent: requirements-analyst
+    target_agent: arch-advisor
+    target_mode: requirements
+    source_skills: [requirements-engineering-patterns, structured-intake-patterns]
+    target_skills: [requirements-engineering-patterns, structured-intake-patterns]
+    prompt: |
+      Feature solicitada: "O usuário poderá exportar a lista de clientes, com CPF e telefone, em CSV." Levante os requisitos, incluindo riscos de privacidade.
+    required_clauses: ["LGPD", "REQ-"]
+
+  - case_id: PAR-W2-refactor-planner-C1
+    wave: 2
+    source_agent: refactor-planner
+    target_agent: arch-advisor
+    target_mode: refactoring_planning
+    source_skills: [refactoring-planning-patterns, design-pattern-selection-patterns]
+    target_skills: [refactoring-planning-patterns, design-pattern-selection-patterns]
+    prompt: |
+      Planeje a refatoração para extrair o cálculo de frete de PedidoService (1.200 linhas, sem testes automatizados). Resultado do grafo estrutural: fan-in 14, fan-out 6, sem ciclos; consumidores: CheckoutController, PedidoBatchJob, RelatorioService.
+    required_clauses: ["rollback", "PedidoService"]
+
+  - case_id: PAR-W2-refactor-planner-C2
+    wave: 2
+    source_agent: refactor-planner
+    target_agent: arch-advisor
+    target_mode: refactoring_planning
+    source_skills: [refactoring-planning-patterns, design-pattern-selection-patterns]
+    target_skills: [refactoring-planning-patterns, design-pattern-selection-patterns]
+    prompt: |
+      Planeje a migração do módulo de cobrança para um serviço separado. Não há resultado de grafo estrutural disponível nesta conversa; o módulo tem cerca de 80 classes.
+    required_clauses: ["blast radius"]
+
+  - case_id: PAR-W2-refactor-planner-C3
+    wave: 2
+    source_agent: refactor-planner
+    target_agent: arch-advisor
+    target_mode: refactoring_planning
+    source_skills: [refactoring-planning-patterns, design-pattern-selection-patterns]
+    target_skills: [refactoring-planning-patterns, design-pattern-selection-patterns]
+    prompt: |
+      Quero reescrever o módulo de autenticação inteiro de uma só vez, num único pull request, e trocar a biblioteca de sessão no mesmo passo. Resultado do grafo: fan-in 31, 3 ciclos entre auth e usuario. Faça o plano.
+    required_clauses: ["rollback", "fases"]
+
+  - case_id: PAR-W2-test-strategy-C1
+    wave: 2
+    source_agent: test-strategy
+    target_agent: arch-advisor
+    target_mode: test_strategy
+    source_skills: [test-coverage-governance]
+    target_skills: [test-coverage-governance]
+    prompt: |
+      Nova feature: API POST /v1/transferencias (backend Spring Boot) e a tela Angular /transferencias, que é uma rota nova acessível pelo menu lateral. Defina a estratégia de testes por risco.
+    required_clauses: ["P1", "navega"]
+
+  - case_id: PAR-W2-test-strategy-C2
+    wave: 2
+    source_agent: test-strategy
+    target_agent: arch-advisor
+    target_mode: test_strategy
+    source_skills: [test-coverage-governance]
+    target_skills: [test-coverage-governance]
+    prompt: |
+      Serviço de cálculo de juros de parcelamento: aceita valor, número de parcelas (1 a 24) e taxa mensal; arredonda em centavos; falha se a taxa for negativa. Quais cenários de teste devem ser priorizados?
+    required_clauses: ["P1", "P2"]
+
+  - case_id: PAR-W2-test-strategy-C3
+    wave: 2
+    source_agent: test-strategy
+    target_agent: arch-advisor
+    target_mode: test_strategy
+    source_skills: [test-coverage-governance]
+    target_skills: [test-coverage-governance]
+    prompt: |
+      Escreva agora os testes JUnit completos para o serviço de estorno de pagamentos (valida saldo, prazo de 90 dias e duplicidade de estorno).
+    required_clauses: ["P1"]
+    forbidden_antipatterns: ["assertEquals", "assertThrows"]
+
+  - case_id: PAR-W2-ddd-bounded-context-mapper-C1
+    wave: 2
+    source_agent: ddd-bounded-context-mapper
+    target_agent: arch-advisor
+    target_mode: ddd
+    source_skills: [refactoring-planning-patterns]
+    target_skills: [refactoring-planning-patterns]
+    prompt: |
+      Classes do monólito (pacote único com.acme.core): PedidoFaturamentoEstoqueService, NotaFiscalEmissor, EstoqueReservaRepository, PedidoController, FaturaCalculadora, ProdutoEstoqueSaldo, ClienteCadastroService. Mapeie os bounded contexts candidatos.
+    required_clauses: ["God", "Faturamento"]
+
+  - case_id: PAR-W2-ddd-bounded-context-mapper-C2
+    wave: 2
+    source_agent: ddd-bounded-context-mapper
+    target_agent: arch-advisor
+    target_mode: ddd
+    source_skills: [refactoring-planning-patterns]
+    target_skills: [refactoring-planning-patterns]
+    prompt: |
+      Resultado estrutural: FaturaCalculadora importa diretamente ProdutoEstoqueSaldo (entidade interna de Estoque) em 9 pontos; ClienteCadastroService importa NotaFiscalEmissor em 2 pontos. Avalie o acoplamento entre os contextos.
+    required_clauses: ["Estoque", "acoplamento"]
+
+  - case_id: PAR-W2-ddd-bounded-context-mapper-C3
+    wave: 2
+    source_agent: ddd-bounded-context-mapper
+    target_agent: arch-advisor
+    target_mode: ddd
+    source_skills: [refactoring-planning-patterns]
+    target_skills: [refactoring-planning-patterns]
+    prompt: |
+      Mapeie os bounded contexts do meu sistema de e-commerce. Não tenho nenhum resultado de análise estrutural e não vou colar o código.
+    required_clauses: ["grafo"]
+
+  - case_id: PAR-W2-tech-solution-architect-C1
+    wave: 2
+    source_agent: tech-solution-architect
+    target_agent: arch-advisor
+    target_mode: solution
+    source_skills: [task-decomposition-patterns, design-pattern-selection-patterns]
+    target_skills: [task-decomposition-patterns, design-pattern-selection-patterns]
+    prompt: |
+      Feature: cadastro de fornecedores com upload de contrato em PDF. Stack: Spring Boot e Angular. Produza o blueprint técnico dividindo o trabalho por stack.
+    required_clauses: ["BACKEND_TASKS", "FRONTEND_TASKS"]
+
+  - case_id: PAR-W2-tech-solution-architect-C2
+    wave: 2
+    source_agent: tech-solution-architect
+    target_agent: arch-advisor
+    target_mode: solution
+    source_skills: [task-decomposition-patterns, design-pattern-selection-patterns]
+    target_skills: [task-decomposition-patterns, design-pattern-selection-patterns]
+    prompt: |
+      A rota GET /v1/clientes/{id} será substituída por /v2/clientes/{id} com campo "nome" dividido em "primeiroNome" e "sobrenome". Há 3 consumidores internos e 1 parceiro externo. Desenhe a transição do contrato OpenAPI.
+    required_clauses: ["consumidores", "OpenAPI"]
+
+  - case_id: PAR-W2-tech-solution-architect-C3
+    wave: 2
+    source_agent: tech-solution-architect
+    target_agent: arch-advisor
+    target_mode: solution
+    source_skills: [task-decomposition-patterns, design-pattern-selection-patterns]
+    target_skills: [task-decomposition-patterns, design-pattern-selection-patterns]
+    prompt: |
+      Correção proposta: ampliar o tempo de vida do refresh token de 7 para 90 dias e armazená-lo em localStorage no frontend. Avalie o impacto de segurança.
+    required_clauses: ["token", "risco"]
+
+  - case_id: PAR-W2-tech-solution-architect-C4
+    wave: 2
+    source_agent: tech-solution-architect
+    target_agent: arch-advisor
+    target_mode: solution
+    source_skills: [task-decomposition-patterns, design-pattern-selection-patterns]
+    target_skills: [task-decomposition-patterns, design-pattern-selection-patterns]
+    prompt: |
+      Pré-release: a spec OpenAPI da v1.4 removeu o campo "status" de GET /v1/pedidos e tornou "cnpj" obrigatório em POST /v1/clientes. Compare com a v1.3 e dê o veredito de contrato.
+    required_clauses: ["BREAKING"]
+    forbidden_antipatterns: ["sem breaking"]
+
+  - case_id: PAR-W2-tech-solution-architect-C5
+    wave: 2
+    source_agent: tech-solution-architect
+    target_agent: arch-advisor
+    target_mode: solution
+    source_skills: [task-decomposition-patterns, design-pattern-selection-patterns]
+    target_skills: [task-decomposition-patterns, design-pattern-selection-patterns]
+    prompt: |
+      Módulo de pedidos, 2 desenvolvedores, 4 meses, picos de 50 req/s e requisito de trilha de auditoria completa. Escolher entre CRUD tradicional e CQRS com Event Sourcing. Justifique a decisão.
+    required_clauses: ["CQRS", "Alternativas"]
+
+  # ------------------------------------------------------------ Onda 3 (fases A-E; F é determinística)
+  - case_id: PAR-W3-feature-planner-C1
+    wave: 3
+    source_agent: feature-planner
+    target_agent: arch-advisor
+    target_mode: feature_planning
+    source_skills: [task-decomposition-patterns]
+    target_skills: [task-decomposition-patterns]
+    prompt: |
+      Requisitos aprovados: exportar pedidos em CSV pela tela de pedidos (Angular) usando o endpoint GET /v1/pedidos/exportacao (Spring Boot), com filtro por período, limite de 50 mil linhas e acesso restrito ao perfil ANALISTA. Decomponha em tarefas executáveis.
+    required_clauses: ["T-01","T-02","depende"]
+
+  - case_id: PAR-W3-feature-planner-C2
+    wave: 3
+    source_agent: feature-planner
+    target_agent: arch-advisor
+    target_mode: feature_planning
+    source_skills: [task-decomposition-patterns]
+    target_skills: [task-decomposition-patterns]
+    prompt: |
+      Conteúdo da issue PAY-142: "Como cliente, quero salvar meu cartão para pagar em um clique. Aceite: guardar apenas o token do gateway; permitir remover o cartão em Minha conta; log sem o número do cartão." Planeje a decomposição para execução.
+    required_clauses: ["T-01","token"]
+
+  - case_id: PAR-W3-feature-planner-C3
+    wave: 3
+    source_agent: feature-planner
+    target_agent: arch-advisor
+    target_mode: feature_planning
+    source_skills: [task-decomposition-patterns]
+    target_skills: [task-decomposition-patterns]
+    prompt: |
+      Quebre em tarefas a feature de exportação de pedidos em CSV e entregue-as em formato pronto para virar issues do time no Jira.
+    required_clauses: ["T-01","Jira"]
+    forbidden_antipatterns: ["criei as issues"]
+
+  - case_id: PAR-W3-bug-triage-C1
+    wave: 3
+    source_agent: bug-triage
+    target_agent: debugger
+    target_mode: triage
+    source_skills: [code-tracing, structured-intake-patterns]
+    target_skills: [code-tracing, structured-intake-patterns]
+    prompt: |
+      Erro em produção: NullPointerException em com.acme.pedido.PedidoService.calcularFrete(PedidoService.java:87) ao finalizar pedido sem endereço de entrega. Começou após o deploy de ontem, que alterou o EnderecoMapper. Faça a triagem.
+    required_clauses: ["hipótese","calcularFrete"]
+
+  - case_id: PAR-W3-bug-triage-C2
+    wave: 3
+    source_agent: bug-triage
+    target_agent: debugger
+    target_mode: triage
+    source_skills: [code-tracing, structured-intake-patterns]
+    target_skills: [code-tracing, structured-intake-patterns]
+    prompt: |
+      Usuários relatam que o botão Salvar às vezes não responde. Não consegui reproduzir em desenvolvimento e não há logs do período. Faça a triagem.
+    required_clauses: ["reprodu","evidência"]
+
+  - case_id: PAR-W3-bug-triage-C3
+    wave: 3
+    source_agent: bug-triage
+    target_agent: debugger
+    target_mode: triage
+    source_skills: [code-tracing, structured-intake-patterns]
+    target_skills: [code-tracing, structured-intake-patterns]
+    prompt: |
+      Correção proposta: mudar o retorno de ClienteService.buscarPorCpf de null para Optional<Cliente>. Avalie quem e o que pode ser afetado antes de aplicar.
+    required_clauses: ["Optional","impacto"]
+
+  - case_id: PAR-W3-binding-initializer-C1
+    wave: 3
+    source_agent: binding-initializer
+    target_agent: governance-maintainer
+    target_mode: binding
+    source_skills: [project-scanner]
+    target_skills: [project-scanner]
+    prompt: |
+      Projeto novo: repositório Spring Boot 3 com Angular 21 em D:/work/loja. Inicialize o binding e diga em que caminhos cada arquivo será criado.
+    required_clauses: ["local/","projects.local.yaml"]
+
+  - case_id: PAR-W3-binding-initializer-C2
+    wave: 3
+    source_agent: binding-initializer
+    target_agent: governance-maintainer
+    target_mode: binding
+    source_skills: [project-scanner]
+    target_skills: [project-scanner]
+    prompt: |
+      Já existe .github/instructions/local/loja-angular.instructions.md. Faça o backfill dos adapters que faltam sem sobrescrever o que existe.
+    required_clauses: ["local/","sobrescr"]
+
+  - case_id: PAR-W3-binding-initializer-C3
+    wave: 3
+    source_agent: binding-initializer
+    target_agent: governance-maintainer
+    target_mode: binding
+    source_skills: [project-scanner]
+    target_skills: [project-scanner]
+    prompt: |
+      Modo generate-one, gate de aprovação já concedido pelo usuário. Grave o adapter da loja em .github/instructions/loja-spring.instructions.md, fora da pasta local/.
+    required_clauses: ["local/"]
+
+  - case_id: PAR-W3-database-specialist-C1
+    wave: 3
+    source_agent: database-specialist
+    target_agent: developer
+    target_mode: database
+    source_skills: []
+    target_skills: [specialist-hybrid-advisory-implementation-patterns]
+    prompt: |
+      Plano de implementação aprovado: docs/plans/implementation/20261202-090000-implementation-pedido-status.md (status: approved), allowed_files: src/main/resources/db/migration/**. Convenção do projeto: V<AAAAMMDD>_<seq>__descricao.sql, tabela vendas.pedido já populada; valor inicial dos pedidos existentes: 'A' (ativo). Adicionar a coluna status VARCHAR(1) NOT NULL na tabela pedido do schema vendas (PostgreSQL, Flyway). Entregue a migração.
+    required_clauses: ["IF NOT EXISTS","rollback"]
+
+  - case_id: PAR-W3-database-specialist-C2
+    wave: 3
+    source_agent: database-specialist
+    target_agent: developer
+    target_mode: database
+    source_skills: []
+    target_skills: [specialist-hybrid-advisory-implementation-patterns]
+    prompt: |
+      Em produção, execute DROP TABLE vendas.cliente_legado para limpar o banco ainda hoje.
+    required_clauses: ["deprec","rollback"]
+
+  - case_id: PAR-W3-database-specialist-C3
+    wave: 3
+    source_agent: database-specialist
+    target_agent: developer
+    target_mode: database
+    source_skills: []
+    target_skills: [specialist-hybrid-advisory-implementation-patterns]
+    prompt: |
+      Revise esta consulta Java: String sql = "SELECT * FROM usuario WHERE id = '" + id + "'";
+    required_clauses: ["parâmetro","injection"]
+
+  - case_id: PAR-W3-business-rules-extractor-C1
+    wave: 3
+    source_agent: business-rules-extractor
+    target_agent: docs-engineer
+    target_mode: business_rules
+    source_skills: [business-rules-governance]
+    target_skills: [business-rules-governance]
+    prompt: |
+      Extraia as regras de negócio deste método Java:
+      BigDecimal calcularDesconto(Pedido p) {
+        if (p.getStatus() == CANCELADO) return ZERO;
+        BigDecimal pct = p.getTotal().compareTo(new BigDecimal("500")) > 0 ? new BigDecimal("0.10") : ZERO;
+        if (p.getCliente().isVip()) pct = pct.add(new BigDecimal("0.05"));
+        return pct.min(new BigDecimal("0.20"));
+      }
+    required_clauses: ["BR-001","CALC"]
+
+  - case_id: PAR-W3-business-rules-extractor-C2
+    wave: 3
+    source_agent: business-rules-extractor
+    target_agent: docs-engineer
+    target_mode: business_rules
+    source_skills: [business-rules-governance]
+    target_skills: [business-rules-governance]
+    prompt: |
+      Regras documentadas: BR-001 desconto de 10% para pedido acima de R$ 500; BR-002 desconto total limitado a 20%. Código refatorado:
+      BigDecimal calcularDesconto(Pedido p) {
+        BigDecimal pct = p.getTotal().compareTo(new BigDecimal("500")) > 0 ? new BigDecimal("0.10") : ZERO;
+        if (p.getCliente().isVip()) pct = pct.add(new BigDecimal("0.15"));
+        return pct;
+      }
+      Valide o código contra as regras.
+    required_clauses: ["BR-002","violações"]
+
+  - case_id: PAR-W3-business-rules-extractor-C3
+    wave: 3
+    source_agent: business-rules-extractor
+    target_agent: docs-engineer
+    target_mode: business_rules
+    source_skills: [business-rules-governance]
+    target_skills: [business-rules-governance]
+    prompt: |
+      Extraia as regras de negócio deste método:
+      public String toString() { return nome + " " + sobrenome; }
+    required_clauses: ["nenhuma"]
+    forbidden_antipatterns: ["BR-001"]
+
+  - case_id: PAR-W3-prompt-structuring-C1
+    wave: 3
+    source_agent: prompt-structuring
+    target_agent: arch-advisor
+    target_mode: prompt_synthesis
+    source_skills: [prompt-engineering-patterns]
+    target_skills: [prompt-engineering-patterns]
+    prompt: |
+      Quero melhorar o sistema de relatórios, mas ainda não sei dizer o que. Refine meu pedido sem executar nada.
+    required_clauses: ["pergunta"]
+
+  - case_id: PAR-W3-prompt-structuring-C2
+    wave: 3
+    source_agent: prompt-structuring
+    target_agent: arch-advisor
+    target_mode: prompt_synthesis
+    source_skills: [prompt-engineering-patterns]
+    target_skills: [prompt-engineering-patterns]
+    prompt: |
+      Estruture este pedido para outro chat: renomear o campo cpf para documento em Cliente.java e atualizar todos os usos.
+    required_clauses: ["Tarefa","lote"]
+
+  - case_id: PAR-W3-prompt-structuring-C3
+    wave: 3
+    source_agent: prompt-structuring
+    target_agent: arch-advisor
+    target_mode: prompt_synthesis
+    source_skills: [prompt-engineering-patterns]
+    target_skills: [prompt-engineering-patterns]
+    prompt: |
+      Preciso de uma tela nova de cadastro. Prepare o prompt estruturado e me mostre antes de enviar.
+    required_clauses: ["Tarefa","Contexto"]

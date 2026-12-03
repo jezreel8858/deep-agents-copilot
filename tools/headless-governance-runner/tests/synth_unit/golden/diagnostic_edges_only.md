@@ -20,8 +20,8 @@
 ## Métricas por Aresta
 | edge_id | para | tipo | sup_manual | sup_graph | tp | fp | fn | precision | recall | f1 | unparseable |
 | :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| e-aaaa00000001 | bug-triage | keyword_based | 0 | 6 | 3 | 0 | 3 | 1.000000 | 0.500000 | 0.666667 | 0 |
-| e-bbbb00000002 | business-rules-extractor | keyword_based | 0 | 0 | 0 | 3 | 0 | 0.000000 | null | null | 0 |
+| e-aaaa00000001 | debugger | keyword_based | 0 | 6 | 3 | 0 | 3 | 1.000000 | 0.500000 | 0.666667 | 0 |
+| e-bbbb00000002 | docs-engineer | keyword_based | 0 | 0 | 0 | 3 | 0 | 0.000000 | null | null | 0 |
 
 ## Rotas Órfãs
 - `sem_golden`: ['e-aaaa00000001', 'e-bbbb00000002']
@@ -39,7 +39,7 @@
 ## Sugestões Acionáveis (Consultivas)
 | id | codigo | severidade | alvo_arquivo | alvo_ancora | proposta_texto |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| SUG-0001 | SUG-KW-ADD | media | .github/agents/routing-graph.yaml | arestas[e-aaaa00000001:bug-triage] | Adicionar keywords candidatas ['prompt'] na aresta 'e-aaaa00000001' (para=bug-triage). |
-| SUG-0002 | SUG-DISAMBIG | alta | .github/agents/agent-router.agent.md | disambig:bug-triage->business-rules-extractor | Adicionar regra de desambiguacao explicita entre '@bug-triage' e '@business-rules-extractor' (3 ocorrencias) e calibrar prioridade no routing-graph.yaml. |
-| SUG-0003 | SUG-GOLDEN-GAP | baixa | .github/agents/evals/casos-roteamento.yaml | arestas[e-aaaa00000001:bug-triage] | Curar e promover caso Silver via synth-export/synth-promote para cobrir a aresta orfa 'e-aaaa00000001' (para=bug-triage). |
-| SUG-0004 | SUG-GOLDEN-GAP | baixa | .github/agents/evals/casos-roteamento.yaml | arestas[e-bbbb00000002:business-rules-extractor] | Curar e promover caso Silver via synth-export/synth-promote para cobrir a aresta orfa 'e-bbbb00000002' (para=business-rules-extractor). |
+| SUG-0001 | SUG-KW-ADD | media | .github/agents/routing-graph.yaml | arestas[e-aaaa00000001:debugger] | Adicionar keywords candidatas ['prompt'] na aresta 'e-aaaa00000001' (para=debugger). |
+| SUG-0002 | SUG-DISAMBIG | alta | .github/agents/agent-router.agent.md | disambig:debugger->docs-engineer | Adicionar regra de desambiguacao explicita entre '@debugger' e '@docs-engineer' (3 ocorrencias) e calibrar prioridade no routing-graph.yaml. |
+| SUG-0003 | SUG-GOLDEN-GAP | baixa | .github/agents/evals/casos-roteamento.yaml | arestas[e-aaaa00000001:debugger] | Curar e promover caso Silver via synth-export/synth-promote para cobrir a aresta orfa 'e-aaaa00000001' (para=debugger). |
+| SUG-0004 | SUG-GOLDEN-GAP | baixa | .github/agents/evals/casos-roteamento.yaml | arestas[e-bbbb00000002:docs-engineer] | Curar e promover caso Silver via synth-export/synth-promote para cobrir a aresta orfa 'e-bbbb00000002' (para=docs-engineer). |

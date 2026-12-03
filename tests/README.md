@@ -90,7 +90,7 @@ Abaixo detalha-se o escopo de cobertura e a importância crítica de cada arquiv
   - **Disjunção 1-de-N**: Valida se cada artefato cumpre as seções estruturais de **ao menos um template** de seu contexto (ex.: agents atendendo a `operational-agent.md`, `research-agent.md` ou `agent-template.md`).
   - Extração dinâmica de templates em `.github/agents/templates/`, `.github/skills/templates/` e `.github/prompts/templates/`.
   - Normalização semântica de cabeçalhos H2 para validar conceitos essenciais (`escopo`, `workflow`, `contrato_saida`, `retorno_router`, `seguranca`, `checklist`, `combina_com`).
-- **Importância para a qualidade**: **Padronização Instrucional**. Garante que novos agentes, prompts e skills criados pela equipe ou por automações (`governance-factory`) sigam rigorosamente a arquitetura de *Progressive Disclosure* da literatura 2026, evitando prompts caóticos ou agentes sem limites negativos de atuação.
+- **Importância para a qualidade**: **Padronização Instrucional**. Garante que novos agentes, prompts e skills criados pela equipe ou por automações (`governance-maintainer` (modo `create`)) sigam rigorosamente a arquitetura de *Progressive Disclosure* da literatura 2026, evitando prompts caóticos ou agentes sem limites negativos de atuação.
 
 #### `test_router_agents.py`
 - **O que cobre**: Validação especializada para os 9 agents com perfil de Router / Supervisor (`agent-router`, `angular-router`, `react-router`, `spring-boot-router`, `spring-reactive-router`, `ejb-router`, `struts-router`, `python-router`, `database-router`):
@@ -107,7 +107,7 @@ Abaixo detalha-se o escopo de cobertura e a importância crítica de cada arquiv
 #### `test_operational_workflows.py`
 - **O que cobre**: Consistência sistêmica e integridade conceitual dos workflows canônicos (R-050):
   - Validação da sintaxe e renderização dos diagramas Mermaid no `README.md`.
-  - Validação dos Golden Paths operacionais (ex.: `prompt-structuring` após router, `codegraph-engine` obrigatório em refatorações, `deep-search` obrigatório na criação de artefatos).
+  - Validação dos Golden Paths operacionais (ex.: `arch-advisor` após router, `codegraph-engine` obrigatório em refatorações, `deep-search` obrigatório na criação de artefatos).
   - Presença dos 5 workflows em `workflows.md` e `routing-graph.yaml`.
   - Schema v1.3 de handoff (`workflow_tracking`, `projeto_alvo`, `chaining`).
 - **Importância para a qualidade**: **Prevenção de Becos Sem Saída (Anti-Dead-End)**. Garante que os fluxos declarados na documentação e no grafo de roteamento possuam correspondência real no código e que nenhum agente aponte para um sucessor inexistente.

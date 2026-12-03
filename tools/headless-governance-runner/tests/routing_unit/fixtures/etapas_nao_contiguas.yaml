@@ -3,7 +3,7 @@ nos:
   - id: agent-router
     tipo: entry_point
     descricao: "Entry point"
-  - id: bug-triage
+  - id: debugger
     tipo: downstream
     descricao: "Downstream"
 workflows:
@@ -12,13 +12,13 @@ workflows:
     estados:
       - etapa: 1
         nome: "primeira"
-        agent: "bug-triage"
+        agent: "debugger"
       - etapa: 3
         nome: "pulou_a_2"
-        agent: "bug-triage"
+        agent: "debugger"
 arestas:
   - de: agent-router
-    para: bug-triage
+    para: debugger
     prioridade: 1
     threshold_score: 0.9
     nivel_routing: rule-based

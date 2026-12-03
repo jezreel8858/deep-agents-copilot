@@ -6,7 +6,7 @@ nos:
   - id: agent-router
     tipo: entry_point
     descricao: "Entry point unico"
-  - id: binding-initializer
+  - id: governance-maintainer
     tipo: health_check
     descricao: "Health check pre-triagem"
   - id: agent-auditor
@@ -23,7 +23,7 @@ workflows:
 
 arestas:
   - de: agent-router
-    para: binding-initializer
+    para: governance-maintainer
     prioridade: 0
     threshold_score: 0
     nivel_routing: rule-based

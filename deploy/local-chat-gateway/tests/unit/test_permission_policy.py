@@ -140,7 +140,7 @@ def test_deve_negar_quando_modo_apply_e_transicao_for_invalida(
         # Assert
         assert decisao == WriteDecision(allowed=False, reason="phase_forbids_write")
         mock_transicionar.assert_called_once_with(
-            mock_context["sessao"], mock_context["evento"], mock_context["tabela"]
+            mock_context["sessao"], mock_context["evento"], mock_context["tabela"], projection_only=True
         )
         mock_detectar_deriva.assert_not_called()
 

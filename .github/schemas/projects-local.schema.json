@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "projetos"
+  ],
+  "properties": {
+    "projetos": {
+      "type": "array",
+      "items": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "tipo": {
+            "type": "string"
+          },
+          "path_externo": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "descricao": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "adapter_local": {
+            "type": "string"
+          },
+          "adapter": {
+            "type": "string"
+          },
+          "stack": {
+            "type": "string"
+          },
+          "branch": {
+            "type": "string"
+          },
+          "origins": {
+            "type": "array",
+            "items": {
+              "pattern": "^https?://",
+              "type": "string"
+            },
+            "uniqueItems": true
+          },
+          "http_rewrites": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "origin",
+                "external_prefix",
+                "service_prefix"
+              ],
+              "properties": {
+                "origin": {
+                  "type": "string"
+                },
+                "external_prefix": {
+                  "type": "string"
+                },
+                "service_prefix": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "trace_services": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "anyOf": [
+          {
+            "required": [
+              "path_externo"
+            ]
+          },
+          {
+            "required": [
+              "path"
+            ]
+          }
+        ]
+      }
+    },
+    "environment": {
+      "type": "object"
+    }
+  }
+}

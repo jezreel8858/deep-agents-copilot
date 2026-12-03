@@ -65,13 +65,13 @@ SNAP = carregar_snapshot_grafo()
 @pytest.mark.parametrize(
     ("workflow", "route", "expected_route", "consistent", "verdict"),
     [
-        (WF_BF, "bug-triage", "bug-triage", 1, "matched"),
-        (WF_BF, "feature-planner", "feature-planner", 0, "mismatched"),
-        (WF_BF, "@Bug-Triage", "bug-triage", 1, "matched"),
-        ("WORKFLOW-INEXISTENTE", "bug-triage", "bug-triage", 0, "mismatched"),
-        (WF_FD, "bug-triage", "bug-triage", 0, "mismatched"),
-        (None, "bug-triage", "bug-triage", None, "mismatched"),
-        (WF_BF, None, "bug-triage", None, "unparseable"),
+        (WF_BF, "debugger", "debugger", 1, "matched"),
+        (WF_BF, "arch-advisor", "arch-advisor", 0, "mismatched"),
+        (WF_BF, "@Debugger", "debugger", 1, "matched"),
+        ("WORKFLOW-INEXISTENTE", "debugger", "debugger", 0, "mismatched"),
+        (WF_FD, "debugger", "debugger", 0, "mismatched"),
+        (None, "debugger", "debugger", None, "mismatched"),
+        (WF_BF, None, "debugger", None, "unparseable"),
     ],
 )
 def test_consistencia_determina_veredito(workflow, route, expected_route, consistent, verdict) -> None:
@@ -133,11 +133,11 @@ def _wf(wid: str, gat: tuple[str, ...], padroes: tuple[str, ...]) -> WorkflowGra
 
 def test_seeds_de_fronteira_para_gatilho_compartilhado_e_uncoverable() -> None:
     snap = GrafoSnapshot(
-        sha256="x", rotas=(), nos=frozenset({"bug-triage", "feature-planner"}),
+        sha256="x", rotas=(), nos=frozenset({"debugger", "arch-advisor"}),
         workflows=(
-            _wf("WORKFLOW-A", ("erro critico",), ("bug-triage",)),
-            _wf("WORKFLOW-B", ("erro critico",), ("feature-planner",)),
-            _wf("WORKFLOW-C", (), ("bug-triage",)),
+            _wf("WORKFLOW-A", ("erro critico",), ("debugger",)),
+            _wf("WORKFLOW-B", ("erro critico",), ("arch-advisor",)),
+            _wf("WORKFLOW-C", (), ("debugger",)),
             _wf("WORKFLOW-D", ("algo",), ()),
         ),
     )
@@ -145,8 +145,8 @@ def test_seeds_de_fronteira_para_gatilho_compartilhado_e_uncoverable() -> None:
     seeds = gerar_seeds_workflows(snap, "all")
     fronteira = [s for s in seeds if not s.seed_case_id.startswith("wf:WORKFLOW-A:0") and "erro critico" in s.prompt.lower()]
     assert len(fronteira) >= 2  # 1 por workflow + seeds de par colidente
-    assert {s.expected_route for s in seeds if s.expected_workflow == "WORKFLOW-A"} == {"bug-triage"}
-    assert {s.expected_route for s in seeds if s.expected_workflow == "WORKFLOW-B"} == {"feature-planner"}
+    assert {s.expected_route for s in seeds if s.expected_workflow == "WORKFLOW-A"} == {"debugger"}
+    assert {s.expected_route for s in seeds if s.expected_workflow == "WORKFLOW-B"} == {"arch-advisor"}
 
 
 def test_cobertura_workflows_golden_conta_por_workflow() -> None:
@@ -158,7 +158,7 @@ def test_cobertura_workflows_golden_conta_por_workflow() -> None:
 # ------------------------- '--workflow-seeds off' byte-identico a v2 (sem workflow)
 def _gerar(repo: SynthRepository, **kw: object) -> list[tuple[str, str, str, str | None]]:
     rel = executar_synth_generate(
-        repo=repo, generator_mode="template", targets=["bug-triage"], dimensions=["parafrase"],
+        repo=repo, generator_mode="template", targets=["debugger"], dimensions=["parafrase"],
         per_stratum=2, rng_seed=42, repo_root=REPO_ROOT, golden_path=REPO_ROOT / GOLDEN_REL_PATH, **kw,  # type: ignore[arg-type]
     )
     assert rel.exit_code == 0 and rel.run_id
@@ -186,7 +186,7 @@ def test_workflow_seeds_all_acrescenta_prompts_com_workflow(tmp_path: Path) -> N
     with SynthRepository(tmp_path / "a.db", repo_root=tmp_path) as r:
         r.migrar()
         rel = executar_synth_generate(
-            repo=r, generator_mode="template", targets=["bug-triage"], dimensions=["parafrase"],
+            repo=r, generator_mode="template", targets=["debugger"], dimensions=["parafrase"],
             per_stratum=1, rng_seed=42, repo_root=REPO_ROOT, workflow_seeds="all",
         )
         assert rel.exit_code == 0
@@ -204,16 +204,16 @@ def test_workflow_seeds_modo_invalido_levanta_value_error(repo: SynthRepository)
 # --------------------------------------------- avaliar_lote + exportacao silver
 def test_avaliar_lote_persiste_workflow_e_consistencia_e_exporta(repo: SynthRepository, router_md: Path, tmp_path: Path) -> None:
     rid = repo.criar_run(kind="generate", generator="template")
-    for i, (wf, rota) in enumerate([(WF_BF, "bug-triage"), (WF_BF, "bug-triage"), (WF_BF, "bug-triage")]):
+    for i, (wf, rota) in enumerate([(WF_BF, "debugger"), (WF_BF, "debugger"), (WF_BF, "debugger")]):
         repo.inserir_prompt(run_id=rid, text=f"p{i}", text_norm=f"p{i}", sha256=f"s{i}", expected_route=rota,
                             agente_alvo=rota, dimensao_perturbacao="parafrase", expected_workflow=wf, graph_workflow_id=wf)
-    repo.inserir_prompt(run_id=rid, text="legado", text_norm="legado", sha256="sl", expected_route="bug-triage",
-                        agente_alvo="bug-triage", dimensao_perturbacao="parafrase")
+    repo.inserir_prompt(run_id=rid, text="legado", text_norm="legado", sha256="sl", expected_route="debugger",
+                        agente_alvo="debugger", dimensao_perturbacao="parafrase")
     respostas = [
-        SDKResponse(achados=(), premium_requests_consumidos=1, texto="Workflow: WORKFLOW-BUG-FIX (etapa 1)\nDelegado: @bug-triage"),
-        SDKResponse(achados=(), premium_requests_consumidos=1, texto="Workflow: WORKFLOW-BUG-FIX\nDelegado: @feature-planner"),
-        SDKResponse(achados=(), premium_requests_consumidos=1, texto="Workflow: WORKFLOW-XYZ\nDelegado: @bug-triage"),
-        SDKResponse(achados=(), premium_requests_consumidos=1, texto="Delegado: @bug-triage"),
+        SDKResponse(achados=(), premium_requests_consumidos=1, texto="Workflow: WORKFLOW-BUG-FIX (etapa 1)\nDelegado: @debugger"),
+        SDKResponse(achados=(), premium_requests_consumidos=1, texto="Workflow: WORKFLOW-BUG-FIX\nDelegado: @arch-advisor"),
+        SDKResponse(achados=(), premium_requests_consumidos=1, texto="Workflow: WORKFLOW-XYZ\nDelegado: @debugger"),
+        SDKResponse(achados=(), premium_requests_consumidos=1, texto="Delegado: @debugger"),
     ]
     graph_path = REPO_ROOT / ".github/agents/routing-graph.yaml"
     cli = ClienteAvaliacao(*respostas)
@@ -261,8 +261,8 @@ def test_cli_generate_com_workflow_seeds_all_exit_0(tmp_path: Path) -> None:
 def test_extrair_workflow_e_rota_com_prefixo_lista_markdown() -> None:
     texto = (
         "- Workflow: WORKFLOW-BUG-FIX (etapa 2)\n"
-        "- Delegado: @bug-triage\n"
+        "- Delegado: @debugger\n"
         "- Confidence Score: 0.95"
     )
     assert extrair_workflow_observado(texto) == (WF_BF.lower(), 2, "text_banner")
-    assert extrair_rota_observada(texto) == ("bug-triage", "text_banner")
+    assert extrair_rota_observada(texto) == ("debugger", "text_banner")

@@ -3,7 +3,7 @@ nos:
   - id: agent-router
     tipo: entry_point
     descricao: "Entry point"
-  - id: refactor-planner
+  - id: planner-ciclo
     tipo: downstream
     descricao: "Planeja refatoração"
   - id: code-review
@@ -12,17 +12,17 @@ nos:
 workflows: []
 arestas:
   - de: agent-router
-    para: refactor-planner
+    para: planner-ciclo
     prioridade: 1
     threshold_score: 0.9
     nivel_routing: rule-based
-  - de: refactor-planner
+  - de: planner-ciclo
     para: code-review
     prioridade: 1
     threshold_score: 0.8
     nivel_routing: rule-based
   - de: code-review
-    para: refactor-planner
+    para: planner-ciclo
     prioridade: 1
     threshold_score: 0.8
     nivel_routing: rule-based

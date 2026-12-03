@@ -94,7 +94,7 @@ A estrutura documental e operacional do `deep-agents-copilot` mapeia diretamente
 
 ### 3.2 ISO/IEC 42001 (Sistema de Gestão de Inteligência Artificial — AIMS)
 - **Ciclo PDCA Documentado**:
-  - *Plan*: Elicitação de requisitos (`requirements-analyst`) e Technical Blueprints (`tech-solution-architect`).
+  - *Plan*: Elicitação de requisitos (`arch-advisor` (modo `requirements`)) e Technical Blueprints (`arch-advisor` (modo `solution`)).
   - *Do*: Execução em micro-lotes via context-mode pelos especialistas de domínio sob TDD ou Test-Last.
   - *Check*: Dual-Verification Gates, auditoria de smells, varredura de segurança OWASP (`security-reviewer`).
   - *Act*: Retorno compulsório ao `@agent-router` (R-052), mitigação em lote via `@governance-maintainer` e atualização de templates canônicos (R-055).
@@ -102,7 +102,7 @@ A estrutura documental e operacional do `deep-agents-copilot` mapeia diretamente
 
 ### 3.3 OWASP Agentic AI Top 10 (2025/2026)
 A governança documental audita e prescreve salvaguardas explícitas para os riscos críticos de sistemas de agentes:
-- **ASI01 (Goal Hijacking & Prompt Injection)**: Validação estruturada via `@prompt-structuring` (R-041) operando estritamente no Problem Space e isolamento de instruções via frontmatter YAML.
+- **ASI01 (Goal Hijacking & Prompt Injection)**: Validação estruturada via `@arch-advisor` (modo `prompt_synthesis`) (R-041) operando estritamente no Problem Space e isolamento de instruções via frontmatter YAML.
 - **ASI02 (Tool Misuse)**: Zoneamento de ferramentas com Least Privilege estrito para routers (R-054) e permissões granulares por papel de agente.
 - **ASI03 (Over-Privileged Agents & Tool Sprawl)**: Proibição de ferramentas mutativas ou terminais em agentes analíticos e routers; precedência mandatória de context-mode (R-056).
 - **ASI08 (Cascading Failures & Autonomous Drift)**: Circuit breakers com teto máximo de tentativas (3x) e retorno obrigatório para intervenção humana com rollback atômico.
@@ -115,7 +115,7 @@ Em consonância com o protocolo aberto **Agent2Agent (A2A)** chancelado pela Lin
 
 1. **Representação Operacional (`.agent.md`)**:
    - Cabeçalho Frontmatter YAML estrito (`name`, `description`, `tier`, `category`, `tools`).
-   - Seções canônicas: *Contexto de Ativação*, *Diretrizes Inegociáveis*, *Quando Delegar*, *Anti-Padrões* e *Formato de Saída*.
+   - Seções canônicas: *Contexto de Ativação*, *Diretrizes Inegociáveis*, *Anti-Padrões* e *Formato de Saída*.
 2. **Representação em Manifesto Máquina-Máquina (`agentcard.json`)**:
    - Validada contra o schema canônico [`docs/schemas/agentcard.schema.json`](../schemas/agentcard.schema.json).
    - Exportada e auditada pela ferramenta em `tools/agentcard_exporter/`.

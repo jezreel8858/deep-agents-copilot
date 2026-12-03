@@ -1,7 +1,7 @@
 # Plano de Decomposição — Runner Headless Copilot SDK (Governança deep-agents-copilot)
 
 > **Fonte normativa**: [BLUEPRINT_COPILOT_SDK_HEADLESS_RUNNER.md](./BLUEPRINT_COPILOT_SDK_HEADLESS_RUNNER.md)  
-> **Autor**: feature-planner · **Status**: PROPOSTO (aguarda aprovação humana para início da Fase PoC)  
+> **Autor**: arch-advisor (modo feature_planning) · **Status**: PROPOSTO (aguarda aprovação humana para início da Fase PoC)  
 > **Escopo impactado**: `tools/headless-governance-runner/{routing,runner,reporters,telemetry}/`, `tests/routing_unit/` (15 arquivos), `.github/workflows/governance-*.yml` (3 workflows), `routing-graph.schema.json`. Consumidores existentes de `routing-graph.yaml`/`catalog.yaml` permanecem intocados — mudança é somente aditiva.
 
 ---
@@ -103,11 +103,11 @@ Objetivo: Expandir o runner com o segundo workflow (`code-review`), instrumentar
 
 ## 4. Fase Produção
 
-Objetivo: Habilitar o terceiro caso de uso (`repo-hygiene-auditor`), automação semanal, controle financeiro de chamadas premium via alertas em dashboard, enforcement de branch protection para achados críticos e publicação de runbook de rollback.
+Objetivo: Habilitar o terceiro caso de uso (`agent-auditor`, modo `repo_hygiene`), automação semanal, controle financeiro de chamadas premium via alertas em dashboard, enforcement de branch protection para achados críticos e publicação de runbook de rollback.
 
 | # | Subtask | P/S | Responsável | Depende de | Definition of Done (DoD) |
 |---|---------|:---:|-------------|------------|--------------------------|
-| 40 | Expandir runner com 3º caso de uso: `repo-hygiene-auditor` | [S] | @python-developer | 39 | Runner suporta os 3 casos de uso canônicos de governança sem regressões. |
+| 40 | Expandir runner com 3º caso de uso: `agent-auditor` (modo `repo_hygiene`) | [S] | @python-developer | 39 | Runner suporta os 3 casos de uso canônicos de governança sem regressões. |
 | 41 | Workflow `governance-hygiene-schedule.yml` (schedule semanal) | [S] | @devops-router | 40 | Disparo semanal automatizado gerando relatório consolidado de higiene. |
 | 42 | Dashboard de custo de requisições premium + alerta de teto em 80% | [S] | @python-developer / observability | 33 | Dashboard apresenta total semanal de tokens/custo; alerta dispara ao atingir 80% da quota. |
 | 43 | Gate hard na branch protection (bloqueia merge exclusivamente em achados `critical`) | [S] | @devops-router | 41, 42 | Bloqueia efetivamente o merge de PRs que apresentem apontamentos com severidade `critical`. |

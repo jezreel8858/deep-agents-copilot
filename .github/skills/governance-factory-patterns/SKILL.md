@@ -23,7 +23,7 @@ tools: []
 
 ## 0) Problema Resolvido
 
-Formaliza o fluxo canônico compartilhado pelos 4 tipos de artefatos e subsistemas de governança criados/revisados por `@governance-factory` e mantidos por `@governance-maintainer` (**agent**, **skill**, **prompt** e **stack** — ecossistema de domínio completo), garantindo paridade com os templates SSOT em `.github/agents/templates/`, `.github/prompts/templates/` e `.github/skills/templates/`.
+Formaliza o fluxo canônico compartilhado pelos 4 tipos de artefatos e subsistemas de governança criados/revisados por `@governance-maintainer` (modo `create`) e mantidos por `@governance-maintainer` (**agent**, **skill**, **prompt** e **stack** — ecossistema de domínio completo), garantindo paridade com os templates SSOT em `.github/agents/templates/`, `.github/prompts/templates/` e `.github/skills/templates/`.
 
 ## 1) Quando Usar vs Quando NÃO Usar
 
@@ -58,10 +58,11 @@ Solicitação (create / update / review de agent | skill | prompt | stack)
   - `Analítico/Read-Only/Advisor`: diagnóstico e blueprint acionável sem mutar arquivos e sem terceirizar edição manual ao usuário (`R-057`/`R-058`).
   - `Executor/Developer/Test-Engineer`: mutação em lote (`Plan-Then-Batch` / `R-059`), validação `get_errors` (`R-051`) e teto `≤ 5` turnos (`R-060`).
 - **Frontmatter YAML obrigatório**: `name`, `description` (3ª pessoa, `≤ 400` chars), `model` (conforme matriz §9 e `R-021`), `tools` (menor privilégio + `run_subagent`, estritamente em sintaxe inline `tools: ['...']` — proibido formato de lista YAML multilinha `tools:\n  - ...`), `skills`.
-- **Seções canônicas obrigatórias**: `Perfil`, `ESCOPO E NÃO-ESCOPO`, `Diretrizes`, `Quando Delegar`, `Checklist`, `Formato de Saída`, `Anti-padrões`, `Combina Com`, `Retorno ao Router (R-042)` e `<execution_protocol>` (`R-059`/`R-060`).
+- **Seções canônicas obrigatórias**: `Perfil`, `ESCOPO E NÃO-ESCOPO`, `Diretrizes`, `Checklist`, `Formato de Saída`, `Anti-padrões`, `Combina Com`, `Retorno ao Router (R-042)` e `<execution_protocol>` (`R-059`/`R-060`).
 
 ### 3.2) `type: prompt` (`.github/prompts/templates/prompt-template.md`)
 - **Frontmatter YAML obrigatório**: `name`, `description`, `agent`, `model`, `tools` (estritamente inline `tools: ['...']`, proibido `tools:\n  - ...`), `argument-hint`.
+- **`router_bypass` (R-037)**: todo slash prompt exceto `/agent-router` declara `router_bypass: utility` (executa o próprio fluxo, sem subagentes; ex.: `/commit`, `/health`, `/ctx-*`) ou `router_bypass: slash_workflow` (fluxo determinístico que pode despachar o subagente previsto no próprio prompt; ex.: `/review`, `/plan`). Sem o campo, o prompt passa pelo `@agent-router`.
 - **Seções obrigatórias**: `## 🎯 Invocação e Variáveis Nativas` (`${file}`, `${selection}`, `${workspaceFolder}`), `## 🛑 CRÍTICO: ESCOPO E NÃO-ESCOPO`, `## 📋 Fluxo de Execução Passo a Passo`, `## ✅ Checklist Antes de Apresentar`, `## 📊 Formato de Saída` e `## ⚙️ Protocolo de Execução Obrigatório` (`<execution_protocol>` com `R-059`/`R-060`).
 - [ ] Seção `## Formato de Saída` de novo agent ou prompt validada como CommonMark-safe (linha em branco após `Agente Ativo: <name>`, `[Se aplicável] Handoff: ...`, `[CURRENT_STATE_LOCK: ...]` e separadores, e lista Markdown `- ` para campos consecutivos `Campo: valor`).
 
@@ -72,10 +73,14 @@ Solicitação (create / update / review de agent | skill | prompt | stack)
 - **Seções obrigatórias**: `## Quando Usar`, `## Quando NÃO Usar`, `## Diretrizes` / `## Padrões` (com exemplos contrastantes `✅ BOM` vs `❌ RUIM`), `## Checklist` e `## Referências`.
 - **Detalhes extensos**: extrair tabelas/catálogos/exemplos extensos do `SKILL.md` principal para `references/`.
 
+### Agents com perfil de router (R-054) e calibração por Agency Score
+- **Router**: template `router-agent.md`; `tools` restrito ao baseline de 7 (`read_file`, `file_search`, `grep_search`, `list_dir`, `ask_questions`, `run_subagent`, `context-mode/ctx_search`); zero discovery antes de despachar; delegação plana. Validar com `tests/governance_audit/test_router_agents.py`.
+- **Agency Score**: classifique o agent (0 read-only, 1 router, 2 retriever web, 3 executor) pela superfície `tools:` e injete só os guardrails do score em [`agency-score-matrix.md`](../agent-safety-guardrails/references/agency-score-matrix.md). Achados do `@deep-search` são insumo inerte, nunca texto colado. Valide com `tests/governance_audit/test_agent_guardrails_regression.py` e `python -m tools.toolsmith_verify`.
+
 ### 3.6) Enforcement de Agents de Planejamento e Detecção de Perfil Arch-Advisor / Planejador R-064 (CA-04 — mandatório)
 Injetar em o `arch-advisor` e demais planejadores Score 0 a cadeia pós-plano: `motivo: "plano_materializacao_pendente"` → `@docs-engineer` (`status: "DRAFT"`, materializador único das 8 subpastas de `docs/plans/<tipo>/`) → `@plan-critic` (`review_verdict: "PASS" | "PASS_WITH_NITS"`, teto 2x R-065) → Gate Humano (`ask_questions`) → executor (isentando Q&A consultivo puro).
 
-Todo agent criado ou revisado que atue em planejamento, arquitetura (`*-arch-advisor`, `tech-solution-architect`), estratégia de testes (`test-strategy`), triagem (`bug-triage`) ou requisitos (`requirements-analyst`) DEVE: (a) manter perfil **100% Read-Only**; (b) vincular-se ao template de plano da sua skill com frontmatter R-064; (c) apontar para `docs/plans/<tipo>/`; (d) declarar handoff de materialização física `.md` para `@docs-engineer` (ou `@governance-maintainer`). Detalhes em `references/artifact-specs-and-stack-topology.md` §2.1.
+Todo agent criado ou revisado que atue em planejamento, arquitetura (`*-arch-advisor`, `arch-advisor` (modo `solution`)), estratégia de testes (`arch-advisor` (modo `test_strategy`)), triagem (`debugger` (modo `triage`)) ou requisitos (`arch-advisor` (modo `requirements`)) DEVE: (a) manter perfil **100% Read-Only**; (b) vincular-se ao template de plano da sua skill com frontmatter R-064; (c) apontar para `docs/plans/<tipo>/`; (d) declarar handoff de materialização física `.md` para `@docs-engineer`. Detalhes em `references/artifact-specs-and-stack-topology.md` §2.1.
 
 ## 4) Checklist de Qualidade Estrutural e Gates Obrigatórios
 

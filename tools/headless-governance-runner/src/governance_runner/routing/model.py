@@ -11,9 +11,12 @@ imutáveis (`frozen=True`).
 
 from __future__ import annotations
 
+from pathlib import Path
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any, NewType
+
+from governance_runner.execution_profile import RiskAssessment
 
 
 class Workflow(StrEnum):
@@ -79,6 +82,26 @@ class TipoEvento(StrEnum):
     AVANCO_ETAPA = "avanco_etapa"
     DERIVA_DETECTADA = "deriva_detectada"
     CONCLUSAO_WORKFLOW = "conclusao_workflow"
+    REPLANEJAMENTO_ESTRUTURAL = "replanejamento_estrutural"
+
+
+@dataclass(frozen=True)
+class GraphDispatch:
+    root: Path
+    workflow: Workflow
+    pipeline: dict
+    scope: dict = field(default_factory=dict)
+    profile: str = "STRICT"
+    impacts: tuple[str, ...] = ()
+    trace: str | None = None
+
+
+@dataclass(frozen=True)
+class GraphCompletion:
+    number: int
+    agent: str
+    delta: dict
+    handoff_seq: int | None = None
 
 
 @dataclass(frozen=True)
@@ -90,6 +113,40 @@ class Sessao:
     etapa: int  # 0 = ainda no router
     agente_ativo: str
     aprovacoes: frozenset[str] = field(default_factory=frozenset)
+    graph_dispatch: GraphDispatch | None = field(default=None, compare=False)
+    graph_progress: int = field(default=0, compare=False)
+    graph_receipts: tuple[tuple[str, object], ...] = field(default_factory=tuple, compare=False)
+    graph_completed: tuple[tuple[str, dict], ...] = field(default_factory=tuple, compare=False)
+    graph_locked: bool = field(default=False, compare=False)
+    graph_ready_step: str | None = field(default=None, compare=False)
+
+
+    def _graph_context(self):
+        from .graph_policy import graph_dispatch_context
+
+        dispatch = self.graph_dispatch
+        if dispatch is None:
+            return None, {}
+        stages = dispatch.pipeline["etapas"]
+        completed = dict(self.graph_completed)
+        stage = next((item for item in stages if item["n"] > self.graph_progress
+                      and item.get("step_id") not in completed), None)
+        if stage is None:
+            return None, {}
+        return graph_dispatch_context(dispatch.pipeline, completed, stage, dispatch.trace)
+
+    @property
+    def next_dispatch(self) -> dict | None:
+        """Payload for the next specialist in this session."""
+        return self._graph_context()[0]
+
+    def read_graph_evidence_page(self, step_id, evidence_id, offset):
+        from .graph_policy import graph_evidence_page
+
+        dispatch, selected = self._graph_context()
+        if dispatch is None or dispatch["step_id"] != step_id:
+            selected = {}
+        return graph_evidence_page(selected, evidence_id, offset)
 
 
 @dataclass(frozen=True)
@@ -116,6 +173,13 @@ class Evento:
     etapa_solicitada: int | None = None
     aprovacao_concedida: bool = False
     workflow_solicitado: Workflow | None = None
+    graph_dispatch: GraphDispatch | None = None
+    graph_completion: GraphCompletion | None = None
+    workflow_root: Path | None = None
+    workflow_trace_id: str | None = None
+    structural: dict | None = None
+    execution_profile: str | None = None
+    impacts: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -136,6 +200,7 @@ class DecisaoRota:
     score: float
     motivo_workflow: str | None = None
     motivo_rota: str | None = None
+    risk_assessment: RiskAssessment | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True)
@@ -145,6 +210,8 @@ class No:
     id: str
     tipo: TipoNo
     descricao: str = ""
+    # Workflow usado quando o nó é escolhido como fallback fora de domínio.
+    workflow_fallback: Workflow | None = None
 
 
 @dataclass(frozen=True)

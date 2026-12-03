@@ -218,7 +218,7 @@ def test_workflow_and_state_coverage_thresholds(casos_workflows, routing_graph):
     Valida as métricas mínimas de cobertura de workflows e estados:
     - 100% dos 5 workflows canônicos devem possuir ao menos 1 cenário E2E.
     - Ao menos 85% de todas as etapas finitas declaradas devem ser exercitadas.
-    - Ao menos 15 agentes distintos devem participar das trajetórias.
+    - Ao menos 12 agentes distintos devem participar das trajetórias.
     """
     from tests.operational_flow.workflow_eval_simulator import WorkflowEvaluator
 
@@ -231,7 +231,7 @@ def test_workflow_and_state_coverage_thresholds(casos_workflows, routing_graph):
 
     assert wc["covered"] == wc["total"] >= 8, f"Cobertura de workflows incompleta: {wc}"
     assert sc["percentage"] >= 85.0, f"Cobertura de etapas/estados abaixo de 85%: {sc['percentage']}%"
-    assert ap["total_exercised"] >= 15, f"Menos de 15 agentes exercitados: {ap['total_exercised']}"
+    assert ap["total_exercised"] >= 12, f"Menos de 12 agentes exercitados: {ap['total_exercised']}"
 
 
 # ─────────────────────────────────────────────────────────────
@@ -273,11 +273,11 @@ def test_all_8_workflows_have_terminal_quality_gates(casos_workflows):
     terminal_valid_agents = {
         "code-review",
         "pr-gatekeeper",
-        "runtime-verifier",
         "security-reviewer",
         "agent-auditor",
         "docs-engineer",
-        "prompt-structuring",
+        "test-engineer",
+        "arch-advisor",
     }
     trajectory_scenarios = [
         c for c in casos_workflows["cenarios"] if "trajetoria" in c

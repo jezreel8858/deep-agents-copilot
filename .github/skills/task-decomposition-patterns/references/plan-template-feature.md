@@ -8,7 +8,7 @@
 ---
 status: DRAFT
 approved: false
-author: "@feature-planner | @tech-solution-architect"
+author: "@arch-advisor (modo feature_planning) | @arch-advisor (modo solution)"
 plan_type: "feature | architecture"
 created_at: "AAAA-MM-DD"
 related-planning-doc: "docs/plans/requirements/<AAAAMMDD-HHMMSS>-<modulo>.md | N/A"
@@ -28,7 +28,7 @@ critic_findings_summary:
   minors: 0
   nits: 0
   last_verdict: null
-  author_ref: "@feature-planner"
+  author_ref: "@arch-advisor (modo feature_planning)"
 allowed_files:
   - "caminho/ou/glob/**"
 ---
@@ -39,15 +39,15 @@ O materializador preenche os valores da sessão e do plano. Os vereditos `PASS`,
 ## Destino e Papel Read-Only (R-064)
 
 - **Subpasta canônica de destino**: `docs/plans/feature | architecture/<AAAAMMDD-HHMMSS>-<identificador>.md`.
-- O agent planejador/advisor permanece **100% Read-Only**: emite o plano estruturado segundo este template; a **materialização física `.md`** ocorre no step de persistência do workflow, executado por `@docs-engineer` (ou `@governance-maintainer` em plano de governança). O planejador NUNCA escreve o arquivo diretamente nem terceiriza edição manual ao usuário (R-057).
+- O agent planejador/advisor permanece **100% Read-Only**: emite o plano estruturado segundo este template; a **materialização física `.md`** ocorre no step de persistência do workflow, executado por `@docs-engineer`. O planejador NUNCA escreve o arquivo diretamente nem terceiriza edição manual ao usuário (R-057).
 - O plano nasce com `status: DRAFT` e `approved: false`; somente após aprovação humana (Gate R-064) passa a `APPROVED`/`true`.
 
 ## Destinos
 
 | `plan_type` | Destino | Autor |
 |---|---|---|
-| `feature` | `docs/plans/feature/` | `@feature-planner` |
-| `architecture` | `docs/plans/architecture/` | `@tech-solution-architect`, `<stack>-arch-advisor` |
+| `feature` | `docs/plans/feature/` | `@arch-advisor` (modo `feature_planning`) |
+| `architecture` | `docs/plans/architecture/` | `@arch-advisor` (modo `solution`), `<stack>-arch-advisor` |
 
 ## Estrutura do Corpo
 

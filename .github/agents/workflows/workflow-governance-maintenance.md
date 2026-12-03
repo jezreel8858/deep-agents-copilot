@@ -1,4 +1,6 @@
 > **Fonte de verdade operacional:** [`CLAUDE.md`](../../../CLAUDE.md) § R-050, R-041 e R-042.  
+
+> As etapas finas de grounding e delta seguem o [procedimento Graph-First](../../../docs/agent-context/graph-first-evidence.md). O template de pipeline aplica o perfil e o escopo sem alterar os checkpoints canônicos. Para código executável, grounding antes do diagnóstico do auditor e delta antes do quality gate. Mudança documental usa a projeção sem grafo.
 > **Índice completo:** [`.github/agents/workflows.md`](../workflows.md).
 
 ---
@@ -7,7 +9,7 @@
 
 - **Objetivo**: Auditar, padronizar, expandir e manter o catálogo de agents, skills, prompts e convenções do repositório de governança com Pesquisa Prévia de Mercado compulsória (via `@deep-search`), checkpoints humanos para mutações estruturais, execução atômica em lote (R-046) com Sincronização Quádrupla SSOT (R-015) e validação final via Quality Gate de Governança (Tier 1) e suíte determinística de testes (`implementation_plan_authoring` quando houver escopo Python/Q3).
 - **Gatilhos de Fast-Path**: `"auditar governança"`, `"novo agent"`, `"nova skill"`, `"novo prompt"`, `"nova stack"`, `"manutenção de catálogo"`, `"corrigir smell de agent"`, `"higiene de repositório"`.
-- **Política R-041**: **Bypass Total** de `@prompt-structuring`. Direcionamento imediato para auditoria ou factory.
+- **Política R-041**: **Bypass Total** de `@arch-advisor` (modo `prompt_synthesis`). Direcionamento imediato para auditoria ou factory.
 
 <!-- workflow-sync:begin workflow-governance-maintenance-mermaid -->
 ```mermaid
@@ -28,7 +30,7 @@ flowchart TD
     Rejected --> Router
     HITL -- "APPROVED (status: APPROVED)" --> RouterExec["<b>5. Despacho de Execução (@agent-router)</b><br/>Bifurcação Territorial R-055 / Q3"]
     RouterExec -- "Escopo Declarativo ([GOVERNANCE_TASKS])" --> GovMaint["<b>5.1 Executor de Manutenção</b><br/>Agente: @governance-maintainer<br/>Ação: Mutação atômica em lote (ctx_execute JS)"]
-    RouterExec -- "Escopo Criação/Evolução (Factory)" --> GovFactory["<b>5.2 Executor de Fábrica</b><br/>Agente: @governance-factory<br/>Ação: Materialização de agente/skill + sincronização R-015/R-040"]
+    RouterExec -- "Escopo Criação/Evolução (Factory)" --> GovFactory["<b>5.2 Executor de Fábrica</b><br/>Agente: @governance-maintainer (modo create)<br/>Ação: Materialização de agente/skill + sincronização R-015/R-040"]
     RouterExec -- "Escopo Python / Sensor Q3 (*.py)" --> PyRouter["<b>5.3 Tríade Python (@agent-router)</b><br/>@arch-advisor -> @developer / @test-engineer<br/>Ação: Implementação e testes em tools/** e tests/**"]
     GovMaint --> Step5a["<b>Subetapa 5a: Validação Determinística</b><br/>pytest + python -m tools.governance_sync --check + get_errors"]
     GovFactory --> Step5a
@@ -46,19 +48,19 @@ flowchart TD
 #### Cadeia Sequencial e Papéis:
 - **Portão de Reúso e Generalização Sistêmica (R-055 — Prioritário & Mandatório)**: Toda demanda de manutenção, revisão, novo padrão ou correção técnica que envolva agents, prompts ou skills DEVE obrigatoriamente responder às 3 perguntas de generalização antes de codificar, eliminando o anti-padrão de correções em silo (*one-off fixes*):
   - **Q1 (Impacto Horizontal / Peers)**: *Esta melhoria ou correção se aplica a outros artefatos do mesmo perfil, camada ou família (ex.: outros routers, outros testers, outros advisors)?* Se sim, expandir compulsoriamente o escopo em lote único (*Single-Turn Batching*, R-046) para cobrir todos os artefatos análogos na mesma entrega.
-  - **Q2 (Prevenção Futura / Templates)**: *O template canônico em `templates/` (`router-agent.md`, `operational-agent.md`, etc.) reflete essa nova exigência?* Se não, o template correspondente DEVE ser atualizado na mesma entrega para que futuros artefatos gerados pelo `@governance-factory` já nasçam em conformidade.
+  - **Q2 (Prevenção Futura / Templates)**: *O template canônico em `templates/` (`router-agent.md`, `operational-agent.md`, etc.) reflete essa nova exigência?* Se não, o template correspondente DEVE ser atualizado na mesma entrega para que futuros artefatos gerados pelo `@governance-maintainer` (modo `create`) já nasçam em conformidade.
   - **Q3 (Blindagem por Teste / Quality Gate — Regra de Fronteira Híbrida com Tríade Python)**: *A suíte determinística em `tests/governance_audit/` já valida essa regra?* Se não, o requisito de teste DEVE ser especificado no plano de governança e delegado via handoff ao `@agent-router` (visto que o `@governance-maintainer` possui veto Fail-Closed contra editar `*.py`, `conftest.py`, `pyproject.toml` ou rodar `pytest`), que aciona **1º `@arch-advisor`** (elabora o Plano de Implementação e Testes em `docs/plans/implementation/` vinculado via `related-planning-doc`) e **2º `@developer` / `@test-engineer`** (implementam código/testes em `tools/**/*.py`, `scripts/**/*.py`, `tests/**/*.py` e executam `pytest`).
-- **Protocolo de Avaliação de Pertinência de Importação de Skills (R-067 — Prioritário em Pedidos de Importação Externa)**: Toda solicitação de importação de skill externa aciona compulsoriamente, no Estado 1, a avaliação de pertinência do `@governance-factory` (domínio, duplicidade, aderência estrutural e guardrails R-031/R-038) ANTES de qualquer pesquisa de mercado ou materialização de arquivo. Resultado não pertinente → reporta impacto negativo e aguarda orientação via `ask_questions`; conceito útil mas importação literal inadequada → propõe solução alternativa (retrofit em skill existente, adaptação, modularização).
+- **Protocolo de Avaliação de Pertinência de Importação de Skills (R-067 — Prioritário em Pedidos de Importação Externa)**: Toda solicitação de importação de skill externa aciona compulsoriamente, no Estado 1, a avaliação de pertinência do `@governance-maintainer` (modo `create`) (domínio, duplicidade, aderência estrutural e guardrails R-031/R-038) ANTES de qualquer pesquisa de mercado ou materialização de arquivo. Resultado não pertinente → reporta impacto negativo e aguarda orientação via `ask_questions`; conceito útil mas importação literal inadequada → propõe solução alternativa (retrofit em skill existente, adaptação, modularização).
 <!-- workflow-sync:begin workflow-governance-maintenance-estado-1 -->
 1. **Estado 1 — Diagnóstico Read-Only ou Pesquisa Prévia**:
    <!-- workflow-sync:end workflow-governance-maintenance-estado-1 -->
    - *Diagnóstico de Smells & Reúso*: O `@agent-auditor` executa auditoria estática e comportamental contra os smells canônicos de governança e avalia compulsoriamente Q1, Q2 e Q3.
-   - *Auditoria de Higiene & Documentação*: O `@repo-hygiene-auditor` audita a saúde do repositório, licença e segurança de versionamento; o `@docs-engineer` mapeia a integridade documental, alinhamento técnico de manuais e conformidade de guias de governança.
-   - *Pesquisa Prévia Compulsória (Criação de Artefatos / Stack)*: O `@governance-factory` delega compulsoriamente ao `@deep-search` a investigação de mercado antes de escrever novos prompts, skills ou agents.
+   - *Auditoria de Higiene & Documentação*: O `@agent-auditor` (modo `repo_hygiene`) audita a saúde do repositório, licença e segurança de versionamento; o `@docs-engineer` mapeia a integridade documental, alinhamento técnico de manuais e conformidade de guias de governança.
+   - *Pesquisa Prévia Compulsória (Criação de Artefatos / Stack)*: O `@governance-maintainer` (modo `create`) delega compulsoriamente ao `@deep-search` a investigação de mercado antes de escrever novos prompts, skills ou agents.
 <!-- workflow-sync:begin workflow-governance-maintenance-estado-2 -->
 2. **Estado 2 — Materialização Física do Plano R-064 em `docs/plans/governance/` (`status: DRAFT`) & Revisão Cética Pré-HITL (`@plan-critic` — § 10.7)**:
    <!-- workflow-sync:end workflow-governance-maintenance-estado-2 -->
-   - *Autoria e Persistência Pré-Checkpoint*: O `@agent-auditor` estrutura o plano (`plan_type: "governance"`) e aciona `@docs-engineer` (ou `@governance-maintainer`) para materializá-lo fisicamente em `docs/plans/governance/<AAAAMMDD-HHMMSS>-governance-maintenance-<slug>.md` com `status: "DRAFT"` e `approved: false`.
+   - *Autoria e Persistência Pré-Checkpoint*: O `@agent-auditor` estrutura o plano (`plan_type: "governance"`) somente quando houver finding `CONFIRMED` com remediação necessária, e o retorno ao router aciona `@docs-engineer` (materializador canônico único) para materializá-lo fisicamente em `docs/plans/governance/<AAAAMMDD-HHMMSS>-governance-maintenance-<slug>.md` com `status: "DRAFT"` e `approved: false`.
    - *Revisão Cética Pré-HITL Obrigatória (`@plan-critic` — Two-Tier Hybrid Gate, ref. `invariantes-e-protocolos.md § 10.7`)*: Antes de acionar `ask_questions`, o plano `DRAFT` é submetido obrigatoriamente ao `@plan-critic` (Tier 1 determinístico + Tier 2 cético Read-Only sob Context Firewall, máx. 2 rodadas), que valida a completude de `allowed_files`, a matriz R-055 (Q1/Q2/Q3) e a estratégia de rollback.
 <!-- workflow-sync:begin workflow-governance-maintenance-estado-3 -->
 3. **Estado 3 — Checkpoint Humano R-064 (`ask_questions` sobre `plan_ref`)**:
@@ -115,7 +117,7 @@ workflow_state:
 
 ---
 
-> **Diretórios Canônicos de Persistência R-064 (`docs/plans/<tipo>/`)**: Gate 1 (`plan_type: governance`) em `docs/plans/governance/` (e `docs/plans/requirements/` para requisitos, `docs/plans/architecture/` para arquitetura, `docs/plans/test-strategy/` para estratégia de testes); Gate 2 (`plan_type: implementation`) em `docs/plans/governance/`. Agentes planejadores/advisors permanecem 100% Read-Only (com `author` preservando o autor intelectual real do plano e proibição de `@tech-solution-architect` materializar docs no `WORKFLOW-BUG-FIX`), delegando a escrita física do `.md` a `@docs-engineer` / `@governance-maintainer` antes da aprovação humana (`status: APPROVED`, `approved: true`, `allowed_files`).
+> **Diretórios Canônicos de Persistência R-064 (`docs/plans/<tipo>/`)**: Gate 1 (`plan_type: governance`) em `docs/plans/governance/` (e `docs/plans/requirements/` para requisitos, `docs/plans/architecture/` para arquitetura, `docs/plans/test-strategy/` para estratégia de testes); Gate 2 (`plan_type: implementation`) em `docs/plans/governance/`. Agentes planejadores/advisors permanecem 100% Read-Only (com `author` preservando o autor intelectual real do plano e proibição de `@arch-advisor` (modo `solution`) materializar docs no `WORKFLOW-BUG-FIX`), delegando a escrita física do `.md` a `@docs-engineer` antes da aprovação humana (`status: APPROVED`, `approved: true`, `allowed_files`).
 
   - **Subdivisão Obrigatória do Estado 5 / Quality Gate Pós-Execução (`invariantes-e-protocolos.md § 10.9` / R-064)**:
     - **Subetapa 5a — Tier 1 Determinístico (`pytest` + `governance_sync`)**: Execução da suíte `tests/governance_audit/` (incluindo sensores Q3 recém-criados pela Onda 4B via `@agent-router` → `@arch-advisor` → `@test-engineer`) e `python -m tools.governance_sync --check`. (com Circuit Breaker de Autofix `5a-CB` mediado por `@agent-router`)

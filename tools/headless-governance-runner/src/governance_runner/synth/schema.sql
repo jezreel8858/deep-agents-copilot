@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS schema_meta (
   key   TEXT PRIMARY KEY,
   value TEXT NOT NULL
 );
-INSERT OR IGNORE INTO schema_meta (key, value) VALUES ('schema_version', '4');
+INSERT OR IGNORE INTO schema_meta (key, value) VALUES ('schema_version', '5');
 
 CREATE TABLE IF NOT EXISTS synth_runs (
   run_id                 TEXT PRIMARY KEY,
@@ -79,6 +79,7 @@ CREATE TABLE IF NOT EXISTS synth_evaluations (
   latency_ms                 INTEGER,
   premium_requests           INTEGER NOT NULL DEFAULT 0,
   error                      TEXT,
+  model_evidence_json        TEXT,
   created_at                 TEXT NOT NULL,
   UNIQUE (run_id, prompt_id)
 );
@@ -161,4 +162,4 @@ CREATE TABLE IF NOT EXISTS synth_diagnostics (
   n_suggestions          INTEGER NOT NULL DEFAULT 0
 );
 
-PRAGMA user_version = 4;
+PRAGMA user_version = 5;

@@ -58,6 +58,7 @@ sessions_table = Table(
     Column("agente_ativo", String, nullable=True, default=None),
     Column("aprovacoes", JSON, nullable=True, default=None),
     Column("projeto_escopo", String, nullable=True),
+    Column("graph_workflow", JSON, nullable=True),
     Column("write_revision", String, nullable=True),
 )
 
@@ -138,6 +139,7 @@ _COLUNAS_ADITIVAS_SESSIONS: tuple[Column[Any], ...] = (
     sessions_table.c.agente_ativo,
     sessions_table.c.aprovacoes,
     sessions_table.c.projeto_escopo,
+    sessions_table.c.graph_workflow,
     sessions_table.c.write_revision,
 )
 
@@ -199,6 +201,7 @@ class SessionRecord:
     aprovacoes: dict[str, Any] | None = None
     projeto_escopo: str | None = None
     write_revision: str | None = None
+    graph_workflow: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -352,6 +355,7 @@ class SessionStore:
                         agente_ativo=None,
                         aprovacoes=None,
                         projeto_escopo=None,
+                    graph_workflow=None,
                         write_revision=None,
                     )
                 )
@@ -383,6 +387,7 @@ class SessionStore:
             agente_ativo=row.agente_ativo,
             aprovacoes=row.aprovacoes,
             projeto_escopo=row.projeto_escopo,
+            graph_workflow=row.graph_workflow,
             write_revision=row.write_revision,
         )
 
@@ -469,6 +474,7 @@ class SessionStore:
         aprovacoes: dict[str, Any],
         projeto_escopo: str | None = None,
         write_revision: str | None = None,
+        graph_workflow: dict[str, Any] | None = None,
     ) -> bool:
         """Persiste o turno se a sessão e o checkpoint ainda forem os esperados."""
         session_id = esperado.session_id
@@ -479,7 +485,7 @@ class SessionStore:
                 select(sessions_table).where(sessions_table.c.session_id == session_id)
             ).mappings().first()
             campos = ("created_at", "fase", "workflow", "etapa", "agente_ativo",
-                      "aprovacoes", "projeto_escopo", "write_revision")
+                      "aprovacoes", "projeto_escopo", "write_revision", "graph_workflow")
             if sessao is None or any(sessao[campo] != getattr(esperado, campo) for campo in campos):
                 return False
             if int(time.time()) - sessao["last_seen_at"] > self._session_ttl_s:
@@ -507,9 +513,28 @@ class SessionStore:
                 .values(
                     fase=fase, workflow=workflow, etapa=etapa,
                     agente_ativo=agente_ativo, aprovacoes=aprovacoes,
-                    projeto_escopo=projeto_escopo, write_revision=write_revision,
+                    projeto_escopo=projeto_escopo, write_revision=write_revision, graph_workflow=graph_workflow,
                 )
             )
+        return True
+
+    def persist_graph_receipt(
+        self, session_id: str, dispatch_id: str, workflow: dict[str, Any],
+    ) -> bool:
+        """Persist a receipt only for the current server-issued dispatch."""
+        with self._engine.begin() as conn:
+            conn.exec_driver_sql("BEGIN IMMEDIATE")
+            current = conn.execute(
+                select(sessions_table.c.graph_workflow).where(sessions_table.c.session_id == session_id)
+            ).scalar()
+            if not isinstance(current, dict) or current.get("dispatch_id") != dispatch_id:
+                return False
+            updated = {"graph_workflow": {**workflow, "dispatch_id": None}}
+            next_step = next((stage for stage in workflow.get("pipeline", {}).get("etapas", [])
+                              if stage["step_id"] not in workflow["completed"]), None)
+            if next_step:
+                updated.update(agente_ativo=next_step["agent"].lstrip("@"), etapa=next_step["n"])
+            conn.execute(update(sessions_table).where(sessions_table.c.session_id == session_id).values(**updated))
         return True
 
     def consume_write_revision(
@@ -578,6 +603,7 @@ class SessionStore:
                     agente_ativo=None,
                     aprovacoes=None,
                     write_revision=None,
+                    graph_workflow=None,
                     **campos,
                 )
             )

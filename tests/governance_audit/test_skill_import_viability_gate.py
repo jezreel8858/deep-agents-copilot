@@ -6,7 +6,7 @@ Garante que:
 1. CLAUDE.md formaliza a regra normativa R-067 com os conceitos de impacto negativo e solução alternativa.
 2. copilot-instructions.md referencia R-067.
 3. governance-factory-patterns/SKILL.md documenta o gate (§3.4) na Decision Tree, Checklist e Formato de Saída.
-4. governance-factory.agent.md incorpora o gate em seu contrato operacional (CRÍTICO, type: skill e checklist).
+4. governance-maintainer.agent.md incorpora o gate em seu contrato operacional (CRÍTICO, type: skill e checklist).
 5. governance-audit-patterns/SKILL.md cataloga o Smell 2.33 vinculado a R-067.
 6. routing-graph.yaml registra keywords de roteamento para pedidos de importação de skill externa.
 """
@@ -69,17 +69,17 @@ def test_governance_factory_patterns_skill_declares_import_viability_gate():
 
 
 def test_governance_factory_agent_declares_import_viability_gate():
-    """Valida se governance-factory.agent.md incorpora o gate em seu contrato operacional."""
-    agent_file = AGENTS_DIR / "governance-factory.agent.md"
+    """Valida se governance-maintainer.agent.md incorpora o gate em seu contrato operacional."""
+    agent_file = AGENTS_DIR / "governance-maintainer.agent.md"
     assert agent_file.exists()
     content = agent_file.read_text(encoding="utf-8")
 
-    assert "R-067" in content, "governance-factory.agent.md DEVE referenciar R-067"
+    assert "R-067" in content, "governance-maintainer.agent.md DEVE referenciar R-067"
     assert "Protocolo de Avaliação de Pertinência" in content, (
-        "governance-factory.agent.md DEVE declarar o Protocolo de Avaliação de Pertinência de Importação"
+        "governance-maintainer.agent.md DEVE declarar o Protocolo de Avaliação de Pertinência de Importação"
     )
     assert "solução alternativa" in content, (
-        "governance-factory.agent.md DEVE declarar a obrigação de propor solução alternativa"
+        "governance-maintainer.agent.md DEVE declarar a obrigação de propor solução alternativa"
     )
 
 
@@ -98,14 +98,14 @@ def test_smell_2_33_cataloged_in_governance_audit_patterns():
 
 def test_routing_graph_declares_skill_import_keywords():
     """Valida se routing-graph.yaml registra keywords de roteamento para importação de skill externa
-    na aresta agent-router -> governance-factory."""
+    na aresta agent-router -> governance-maintainer."""
     rg_file = AGENTS_DIR / "routing-graph.yaml"
     assert rg_file.exists()
     content = rg_file.read_text(encoding="utf-8")
 
     assert "importar skill" in content, (
-        "routing-graph.yaml DEVE registrar a keyword 'importar skill' na aresta de governance-factory"
+        "routing-graph.yaml DEVE registrar a keyword 'importar skill' na aresta de governance-maintainer"
     )
     assert "R-067" in content, (
-        "routing-graph.yaml DEVE referenciar R-067 na descrição do nó governance-factory"
+        "routing-graph.yaml DEVE referenciar R-067 na descrição do nó governance-maintainer"
     )

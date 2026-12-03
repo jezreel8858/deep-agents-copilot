@@ -5,12 +5,12 @@ status: Aceito
 date: 2026-09-29
 decision-makers:
   - governance-maintainer
-  - tech-solution-architect
+  - arch-advisor (modo solution)
 consulted:
   - agent-auditor
   - codegraph-engine
 informed:
-  - adr-sentinel
+  - code-review
   - pr-gatekeeper
 type: architectural-decision
 diataxis: explanation

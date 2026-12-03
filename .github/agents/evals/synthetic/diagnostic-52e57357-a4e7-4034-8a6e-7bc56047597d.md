@@ -52,7 +52,7 @@
 | e-bbe493a29f10 | tech-solution-architect | security_gate | 0 | 0 | 0 | 0 | 0 | null | null | null | 0 |
 | e-c48903e85052 | react-router | keyword_based | 0 | 0 | 0 | 0 | 0 | null | null | null | 0 |
 | e-c865048e7f45 | requirements-analyst | keyword_based | 0 | 0 | 0 | 0 | 0 | null | null | null | 0 |
-| e-c8da7cb5f0d9 | runtime-verifier | keyword_based | 0 | 0 | 0 | 0 | 0 | null | null | null | 0 |
+| e-c8da7cb5f0d9 | test-engineer | keyword_based | 0 | 0 | 0 | 0 | 0 | null | null | null | 0 |
 | e-cc45b4ef8230 | test-strategy | keyword_based | 0 | 0 | 0 | 0 | 0 | null | null | null | 0 |
 | e-da3863230a7a | repo-hygiene-auditor | keyword_based | 0 | 0 | 0 | 0 | 0 | null | null | null | 0 |
 | e-e6f649fa9331 | deep-search | keyword_based | 0 | 0 | 0 | 0 | 0 | null | null | null | 0 |

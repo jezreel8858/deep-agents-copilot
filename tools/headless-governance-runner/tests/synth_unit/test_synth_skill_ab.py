@@ -118,7 +118,7 @@ def _criar_grafo_e_router_minimos(tmp_path: Path) -> tuple[Path, Path]:
     return grafo_path, router_path
 
 def test_migracao_v3_para_v4_e_persistencia_skill_ab(tmp_path: Path) -> None:
-    assert SCHEMA_VERSION == "4"
+    assert SCHEMA_VERSION == "5"
     db_file = tmp_path / "synth_v3.db"
     conn = sqlite3.connect(str(db_file))
     conn.execute("PRAGMA user_version = 3")
@@ -151,8 +151,8 @@ def test_migracao_v3_para_v4_e_persistencia_skill_ab(tmp_path: Path) -> None:
     )
     conn.commit()
     versao = migrar_conexao(conn)
-    assert versao == "4"
-    assert int(conn.execute("PRAGMA user_version").fetchone()[0]) == 4
+    assert versao == "5"
+    assert int(conn.execute("PRAGMA user_version").fetchone()[0]) == 5
     conn.close()
 
     with SynthRepository(db_file) as repo:

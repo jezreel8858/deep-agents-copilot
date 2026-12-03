@@ -5,11 +5,11 @@ Garante que:
 1. workflows.md § 1.5 (Loop de Revisão de Qualidade) formaliza a regra normativa R-065.
 2. O texto de R-065 cobre expressamente as 3 categorias arquiteturais bloqueantes que NUNCA entram no loop:
    - Contract Testing / API pública (WORKFLOW-REFACTORING)
-   - blueprint / Sprint Contract do tech-solution-architect ou <stack>-arch-advisor (WORKFLOW-FEATURE-DEVELOPMENT)
+   - blueprint / Sprint Contract do arch-advisor ou <stack>-arch-advisor (WORKFLOW-FEATURE-DEVELOPMENT)
    - Matriz De-Para / Symbol Exhaustion Gate (WORKFLOW-FRAMEWORK-MIGRATION)
-3. Os 3 avaliadores céticos canônicos (code-review.agent.md, adr-sentinel.agent.md, security-reviewer.agent.md)
+3. Os avaliadores céticos canônicos (code-review.agent.md, incluindo o modo adr, e security-reviewer.agent.md)
    mantêm isolamento estrito contra especialistas de implementação nominal (@<stack>-developer),
-   preservando o padrão-ouro de roteamento via domain-router / tech-solution-architect.
+   preservando o padrão-ouro de roteamento via domain-router / arch-advisor.
 """
 from __future__ import annotations
 
@@ -64,7 +64,7 @@ def test_r065_covers_three_architectural_categories():
     )
     assert re.search(r"blueprint|Sprint Contract", r065_text), remediation(
         "Categoria arquitetural 'blueprint / Sprint Contract' ausente no texto de R-065",
-        fix_hint="Incluir 'violação de blueprint/Sprint Contract do tech-solution-architect ou <stack>-arch-advisor' no escopo de R-065."
+        fix_hint="Incluir 'violação de blueprint/Sprint Contract do arch-advisor ou <stack>-arch-advisor' no escopo de R-065."
     )
     assert re.search(r"Matriz De-Para|Symbol Exhaustion Gate", r065_text), remediation(
         "Categoria arquitetural 'Matriz De-Para / Symbol Exhaustion Gate' ausente no texto de R-065",
@@ -74,7 +74,6 @@ def test_r065_covers_three_architectural_categories():
 
 @pytest.mark.parametrize("evaluator_file", [
     "code-review.agent.md",
-    "adr-sentinel.agent.md",
     "security-reviewer.agent.md",
 ])
 def test_skeptical_evaluators_isolate_from_stack_specialists(evaluator_file: str):
@@ -86,12 +85,9 @@ def test_skeptical_evaluators_isolate_from_stack_specialists(evaluator_file: str
     )
     content = agent_path.read_text(encoding="utf-8")
 
-    match = re.search(r"##\s+Quando Delegar\s*\n([\s\S]*?)(?:\n<execution_protocol>|\n##|\Z)", content)
-    assert match, remediation(
-        f"Seção 'Quando Delegar' não encontrada em {evaluator_file}",
-        fix_hint=f"Adicionar seção '## Quando Delegar' no arquivo {evaluator_file}."
-    )
-    delegation_text = match.group(1)
+    # Sem seção de delegação (R-068): o arquivo inteiro não pode citar especialista de stack.
+    assert "Quando Delegar" not in content
+    delegation_text = content
 
     nominal_stack_pattern = re.compile(
         r"@(?:[a-z0-9-]+)-(?:developer|code-generator)\b",
@@ -103,6 +99,6 @@ def test_skeptical_evaluators_isolate_from_stack_specialists(evaluator_file: str
         fix_hint=(
             f"Remova o handoff nominal direto para {matches} em {evaluator_file}. "
             "Avaliadores céticos devem delegar para routers (@agent-router / domain-router) ou arquitetos "
-            "(@tech-solution-architect), preservando a neutralidade e o padrão-ouro de roteamento."
+            "(@arch-advisor), preservando a neutralidade e o padrão-ouro de roteamento."
         )
     )

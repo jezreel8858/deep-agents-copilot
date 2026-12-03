@@ -1,6 +1,6 @@
 ---
 name: requirements-engineering-patterns
-description: "Define diretrizes e padrões para diretrizes consolidadas de Engenharia de Requisitos (ISO/IEC/IEEE 29148, notação EARS, INVEST, Gherkin/BDD, FURPS+) para elicitar, estruturar e validar requisitos funcionais e não-funcionais a partir de pedidos de negócio ambíguos — antes de qualquer análise técnica de impacto ou plano de implementação. Base de conhecimento do agent `requirements-analyst`. Use quando atuar em levantar requisitos, requisito ambíguo, elicitação de requisitos. Não use para tarefas fora do escopo de requirements-engineering-patterns ou implementação direta de código de negócio não relacionado."
+description: "Define diretrizes e padrões para diretrizes consolidadas de Engenharia de Requisitos (ISO/IEC/IEEE 29148, notação EARS, INVEST, Gherkin/BDD, FURPS+) para elicitar, estruturar e validar requisitos funcionais e não-funcionais a partir de pedidos de negócio ambíguos — antes de qualquer análise técnica de impacto ou plano de implementação. Base de conhecimento do agent `arch-advisor` (modo `requirements`). Use quando atuar em levantar requisitos, requisito ambíguo, elicitação de requisitos. Não use para tarefas fora do escopo de requirements-engineering-patterns ou implementação direta de código de negócio não relacionado."
 tier: 2
 category: process
 triggers:
@@ -92,7 +92,7 @@ Quando o stakeholder propõe a **solução técnica** direto ("usar Kafka", "cri
 
 1. Perguntar "por que essa solução resolve o problema?" repetidamente (máx. 5 vezes) até isolar a necessidade real.
 2. Documentar a necessidade (requisito) separadamente da solução proposta (candidata de design).
-3. Handoff da necessidade para `tech-solution-architect` decidir a solução técnica — nunca aceitar a tecnologia como requisito funcional.
+3. Handoff da necessidade para `arch-advisor` (modo `solution`) decidir a solução técnica — nunca aceitar a tecnologia como requisito funcional.
 
 Fonte de mercado: sistemas de mediação de arquitetura para LLM assistants demonstraram 100% de detecção de "solution-jumping" aplicando este fluxo antes de comprometer com tecnologia.
 
@@ -111,7 +111,7 @@ Fonte de mercado: sistemas de mediação de arquitetura para LLM assistants demo
 
 Documento estruturado tipo StRS simplificado (Stakeholder Requirements Specification, ISO 29148 Clause 8/9): cabeçalho de contexto, lista de requisitos com ID rastreável `REQ-NNN`, categoria (funcional/não-funcional), notação EARS, critério de aceite Gherkin, prioridade MoSCoW, citação da fonte.
 
-**Destino canônico (R-064)**: `docs/plans/requirements/<AAAAMMDD-HHMMSS>-<modulo>.md` (proibidos prefixos `REQ-` ou `PLAN-`), com frontmatter R-064 comum e `plan_type: requirements`. `@requirements-analyst` permanece **100% Read-Only**: emite o documento no template; `@docs-engineer` materializa o `.md`. Template: `references/plan-template-requirements.md`.
+**Destino canônico (R-064)**: `docs/plans/requirements/<AAAAMMDD-HHMMSS>-<modulo>.md` (proibidos prefixos `REQ-` ou `PLAN-`), com frontmatter R-064 comum e `plan_type: requirements`. `@arch-advisor` (modo `requirements`) permanece **100% Read-Only**: emite o documento no template; `@docs-engineer` materializa o `.md`. Template: `references/plan-template-requirements.md`.
 
 ## 10) Anti-padrões Gerais
 
@@ -120,7 +120,7 @@ Documento estruturado tipo StRS simplificado (Stakeholder Requirements Specifica
 - Aceitar solução técnica do stakeholder sem aplicar Five Whys.
 - Requisito sem citação de origem (alucinação).
 - Gerar dezenas de requisitos "possíveis" sem validar com o stakeholder real.
-- Confundir elicitação de requisito **novo** com extração de regra de negócio de código **existente** (isso é escopo de `business-rules-extractor`).
+- Confundir elicitação de requisito **novo** com extração de regra de negócio de código **existente** (isso é escopo de `docs-engineer` (modo `business_rules`)).
 
 ## Referências
 
@@ -136,3 +136,7 @@ Documento estruturado tipo StRS simplificado (Stakeholder Requirements Specifica
 ## Checklist de Conformidade
 
 - [ ] Diretrizes, contratos e restrições de escopo de `requirements-engineering-patterns` verificados e atendidos.
+
+## Modos do arch-advisor
+
+- [modo-requirements.md](references/modo-requirements.md) — Contrato detalhado do modo `requirements` do arch-advisor: estados, formato de saída e materialização.

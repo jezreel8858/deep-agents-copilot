@@ -5,7 +5,7 @@
       {
         "type": "command",
         "bash": "IN=$(cat); ROOT=$(printf '%s' \"$IN\" | jq -r '.cwd // empty' 2>/dev/null); [ -z \"$ROOT\" ] && ROOT=$(pwd); SCRIPT=\"$ROOT/tools/context-insight-visualizer/hooks/record-subagent.js\"; [ -f \"$SCRIPT\" ] && printf '%s' \"$IN\" | node \"$SCRIPT\"; exit 0",
-        "powershell": "powershell -NoProfile -ExecutionPolicy Bypass -Command \"$in=[Console]::In.ReadToEnd(); $root=$null; try { $j=$in|ConvertFrom-Json; if($j.cwd){$root=$j.cwd} } catch {}; if(-not $root){$root=(Get-Location).Path}; $p=Join-Path $root 'tools/context-insight-visualizer/hooks/record-subagent.js'; if(Test-Path $p){$in | node $p}\"",
+        "powershell": "if (-not (Get-Command node -ErrorAction SilentlyContinue)) { exit 0 }; node -e \"const fs=require('node:fs'),path=require('node:path'),input=fs.readFileSync(0);let cwd=process.cwd();try{cwd=JSON.parse(input).cwd||cwd}catch{};const script=path.join(cwd,'tools/context-insight-visualizer/hooks/record-subagent.js');if(fs.existsSync(script)){require('node:child_process').spawnSync(process.execPath,[script],{input,stdio:['pipe','inherit','inherit'],shell:false})}\"",
         "cwd": "."
       }
     ],
@@ -13,7 +13,7 @@
       {
         "type": "command",
         "bash": "IN=$(cat); ROOT=$(printf '%s' \"$IN\" | jq -r '.cwd // empty' 2>/dev/null); [ -z \"$ROOT\" ] && ROOT=$(pwd); SCRIPT=\"$ROOT/tools/context-insight-visualizer/hooks/record-subagent.js\"; [ -f \"$SCRIPT\" ] && printf '%s' \"$IN\" | node \"$SCRIPT\"; exit 0",
-        "powershell": "powershell -NoProfile -ExecutionPolicy Bypass -Command \"$in=[Console]::In.ReadToEnd(); $root=$null; try { $j=$in|ConvertFrom-Json; if($j.cwd){$root=$j.cwd} } catch {}; if(-not $root){$root=(Get-Location).Path}; $p=Join-Path $root 'tools/context-insight-visualizer/hooks/record-subagent.js'; if(Test-Path $p){$in | node $p}\"",
+        "powershell": "if (-not (Get-Command node -ErrorAction SilentlyContinue)) { exit 0 }; node -e \"const fs=require('node:fs'),path=require('node:path'),input=fs.readFileSync(0);let cwd=process.cwd();try{cwd=JSON.parse(input).cwd||cwd}catch{};const script=path.join(cwd,'tools/context-insight-visualizer/hooks/record-subagent.js');if(fs.existsSync(script)){require('node:child_process').spawnSync(process.execPath,[script],{input,stdio:['pipe','inherit','inherit'],shell:false})}\"",
         "cwd": "."
       }
     ]

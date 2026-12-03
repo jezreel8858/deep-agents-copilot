@@ -184,7 +184,7 @@ def validar_orcamento_synth(
 ) -> int | None:
     """Valida --max-premium-requests antes de qualquer chamada ao SDK (§4.1 / B1 / P5)."""
     exige = (comando == "synth-eval") or (
-            comando in ("synth-generate", "synth-skill-ab") and generator_mode == "sdk"
+            comando in ("synth-generate", "synth-skill-ab", "synth-agent-parity") and generator_mode == "sdk"
     )
     if not exige and max_premium_requests is None:
         return None
@@ -779,6 +779,12 @@ def executar_synth_eval(
             latency_ms=res.latency_ms,
             premium_requests=res.premium_requests,
             error=res.error,
+            model_evidence={
+                "requested_model": res.requested_model,
+                "effective_model": res.effective_model,
+                "identity": res.model_identity,
+                "calls": res.model_calls,
+            },
         )
         avaliados += 1
         if res.verdict == "matched":

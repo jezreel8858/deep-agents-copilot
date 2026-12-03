@@ -56,11 +56,11 @@ Todo documento pertence a **exatamente um** dos 4 quadrantes — nunca misturar 
 
 ## 2.1) Documentos de Planejamento de Workflow (Plan/Blueprint/Spec/Implementation Plan)
 
-Documentos produzidos pelos agentes de planejamento (`tech-solution-architect`, `refactor-planner`, `requirements-analyst`, `feature-planner`, `business-rules-extractor`, `<stack>-arch-advisor`) pertencem a **uma de duas categorias**, análogas ao fluxo `spec.md → plan.md → tasks.md` do GitHub Spec Kit. Nunca misturar as duas no mesmo arquivo.
+Documentos produzidos pelos agentes de planejamento (`arch-advisor` (modo `solution`), `arch-advisor` (modo `refactoring_planning`), `arch-advisor` (modo `requirements`), `arch-advisor` (modo `feature_planning`), `docs-engineer` (modo `business_rules`), `<stack>-arch-advisor`) pertencem a **uma de duas categorias**, análogas ao fluxo `spec.md → plan.md → tasks.md` do GitHub Spec Kit. Nunca misturar as duas no mesmo arquivo.
 
 ### Categoria A — Documento de PLANEJAMENTO (prosa/escopo/decisão)
 
-Exemplos: Blueprint, Plano de Planejamento, Requisitos (`requirements-analyst`), extração de regras de negócio. Foco em **decidir**, não em executar. **Sem checklist obrigatório.**
+Exemplos: Blueprint, Plano de Planejamento, Requisitos (`arch-advisor` (modo `requirements`)), extração de regras de negócio. Foco em **decidir**, não em executar. **Sem checklist obrigatório.**
 
 Front-matter YAML canônico:
 
@@ -77,13 +77,13 @@ allowed_files:
 ---
 ```
 
-**Árvore unificada R-064**: planos residem em `docs/plans/<tipo>/` — `feature/`, `refactor/`, `architecture/`, `implementation/`, `test-strategy/`, `bug-triage/`, `requirements/`, `governance/` (`plan_type` = nome da subpasta). Agents planejadores permanecem **100% Read-Only** e emitem o plano estruturado; a **persistência física `.md`** é de `@docs-engineer` (ou `@governance-maintainer` para `governance`).
+**Árvore unificada R-064**: planos residem em `docs/plans/<tipo>/` — `feature/`, `refactor/`, `architecture/`, `implementation/`, `test-strategy/`, `bug-triage/`, `requirements/`, `governance/` (`plan_type` = nome da subpasta). Agents planejadores permanecem **100% Read-Only** e emitem o plano estruturado; a **persistência física `.md`** é de `@docs-engineer`.
 
 Estrutura mínima obrigatória: Front-matter → Contexto/Problema → Opções consideradas → Decisão → **Alternativas Rejeitadas (obrigatória)** → **🛡️ Modelagem de Ameaças & Requisitos de Segurança (Shift-Left) (obrigatória)** → Consequências/Riscos → DoD (1 critério único de "pronto" a nível de documento).
 
 ### Categoria B — Documento de IMPLEMENTAÇÃO (micro-tarefas atômicas executáveis — R-068)
 
-Exemplos: Plano de Implementação (`<stack>-arch-advisor`), Plano de Refatoração (`refactor-planner`), Subtasks (`feature-planner`). Foco em **executar** uma decisão já aprovada em **micro-tarefas atômicas de 2–5 minutos** (1 subagent limpo por micro-tarefa). **Checklist GFM obrigatório.**
+Exemplos: Plano de Implementação (`<stack>-arch-advisor`), Plano de Refatoração (`arch-advisor` (modo `refactoring_planning`)), Subtasks (`arch-advisor` (modo `feature_planning`)). Foco em **executar** uma decisão já aprovada em **micro-tarefas atômicas de 2–5 minutos** (1 subagent limpo por micro-tarefa). **Checklist GFM obrigatório.**
 
 Front-matter YAML canônico (superset da Categoria A):
 
@@ -135,7 +135,7 @@ Regras do checklist:
 ---
 status: approved
 date: 2026-01-10
-autor: tech-solution-architect
+autor: arch-advisor (modo solution)
 workflow: 3-arquitetura
 related-plan: docs/plans/refactor-auth-module-plan.md
 ---
@@ -149,7 +149,7 @@ related-plan: docs/plans/refactor-auth-module-plan.md
 ## Alternativas Rejeitadas
 - Opção X: rejeitada por Y.
 ## DoD
-Módulo aprovado por @tech-solution-architect e plano de implementação vinculado existe.
+Módulo aprovado por @arch-advisor (modo solution) e plano de implementação vinculado existe.
 ```
 
 ### Exemplo mínimo — doc de IMPLEMENTAÇÃO (<20 linhas)
@@ -158,7 +158,7 @@ Módulo aprovado por @tech-solution-architect e plano de implementação vincula
 ---
 status: draft
 date: 2026-01-11
-autor: refactor-planner
+autor: arch-advisor (modo refactoring_planning)
 workflow: 3-arquitetura
 related-planning-doc: docs/plans/refactor-auth-module-blueprint.md
 progress: 0

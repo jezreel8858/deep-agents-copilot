@@ -216,7 +216,10 @@ def codegraph(cwd: Path, *args: str, timeout: float = 4) -> bytes:
     return result.stdout
 
 
-def _materialize(root: Path, commit: str, stage: Path) -> Path:
+def snapshot_source(
+    root: Path, commit: str, stage: Path, *, permit: Callable[[str], bool] = permitted_path,
+    filter_blob: Callable[[bytes], bool] | None = None,
+) -> Path:
     source = stage / "source"
     source.mkdir()
     archive_path = stage / "source.tar"
@@ -224,15 +227,21 @@ def _materialize(root: Path, commit: str, stage: Path) -> Path:
     try:
         with tarfile.open(archive_path) as archive:
             for entry in archive:
-                if not entry.isfile() or not permitted_path(entry.name):
+                if not entry.isfile() or not permit(entry.name):
                     continue
                 destination = source.joinpath(*PurePosixPath(entry.name).parts)
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 blob = archive.extractfile(entry)
                 if blob is None:
                     raise KnowledgeRefreshError("invalid_archive")
-                with blob, destination.open("xb") as output:
-                    shutil.copyfileobj(blob, output)
+                with blob:
+                    if filter_blob is None:
+                        with destination.open("xb") as output:
+                            shutil.copyfileobj(blob, output)
+                    else:
+                        content = blob.read(2_097_153)
+                        if filter_blob(content):
+                            destination.write_bytes(content)
     finally:
         archive_path.unlink(missing_ok=True)
     return source
@@ -307,7 +316,9 @@ def _impact(active: Path, delta: tuple[GitChange, ...], run_graph: Callable[...,
 
 
 def refresh(
-    cache: Path, project: ProjetoRegistrado, *, run_graph: Callable[..., bytes] = codegraph
+    cache: Path, project: ProjetoRegistrado, *, run_graph: Callable[..., bytes] = codegraph,
+    permit: Callable[[str], bool] = permitted_path, validate_existing: bool = False,
+    filter_blob: Callable[[bytes], bool] | None = None,
 ) -> RefreshResult:
     root, branch, commit = project_revision(project)
     if cache.resolve().is_relative_to(root):
@@ -319,7 +330,12 @@ def refresh(
     active = generation_path(index, previous) if previous is not None else None
     if previous and previous.branch == branch and previous.commit == commit and active:
         if (active / "graph.db").is_file():
-            return RefreshResult("unchanged", commit, reason="same_commit")
+            try:
+                if validate_existing:
+                    _validate_index(active / "graph.db")
+                return RefreshResult("unchanged", commit, reason="same_commit")
+            except (KnowledgeRefreshError, sqlite3.DatabaseError):
+                active = None
     ancestor_check = (
         _run(["git", "merge-base", "--is-ancestor", previous.commit, commit], root,
              timeout=15, env=_GIT_ENV)
@@ -343,7 +359,7 @@ def refresh(
 
     with tempfile.TemporaryDirectory(prefix=".stage-", dir=index) as directory:
         stage = Path(directory)
-        source = _materialize(root, commit, stage)
+        source = snapshot_source(root, commit, stage, permit=permit, filter_blob=filter_blob)
         if incremental and active:
             _backup_index(active / "graph.db", stage / "graph.db")
         args = ["build", source.name, "--db", "graph.db"]

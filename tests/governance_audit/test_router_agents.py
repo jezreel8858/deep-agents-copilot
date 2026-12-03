@@ -75,7 +75,7 @@ def test_router_central_e_unico_e_preserva_destinos_de_entrega():
     assert {p.name for p in get_all_router_agents()} == {"agent-router.agent.md"}
     graph = yaml.safe_load((AGENTS_DIR / "routing-graph.yaml").read_text(encoding="utf-8"))
     targets = {edge["para"] for edge in graph["arestas"] if edge["de"] == "agent-router"}
-    assert {"arch-advisor", "developer", "test-engineer", "database-specialist"} <= targets
+    assert {"arch-advisor", "developer", "test-engineer", "developer"} <= targets
 
 
 # ─────────────────────────────────────────────────────────────
@@ -92,8 +92,8 @@ MANDATORY_DOMAIN_ROUTER_SECTIONS = [
 MANDATORY_CENTRAL_ROUTER_SECTIONS = [
     "CRÍTICO: ESCOPO DE ORQUESTRAÇÃO",
     "Model Awareness — Solicitação de Modelo na Delegação",
+    "Decision Tree",
     "Formato de Saída",
-    "Quando Delegar",
 ]
 
 
@@ -176,7 +176,11 @@ def test_all_routers_and_template_tooling_strict_least_privilege():
     }
     allowed_tools = {
         "read_file", "file_search", "grep_search", "list_dir",
-        "ask_questions", "run_subagent", "context-mode/ctx_search"
+        "ask_questions", "run_subagent", "context-mode/ctx_search",
+        # Classificador determinístico read-only do perfil (invariantes § 4.4); sem I/O de arquivos.
+        "governance-receipt/assess_execution_profile",
+        # Leitura read-only do registro local de projetos (alvo antes da avaliação, § 4.3 item 7).
+        "governance-receipt/resolve_target_project",
     }
 
     for router_path in all_routers:

@@ -164,7 +164,7 @@ Resumo operacional:
 ## 10.1) Contrato de Plano R-064 — `test-strategy`
 
 - **`plan_type: test-strategy`** → `docs/plans/test-strategy/<AAAAMMDD-HHMMSS>-<identificador>.md`.
-- Frontmatter YAML comum R-064 obrigatório; `@test-strategy` permanece **100% Read-Only** e emite a estratégia (matriz de risco, metas, cenários); `@docs-engineer` materializa o `.md`.
+- Frontmatter YAML comum R-064 obrigatório; `@arch-advisor` (modo `test_strategy`) permanece **100% Read-Only** e emite a estratégia (matriz de risco, metas, cenários); `@docs-engineer` materializa o `.md`.
 - Template completo: `references/plan-template-test-strategy.md`.
 
 ## 11) Anti-padrões
@@ -187,3 +187,9 @@ Resumo operacional:
 ## Checklist de Conformidade
 
 - [ ] Diretrizes, contratos e restrições de escopo de `test-coverage-governance` verificados e atendidos.
+
+## Modos do arch-advisor
+
+No modo `test_strategy`, classifique todo cenário em P1 (crítico de negócio), P2 (caminhos alternativos e exceções) ou P3 (bordas e performance), inclua cenário de navegabilidade P1 para rota nova de frontend e recuse a escrita de testes executáveis, entregando só a estratégia.
+
+- [modo-test-strategy.md](references/modo-test-strategy.md) — Contrato detalhado do modo `test_strategy` do arch-advisor: matriz de cenários e formato de saída.

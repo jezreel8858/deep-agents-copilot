@@ -29,7 +29,7 @@ __all__ = [
 
 DEFAULT_DB_REL_PATH = Path(".cache") / "routing_synth_history.db"
 GOV_SYNTH_DB_ENV = "GOV_SYNTH_DB"
-SCHEMA_VERSION = "4"
+SCHEMA_VERSION = "5"
 SEED_SOURCES_VALIDOS: frozenset[str] = frozenset({"manual", "routing_graph", "skill_ab"})
 
 _SCHEMA_SQL_PATH = Path(__file__).with_name("schema.sql")
@@ -368,6 +368,23 @@ def migrar_conexao(conn: sqlite3.Connection) -> str:
                     conn.execute("ROLLBACK")
                 raise
 
+            user_ver = 4
+        if user_ver == 4 and versao_alvo_int >= 5:
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                if (_tabela_existe(conn, "synth_evaluations")
+                        and "model_evidence_json" not in _colunas_tabela(conn, "synth_evaluations")):
+                    conn.execute("ALTER TABLE synth_evaluations ADD COLUMN model_evidence_json TEXT")
+                if _tabela_existe(conn, "schema_meta"):
+                    conn.execute(
+                        "INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('schema_version', '5')"
+                    )
+                conn.execute("PRAGMA user_version = 5")
+                conn.execute("COMMIT")
+            except Exception:
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK")
+                raise
         return SCHEMA_VERSION
     finally:
         conn.isolation_level = old_isolation
@@ -873,6 +890,7 @@ class SynthRepository:
             error: str | None = None,
             eval_id: str | None = None,
             created_at: str | None = None,
+            model_evidence: dict[str, Any] | None = None,
     ) -> str:
         eid = eval_id or uuid.uuid4().hex
         criado = created_at or _utc_now_iso()
@@ -882,6 +900,7 @@ class SynthRepository:
             None if workflow_route_consistent is None else (1 if bool(workflow_route_consistent) else 0)
         )
         cols = _colunas_tabela(self._conn, "synth_evaluations")
+        usage_json = json.dumps(model_evidence, ensure_ascii=False) if model_evidence is not None else None
         if "observed_workflow" in cols:
             self._conn.execute(
                 """
@@ -932,6 +951,11 @@ class SynthRepository:
                     error,
                     criado,
                 ),
+            )
+        if usage_json is not None and "model_evidence_json" in cols:
+            self._conn.execute(
+                "UPDATE synth_evaluations SET model_evidence_json = ? WHERE eval_id = ?",
+                (usage_json, eid),
             )
         self._conn.commit()
         return eid

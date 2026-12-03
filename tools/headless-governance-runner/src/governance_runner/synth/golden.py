@@ -26,7 +26,7 @@ __all__ = [
 GOLDEN_REL_PATH = Path(".github") / "agents" / "evals" / "casos-roteamento.yaml"
 SUITES_GOLDEN_ORDEM: tuple[str, ...] = ("canonicos", "ambiguos", "regressao", "seguranca")
 CONTAGENS_ESPERADAS_POR_SUITE: dict[str, int] = {
-    "canonicos": 55,
+    "canonicos": 60,
     "ambiguos": 6,
     "regressao": 44,
     "seguranca": 4,

@@ -78,7 +78,7 @@ TODO comando git usado neste protocolo DEVE evitar pager bloqueante: sempre `git
 |---|---|---|
 | `@pr-gatekeeper` | Preparação de PR/commit | Antes de finalizar submissão com histórico divergente |
 | `@governance-maintainer` | Sincronização em lote de artefatos | Ao reconciliar branches de manutenção de governança |
-| `@refactor-planner` | Planejamento de refatoração | Ao coordenar branches de longa duração (Branch by Abstraction) |
+| `@arch-advisor` (modo `refactoring_planning`) | Planejamento de refatoração | Ao coordenar branches de longa duração (Branch by Abstraction) |
 
 ---
 

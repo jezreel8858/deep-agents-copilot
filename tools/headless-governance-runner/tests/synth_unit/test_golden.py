@@ -19,7 +19,7 @@ def _golden_tmp(tmp_path: Path) -> Path:
     doc = {
         "canonicos": [
             {"id": "c-1", "descricao": "d", "input": {"solicitacao": "Corrigir bug no checkout"},
-             "expected": {"agent_route": "@bug-triage"}},
+             "expected": {"agent_route": "@debugger"}},
             {"id": "c-2", "descricao": "d", "input": {"solicitacao": "Criar endpoint de pedidos"},
              "expected": {"agent_route": "@python-developer"}},
         ],

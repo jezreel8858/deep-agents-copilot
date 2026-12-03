@@ -108,7 +108,7 @@ def test_sessao_nova_prompt_canonico_roteia_e_persiste(
     record = session_store.get_session("sess-a")
     assert record is not None
     assert record.workflow == "WORKFLOW-BUG-FIX"
-    assert record.agente_ativo == "bug-triage"
+    assert record.agente_ativo == "debugger"
     assert record.fase == "em_workflow"
 
 
@@ -151,7 +151,7 @@ def test_sessao_com_agente_removido_recomeca_sem_aprovacao_anterior(
     assert response.status_code == 200
     record = session_store.get_session(session_id)
     assert record is not None
-    assert record.agente_ativo == "bug-triage"
+    assert record.agente_ativo == "debugger"
     assert not record.aprovacoes
 
 
@@ -388,14 +388,14 @@ def test_telemetria_e2e_tres_spans_mais_invoke_agent_com_agent_name_dinamico(
             attr["key"]: attr["value"].get("stringValue")
             for attr in chat_span.get("attributes", [])
         }
-        # O prompt de bug roteia para "bug-triage", nao para "agent-router"
-        assert attrs.get("gen_ai.agent.name") == "bug-triage"
+        # O prompt de bug roteia para "debugger", nao para "agent-router"
+        assert attrs.get("gen_ai.agent.name") == "debugger"
 
 
 @pytest.mark.parametrize(
     ("prompt", "workflow_esperado", "agente_esperado"),
     [
-        ("Tenho um bug no sistema", "WORKFLOW-BUG-FIX", "bug-triage"),
+        ("Tenho um bug no sistema", "WORKFLOW-BUG-FIX", "debugger"),
         ("Preciso de analise tecnica de arquitetura", "WORKFLOW-TECHNICAL-ANALYSIS", "deep-search"),
     ],
 )
@@ -661,9 +661,9 @@ def architect_client(fake_settings, session_store):
     ("message", "workflow", "agent", "approvals", "reroutes"),
     [
         ("Preciso implementar a alteração agora", "WORKFLOW-PROMPT-SYNTHESIS",
-         "prompt-structuring", {}, 1),
+         "arch-advisor", {}, 1),
         ("continue", "WORKFLOW-TECHNICAL-ANALYSIS",
-         "tech-solution-architect", {"1": True}, 0),
+         "arch-advisor", {"1": True}, 0),
     ],
 )
 def test_arquitetura_e_retriagem_pelo_gateway(
@@ -673,7 +673,7 @@ def test_arquitetura_e_retriagem_pelo_gateway(
     session_store.create_session(session_id)
     session_store.atualizar_estado_governanca(
         session_id, "em_workflow", "WORKFLOW-TECHNICAL-ANALYSIS", 1,
-        "tech-solution-architect", {"1": True},
+        "arch-advisor", {"1": True},
     )
     with patch.object(governance, "rotear", wraps=governance.rotear) as route, patch.object(
         routes_module, "_real_or_stub_completion", new=AsyncMock(return_value=_stub_completion())
@@ -700,7 +700,7 @@ def test_deriva_nao_herda_aprovacao_que_o_destino_exige(
     session_store.create_session(session_id)
     session_store.atualizar_estado_governanca(
         session_id, "em_workflow", "WORKFLOW-TECHNICAL-ANALYSIS", 1,
-        "tech-solution-architect", {"1": True},
+        "arch-advisor", {"1": True},
     )
     table = architect_client.app.state.tabela_transicao
     stage = (governance.Workflow.PROMPT_SYNTHESIS, 1)
@@ -718,7 +718,7 @@ def test_deriva_nao_herda_aprovacao_que_o_destino_exige(
     dispatch.assert_not_awaited()
     record = session_store.get_session(session_id)
     assert (record.workflow, record.agente_ativo, record.aprovacoes) == (
-        "WORKFLOW-TECHNICAL-ANALYSIS", "tech-solution-architect", {"1": True},
+        "WORKFLOW-TECHNICAL-ANALYSIS", "arch-advisor", {"1": True},
     )
 
 
@@ -756,3 +756,95 @@ def test_file_edit_approval_route_requires_independent_operator(
         response = client.post("/v1/file-edit/pending/respond", headers=headers, json={"action": "approve"})
     assert response.json() == {"status": "ok"}
     assert resolved == [("pending", True, True)]
+
+
+def test_bound_gateway_dispatches_graph_then_rca_and_keeps_trace(tmp_path, fake_settings, auth_headers):
+    import json
+    import shutil
+    from types import SimpleNamespace
+
+    from local_chat_gateway.projects_catalog import ProjetoRegistrado
+
+    project = tmp_path / "active-project"
+    project.mkdir()
+    github = tmp_path / "governance" / ".github"
+    shutil.copytree(fake_settings.governance_github_dir, github, ignore=shutil.ignore_patterns("*.local*"))
+    state = github.parent / ".context/bootstrap/state.json"
+    state.parent.mkdir(parents=True)
+    state.write_text(json.dumps({"projects": {"active": {"path": str(project), "commit": "a" * 40}}}),
+                     encoding="utf-8")
+    settings = fake_settings.model_copy(update={"governance_github_dir": github, "gateway_workspace_dir": str(project),
+                                                "mcp_codegraph_enabled": True})
+    application = app_module.create_app(settings=settings)
+    application.dependency_overrides[config_module.get_settings] = lambda: settings
+    registered = [ProjetoRegistrado("active", "Active", str(project))]
+    evidence_id = "a" * 64
+
+    def collect_proof(root, requirement, roots):
+        return {"graph_evidence": {"evidence_id": evidence_id, "status": "complete",
+                                   "facts": {"map": {"symbols": ["approvedTarget"]}},
+                                   "provenance": {"details": "x" * 8000},
+                                   "scope": {"project": "active", "workflow_trace_id": requirement["workflow_trace_id"]},
+                                   "mode": requirement["mode"]}}
+
+    from contextlib import nullcontext
+
+    provider = SimpleNamespace(verify=lambda *_, **kwargs: "allowed", verification_budget=nullcontext)
+    with TestClient(application) as client, patch.object(
+        routes_module, "carregar_projetos", return_value=registered,
+    ), patch.object(routes_module, "retrieve", return_value=None), patch.object(
+        governance_pipeline, "gateway_graph_collect", side_effect=collect_proof,
+    ) as collect, patch("governance_runner.routing.graph_policy.load_evidence_provider", return_value=provider), patch.object(
+        routes_module, "_real_or_stub_completion", new=AsyncMock(return_value=_stub_completion()),
+    ) as sdk:
+        headers = {**auth_headers, "x-session-id": "bound-graph"}
+        payload = {"model": "deep-agents/router", "messages": [{"role": "user", "content": _PROMPT_BUG}], "stream": False}
+        first = client.post("/v1/chat/completions", json=payload, headers=headers)
+        assert first.status_code == 200
+        assert "graph_grounding" in first.json()["choices"][0]["message"]["content"]
+        sdk.assert_not_called()
+        assert collect.call_args.args[1]["project"] == "active"
+        store = SessionStore(Path(settings.gateway_db_path))
+        first_state = store.get_session("bound-graph").graph_workflow
+        stored = first_state["completed"]["graph_grounding"]
+        assert stored["claim"] is None
+        assert stored["inline_evidence_ids"] == [evidence_id]
+        assert "approvedTarget" not in json.dumps(first_state)
+        pending = next(item for item in first_state["pipeline"]["etapas"]
+                       if item["step_id"] not in first_state["completed"])
+        payload["messages"][0]["content"] = f"/graph-evidence {pending['step_id']} {evidence_id} 0"
+        page = client.post("/v1/chat/completions", json=payload, headers=headers)
+        page_data = json.loads(page.json()["choices"][0]["message"]["content"])
+        assert page_data["evidence_id"] == evidence_id and page_data["next_offset"] == 2048
+        denied = client.post("/v1/chat/completions", json=payload, headers={**headers, "x-session-id": "unrelated"})
+        assert "indisponível" in denied.json()["choices"][0]["message"]["content"]
+        payload["messages"][0]["content"] = "continue"
+        second = client.post("/v1/chat/completions", json=payload, headers=headers)
+        assert second.status_code == 200
+        assert sdk.call_args is not None, second.json()["choices"][0]["message"]["content"]
+        assert sdk.call_args.kwargs["agent_name"] == "debugger"
+        assert "approvedTarget" in sdk.call_args.kwargs["system_message"]
+        assert collect.call_count == 1
+        assert store.get_session("bound-graph").graph_workflow["trace"] == first_state["trace"]
+
+        async def finish_rca(*args, **kwargs):
+            row = {"n": pending["n"], "handoff_seq": pending["n"], "agent": pending["agent"], "status": "done",
+                   "step_delta": {"mode": "readonly_analysis", "plan_conformance": {"within_allowed_files": True}}}
+            callback = kwargs["graph_receipt"]
+            await callback("```yaml\nreceipt: " + json.dumps(row) + "\n```")
+            assert pending["step_id"] not in store.get_session("bound-graph").graph_workflow["completed"]
+            row["step_delta"]["consumed_graph_evidence_ids"] = [evidence_id]
+            row["step_delta"]["graph_delivery_digest"] = "0" * 64
+            await callback("```yaml\nreceipt: " + json.dumps(row) + "\n```")
+            assert pending["step_id"] not in store.get_session("bound-graph").graph_workflow["completed"]
+            delivery = json.loads(next(line for line in kwargs["system_message"].splitlines()
+                                       if line.startswith('{"agent":')))
+            row["step_delta"]["graph_delivery_digest"] = delivery["graph_delivery_digest"]
+            assert delivery["structural_context"]["evidence"][0]["facts"] == {"map": {"symbols": ["approvedTarget"]}}
+            await callback("```yaml\nreceipt: " + json.dumps(row) + "\n```")
+            return _stub_completion()
+
+        sdk.side_effect = finish_rca
+        third = client.post("/v1/chat/completions", json=payload, headers=headers)
+        assert third.status_code == 200
+        assert pending["step_id"] in store.get_session("bound-graph").graph_workflow["completed"]

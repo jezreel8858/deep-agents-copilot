@@ -18,6 +18,7 @@ Com a **Composição Dinâmica por Capabilities**, o protocolo elimina ruído, r
 - **Cláusulas Condicionais por Capabilities:** Inspecionadas no frontmatter YAML:
   * **Validação Agrupada com `get_errors` (R-051):** Injetada apenas se o artefato declarar ferramentas de mutação/edição (`replace_string_in_file`, `create_file`, `insert_edit_into_file`, `get_errors`) ou for executor com sandbox de execução (`ctx_execute`).
   * **Telemetria de Handoff (R-042):** Injetada apenas se `run_subagent` estiver na lista de `tools:`.
+  * **Recibo de Etapa (R-068 — `CLAUSE_RECEIPT`):** Uma linha que manda preencher o molde `receipt` enviado pela raiz no `task`. Injetada em todo artefato elegível, exceto `agent-router`, `agent-root` e prompts `router_bypass: utility` (fora de pipeline). O formato fica só no molde (`handoff-governance/references/perfis-execucao-ide.md`) e no schema.
 
 ---
 

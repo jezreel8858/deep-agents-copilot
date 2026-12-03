@@ -351,7 +351,7 @@ class InsightsEngine:
                     "icon": "tune",
                     "metric": f"{prompts_per_session} prompts por sessão — sessões de exploração",
                     "evidence": "Número elevado de interações por sessão indica diálogos refinados passo a passo.",
-                    "action": "Para tarefas de implementação, utilize @prompt-structuring para sintetizar o plano antes de codificar.",
+                    "action": "Para tarefas de implementação, utilize @arch-advisor (modo prompt_synthesis) para sintetizar o plano antes de codificar.",
                     "roi": "Encurta o ciclo de entrega e economiza turnos de refinamento.",
                 })
 

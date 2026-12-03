@@ -1,6 +1,6 @@
 """Validação de referências cruzadas e nós órfãos no grafo.
 
-Gap identificado pelo @test-strategy:
+Gap identificado pelo @arch-advisor (modo test_strategy):
 Garante que referências órfãs em arestas (nó de origem ou destino não declarado em 'nos')
 ou etapas de workflow com identificadores malformados/órfãos sejam sumariamente rejeitadas
 com GraphValidationError explicito, nunca passando silenciosamente.

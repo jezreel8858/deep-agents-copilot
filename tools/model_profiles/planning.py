@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from tools.model_profiles import allowlist, config, hierarchy, resolver, targets
+from tools.model_profiles import allowlist, capabilities, config, hierarchy, resolver, targets
 from tools.model_profiles.errors import RefusalError
 from tools.model_profiles.findings import Finding
 
@@ -27,6 +27,7 @@ class Context:
     edges: list[tuple[str, str]]
     key_to_tier: dict[str, str]
     local_names: frozenset[str] = field(default_factory=frozenset)
+    catalog: capabilities.Catalog | None = None
 
 
 @dataclass(frozen=True)
@@ -173,12 +174,15 @@ def load_context(repo: Path) -> Context:
     discovered_keys = targets.discover_all_keys(repo)
     key_to_tier = build_key_to_tier_map(discovered_keys, tier_map)
 
+    allow = allowlist.load(repo / ALLOWLIST_FILE)
+    discovered = targets.discover(repo, key_to_tier)
     return Context(
         repo=repo,
         cfg=cfg,
-        allow=allowlist.load(repo / ALLOWLIST_FILE),
-        targets=targets.discover(repo, key_to_tier),
+        allow=allow,
+        targets=discovered,
         edges=_load_edges(repo),
         key_to_tier=key_to_tier,
         local_names=local_names,
+        catalog=capabilities.load(repo, {target.key for target in discovered}, set(allow.models)),
     )

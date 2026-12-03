@@ -1,0 +1,656 @@
+'use strict';
+
+// Servidor MCP local (stdio) da governança adaptativa no Agent Mode da IDE.
+// - assess_execution_profile: executa a política Python compartilhada e registra o
+//   perfil por trace (memória do processo; após o lock, reavaliações só sobem o perfil).
+// - validate_advisory_receipt: valida o recibo consultivo contra o despacho e contra
+//   o perfil registrado para o mesmo trace.
+// - Cada avaliação é anexada a uma trilha local de auditoria (.context/audit, gitignored;
+//   DAC_AUDIT_DIR sobrepõe). Falha de escrita nunca altera o perfil.
+// - Com workflow que tem molde, devolve o pipeline compilado pela politica estrutural e pelo perfil (router copia sem editar).
+// - Sem trace na 1ª avaliação, o servidor gera um trace único (carimbo real + aleatório).
+// Sem rede e sem comandos montados com texto do chat.
+
+const fs = require('node:fs');
+const path = require('node:path');
+const readline = require('node:readline');
+const { spawnSync } = require('node:child_process');
+const { createHash, randomBytes } = require('node:crypto');
+const { validateDispatchReceipt, extractReceiptFromText } = require('./validate_step_receipt');
+
+const VALIDATE = 'validate_advisory_receipt';
+const ASSESS = 'assess_execution_profile';
+const STEP = 'validate_step_receipt';
+const RESOLVE = 'resolve_target_project';
+const PROJECTS_FILE = process.env.DAC_PROJECTS_FILE
+  || path.resolve(__dirname, '..', '..', '.github', 'projects.local.yaml');
+const RECEIPT_FIELDS = ['receipt_id', 'n', 'agent', 'banner_ref', 'handoff_seq', 'artefato',
+  'plan_ref', 'gate_resolucao', 'verdict_from_agent', 'status'];
+const MAX_TEXT = 32768;
+const MAX_TRACES = 256;
+const CLASSIFIER_TIMEOUT_MS = 15000;
+const GRAPH_RECEIPT_TIMEOUT_MS = 180000;
+const GRAPH_PREFLIGHT_TIMEOUT_MS = 45000;
+const VERSIONS = new Set(['2024-11-05', '2025-03-26', '2025-06-18', '2025-11-25']);
+const CLASSIFIER = path.resolve(
+  __dirname, '..', 'headless-governance-runner', 'src', 'governance_runner', 'execution_profile.py',
+);
+const PIPELINE_TEMPLATES = path.resolve(
+  __dirname, '..', '..', '.github', 'agents', 'workflows', 'pipeline-templates.json',
+);
+const GOVERNANCE_ROOT = path.resolve(__dirname, '..', '..');
+const GRAPH_POLICY = path.resolve(path.dirname(CLASSIFIER), 'routing', 'graph_policy.py');
+function runtimeFingerprint() {
+  try {
+    const hash = createHash('sha256');
+    for (const file of [__filename, CLASSIFIER, PIPELINE_TEMPLATES, GRAPH_POLICY,
+      path.resolve(GOVERNANCE_ROOT, 'tools', 'bootstrap', 'graph_evidence.py')]) {
+      hash.update(fs.readFileSync(file));
+    }
+    return hash.digest('hex');
+  } catch {
+    return 'unavailable';
+  }
+}
+const RUNTIME_FINGERPRINT = runtimeFingerprint();
+const AUDIT_DIR = process.env.DAC_AUDIT_DIR
+  || path.resolve(__dirname, '..', '..', '.context', 'audit');
+const PROFILES = ['FAST', 'STANDARD', 'STRICT'];
+const RISKS = ['LOW', 'MODERATE', 'HIGH', 'CRITICAL', 'UNKNOWN'];
+const STATUSES = ['CONFIRMED', 'PROVISIONAL'];
+const IMPACTS = [
+  'SECURITY', 'SENSITIVE_DATA', 'DATA_INTEGRITY', 'SCHEMA_MIGRATION', 'PUBLIC_CONTRACT_BREAK',
+  'TRANSACTIONS_OR_CONCURRENCY', 'CRITICAL_BUSINESS_RULE', 'PRODUCTION_OPERATIONS',
+  'GOVERNANCE_CONTROLS', 'MAJOR_MIGRATION', 'HIGH_BLAST_RADIUS', 'DESTRUCTIVE_OPERATION',
+  'CRITICAL_INCIDENT',
+];
+const EVIDENCE_FLAGS = [
+  'mutates', 'scope_verified', 'high_confidence', 'light_eligible',
+  'docs_exemption_verified', 'conflicting', 'scope_drift',
+];
+
+const token = { type: 'string', pattern: '^[a-zA-Z0-9._-]{1,128}$' };
+const agent = { type: 'string', pattern: '^@[a-z0-9-]{1,100}$' };
+const integer = { type: 'integer', minimum: 1, maximum: Number.MAX_SAFE_INTEGER };
+const flag = { type: 'boolean' };
+const described = (description) => ({ ...flag, description });
+const CORE_FIELDS = ['mutates', 'scope_verified', 'high_confidence', 'impacts'];
+const FLAG_DESCRIPTIONS = {
+  mutates: 'Obrigatório. false para workflow consultivo/Q&A; true se o workflow altera arquivos.',
+  scope_verified: 'Obrigatório. Na triagem: true se o pedido nomeia alvo concreto (arquivo, símbolo ou tela) '
+    + 'em um único módulo; false caso contrário. Não exige ler o arquivo.',
+  high_confidence: 'Obrigatório. true só se o banner declara Confiança: alta; média ou baixa → false.',
+  light_eligible: 'Só após verificação por etapa (tier light R-064).',
+  docs_exemption_verified: 'Só após verificação por etapa (isenção docs R-064).',
+  conflicting: 'true se os fatos do pedido se contradizem.',
+  scope_drift: 'true se o escopo cresceu além do despachado.',
+};
+
+const validateProperties = {
+  trace: token, n: integer, agent, handoff_seq: integer,
+  text: { type: 'string', maxLength: MAX_TEXT },
+};
+const structuralList = (pattern) => ({
+  type: 'array', maxItems: 64, uniqueItems: true,
+  items: { type: 'string', pattern },
+});
+const structuralProperties = {
+  kind: { type: 'string', enum: ['local', 'structural', 'cross_repo', 'runtime', 'documentary', 'cosmetic', 'conceptual', 'unknown'] },
+  project: { type: 'string', maxLength: 100, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' },
+  plan_ref: { type: 'string', maxLength: 240, pattern: '^docs/plans/(?:implementation|governance)/[A-Za-z0-9._-]+[.]md$' },
+  baseline: { type: ['string', 'null'], pattern: '^[a-f0-9]{40}(?:[a-f0-9]{24})?$' },
+  source: { type: 'string', enum: ['declared', 'binding', 'step_verified', 'unknown'] },
+  facts_only: { type: 'boolean', description: 'Technical Analysis restrita a fatos estruturais.' },
+  affected_projects: {
+    type: 'object', maxProperties: 8, additionalProperties: {
+      type: 'object', additionalProperties: false, required: ['baseline', 'allowed_files'],
+      properties: {
+        baseline: { type: 'string', pattern: '^[a-f0-9]{40}(?:[a-f0-9]{24})?$' },
+        allowed_files: structuralList('^[A-Za-z0-9_./?* -]{1,220}$'),
+      },
+    },
+  },
+  migration_batches: {
+    type: 'array', maxItems: 8, items: {
+      type: 'object', additionalProperties: false, required: ['id', 'target_files'],
+      properties: { id: { type: 'string', pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', maxLength: 48 },
+        target_files: structuralList('^[A-Za-z0-9_./ -]{1,220}$') },
+    },
+  },
+  symbols: structuralList('^[A-Za-z0-9_$.:/@#<>-]{1,200}$'),
+  target_files: structuralList('^[A-Za-z0-9_./ -]{1,220}$'),
+  target_modules: structuralList('^[A-Za-z0-9_$.:/@#<>-]{1,200}$'),
+  endpoints: structuralList('^[A-Za-z0-9_./:{}?* -]{1,220}$'),
+  target_hints: structuralList('^[A-Za-z0-9_./:@# -]{1,160}$'),
+  allowed_files: structuralList('^[A-Za-z0-9_./?* -]{1,220}$'),
+};
+const assessProperties = {
+  trace: token,
+  evidence: {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      ...Object.fromEntries(EVIDENCE_FLAGS.map((key) => [key, described(FLAG_DESCRIPTIONS[key])])),
+      impacts: {
+        type: 'array', uniqueItems: true, items: { type: 'string', enum: IMPACTS },
+        description: 'Obrigatório. Gatilhos acionados pelo pedido; [] quando avaliado sem gatilho.',
+      },
+    },
+  },
+  locked: flag,
+  structural: {
+    type: 'object', additionalProperties: false, properties: structuralProperties,
+    description: 'Escopo estrutural parcial. A omissao usa a politica do workflow. '
+      + 'Informe somente alvos declarados, binding ou fatos verificados por etapa.',
+  },
+  workflow: {
+    type: 'string', pattern: '^WORKFLOW-[A-Z-]{1,60}$',
+    description: 'Workflow escolhido; com molde, o retorno traz pipeline para copiar sem editar.',
+  },
+};
+
+const resolveProperties = {
+  id: { type: 'string', pattern: '^[a-z0-9][a-z0-9._-]{0,99}$' },
+};
+
+const evidencePageProperties = {
+  step_id: token, evidence_id: { type: 'string', pattern: '^[a-f0-9]{64}$' },
+  offset: { type: 'integer', minimum: 0, maximum: 262144 },
+};
+
+const TOOLS = [
+  {
+    name: ASSESS,
+    description: 'Classifica o perfil de execução (FAST/STANDARD/STRICT) pela política compartilhada '
+      + 'e registra o resultado para o trace. Com locked=true (plano aprovado ou mutação iniciada), '
+      + 'reavaliações do mesmo trace não reduzem o perfil. Na 1ª avaliação omita trace: o servidor '
+      + 'gera e devolve trace (use-o como workflow_trace_id). Não aprova plano, escopo ou escrita.',
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    inputSchema: {
+      type: 'object', additionalProperties: false, required: ['evidence'],
+      properties: assessProperties,
+    },
+  },
+  {
+    name: VALIDATE,
+    description: 'Valida o recibo consultivo original contra o despacho e o perfil registrado para o '
+      + 'trace. Não verifica alterações em disco nem autoriza efeitos.',
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    inputSchema: {
+      type: 'object', additionalProperties: false, required: Object.keys(validateProperties),
+      properties: validateProperties,
+    },
+  },
+  {
+    name: STEP,
+    description: 'Valida o recibo da etapa, devolve o veredito e o próximo despacho. '
+      + 'Com evidence_page, lê apenas uma página de prova já aceita para a etapa pendente do trace.',
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    inputSchema: {
+      type: 'object', additionalProperties: false, required: ['trace'],
+      properties: {
+        ...validateProperties,
+        evidence_page: {
+          type: 'object', additionalProperties: false, required: Object.keys(evidencePageProperties),
+          properties: evidencePageProperties,
+        },
+      },
+      oneOf: [{ required: ['n', 'agent', 'handoff_seq', 'text'] }, { required: ['evidence_page'] }],
+    },
+  },
+  {
+    name: RESOLVE,
+    description: 'Lê o registro local de projetos (.github/projects.local.yaml). Sem id, lista os projetos '
+      + 'para as opções da pergunta de alvo. Com id, devolve projeto_alvo {id, root_path, adapter_ref} '
+      + '(adapter_ref absoluto na raiz da governança, null sem adapter; registered false se o id não está registrado).',
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    inputSchema: { type: 'object', additionalProperties: false, properties: resolveProperties },
+  },
+];
+
+// Estado em memória do processo: trace -> { assessment, locked }, limitado em tamanho.
+const assessments = new Map();
+
+const isRecord = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+const matches = (spec, value) => (spec.type === 'integer'
+  ? Number.isSafeInteger(value) && value >= spec.minimum
+  : typeof value === 'string'
+    && (spec.pattern ? new RegExp(spec.pattern).test(value) : Buffer.byteLength(value) <= MAX_TEXT));
+
+function validArguments(args) {
+  return isRecord(args)
+    && Object.keys(args).length === Object.keys(validateProperties).length
+    && Object.entries(validateProperties).every(
+      ([key, spec]) => Object.hasOwn(args, key) && matches(spec, args[key]),
+    );
+}
+
+function validEvidence(evidence) {
+  return isRecord(evidence) && Object.entries(evidence).every(([key, value]) => (key === 'impacts'
+    ? Array.isArray(value) && new Set(value).size === value.length
+      && value.every((item) => IMPACTS.includes(item))
+    : EVIDENCE_FLAGS.includes(key) && typeof value === 'boolean'));
+}
+
+function validStructural(scope) {
+  if (!isRecord(scope) || Object.keys(scope).some((key) => !Object.hasOwn(structuralProperties, key))) return false;
+  return Object.entries(scope).every(([key, value]) => {
+    const property = structuralProperties[key];
+    if (key === 'affected_projects') return isRecord(value) && Object.keys(value).length <= 8
+      && (!Object.keys(value).length || [undefined, 'unknown', 'cross_repo'].includes(scope.kind))
+      && Object.entries(value).every(([project, bounds]) => isRecord(bounds)
+        && Object.keys(bounds).length === 2 && Boolean(bounds.baseline) && Boolean(bounds.allowed_files?.length)
+        && Object.keys(bounds).every((field) => ['baseline', 'allowed_files'].includes(field))
+        && validStructural({ project, ...bounds }));
+    if (key === 'migration_batches') return Array.isArray(value) && value.length <= 8
+      && value.every((batch) => isRecord(batch) && Object.keys(batch).length === 2
+        && matches(property.items.properties.id, batch.id) && batch.id.length <= 48
+        && Boolean(batch.target_files?.length) && validStructural({ target_files: batch.target_files }))
+      && new Set(value.map((batch) => batch.id)).size === value.length;
+    if (property.enum) return property.enum.includes(value);
+    if (property.type === 'boolean') return typeof value === 'boolean';
+    if (key === 'baseline' && value === null) return true;
+    if (property.type !== 'array') return matches(property, value) && !/[\r\n]/.test(value)
+      && (!property.maxLength || value.length <= property.maxLength);
+    return Array.isArray(value) && value.length <= property.maxItems && new Set(value).size === value.length
+      && value.every((item) => matches(property.items, item) && !/[\r\n]/.test(item) && !item.startsWith('-')
+        && (key === 'endpoints' || !item.startsWith('/')) && !item.split('/').includes('..'));
+  });
+}
+
+function validAssessArguments(args) {
+  return isRecord(args)
+    && Object.keys(args).every((key) => Object.hasOwn(assessProperties, key))
+    && (args.trace === undefined || matches(token, args.trace)) && validEvidence(args.evidence)
+    && (args.structural === undefined || validStructural(args.structural))
+    && (args.locked === undefined || typeof args.locked === 'boolean')
+    && (args.workflow === undefined || (typeof args.workflow === 'string'
+      && new RegExp(assessProperties.workflow.pattern).test(args.workflow)));
+}
+
+function validAssessment(value) {
+  return isRecord(value)
+    && PROFILES.includes(value.execution_profile)
+    && RISKS.includes(value.risk_level)
+    && STATUSES.includes(value.assessment_status)
+    && Array.isArray(value.reason_codes) && value.reason_codes.every((code) => typeof code === 'string')
+    && typeof value.policy_version === 'string'
+    && (value.requested_profile === null || PROFILES.includes(value.requested_profile))
+    && (value.confirmed_floor === null || RISKS.includes(value.confirmed_floor));
+}
+
+// Falha do classificador nunca resulta em perfil reduzido: STRICT provisório.
+const unavailable = (reason) => ({
+  execution_profile: 'STRICT', risk_level: 'UNKNOWN', assessment_status: 'PROVISIONAL',
+  reason_codes: [reason], requested_profile: null, policy_version: 'unavailable', confirmed_floor: null,
+});
+
+function runClassifier(payload) {
+  const python = process.env.DAC_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
+  const result = spawnSync(python, ['-I', '-B', CLASSIFIER], {
+    input: JSON.stringify(payload),
+    encoding: 'utf8',
+    timeout: CLASSIFIER_TIMEOUT_MS,
+    shell: false,
+    windowsHide: true,
+    maxBuffer: 65536,
+  });
+  if (result.error || ![0, 1].includes(result.status)) return unavailable('CLASSIFIER_UNAVAILABLE');
+  try {
+    const parsed = JSON.parse(result.stdout);
+    return validAssessment(parsed) ? parsed : unavailable('CLASSIFIER_INVALID_OUTPUT');
+  } catch {
+    return unavailable('CLASSIFIER_INVALID_OUTPUT');
+  }
+}
+
+const profileNote = (assessment) => `Perfil: ${assessment.execution_profile}`
+  + ` | Risco: ${assessment.risk_level} | Status: ${assessment.assessment_status}`;
+
+// Diagnóstico: campo central ausente (missing) ≠ campo enviado como false (unverified).
+const missingEvidence = (evidence) => CORE_FIELDS.filter((key) => (key === 'impacts'
+  ? !Array.isArray(evidence.impacts) : typeof evidence[key] !== 'boolean'));
+const unverifiedEvidence = (evidence) => CORE_FIELDS.filter(
+  (key) => key !== 'mutates' && evidence[key] === false,
+);
+
+function audit(entry) {
+  try {
+    fs.mkdirSync(AUDIT_DIR, { recursive: true });
+    fs.appendFileSync(path.join(AUDIT_DIR, 'profile-assessments.jsonl'), `${JSON.stringify(entry)}\n`);
+  } catch {
+    // Trilha diagnóstica: indisponibilidade não altera a avaliação.
+  }
+}
+
+// Trace único gerado pelo servidor: o modelo não inventa data nem reaproveita sufixo fixo.
+const newTrace = () => `wf-${new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)}`
+  + `-${randomBytes(3).toString('hex')}`;
+
+let templates;
+function loadTemplates() {
+  if (templates === undefined) {
+    try {
+      templates = JSON.parse(fs.readFileSync(PIPELINE_TEMPLATES, 'utf8'));
+    } catch {
+      templates = null;
+    }
+  }
+  return templates;
+}
+
+// Molde → pipeline: filtra por perfil mínimo e impactos; gate humano na 1ª etapa mutativa.
+// Sem molde: pipeline nulo com erro explícito; o router nunca compõe etapas à mão (§ 4.3 item 6).
+function pythonJson(args, payload, timeout = 10000) {
+  const python = process.env.DAC_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
+  const result = spawnSync(python, args, {
+    cwd: GOVERNANCE_ROOT, input: JSON.stringify(payload), encoding: 'utf8',
+    timeout, windowsHide: true, maxBuffer: 262144, shell: false,
+  });
+  if (result.error || result.status !== 0) return null;
+  try { return JSON.parse(result.stdout); } catch { return null; }
+}
+
+function buildPipeline(workflow, assessment, evidence, structural, prior, locking = false, trace = prior?.trace, preflight = locking) {
+  if (runtimeFingerprint() !== RUNTIME_FINGERPRINT) {
+    return { pipeline: null, pipeline_error: 'graph_runtime_restart_required' };
+  }
+  const loaded = loadTemplates();
+  if (!loaded?.workflows) return { pipeline: null, pipeline_error: 'moldes_indisponiveis' };
+  if (!Array.isArray(loaded.workflows[workflow]?.stages)) {
+    return { pipeline: null, pipeline_error: 'workflow_sem_molde', workflows_com_molde: Object.keys(loaded.workflows) };
+  }
+  // A binding can identify a project through configuration, without discovering source files.
+  if (structural?.source === 'binding' && structural.project && !resolveProject({ id: structural.project }).registered) {
+    return { pipeline: null, pipeline_error: 'structural_project_not_registered' };
+  }
+  return pythonJson(['-I', '-B', GRAPH_POLICY], {
+    templates: loaded, workflow, profile: assessment.execution_profile, impacts: evidence.impacts || [],
+    scope: structural, previous_scope: prior?.structural, locked: prior?.locked,
+    previous_pipeline: prior?.lastPipeline, completed: Object.fromEntries(prior?.completed || []), locking,
+    workflow_trace_id: trace, preflight,
+  }, preflight ? GRAPH_PREFLIGHT_TIMEOUT_MS : undefined) || { pipeline: null, pipeline_error: 'graph_policy_unavailable' };
+}
+
+function assess({ trace = newTrace(), evidence, locked = false, workflow, structural }) {
+  const previous = assessments.get(trace);
+  const lockedNow = locked || Boolean(previous?.locked);
+  const usable = previous && previous.assessment.policy_version !== 'unavailable';
+  const assessment = runClassifier(usable
+    ? { evidence, previous: previous.assessment, operation_locked: lockedNow }
+    : { evidence });
+  const effectiveWorkflow = previous?.workflow && (previous.locked || previous.completed.size)
+    ? previous.workflow : workflow || previous?.workflow;
+  const prior = previous?.workflow === effectiveWorkflow ? previous : undefined;
+  const scope = prior?.pendingScope ? { ...structural, ...prior.pendingScope } : structural;
+  const incompatibleWorkflow = workflow && effectiveWorkflow !== workflow;
+  const { normalized_scope, completed, ...compiled } = incompatibleWorkflow
+    ? { pipeline: null, pipeline_error: 'workflow_locked' }
+    : effectiveWorkflow ? buildPipeline(effectiveWorkflow, assessment, evidence, scope, prior, locked && !prior?.locked, trace, locked || Boolean(prior?.locked)) : {};
+  const lockAccepted = Boolean(previous?.locked) || locked && (!effectiveWorkflow || Boolean(compiled.pipeline));
+  assessments.delete(trace);
+  assessments.set(trace, {
+    assessment, evidence, trace, locked: lockAccepted, workflow: effectiveWorkflow,
+    structural: normalized_scope ?? prior?.structural, pipeline: compiled.pipeline,
+    lastPipeline: compiled.pipeline || prior?.lastPipeline,
+    preparedStep: lockAccepted && compiled.pipeline?.etapas.find((item) =>
+      !compiled.completed_step_ids?.includes(item.step_id))?.step_id,
+    pendingScope: compiled.pipeline ? undefined : prior?.pendingScope,
+    completed: completed ? new Map(Object.entries(completed)) : prior?.completed || new Map(),
+  });
+  while (assessments.size > MAX_TRACES) assessments.delete(assessments.keys().next().value);
+  const before = previous ? PROFILES.indexOf(previous.assessment.execution_profile) : null;
+  const after = PROFILES.indexOf(assessment.execution_profile);
+  let change = 'unchanged';
+  if (before === null) change = 'initial';
+  else if (after > before) change = 'raised';
+  else if (after < before) change = 'lowered';
+  const result = {
+    trace, ...assessment, profile_note: profileNote(assessment), locked: lockAccepted, change,
+    evidence_received: evidence, missing_evidence: missingEvidence(evidence),
+    unverified_evidence: unverifiedEvidence(evidence),
+    ...(effectiveWorkflow ? { workflow: effectiveWorkflow, runtime_fingerprint: RUNTIME_FINGERPRINT, ...compiled } : {}),
+  };
+  const { pipeline, ...diagnostics } = result;
+  audit({ ts: new Date().toISOString(), tool: ASSESS, ...diagnostics });
+  const projected = graphDispatch(assessments.get(trace));
+  return { ...result, ...(projected.next_dispatch ? { next_dispatch: projected.next_dispatch } : {}),
+    ...(projected.reasonCode ? { graph_context_error: projected.reasonCode } : {}) };
+}
+
+function loadProjects() {
+  const python = process.env.DAC_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
+  const reader = path.join(GOVERNANCE_ROOT, 'deploy', 'local-chat-gateway', 'src', 'local_chat_gateway', 'project_overlay.py');
+  const result = spawnSync(python, ['-B', '-X', 'utf8', reader, PROJECTS_FILE], {
+    encoding: 'utf8', timeout: 5000, windowsHide: true,
+  });
+  if (result.status !== 0) return null;
+  try {
+    const projects = JSON.parse(result.stdout);
+    return Array.isArray(projects) ? projects : null;
+  } catch {
+    return null;
+  }
+}
+
+const MOTIVOS_BLOCKED = ['artefato_nao_gravado', 'aguarda_confirmacao', 'alvo_divergente'];
+
+function resolveProject({ id } = {}) {
+  const projects = loadProjects();
+  if (!projects) return { available: false, reasonCode: 'projects_file_unavailable', projects: [] };
+  if (id === undefined) {
+    return { available: true, projects: projects.map((p) => ({
+      id: p.id, name: p.name ?? null, tipo: p.tipo ?? null, descricao: (p.descricao ?? '').slice(0, 160),
+    })) };
+  }
+  const found = projects.find((p) => p.id === id);
+  if (!found) {
+    return { available: true, registered: false, projeto_alvo: null, projects: projects.map((p) => p.id) };
+  }
+  return { available: true, registered: true, projeto_alvo: {
+    id, root_path: found.path_externo ?? null,
+    // Absoluto: o adapter vive na governança, não no projeto-alvo (caso B).
+    adapter_ref: found.adapter_local ? path.resolve(GOVERNANCE_ROOT, found.adapter_local) : null,
+  } };
+}
+
+function validResolveArguments(args) {
+  return isRecord(args) && Object.keys(args).every((key) => key === 'id')
+    && (args.id === undefined || matches(resolveProperties.id, args.id));
+}
+
+function graphDispatch(stored, page) {
+  if (!stored?.pipeline || stored.pendingScope) return {};
+  if (runtimeFingerprint() !== RUNTIME_FINGERPRINT) return { reasonCode: 'graph_runtime_restart_required' };
+  if (stored.pipeline.graph_revalidation_required) return { reasonCode: 'graph_revalidation_required' };
+  const stages = stored.pipeline.etapas;
+  const last = stages.findLast((item) => stored.completed.has(item.step_id))?.n || 0;
+  const stage = stages.find((item) => item.n > last && !stored.completed.has(item.step_id));
+  if (!stage || (page && page.step_id !== stage.step_id)) return {};
+  return pythonJson(['-I', '-B', GRAPH_POLICY], {
+    action: 'dispatch_context', pipeline: stored.pipeline, completed: Object.fromEntries(stored.completed),
+    stage, trace: stored.trace, ...(page ? { evidence_id: page.evidence_id, offset: page.offset } : {}),
+  }, CLASSIFIER_TIMEOUT_MS) || { reasonCode: 'graph_context_unavailable' };
+}
+
+function readGraphEvidence(args) {
+  const page = args.evidence_page;
+  if (Object.keys(args).length !== 2 || !matches(token, args.trace) || !isRecord(page)
+      || Object.keys(page).length !== Object.keys(evidencePageProperties).length
+      || !Object.entries(evidencePageProperties).every(([key, spec]) => matches(spec, page[key]))
+      || page.offset > evidencePageProperties.offset.maximum) return null;
+  const result = graphDispatch(assessments.get(args.trace), page);
+  return result.reasonCode || result.evidence_id ? result : { reasonCode: 'graph_evidence_not_dispatched' };
+}
+
+function validateGraphReceipt(stored, expected, delta) {
+  if (!stored.workflow) return null;
+  if (!stored.pipeline) return 'graph_policy_unavailable';
+  if (runtimeFingerprint() !== RUNTIME_FINGERPRINT) return 'graph_runtime_restart_required';
+  if (stored.pendingScope) return 'structural_replan_required';
+  const pending = stored.pipeline.etapas.find((item) => item.n === expected.n);
+  if (pending?.mutates && pending.migration_batch && stored.preparedStep !== pending.step_id) {
+    return 'graph_batch_preflight_required';
+  }
+  if (pending?.mutates && !stored.locked && stored.pipeline.etapas.some((item) =>
+      item.graph_requirement?.level === 'required'
+      && ['structural_delta', 'migration_validation'].includes(item.graph_requirement.mode))) {
+    return 'graph_baseline_preflight_required';
+  }
+  const completed = Object.fromEntries(stored.completed);
+  const receipts = Object.fromEntries(
+    [...stored.completed].filter(([, value]) => value.claim).map(([id, value]) => [id, value.claim]),
+  );
+  const verdict = pythonJson(['-I', '-B', GRAPH_POLICY], {
+    action: 'validate_step', pipeline: stored.pipeline, receipts, completed,
+    number: expected.n, agent: expected.agent, handoff_seq: expected.handoff_seq, delta,
+  }, GRAPH_RECEIPT_TIMEOUT_MS);
+  if (verdict?.reasonCode !== 'allowed') return verdict?.reasonCode || 'graph_evidence_unavailable';
+  const stage = stored.pipeline.etapas.find((item) => item.n === expected.n);
+  const observation = delta.structural_observation;
+  if (observation !== undefined) {
+    if (!validStructural(observation) || !['@debugger', '@arch-advisor', '@agent-auditor', '@codegraph-engine',
+      '@security-reviewer', '@test-engineer'].includes(expected.agent)
+      || ['baseline', 'plan_ref', 'allowed_files', 'source', 'facts_only', 'affected_projects', 'migration_batches'].some((field) => Object.hasOwn(observation, field))) {
+      return 'structural_observation_invalid';
+    }
+    const update = { kind: 'structural', ...observation, source: 'step_verified' };
+    for (const key of ['symbols', 'target_files', 'target_modules', 'endpoints', 'target_hints']) {
+      if (update[key]) update[key] = [...new Set([...(stored.structural?.[key] || []), ...update[key]])];
+    }
+    const check = buildPipeline(stored.workflow, stored.assessment, stored.evidence, update, stored);
+    if (!check.pipeline) return check.pipeline_error || 'graph_policy_unavailable';
+    if (check.replan_required) stored.pendingScope = update;
+  }
+  stored.completed.set(stage.step_id, {
+    agent: expected.agent, handoff_seq: expected.handoff_seq, claim: verdict.claim, skip: verdict.skip,
+    inconclusive: verdict.inconclusive, graph_dependencies: verdict.graph_dependencies,
+    inconclusive_evidence_ids: verdict.inconclusive_evidence_ids,
+  });
+  return null;
+}
+
+function checkStepReceipt({ text, ...expected }) {
+  const fail = (reasonCode, extra = {}) => ({
+    canAdvance: false, tracking_status: 'failed', reasonCode, ...extra,
+  });
+  let receipt;
+  try { receipt = extractReceiptFromText(text); } catch { return fail('receipt_invalid'); }
+  if (!isRecord(receipt)) return fail('receipt_required');
+  const invalid = RECEIPT_FIELDS.filter((key) => (key === 'n' || key === 'handoff_seq'
+    ? !Number.isSafeInteger(receipt[key])
+    : typeof receipt[key] !== 'string' || !receipt[key].trim()));
+  if (!invalid.includes('status') && !['done', 'failed', 'blocked'].includes(receipt.status)) {
+    invalid.push('status');
+  }
+  if (invalid.length) return fail('receipt_invalid', { invalid_fields: invalid });
+  if (!['n', 'agent', 'handoff_seq'].every((key) => receipt[key] === expected[key])) {
+    return fail('receipt_dispatch_mismatch');
+  }
+  const stored = assessments.get(expected.trace);
+  if (!stored) return fail('profile_not_assessed');
+  const note = profileNote(stored.assessment);
+  const delta = isRecord(receipt.step_delta) ? receipt.step_delta : {};
+  const notes = delta.notes_for_next_step;
+  if (typeof notes !== 'string' || !(notes === note || notes.startsWith(`${note}\n`)
+      || notes.startsWith(`${note} `))) {
+    return fail('receipt_profile_mismatch');
+  }
+  if (receipt.status !== 'done') {
+    const motivo = notes.slice(note.length).trim().split('\n')[0].trim();
+    const fechado = MOTIVOS_BLOCKED.some((m) => motivo === m || /^[:\s(]/.test(motivo.slice(m.length)) && motivo.startsWith(m));
+    if (!motivo || (receipt.status === 'blocked' && !fechado)) {
+      return fail('receipt_invalid', { invalid_fields: ['motivo'], motivos_blocked: MOTIVOS_BLOCKED });
+    }
+    return { canAdvance: false, tracking_status: receipt.status, reasonCode: 'receipt_not_done', motivo };
+  }
+  const conformance = delta.plan_conformance;
+  if (!['mutation', 'readonly_analysis'].includes(delta.mode) || !isRecord(conformance)) {
+    return fail('receipt_invalid', { invalid_fields: ['step_delta'] });
+  }
+  if (conformance.within_allowed_files === false
+      || (Array.isArray(conformance.out_of_scope_files) && conformance.out_of_scope_files.length)) {
+    return { canAdvance: false, tracking_status: 'blocked', reasonCode: 'plan_drift_detected',
+      motivo: 'plan_drift_detected' };
+  }
+  const graphError = validateGraphReceipt(stored, expected, delta);
+  if (graphError) return fail(graphError);
+  const projected = graphDispatch(stored);
+  return { canAdvance: true, tracking_status: 'done', reasonCode: 'allowed',
+    ...(projected.next_dispatch ? { next_dispatch: projected.next_dispatch } : {}),
+    ...(projected.reasonCode ? { graph_context_error: projected.reasonCode } : {}),
+    ...(stored.pendingScope ? { replan_required: true } : {}),
+    ...(stored.completed.get(stored.pipeline?.etapas?.[expected.n - 1]?.step_id)?.inconclusive
+      ? { structural_evidence: 'inconclusive' } : {}) };
+}
+
+function dispatch(request) {
+  const { method, params, id } = request ?? {};
+  const respond = (fields) => ({ jsonrpc: '2.0', id: id ?? null, ...fields });
+  const error = (code, message) => respond({ error: { code, message } });
+  const content = (value) => respond({
+    result: { content: [{ type: 'text', text: JSON.stringify(value) }] },
+  });
+  if (request?.jsonrpc !== '2.0' || typeof method !== 'string') {
+    return error(-32600, 'Requisição inválida.');
+  }
+  if (!Object.hasOwn(request, 'id')) return null;
+  switch (method) {
+    case 'initialize':
+      return respond({ result: {
+        protocolVersion: VERSIONS.has(params?.protocolVersion) ? params.protocolVersion : '2025-11-25',
+        capabilities: { tools: {} },
+        serverInfo: { name: 'governance-receipt', version: '2.6.0', runtimeFingerprint: RUNTIME_FINGERPRINT },
+      } });
+    case 'ping':
+      return respond({ result: {} });
+    case 'tools/list':
+      return respond({ result: { tools: TOOLS } });
+    case 'tools/call': {
+      const args = params?.arguments;
+      if (params?.name === ASSESS && validAssessArguments(args)) return content(assess(args));
+      if (params?.name === RESOLVE && validResolveArguments(args)) return content(resolveProject(args));
+      if (params?.name === STEP && isRecord(args) && Object.hasOwn(args, 'evidence_page')) {
+        const page = readGraphEvidence(args);
+        return page ? content(page) : error(-32602, 'Invalid graph evidence page arguments.');
+      }
+      if (params?.name === STEP && validArguments(args)) {
+        const { text, ...expected } = args;
+        const verdict = checkStepReceipt(args);
+        // Só identidade do despacho e veredito; o texto do recibo nunca é gravado.
+        const { next_dispatch, ...diagnostics } = verdict;
+        audit({ ts: new Date().toISOString(), tool: STEP, ...expected, ...diagnostics });
+        return content(verdict);
+      }
+      if (params?.name !== VALIDATE || !validArguments(args)) {
+        return error(-32602, 'Ferramenta ou argumentos inválidos.');
+      }
+      const { text, ...expected } = args;
+      const stored = assessments.get(expected.trace);
+      // Neste modo não há caminhos válidos para ler: plano e listas de efeitos são vedados.
+      const verdict = stored?.workflow
+        ? { canAdvance: false, reasonCode: 'workflow_step_receipt_required' } : validateDispatchReceipt({
+        expected, eventTrace: expected.trace, text, gitChangedFiles: [], advisoryOnly: true,
+        profileNote: stored ? profileNote(stored.assessment) : null,
+      });
+      // Só identidade do despacho e veredito; o texto do recibo nunca é gravado.
+      audit({ ts: new Date().toISOString(), tool: VALIDATE, ...expected, ...verdict });
+      return content(verdict);
+    }
+    default:
+      return error(-32601, 'Método não encontrado.');
+  }
+}
+
+readline.createInterface({ input: process.stdin, crlfDelay: Infinity }).on('line', (line) => {
+  let reply;
+  try {
+    reply = dispatch(JSON.parse(line));
+  } catch (error) {
+    reply = { jsonrpc: '2.0', id: null, error: {
+      code: error instanceof SyntaxError ? -32700 : -32603,
+      message: 'Não foi possível processar a requisição.',
+    } };
+  }
+  if (reply) process.stdout.write(`${JSON.stringify(reply)}\n`);
+});

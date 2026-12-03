@@ -153,6 +153,6 @@ def test_rejeita_sinais_de_intencao_invalidos(tmp_path, caminho_schema, caminho_
 
 
 def test_carrega_grupos_de_intencao_sem_mudar_as_arestas_legadas(grafo_real, grafo_reduzido):
-    bug = next(a for a in grafo_real.arestas if a.para == "bug-triage" and a.condicoes.sinais_intencao)
+    bug = next(a for a in grafo_real.arestas if a.para == "debugger" and a.condicoes.sinais_intencao)
     assert ("corrigir", "bug") in bug.condicoes.sinais_intencao
     assert all(not a.condicoes.sinais_intencao for a in grafo_reduzido.arestas)

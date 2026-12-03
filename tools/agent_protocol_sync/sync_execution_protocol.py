@@ -31,12 +31,8 @@ CLAUSE_SEARCH_ONLY = CLAUSE_BATCH_OR_EXEC
 
 COMPUTE_READONLY_AGENTS: set[str] = {
     "agent-auditor",
-    "tech-solution-architect",
-    "performance-agent",
-    "refactor-planner",
-    "business-rules-extractor",
+    "docs-engineer",
     "codegraph-engine",
-    "ddd-bounded-context-mapper",
     "validate",
     "strategic-review",
 }
@@ -134,7 +130,7 @@ def insert_execution_protocol_block(text: str, full_block: str) -> str:
 def load_canonical_fragments() -> dict[str, str]:
     text = FRAGMENT_PATH.read_text(encoding="utf-8")
     fragments: dict[str, str] = {}
-    sections = ("CORE", "CLAUSE_MUTATION", "CLAUSE_HANDOFF")
+    sections = ("CORE", "CLAUSE_RECEIPT", "CLAUSE_MUTATION", "CLAUSE_HANDOFF", "CLAUSE_LEAF")
     for sec in sections:
         pattern = re.compile(
             rf"<!-- BEGIN:{sec} -->\s*\n([\s\S]*?)\n<!-- END:{sec} -->"
@@ -177,26 +173,53 @@ def resolve_consolidate_clause(path: Path, tools: list[str], text: str | None = 
     return CLAUSE_SEARCH_ONLY
 
 
+# Artefatos que nunca sao etapa de pipeline: o router emite o pipeline, a raiz consome
+# recibos e prompts utility rodam fora de pipeline (R-068).
+RECEIPT_EXEMPT_ARTIFACTS: frozenset[str] = frozenset({"agent-router", "agent-root"})
+
+
+def emits_step_receipt(path: Path) -> bool:
+    artifact_id = path.name.replace(".agent.md", "").replace(".prompt.md", "")
+    if artifact_id in RECEIPT_EXEMPT_ARTIFACTS:
+        return False
+    if path.name.endswith(".prompt.md"):
+        return extract_frontmatter_dict(path).get("router_bypass") != "utility"
+    return True
+
+
 def build_execution_protocol_block(path: Path, fragments: dict[str, str], text: str | None = None) -> str:
     tools = extract_tools(path)
     content = text if text is not None else path.read_text(encoding="utf-8")
 
-    has_mutation = (
-            any(t in tools for t in ["replace_string_in_file", "create_file", "insert_edit_into_file", "get_errors"])
-            or "context-mode/ctx_execute" in tools
+    clause = resolve_consolidate_clause(path, tools, content)
+    is_readonly_compute = clause == CLAUSE_BATCH_OR_EXEC_READONLY
+    # O docs-engineer tem autorização de escrita como materializador R-064,
+    # embora a cláusula de computação também proteja seu modo business_rules.
+    is_plan_materializer = path.name == "docs-engineer.agent.md"
+    has_file_write = any(
+        tool in tools for tool in ("replace_string_in_file", "create_file", "insert_edit_into_file")
     )
+    can_write_in_sandbox = "context-mode/ctx_execute" in tools and (
+        not is_readonly_compute or is_plan_materializer
+    )
+    has_mutation = has_file_write or can_write_in_sandbox
     has_subagent = "run_subagent" in tools
 
-    clause = resolve_consolidate_clause(path, tools, content)
     core_text = fragments["CORE"].replace(CLAUSE_BATCH_OR_EXEC, clause)
 
     items = [core_text]
+
+    if emits_step_receipt(path):
+        items.append(fragments["CLAUSE_RECEIPT"])
 
     if has_mutation:
         items.append(fragments["CLAUSE_MUTATION"])
 
     if has_subagent:
         items.append(fragments["CLAUSE_HANDOFF"])
+    elif path.name.endswith(".agent.md"):
+        # Folha sem run_subagent (delegação plana R-068): só correlação e hidratação.
+        items.append(fragments["CLAUSE_LEAF"])
 
 
     body = "\n\n".join(items).strip()

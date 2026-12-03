@@ -21,8 +21,8 @@ def test_contexto_database_preserva_especializacao_e_advisory():
 
 def test_database_specialist_preserva_rota_e_execucao_em_lote():
     graph = safe_load_yaml_unique((AGENTS / "routing-graph.yaml").read_text(encoding="utf-8"))
-    edges = [edge for edge in graph["arestas"] if edge["para"] == "database-specialist"]
+    edges = [edge for edge in graph["arestas"] if edge["para"] == "developer"]
     assert any(edge["de"] == "agent-router" for edge in edges)
-    specialist = (AGENTS / "database-specialist.agent.md").read_text(encoding="utf-8")
+    specialist = (AGENTS / "developer.agent.md").read_text(encoding="utf-8")
     assert "R-046" in specialist
     assert "efficient-batch-code-modification" in specialist

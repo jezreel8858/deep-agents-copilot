@@ -155,7 +155,7 @@ def _tem_marcador_nova_solicitacao(texto_norm: str) -> bool:
 
 def _agente_e_read_only(agente_ativo: str) -> bool:
     agente_norm = _normalizar(agente_ativo)
-    return agente_norm == "tech-solution-architect" or any(
+    return agente_norm == "arch-advisor" or any(
         marcador in agente_norm for marcador in _READ_ONLY_MARKERS
     )
 

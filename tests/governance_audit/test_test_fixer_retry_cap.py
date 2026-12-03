@@ -22,4 +22,4 @@ def test_test_fixer_caps_retries_and_escalates():
     policy = _diagnosis_policy()
     assert "no máximo 2 novas tentativas" in policy
     assert "total de 3 tentativas (R-053)" in policy
-    assert "router para escalar a bug-triage" in policy
+    assert "router para escalar a debugger" in policy

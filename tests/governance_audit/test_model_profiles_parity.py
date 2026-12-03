@@ -258,7 +258,7 @@ def test_precedence_d2_table_cases():
     resolved = resolve_profile("child_custom", synthetic_profiles)
 
     # 1. Herança do default (não modificado em base nem child)
-    assert resolve_target_model("tech-solution-architect", "premium", resolved) == "Claude Opus 5.5"
+    assert resolve_target_model("arch-advisor", "premium", resolved) == "Claude Opus 5.5"
     assert resolve_target_model("agent-router", "orchestration", resolved) == "Claude Sonnet 5.5"
     assert resolve_target_model("prompt:review", "light", resolved) == "Gemini Hydrogen 4"
 

@@ -13,6 +13,41 @@ O [plano aprovado](../plans/implementation/20261130-181000-governance-maintenanc
 | Headless SDK | Prevenção na auditoria read-only | Permissões restritas, escopo de diff e delegado selecionado. O estado de capacidade SDK faz parte da evidência. O caso de uso de auditoria não executa mutações. |
 | Copilot Stop hook | Detecção após o turno | Recibo físico, plano e observações de Git, quando disponíveis. A verificação pode apontar deriva depois do efeito. A ausência do Node ou do script impede o wrapper de executar a checagem. |
 
+## Perfis de execução
+
+A [política compartilhada](../../tools/headless-governance-runner/src/governance_runner/execution_profile.py)
+classifica evidências estruturadas fornecidas por um chamador confiável em `FAST`, `STANDARD`
+ou `STRICT`. O perfil define a profundidade do pipeline: não seleciona o workflow, não atribui
+um tier de plano e não seleciona o modelo. Ele não comprova escopo, não aprova plano e não
+concede escrita. A política não tem configuração obrigatória nem faz descoberta no router.
+
+O motor de roteamento anexa a avaliação depois de escolher a rota. O score lexical não
+prova baixo risco. Evidência ausente gera `STRICT / UNKNOWN / PROVISIONAL`; `impacts=None`
+é diferente de um conjunto de impactos verificado e vazio. O classificador consome o
+resultado da verificação de elegibilidade light fornecido pelo host, não o deduz pelo
+tamanho do diff ou pela presença de um plano. Uma preferência tipada pode elevar, nunca
+reduzir, o perfil; texto do chat não é uma preferência configurada.
+
+| Integração | Capacidade desta fase |
+| --- | --- |
+| Motor de roteamento compartilhado | Consultiva: recebe evidência tipada opcional e retorna a avaliação na decisão de rota. |
+| Gateway AG-UI e compatível com OpenAI, no fluxo que prepara a governança | Detectiva: anexa a avaliação ao span `governance.route`; não coleta evidência adicional nem altera permissões ou resposta HTTP. |
+| Copilot na IDE | Aplicada pelo router: o MCP local `governance-receipt/assess_execution_profile` executa a política sem Gateway e registra o perfil por trace; o router monta `ordem_execucao` conforme `invariantes-e-protocolos.md` § 4.4, a raiz confere o perfil, propaga o `profile_note` e reavalia com lock monotônico; `validate_advisory_receipt` exige a nota registrada no recibo consultivo. A aplicação depende de o modelo seguir as instruções; o host não intercepta chamadas. Veja o [roteiro de homologação](roteiro-teste-host-agent-root.md#7-homologação-de-perfis-no-agent-mode). |
+| Stop hook e aplicação web | Não projetam ou aplicam perfis nesta fase. Os controles existentes permanecem. |
+
+Para investigar uma decisão, filtre o span por `governance.execution.profile`,
+`governance.risk.assessment_status` e `governance.policy.version`. Os reason codes indicam
+o fato observado (`VERIFIED_READ_ONLY`, `BOUNDED_MUTATION` ou o valor do gatilho de impacto),
+a lacuna (`INSUFFICIENT_EVIDENCE`, `UNRESOLVED_ROUTE`) ou a inconsistência
+(`INVALID_EVIDENCE`, `CONFLICTING_EVIDENCE`). A lista completa está na fonte executável.
+Não são enviados fatos brutos do classificador. Métricas do span permitem contar avaliações
+observadas, mas não provam redução de custo, latência ou handoffs.
+
+`reassess_execution` preserva o maior risco confirmado após o lock da mesma operação.
+Na IDE, a reavaliação está ligada ao MCP (estado em memória do processo por trace; `locked` após plano aprovado ou etapa mutativa). No gateway, ainda não está ligada à persistência, aos checkpoints ou aos handoffs. Nenhum perfil dispensa gate humano, plano R-064, testes ou quality gate. Para reverter, retire a
+integração de perfil com um revert de seu diff; não reverta permissões, dados, atestações
+ou recibos.
+
 ## Requisitos para aplicação no Gateway AG-UI
 
 1. Provisionar a fonte apontada por `GATEWAY_APPROVED_PLAN_ATTESTATIONS_PATH` em um mount POSIX somente leitura, fora de todas as raízes canônicas dos projetos. Executar o Gateway como usuário sem privilégios. Os ancestrais fora de mounts somente leitura devem pertencer ao root e impedir escrita por grupo e outros. O SDK e os usuários do workspace ficam sem autoridade de administração da fonte.

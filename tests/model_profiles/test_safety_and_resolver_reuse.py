@@ -99,6 +99,6 @@ def test_resolucao_hierarquica_do_resolver_reflete_no_apply(repo, capsys):
     """economico herda premium(balanceado)=Sonnet e light(default)=Flash via extends do resolver."""
     from ._helpers import FLASH, SONNET
     assert run_cli(capsys, repo, "apply", "economico", "--yes")[0] == 0
-    tsa = (repo / ".github/agents/tech-solution-architect.agent.md").read_bytes()
+    tsa = (repo / ".github/agents/premium-architect.agent.md").read_bytes()
     docs = (repo / ".github/agents/docs-engineer.agent.md").read_bytes()
     assert f'model: "{SONNET}"'.encode() in tsa and f'model: "{FLASH}"'.encode() in docs

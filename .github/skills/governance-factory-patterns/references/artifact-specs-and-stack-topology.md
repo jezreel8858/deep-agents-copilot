@@ -6,7 +6,7 @@
 
 ## 0) Problema Resolvido
 
-Esta skill formaliza o fluxo compartilhado pelos 4 tipos de artefatos e subsistemas de governança criados/revisados por `governance-factory` (**agent**, **skill**, **prompt** e **stack** — ecossistema de domínio completo). Os 3 primeiros unificam a governança atômica (que antes eram `agent-factory`, `skill-factory`, `prompt-factory`), enquanto o tipo `stack` padroniza a criação de novos subsistemas tecnológicos hierárquicos isolados (como Angular, Spring Boot e Spring Reactive), evitando a proliferação desordenada de nós no catálogo central. Sem esta skill, cada `type` reimplementaria o mesmo fluxo com variações e risco de drift (R-015, R-040, R-042).
+Esta skill formaliza o fluxo compartilhado pelos 4 tipos de artefatos e subsistemas de governança criados/revisados por `governance-maintainer` (modo `create`) (**agent**, **skill**, **prompt** e **stack** — ecossistema de domínio completo). Os 3 primeiros unificam a governança atômica (que antes eram `agent-factory`, `skill-factory`, `prompt-factory`), enquanto o tipo `stack` padroniza a criação de novos subsistemas tecnológicos hierárquicos isolados (como Angular, Spring Boot e Spring Reactive), evitando a proliferação desordenada de nós no catálogo central. Sem esta skill, cada `type` reimplementaria o mesmo fluxo com variações e risco de drift (R-015, R-040, R-042).
 
 ## 1) Decision Tree Canônica (Factory Pattern)
 
@@ -82,14 +82,14 @@ Reportar no Formato de Saída (§4 desta skill)
 
 | Perfil | `plan_type` / destino | Skill com template |
 |---|---|---|
-| `feature-planner` | `feature` → `docs/plans/feature/` | `task-decomposition-patterns` |
-| `tech-solution-architect`, `*-arch-advisor` | `architecture` → `docs/plans/architecture/` | `task-decomposition-patterns` |
-| `refactor-planner` | `refactor` → `docs/plans/refactor/` | `refactoring-planning-patterns` |
-| `test-strategy` | `test-strategy` → `docs/plans/test-strategy/` | `test-coverage-governance` |
+| `arch-advisor` (modo `feature_planning`) | `feature` → `docs/plans/feature/` | `task-decomposition-patterns` |
+| `arch-advisor` (modo `solution`), `*-arch-advisor` | `architecture` → `docs/plans/architecture/` | `task-decomposition-patterns` |
+| `arch-advisor` (modo `refactoring_planning`) | `refactor` → `docs/plans/refactor/` | `refactoring-planning-patterns` |
+| `arch-advisor` (modo `test_strategy`) | `test-strategy` → `docs/plans/test-strategy/` | `test-coverage-governance` |
 | `bug-triage` | `bug-triage` → `docs/plans/bug-triage/` | `code-tracing` |
-| `requirements-analyst` | `requirements` → `docs/plans/requirements/` | `requirements-engineering-patterns` |
+| `arch-advisor` (modo `requirements`) | `requirements` → `docs/plans/requirements/` | `requirements-engineering-patterns` |
 
-Regras mandatórias: (a) perfil 100% Read-Only (sem tools mutativas/`ctx_execute*`); (b) `skills` inclui a skill/template com frontmatter R-064 comum; (c) contrato aponta para `docs/plans/<tipo>/`; (d) declara handoff de materialização física `.md` para `@docs-engineer` (ou `@governance-maintainer`); (e) sem terceirizar edição manual ao usuário (R-057).
+Regras mandatórias: (a) perfil 100% Read-Only (sem tools mutativas/`ctx_execute*`); (b) `skills` inclui a skill/template com frontmatter R-064 comum; (c) contrato aponta para `docs/plans/<tipo>/`; (d) declara handoff de materialização física `.md` para `@docs-engineer`; (e) sem terceirizar edição manual ao usuário (R-057).
 
 
 ## 3) Checklist Genérico de Qualidade Estrutural
@@ -107,7 +107,7 @@ Regras mandatórias: (a) perfil 100% Read-Only (sem tools mutativas/`ctx_execute
 - [ ] Se `skill`: `tier`, `category`, `triggers` em PT-BR presentes.
 - [ ] Se `prompt`: nomenclatura `.prompt.md`, frontmatter mínimo (`description`, `model` quando aplicável), separação de responsabilidade clara com `.instructions.md` (não duplicar regra já coberta por adapter).
 - [ ] Se `stack`: diretório isolado criado em `.github/agents/<camada>/<stack>/` contendo `<stack>-catalog.yaml`, `<stack>-router.agent.md` e pacote canônico de especialistas (.agent.md) — ver §11.
-- [ ] Se `stack`: `<stack>-router.agent.md` implementa R-042, banner de visibilidade de fluxo, e consulta ao `@test-strategy` (Fluxo 2 TDD).
+- [ ] Se `stack`: `<stack>-router.agent.md` implementa R-042, banner de visibilidade de fluxo, e consulta ao `@arch-advisor` (modo `test_strategy`) (Fluxo 2 TDD).
 - [ ] [se stack]: sincronização atômica em 4 arquivos globais (`catalog.yaml` [apenas o router], `routing-graph.yaml`, `agent-router.agent.md`, `README.md`).
 - [ ] [se revisão / R-055]: Portão de Reúso Sistêmico avaliado (Q1: peers análogos, Q2: template correspondente, Q3: teste determinístico).
 - [ ] Se `agent`/`prompt`/`stack`: `model:` é string única (nunca array), Title Case oficial (nunca kebab-case), e validado via `get_errors` sem `Unknown model` (§9).
@@ -130,7 +130,7 @@ Se qualquer resposta indicar inconsistência: corrigir o conteúdo (remover refe
 Toda revisão de agent, prompt ou skill DEVE obrigatoriamente passar pelo crivo do *Systemic Reuse Gate* antes de aplicar qualquer alteração, eliminando o anti-padrão de correções em silo (*one-off fixes*):
 
 1. **Q1 (Impacto Horizontal / Peers)**: *Esta melhoria ou correção se aplica a outros artefatos do mesmo perfil, camada ou família (ex.: outros routers, outros testers, outros advisors)?* Se sim, expandir compulsoriamente o lote de alteração para cobrir todos os artefatos análogos na mesma entrega (R-046).
-2. **Q2 (Prevenção Futura / Templates)**: *O template canônico em `templates/` (`router-agent.md`, `operational-agent.md`, etc.) reflete essa nova regra?* Se não, atualizar o template correspondente na mesma entrega para que futuros artefatos gerados pelo `@governance-factory` já nasçam em conformidade.
+2. **Q2 (Prevenção Futura / Templates)**: *O template canônico em `templates/` (`router-agent.md`, `operational-agent.md`, etc.) reflete essa nova regra?* Se não, atualizar o template correspondente na mesma entrega para que futuros artefatos gerados pelo `@governance-maintainer` (modo `create`) já nasçam em conformidade.
 3. **Q3 (Blindagem por Teste / Quality Gate)**: *A suíte determinística em `tests/governance_audit/` já valida essa regra?* Se não, criar asserção no pytest para impedir regressões futuras.
 
 ### 3.3) Retrofit e Descoberta de Consumidores Pós-Criação de Skill (obrigatório)
@@ -176,7 +176,7 @@ Catalogação da violação em `.github/skills/governance-audit-patterns/SKILL.m
 
 ### 3.6) Checklist de Anonimização de Evidência Real (R-044)
 
-**ANTES de persistir qualquer changelog, seção de validação ou exemplo derivado de análise de repositório real** (aplica-se sobretudo a agents analíticos: `codegraph-engine`, `business-rules-extractor`, `context-builder`, `project-scanner`):
+**ANTES de persistir qualquer changelog, seção de validação ou exemplo derivado de análise de repositório real** (aplica-se sobretudo a agents analíticos: `codegraph-engine`, `docs-engineer` (modo `business_rules`), `context-builder`, `project-scanner`):
 
 - [ ] Nomes de repositório/projeto genericizados (`[PROJETO-A]`, `[PROJETO-B]`, ...)?
 - [ ] Nomes de classe/método/variável reais trocados por equivalentes de exemplo (`ServicoExemploX`, `operacaoExemploX`)?
@@ -232,7 +232,7 @@ Nenhuma criação/revisão de artefato de governança é considerada completa se
 - ❌ Agent criado sem `run_subagent` no frontmatter (estruturalmente incapaz de cumprir R-042).
 - ❌ Declarar a ferramenta `run_in_terminal` em `tools:` de agent, prompt ou especialista de stack sem vincular compulsoriamente `.github/skills/terminal-governance/SKILL.md` em `skills:` (viola R-049).
 - ❌ Skill criada sem `triggers` em PT-BR.
-- ❌ Reinventar o fluxo de Decision Tree em vez de referenciar esta skill — risco de drift entre os 4 `type` (agent/skill/prompt/stack) do `governance-factory`.
+- ❌ Reinventar o fluxo de Decision Tree em vez de referenciar esta skill — risco de drift entre os 4 `type` (agent/skill/prompt/stack) do `governance-maintainer` (modo `create`).
 - ❌ Registrar referência cruzada a outra skill/agent (ex.: "consumidor de X") sem confirmar dependência funcional real — pular o gate §3.1 e validar só a estrutura (achado real: `deep-search` registrado como consumidor de `reflection-self-critique-patterns` sem uso funcional).
 - ❌ Definir `model:` como array ou como slug kebab-case sem rodar `get_errors` (§9) — achado real: 15+ agents/prompts com `Unknown model` por usar `["a","b"]` ou `claude-haiku-4.5` em vez do display name oficial.
 - ❌ `description` do frontmatter virar resumo de changelog/RF-ID (§10) — achado real: `codegraph-engine` v2.1.0 com description de +1300 caracteres misturando função do agent com histórico de correções.
@@ -241,7 +241,7 @@ Nenhuma criação/revisão de artefato de governança é considerada completa se
 
 ## 7) Consumidores Mapeados
 
-- `governance-factory` — único consumidor; mantém especificidade por `type` (templates `operational-agent.md`, `research-agent.md` e `agent-template.md` para `type: agent`, template `skill-template.md` para `type: skill`, template `prompt-template.md` para `type: prompt`, e topologia hierárquica §11 para `type: stack`), referencia esta skill para o fluxo genérico e checklist comum a todos os tipos.
+- `governance-maintainer` (modo `create`) — único consumidor; mantém especificidade por `type` (templates `operational-agent.md`, `research-agent.md` e `agent-template.md` para `type: agent`, template `skill-template.md` para `type: skill`, template `prompt-template.md` para `type: prompt`, e topologia hierárquica §11 para `type: stack`), referencia esta skill para o fluxo genérico e checklist comum a todos os tipos.
 - **Futuro:** qualquer novo tipo de artefato de governança (ex.: `instructions-factory`, se vier a existir) herda o padrão sem reinventar o fluxo.
 
 ## 8) Referências
@@ -256,7 +256,7 @@ Nenhuma criação/revisão de artefato de governança é considerada completa se
 
 ## 9) Seleção e Validação de Modelo (`model:` — obrigatório para `agent`/`prompt`)
 
-> Aplica-se quando `governance-factory` cria `type: agent` ou `type: prompt` (skills não têm campo `model:` — ver tabela §2). Fecha 2 gaps reais encontrados em auditoria (2026-09-01): (a) 15+ artefatos usavam array `["a","b"]` — campo não suporta lista, sempre falha; (b) slugs kebab-case (`claude-haiku-4.5`) não são reconhecidos pelo validador do IDE — o nome correto é o **display name oficial** (Title Case).
+> Aplica-se quando `governance-maintainer` (modo `create`) cria `type: agent` ou `type: prompt` (skills não têm campo `model:` — ver tabela §2). Fecha 2 gaps reais encontrados em auditoria (2026-09-01): (a) 15+ artefatos usavam array `["a","b"]` — campo não suporta lista, sempre falha; (b) slugs kebab-case (`claude-haiku-4.5`) não são reconhecidos pelo validador do IDE — o nome correto é o **display name oficial** (Title Case).
 
 ### 9.1) Classificação de Perfil (escolha do modelo — antes de qualquer validação técnica)
 
@@ -265,8 +265,8 @@ A governança do repositório adota dois paradigmas fundamentais para a atribui�
 | Paradigma | Perfil / Casos de Uso | Modelo |
 |---|---|---|
 | **Prompt Procedural** (SLM / Alta Velocidade) | Execuções determinísticas, diretas e algorítmicas, sem planejamento abstrato ou análise deliberativa aberta (scanners, templates, geradores, roteadores de stack, implementadores TDD, fixers, test-writers, enforcers). **Escolha padrão em toda a base.** | **`"Gemini 4 Hydrogen"`** |
-| **Prompt Decompositivo / Raciocínio Guiado** (Pensamento Profundo) | Análises deliberativas, orquestração central, exploração de múltiplos caminhos de decisão, trade-offs e avaliação crítica de riscos antes da resposta final (`agent-router`, `refactor-planner`, `requirements-analyst`, `deep-search`, especialistas advisor de arquitetura). | **`"Claude Sonnet 5.5"`** |
-| **Raciocínio Crítico Avançado / Diagnóstico Profundo** (High-Complexity Thinking) | Arquitetura técnica complexa, Technical Blueprint formal, análise de causa raiz profunda e investigação minuciosa de bugs críticos (`tech-solution-architect`, `debugger`). | **`"Claude Opus 5.5"`** |
+| **Prompt Decompositivo / Raciocínio Guiado** (Pensamento Profundo) | Análises deliberativas, orquestração central, exploração de múltiplos caminhos de decisão, trade-offs e avaliação crítica de riscos antes da resposta final (`agent-router`, `arch-advisor` (modo `refactoring_planning`), `arch-advisor` (modo `requirements`), `deep-search`, especialistas advisor de arquitetura). | **`"Claude Sonnet 5.5"`** |
+| **Raciocínio Crítico Avançado / Diagnóstico Profundo** (High-Complexity Thinking) | Arquitetura técnica complexa, Technical Blueprint formal, análise de causa raiz profunda e investigação minuciosa de bugs críticos (`arch-advisor` (modo `solution`), `debugger`). | **`"Claude Opus 5.5"`** |
 
 **Regra de ouro (redução de créditos):** nunca escalar para `"Claude Sonnet 5.5"` sem justificativa objetiva de raciocínio profundo, orquestração ou arquitetura complexa — um agent operacional ou procedural em Sonnet é desperdício de créditos sem ganho de qualidade.
 

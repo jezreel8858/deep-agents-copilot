@@ -147,7 +147,7 @@ O workflow e o plano determinam a sequência. Use RED/GREEN quando a etapa espec
 ## 7) Consumidores Mapeados
 
 - `angular`, `spring-boot`, `spring-reactive` — os 3 specialists híbridos atuais.
-- **Futuro:** qualquer novo specialist híbrido (ex.: `python-django`, `nodejs-nestjs`, `react`) herda o padrão via `@governance-factory`, que deve referenciar esta skill como template adicional ao criar novos specialists de stack.
+- **Futuro:** qualquer novo specialist híbrido (ex.: `python-django`, `nodejs-nestjs`, `react`) herda o padrão via `@governance-maintainer` (modo `create`), que deve referenciar esta skill como template adicional ao criar novos specialists de stack.
 
 ## 8) Referências
 
@@ -155,3 +155,7 @@ O workflow e o plano determinam a sequência. Use RED/GREEN quando a etapa espec
 - `.github/skills/agent-contracts/SKILL.md` §8 — Camada 2 de Formato de Saída por perfil ("Especialista de Recomendação").
 - `.github/skills/confidence-fallback-policy/SKILL.md` — escala de confiança usada no bloco Advisory.
 - `references/plan-template-implementation.md` — template de plano `implementation` (R-064).
+
+## Referências de modos
+
+- [modo-database.md](references/modo-database.md) — Contrato detalhado do modo `database` do developer: migrações versionadas e idempotentes, rollback, otimização de query e gates destrutivos.

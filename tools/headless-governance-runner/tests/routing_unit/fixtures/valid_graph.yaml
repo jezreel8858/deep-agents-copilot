@@ -6,16 +6,16 @@ nos:
   - id: agent-router
     tipo: entry_point
     descricao: "Entry point único"
-  - id: binding-initializer
+  - id: governance-maintainer
     tipo: health_check
     descricao: "Health check pré-triagem"
-  - id: prompt-structuring
+  - id: arch-advisor
     tipo: mandatory_pre_step
     descricao: "Pré-passo obrigatório de estruturação"
   - id: python-router
     tipo: domain_router
     descricao: "Domain router de stack Python"
-  - id: bug-triage
+  - id: debugger
     tipo: downstream
     descricao: "Triagem de bugs"
   - id: code-review
@@ -27,7 +27,7 @@ nos:
 
 convencao_papeis_genericos:
   descricao: "Nomes specialist-<papel> são aliases genéricos resolvidos pelo domain router ativo."
-  excecao: "database-specialist é agente único cross-stack."
+  excecao: "developer é agente único cross-stack."
 
 workflows:
   - id: WORKFLOW-BUG-FIX
@@ -38,7 +38,7 @@ workflows:
     estados:
       - etapa: 1
         nome: "triage_and_root_cause"
-        agent: "bug-triage"
+        agent: "debugger"
       - etapa: 2
         nome: "implementation"
         agent: "domain-router | <stack>-developer"
@@ -55,7 +55,7 @@ workflows:
 
 arestas:
   - de: agent-router
-    para: binding-initializer
+    para: governance-maintainer
     prioridade: 0
     threshold_score: 0
     nivel_routing: rule-based
@@ -64,7 +64,7 @@ arestas:
       regra: "R-034"
       gatilho: "instructions ausentes"
   - de: agent-router
-    para: bug-triage
+    para: debugger
     prioridade: 1
     threshold_score: 0.9
     nivel_routing: rule-based
@@ -83,7 +83,7 @@ arestas:
     prioridade: 1
     threshold_score: 0.8
     nivel_routing: rule-based
-  - de: bug-triage
+  - de: debugger
     para: code-review
     prioridade: 1
     threshold_score: 0.8

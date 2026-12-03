@@ -33,7 +33,7 @@ def test_record_fase_em_workflow_com_workflow_valido_e_reconstruido_normalmente(
         fase="em_workflow",
         workflow="WORKFLOW-TECHNICAL-ANALYSIS",
         etapa=1,
-        agente_ativo="tech-solution-architect",
+        agente_ativo="arch-advisor",
         aprovacoes=None,
     )
 
@@ -43,7 +43,7 @@ def test_record_fase_em_workflow_com_workflow_valido_e_reconstruido_normalmente(
     assert sessao.workflow is not None
     assert sessao.workflow.value == "WORKFLOW-TECHNICAL-ANALYSIS"
     assert sessao.etapa == 1
-    assert sessao.agente_ativo == "tech-solution-architect"
+    assert sessao.agente_ativo == "arch-advisor"
 
 
 def test_record_fase_router_com_workflow_residual_e_autocorrigido() -> None:
@@ -68,7 +68,7 @@ def test_record_fase_router_com_workflow_residual_e_autocorrigido() -> None:
         fase="router",
         workflow="WORKFLOW-TECHNICAL-ANALYSIS",
         etapa=1,
-        agente_ativo="tech-solution-architect",
+        agente_ativo="arch-advisor",
         aprovacoes=None,
     )
 
@@ -91,7 +91,7 @@ def test_record_fase_router_com_aprovacoes_preserva_aprovacoes() -> None:
         fase="router",
         workflow="WORKFLOW-BUG-FIX",
         etapa=2,
-        agente_ativo="bug-triage",
+        agente_ativo="debugger",
         aprovacoes={"1": True},
     )
 

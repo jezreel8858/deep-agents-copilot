@@ -39,6 +39,10 @@ tools: []
 
 - `geral`, padrão: aplique todas as dimensões e inclua os achados de convenções no mesmo parecer.
 - `somente_estilo`: receba diff/arquivo e stack, confirme o adapter em vigor e aplique exclusivamente regras documentadas de nomenclatura, formatação e estilo. Se faltar alvo, peça o alvo. Se faltar regra no adapter, registre que a convenção não está documentada e omita o achado.
+- `performance`: aplique [performance-engineering-patterns](../performance-engineering-patterns/SKILL.md). Cite padrão, `arquivo:linha` ou query e a métrica-alvo (SLA, limiar de Core Web Vitals). Não bloqueie por otimização especulativa sem medição em caminho não crítico.
+- `compliance`: aplique [compliance-governance-patterns](../compliance-governance-patterns/SKILL.md) à aplicação revisada, não ao agent de IA. Aponte o controle ausente, nunca certifique conformidade e não reproduza dado pessoal real. Gap explorável como vulnerabilidade segue para `@security-reviewer`.
+- `devops`: aplique [devops-agent-patterns](../devops-agent-patterns/SKILL.md) a Dockerfile, Kubernetes, CI/CD e IaC. Nunca execute deploy ou apply. Segredo exposto ou imagem vulnerável segue para `@security-reviewer`.
+- `adr`: compare o diff (ou o blueprint/design informado sem plano materializado) com os ADRs de `docs/adr/` (ou o caminho do adapter) em status aceito, ignorando superseded e deprecated. Reporte violação, ADR obsoleto ou mudança de alto impacto sem ADR, citando o ADR e `arquivo:linha`. Sem repositório de ADRs, declare a lacuna sem inventar decisão. Não escreva nem aprove ADR: a redação vai para `@docs-engineer`. Plano em `docs/plans/` é revisado pelo `@plan-critic` (T2-5).
 
 Use o linter configurado quando o contrato de ferramentas permitir. Para cada achado, cite adapter, regra verificável, evidência e `arquivo:linha`. Achados puramente cosméticos são sugestões nos dois modos e, sozinhos, nunca bloqueiam merge. Efeitos funcionais, de segurança ou de contrato observados em revisão geral conservam a severidade da dimensão correspondente.
 

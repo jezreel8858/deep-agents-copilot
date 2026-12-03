@@ -125,3 +125,32 @@ Para evitar que variantes locais sejam commitadas por acidente no repositório c
    - Em caso de necessidade emergencial, o bypass do hook pode ser feito via `git commit --no-verify`.
 3. **Guard de CI (`routing-quality-gate.yml`):**
    - O CI executa a checagem de paridade e allowlist (`test_model_profiles_parity.py` e `test_model_allowlist_governance.py`). Se qualquer variante in-place ou modelo fora da allowlist vazar para o PR, o pipeline falhará imediatamente.
+
+
+## Avaliação isolada de candidatos
+
+Use um clone descartável. Instale o pre-commit versionado e vincule a avaliação
+ao HEAD desse clone com `git config --local core.hooksPath .githooks` e
+`git config --local modelprofiles.evaluationBaseline <SHA-do-HEAD>`. Crie um
+perfil com nome exclusivo em `model-profiles.local.yaml`, estendendo o perfil
+canônico comparado. Use o ID de exibição cadastrado na allowlist e limite o
+overlay aos candidatos já registrados em `model-capabilities.yaml`.
+
+```bash
+python -m tools.model_profiles doctor
+python -m tools.model_profiles apply candidatos-local --evaluation --dry-run
+python -m tools.model_profiles apply candidatos-local --evaluation
+python -m tools.model_profiles restore
+git status --short
+```
+
+O modo de avaliação preserva a allowlist e os controles D6. Registre cliente,
+versão, configuração, cenário e identidade observada antes de atribuir o
+resultado ao candidato. O pre-commit impede a inclusão das linhas de modelo
+alteradas enquanto o perfil aplicado estiver ativo. Confira o índice após o
+restore. A aplicação comum exige política aplicável mesmo para overlays locais.
+
+Uma sessão recusada pelo SDK registra erro de execução. Uma sessão concluída
+sem telemetria de identidade continua sem confirmação. O runner armazena
+a identidade e o uso observados junto da avaliação sintética. Uma execução
+headless cobre somente a combinação de cliente e configuração comprovada.

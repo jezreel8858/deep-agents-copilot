@@ -130,3 +130,29 @@ def test_asyncapi_parser():
     finally:
         tf_path.unlink(missing_ok=True)
 
+
+
+def test_gateway_rewrite_and_ambiguous_destinations():
+    call = {"verb": "GET", "origin": "https://example.invalid", "normalized_route": "/api/items",
+            "file": "Client.ts", "line": 1, "symbol": "Client"}
+    endpoint = {"verb": "GET", "raw_route": "/items", "normalized_route": "/items",
+                "file": "Controller.java", "line": 1, "symbol": "Controller"}
+    consumer = {"name": "consumer", "observations": {"calls": [call], "endpoints": []}}
+    provider = {"name": "provider", "observations": {"calls": [], "endpoints": [endpoint]},
+                "http_rewrites": [{"origin": "https://example.invalid", "external_prefix": "/api", "service_prefix": ""}]}
+    results = ContractCorrelator.correlate_projects([consumer, provider], include_candidates=True)
+    assert [(edge["observation"], edge["routing"], edge["tgt_proj"]) for edge in results] == [
+        ("confirmed", "gateway", "provider")
+    ]
+    other = {**provider, "name": "other"}
+    results = ContractCorrelator.correlate_projects([consumer, provider, other], include_candidates=True)
+    assert {edge["tgt_proj"] for edge in results if edge["observation"] == "ambiguous"} == {"provider", "other"}
+
+
+def test_malformed_contract_is_ignored_without_echoing_content(tmp_path, capsys):
+    path = tmp_path / "openapi.yaml"
+    path.write_text("paths: bad-shape\n")
+    assert OpenApiParser.parse_spec_file(path) == []
+    path.write_text("paths: [unterminated\n")
+    assert OpenApiParser.parse_spec_file(path) == []
+    assert capsys.readouterr().out == ""

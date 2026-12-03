@@ -44,8 +44,8 @@ def _executar(repo, cliente, router_md, **kwargs):  # type: ignore[no-untyped-de
 
 @pytest.mark.parametrize("campo", ["agentName", "agent_name", "agent"])
 def test_captura_tool_hook(campo: str) -> None:
-    response = {"tool_calls": [{"tool": "run_subagent", "arguments": {campo: "@Bug-Triage"}}]}
-    assert extrair_rota_observada(response) == ("bug-triage", "tool_hook")
+    response = {"tool_calls": [{"tool": "run_subagent", "arguments": {campo: "@Debugger"}}]}
+    assert extrair_rota_observada(response) == ("debugger", "tool_hook")
 
 
 @pytest.mark.parametrize("chave", ["Delegado", "Rota", "Agente Ativo"])

@@ -16,8 +16,8 @@ source_files:
 
 # Regras de Negócio — <Nome do Módulo>
 
-> Documento gerado por `@business-rules-extractor`. Atualizar sempre que a lógica de negócio mudar.
-> Ground truth para validação de refatorações via `@business-rules-extractor` em modo validate.
+> Documento gerado por `@docs-engineer` (modo `business_rules`). Atualizar sempre que a lógica de negócio mudar.
+> Ground truth para validação de refatorações via `@docs-engineer` (modo `business_rules`) em modo validate.
 
 ## Sumário de Regras
 

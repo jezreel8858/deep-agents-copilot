@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 import sqlite3
 from collections.abc import Callable
 from pathlib import Path
@@ -320,3 +322,16 @@ def test_deve_reconciliar_runs_orfaos_em_status_running(repo: SynthRepository) -
 
     # Verifica idempotencia: 2a chamada consecutiva retorna 0
     assert repo.reconciliar_runs_orfaos() == 0
+
+
+def test_model_identity_evidence_is_persisted(repo: SynthRepository, semear: Semear) -> None:
+    generated = _novo_run(repo)
+    prompt = semear(repo, generated, "model identity")
+    run = _novo_run(repo, "eval")
+    evidence = {"requested_model": "candidate", "effective_model": None, "identity": "blocked"}
+    repo.inserir_avaliacao(
+        run_id=run, prompt_id=prompt, observed_route=None, route_source=None,
+        verdict="error", passed=False, model_evidence=evidence,
+    )
+    stored = repo.listar_avaliacoes(run)[0]
+    assert json.loads(stored["model_evidence_json"]) == evidence

@@ -18,17 +18,9 @@ SKILLS_DIR = BASE_DIR / ".github" / "skills"
 MATRIX_PATH = SKILLS_DIR / "agent-safety-guardrails" / "references" / "agency-score-matrix.md"
 
 SCORE_0_AGENTS = {
-    "adr-sentinel",
     "agent-auditor",
     "arch-advisor",
-    "compliance-guardrails",
-    "devops-engineer",
-    "feature-planner",
     "plan-critic",
-    "prompt-structuring",
-    "repo-hygiene-auditor",
-    "requirements-analyst",
-    "test-strategy",
 }
 
 SCORE_1_AGENTS = {
@@ -41,24 +33,14 @@ SCORE_2_AGENTS = {
 }
 
 SCORE_3_AGENTS = {
-    "binding-initializer",
-    "bug-triage",
-    "business-rules-extractor",
+    "governance-maintainer",
+    "debugger",
+    "docs-engineer",
     "code-review",
     "codegraph-engine",
-    "database-specialist",
-    "ddd-bounded-context-mapper",
-    "debugger",
     "developer",
-    "docs-engineer",
-    "governance-factory",
-    "governance-maintainer",
-    "performance-agent",
     "pr-gatekeeper",
-    "refactor-planner",
-    "runtime-verifier",
     "security-reviewer",
-    "tech-solution-architect",
     "test-engineer",
 }
 
@@ -190,7 +172,7 @@ def test_agency_score_matrix_and_cross_references_and_skill_line_budget():
     # Referências nos agents de governança e templates
     must_reference = [
         AGENTS_DIR / "agent-auditor.agent.md",
-        AGENTS_DIR / "governance-factory.agent.md",
+        AGENTS_DIR / "governance-maintainer.agent.md",
         AGENTS_DIR / "deep-search.agent.md",
         AGENTS_DIR / "templates" / "agent-template.md",
         AGENTS_DIR / "templates" / "research-agent.md",
@@ -201,18 +183,15 @@ def test_agency_score_matrix_and_cross_references_and_skill_line_budget():
 
 # --- P-01: Descoberta Dinamica e Shift-Left do Gate Pos-Plano (R-064 / R-065) ---
 TRANSVERSAL_PLANNER_AGENTS = [
-    "feature-planner",
-    "refactor-planner",
-    "test-strategy",
-    "bug-triage",
-    "requirements-analyst",
+    "arch-advisor",
+    "debugger",
 ]
 
 
 def test_dynamic_discovery_arch_advisors_and_score0_planners_post_plan_gate(all_agents):
     """
     Substitui listas estaticas por descoberta dinamica via rglob('*arch-advisor.agent.md'):
-    valida que 100% dos arch-advisors (atuais e futuras stacks), tech-solution-architect
+    valida que 100% dos arch-advisors (atuais e futuras stacks), arch-advisor
     e os 5 planejadores transversais Score 0 declaram plano_materializacao_pendente,
     @docs-engineer como Agente Materializador Canonico Unico e @plan-critic (PASS / PASS_WITH_NITS),
     alem da isencao de Modo Consultivo Q&A Puro nos consultores de arquitetura.
@@ -220,7 +199,7 @@ def test_dynamic_discovery_arch_advisors_and_score0_planners_post_plan_gate(all_
     discovered_advisors = sorted(AGENTS_DIR.rglob("*arch-advisor.agent.md"))
     assert AGENTS_DIR / "arch-advisor.agent.md" in discovered_advisors
 
-    tech_arch_path = all_agents["tech-solution-architect"]
+    tech_arch_path = all_agents["arch-advisor"]
     violations = []
 
     for advisor_path in [*discovered_advisors, tech_arch_path]:
@@ -270,7 +249,7 @@ def test_dynamic_discovery_all_routers_post_plan_gate_and_canonical_materializer
 def test_shift_left_templates_and_governance_factory_post_plan_clauses():
     """
     Valida que os 3 templates SSOT (.github/agents/templates/{agent-template,research-agent,router-agent}.md)
-    e a fabrica (governance-factory.agent.md, governance-factory-patterns/SKILL.md e
+    e o modo create (governance-maintainer.agent.md, governance-factory-patterns/SKILL.md e
     references/artifact-specs-and-stack-topology.md) contem a clausula pos-plano
     (plano_materializacao_pendente, @docs-engineer, @plan-critic) e a regra de Deteccao
     de Perfil Arch-Advisor / Planejador R-064.
@@ -281,7 +260,7 @@ def test_shift_left_templates_and_governance_factory_post_plan_clauses():
         AGENTS_DIR / "templates" / "router-agent.md",
     ]
     factory_paths = [
-        AGENTS_DIR / "governance-factory.agent.md",
+        AGENTS_DIR / "governance-maintainer.agent.md",
         SKILLS_DIR / "governance-factory-patterns" / "SKILL.md",
         SKILLS_DIR / "governance-factory-patterns" / "references" / "artifact-specs-and-stack-topology.md",
     ]

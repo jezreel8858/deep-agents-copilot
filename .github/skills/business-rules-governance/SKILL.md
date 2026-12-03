@@ -22,7 +22,7 @@ tools: ['read_file', 'grep_search', 'file_search', 'create_file', 'insert_edit_i
 
 Padrões para extração, documentação e validação de regras de negócio a partir de qualquer código-fonte. O objetivo central é transformar lógica implícita no código em regras explícitas e rastreáveis — servindo como **ground truth** para validar refatorações e evitar regressões silenciosas.
 
-> **Aplica-se a**: `@business-rules-extractor`, `@refactor-planner`, `@tech-solution-architect`, `@docs-engineer` e qualquer agent que precise rastrear ou validar comportamento de negócio.
+> **Aplica-se a**: `@docs-engineer` (modo `business_rules`), `@arch-advisor` (modo `refactoring_planning`), `@arch-advisor` (modo `solution`), `@docs-engineer` e qualquer agent que precise rastrear ou validar comportamento de negócio.
 
 ---
 
@@ -226,3 +226,7 @@ Para que a documentação seja consumida eficientemente pelo Copilot:
 ## Checklist de Conformidade
 
 - [ ] Diretrizes, contratos e restrições de escopo de `business-rules-governance` verificados e atendidos.
+
+## Referências de modos
+
+- [modo-business-rules.md](references/modo-business-rules.md) — Contrato detalhado do modo `business_rules` do docs-engineer: submodos extract e validate, categorias, severidades e formatos de saída.

@@ -10,7 +10,7 @@ Aplicar o checklist de scan definido em `project-scanner-governance` (skill `pro
 
 ## Modos de Operação
 
-> O `binding-initializer` recebe um modo explícito `scan`, `generate-one` ou `batch`. O `task` DEVE declarar o modo explicitamente — nunca inferir.
+> O `governance-maintainer` (modo `binding`) recebe um modo explícito `scan`, `generate-one` ou `batch`. O `task` DEVE declarar o modo explicitamente — nunca inferir.
 
 | Modo | Quando usar | Entrada | Saída | Escreve arquivo? |
 |---|---|---|---|---|
@@ -27,7 +27,7 @@ Aplicar o checklist de scan definido em `project-scanner-governance` (skill `pro
 
 ```text
 Binding context inicializado (./.github/instructions/README.md + ./.github/projects.local.yaml.example existem)?
-├─ Não → PARAR — binding-initializer deve rodar primeiro (R-034)
+├─ Não → PARAR — governance-maintainer (modo binding) deve rodar primeiro (R-034)
 └─ Sim → Selecionar modo declarado no task:
    ├─ modo=scan (path_externo explícito): scanner READ-ONLY → retornar project_profile (YAML); ❌ NÃO criar/modificar NADA — nem no projeto externo, nem neste repo
    ├─ modo=generate-one (nome + path_externo + stack_detectado): keep-existing em ./.github/instructions/local/<nome>.instructions.md → validar YAML → [5] Reportar sucesso/falha — fim (NÃO toca projects.local.yaml, isso é responsabilidade do caller)
@@ -161,7 +161,7 @@ Localização: SEMPRE em ./.github/instructions/local/ DESTE repositório de gov
 
 ## Formato de Saída
 
-Toda resposta abre obrigatoriamente com `Agente Ativo: binding-initializer` (e linha `Handoff:` quando aplicável, R-042).
+Toda resposta abre obrigatoriamente com `Agente Ativo: governance-maintainer` (e linha `Handoff:` quando aplicável, R-042).
 
 ### Sucesso
 - **`modo=scan`**: Status `✅ SCAN CONCLUÍDO (read-only)` + bloco YAML `project_profile` consolidado (zero arquivos tocados).
@@ -171,7 +171,7 @@ Toda resposta abre obrigatoriamente com `Agente Ativo: binding-initializer` (e l
 **Exemplo de sucesso (`modo=batch`):**
 
 ```markdown
-Agente Ativo: binding-initializer
+Agente Ativo: governance-maintainer (modo binding)
 
 Geração de Adapters: ✅ OK
 
@@ -217,7 +217,7 @@ Próximos passos mínimos:
 **Exemplo de falha:**
 
 ```markdown
-Agente Ativo: binding-initializer
+Agente Ativo: governance-maintainer (modo binding)
 
 Geração de Adapters: ❌ ERRO
 - Causa: <descrição em ≤ 1 linha>

@@ -37,16 +37,14 @@ INVARIANTES_PROTOCOLOS_REL = (
 )
 
 LIST_B_FILES: tuple[str, ...] = (
-    ".github/agents/feature-planner.agent.md",
-    ".github/agents/refactor-planner.agent.md",
-    ".github/agents/test-strategy.agent.md",
+    ".github/agents/arch-advisor.agent.md",
     ARCH_ADVISOR_REL,
 )
 
 LIST_A_FILES: tuple[str, ...] = (
     *LIST_B_FILES,
     ".github/agents/agent-auditor.agent.md",
-    ".github/agents/governance-factory.agent.md",
+    ".github/agents/governance-maintainer.agent.md",
 )
 
 MOTIVO_TARGET_FILES: tuple[str, ...] = (

@@ -37,7 +37,7 @@ def infer_role(agent_id: str, domain: str) -> str:
         return "advisor"
     if "developer" in aid or "migration-dev" in aid or "maintainer" in aid or "factory" in aid:
         return "implementer"
-    if "fixer" in aid or aid == "bug-triage":
+    if "fixer" in aid or aid == "debugger":
         return "fixer"
     if "test" in aid or "tester" in aid:
         return "tester"

@@ -29,7 +29,7 @@ def _semear_eval(repo: SynthRepository, semear, passou: bool, texto: str) -> str
     rid = repo.criar_run(kind="generate", generator="template")
     pid = semear(repo, rid, texto, rota="python-developer")
     ev = repo.criar_run(kind="eval")
-    repo.inserir_avaliacao(run_id=ev, prompt_id=pid, observed_route="bug-triage", route_source="tool_hook",
+    repo.inserir_avaliacao(run_id=ev, prompt_id=pid, observed_route="debugger", route_source="tool_hook",
                            verdict="matched" if passou else "mismatched", passed=passou)
     return ev
 

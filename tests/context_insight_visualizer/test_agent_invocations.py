@@ -39,11 +39,11 @@ def test_load_known_agents_contains_canonical():
     """Valida que o catálogo de agentes conhecidos carrega agentes fundamentais."""
     agents = load_known_agents()
     assert "agent-router" in agents
-    assert "feature-planner" in agents
+    assert "arch-advisor" in agents
     assert "codegraph-engine" in agents
-    assert "prompt-structuring" in agents
+    assert "arch-advisor" in agents
     assert "deep-search" in agents
-    assert "test-strategy" in agents
+    assert "arch-advisor" in agents
     assert "code-review" in agents
     assert "code-style-enforcer" not in agents
 
@@ -76,14 +76,14 @@ def test_legacy_style_agent_keeps_its_identity_in_sqlite_history(v2_data_root):
 def test_subagent_pattern_detection():
     """Valida detecção de invocações de subagentes por múltiplos padrões."""
     samples = [
-        ('run_subagent(agentName="feature-planner", task="planejar")', "feature-planner"),
+        ('run_subagent(agentName="arch-advisor", task="planejar")', "arch-advisor"),
         ('run_subagent(agentName: "Search", task="buscar")', "Search"),
         ('agentName: "codegraph-engine"', "codegraph-engine"),
         ('agentName: "code-style-enforcer"', "code-style-enforcer"),
         ('This is what has been accomplished by Custom Agent "agent-router":', "agent-router"),
-        ('Delegando para @prompt-structuring — modelo solicitado', "prompt-structuring"),
+        ('Delegando para @arch-advisor — modelo solicitado', "arch-advisor"),
         ('Delegado: @angular-router', "angular-router"),
-        ('Handoff: @agent-router → @feature-planner (motivo: feature_planning)', "feature-planner"),
+        ('Handoff: @agent-router → @arch-advisor (motivo: feature_planning)', "arch-advisor"),
         ('subagent: @deep-search', "deep-search"),
     ]
 
@@ -128,7 +128,7 @@ def test_insights_engine_agent_invocations():
             "hourlyPattern": [{"hour": h, "count": 1} for h in range(24)],
             "agentInvocations": [
                 {"agent": "agent-router", "total": 20, "direct": 15, "subagent": 5, "percentage": 100.0},
-                {"agent": "feature-planner", "total": 10, "direct": 2, "subagent": 8, "percentage": 50.0},
+                {"agent": "arch-advisor", "total": 10, "direct": 2, "subagent": 8, "percentage": 50.0},
             ],
         },
         "statsPid": {},
@@ -178,7 +178,7 @@ def test_declarative_hook_jsonl_recording(tmp_path):
     log_file = tmp_path / "subagent-telemetry.jsonl"
     entry = {
         "timestamp": "2026-09-06T10:00:00.000Z",
-        "agent": "runtime-verifier",
+        "agent": "test-engineer",
         "description": "Verificação",
         "task": "Checar ambiente",
         "sessionId": "test-session"
@@ -189,7 +189,7 @@ def test_declarative_hook_jsonl_recording(tmp_path):
     assert log_file.exists()
     with open(log_file, "r", encoding="utf-8") as f:
         loaded = json.loads(f.readline().strip())
-    assert loaded["agent"] == "runtime-verifier"
+    assert loaded["agent"] == "test-engineer"
     assert loaded["sessionId"] == "test-session"
 
 
@@ -204,23 +204,15 @@ def test_jira_mcp_capability_matrix_and_catalog_parity():
     catalog = yaml.safe_load((root / ".github/agents/catalog.yaml").read_text(encoding="utf-8"))
     cat_agents = catalog.get("agents", {})
 
+    leitura = {"mcp-atlassian/jira_get_issue", "mcp-atlassian/jira_search"}
     expected_jira_agents = {
-        "requirements-analyst": {"mcp-atlassian/jira_get_issue", "mcp-atlassian/jira_search"},
-        "bug-triage": {"mcp-atlassian/jira_get_issue", "mcp-atlassian/jira_search"},
-        "business-rules-extractor": {"mcp-atlassian/jira_get_issue", "mcp-atlassian/jira_search"},
-        "tech-solution-architect": {"mcp-atlassian/jira_get_issue", "mcp-atlassian/jira_search"},
-        "refactor-planner": {"mcp-atlassian/jira_get_issue", "mcp-atlassian/jira_search"},
-        "feature-planner": {
-            "mcp-atlassian/jira_get_issue",
-            "mcp-atlassian/jira_search",
+        "arch-advisor": leitura,
+        "debugger": leitura,
+        "docs-engineer": leitura,
+        "pr-gatekeeper": leitura | {
+            "mcp-atlassian/jira_get_transitions",
             "mcp-atlassian/jira_create_issue",
             "mcp-atlassian/jira_update_issue",
-            "mcp-atlassian/jira_add_comment",
-            "mcp-atlassian/jira_transition_issue",
-        },
-        "pr-gatekeeper": {
-            "mcp-atlassian/jira_get_issue",
-            "mcp-atlassian/jira_search",
             "mcp-atlassian/jira_add_comment",
             "mcp-atlassian/jira_transition_issue",
         },
@@ -235,17 +227,15 @@ def test_jira_mcp_capability_matrix_and_catalog_parity():
             cat_jira_tools = {t for t in cat_agents[aid].get("tools", []) if t.startswith("mcp-atlassian/jira_")}
             assert md_jira_tools == cat_jira_tools, f"Desalinhamento Jira tools em {aid}: md={md_jira_tools} vs catalog={cat_jira_tools}"
 
-        if aid == "docs-engineer":
-            assert not md_jira_tools, "docs-engineer NAO deve possuir tools mcp-atlassian/jira_*"
         if aid in expected_jira_agents:
             assert md_jira_tools == expected_jira_agents[aid], f"Tools Jira inesperadas para {aid}: {md_jira_tools}"
         else:
             assert not md_jira_tools, f"Agent fora da matriz ({aid}) nao pode ter tools Jira: {md_jira_tools}"
 
         if "mcp-atlassian/jira_create_issue" in md_jira_tools or "mcp-atlassian/jira_update_issue" in md_jira_tools:
-            assert aid == "feature-planner", f"Apenas feature-planner pode criar/atualizar issues Jira, encontrado em {aid}"
+            assert aid == "pr-gatekeeper", f"Apenas pr-gatekeeper pode criar/atualizar issues Jira (DP1), encontrado em {aid}"
         if "mcp-atlassian/jira_add_comment" in md_jira_tools or "mcp-atlassian/jira_transition_issue" in md_jira_tools:
-            assert aid in {"feature-planner", "pr-gatekeeper"}, f"Apenas feature-planner e pr-gatekeeper podem comentar/transicionar issues Jira, encontrado em {aid}"
+            assert aid == "pr-gatekeeper", f"Apenas pr-gatekeeper pode comentar/transicionar issues Jira, encontrado em {aid}"
 
     router_text = (root / ".github/agents/agent-router.agent.md").read_text(encoding="utf-8")
     assert "Matriz Estática de Capabilities Jira-MCP" in router_text
@@ -256,7 +246,7 @@ def test_jira_mcp_capability_matrix_and_catalog_parity():
 def test_p01_arch_advisors_and_planners_post_plan_materialization_contract() -> None:
     """
     Garante por descoberta dinamica que todos os agentes *-arch-advisor,
-    tech-solution-architect e os 5 planejadores transversais Score 0 contem
+    arch-advisor e os 5 planejadores transversais Score 0 contem
     referencia explicita a @docs-engineer, @plan-critic e plano_materializacao_pendente,
     alem da isencao do Modo Consultivo Q&A Puro nos consultores de arquitetura.
     """
@@ -268,13 +258,10 @@ def test_p01_arch_advisors_and_planners_post_plan_materialization_contract() -> 
     assert "arch-advisor" in advisor_ids
     arch_advisors = [agents_dir / f"{aid}.agent.md" for aid in advisor_ids]
 
-    tech_arch = agents_dir / "tech-solution-architect.agent.md"
+    tech_arch = agents_dir / "arch-advisor.agent.md"
     transversal_planners = [
-        agents_dir / "feature-planner.agent.md",
-        agents_dir / "refactor-planner.agent.md",
-        agents_dir / "test-strategy.agent.md",
-        agents_dir / "bug-triage.agent.md",
-        agents_dir / "requirements-analyst.agent.md",
+        agents_dir / "arch-advisor.agent.md",
+        agents_dir / "debugger.agent.md",
     ]
 
     for advisor_path in [*arch_advisors, tech_arch]:

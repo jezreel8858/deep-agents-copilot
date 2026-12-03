@@ -32,7 +32,7 @@
 
 ## Workflow — Correção de Bug
 
-1. Exigir causa raiz com evidência (`arquivo:linha`) — se ausente, delegar para `@bug-triage` primeiro.
+1. Exigir causa raiz com evidência (`arquivo:linha`) — se ausente, delegar para `@debugger` (modo `triage`) primeiro.
 2. Classificar o tipo: bloqueio de event-loop | erro não tratado | backpressure/overflow | leak de subscription.
 3. Reproduzir com `StepVerifier` antes de corrigir.
 4. Diff mínimo — isolar a correção ao operador/trecho afetado.

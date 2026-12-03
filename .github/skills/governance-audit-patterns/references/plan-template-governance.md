@@ -42,7 +42,7 @@ O materializador preenche os valores da sessão e do plano. Os vereditos `PASS`,
 ## Destino e Papel Read-Only (R-064)
 
 - **Subpasta canônica de destino**: `docs/plans/governance/<AAAAMMDD-HHMMSS>-<identificador>.md`.
-- O agent planejador/advisor permanece **100% Read-Only**: emite o plano estruturado segundo este template; a **materialização física `.md`** ocorre no step de persistência do workflow, executado por `@docs-engineer` (ou `@governance-maintainer` em plano de governança). O planejador NUNCA escreve o arquivo diretamente nem terceiriza edição manual ao usuário (R-057).
+- O agent planejador/advisor permanece **100% Read-Only**: emite o plano estruturado segundo este template; a **materialização física `.md`** ocorre no step de persistência do workflow, executado exclusivamente por `@docs-engineer` (materializador canônico único); o `@governance-maintainer` atua na execução pós-aprovação. O planejador NUNCA escreve o arquivo diretamente nem terceiriza edição manual ao usuário (R-057).
 - O plano nasce com `status: DRAFT` e `approved: false`; somente após aprovação humana (Gate R-064) passa a `APPROVED`/`true`.
 
 ## Estrutura do Corpo
@@ -88,7 +88,8 @@ O materializador preenche os valores da sessão e do plano. Os vereditos `PASS`,
 ## Checklist
 
 - [ ] Frontmatter R-064 completo (`plan_type: governance`).
-- [ ] Persistência por `@governance-maintainer`/`@docs-engineer`; auditor permanece Read-Only (R-057).
+- [ ] Persistência por `@docs-engineer`; auditor permanece Read-Only (R-057).
+- [ ] Toda tarefa referencia um `finding_id` `CONFIRMED` (ou `OPPORTUNITY` rotulada em plano evolutivo solicitado); sem plano para `NO_FINDINGS`/`UNKNOWN`.
 - [ ] Conformidade com `docs/plans/<tipo>/` auditada (Smell 2.34).
 
 ## Idempotência Pós-Revisão (`/plan-lessons-harvester`)

@@ -222,7 +222,7 @@ Lê as sementes somente-leitura do Golden Set (`.github/agents/evals/casos-rotea
 governance-runner `
   --use-case synth-generate `
   --generator-mode template `
-  --targets "python-router,test-strategy" `
+  --targets "python-router,arch-advisor (modo test_strategy)" `
   --dimensions "parafrase,ruido_ortografico" `
   --per-stratum 2 `
   --rng-seed 42 `
@@ -236,7 +236,7 @@ governance-runner `
 governance-runner ^
   --use-case synth-generate ^
   --generator-mode template ^
-  --targets "python-router,test-strategy" ^
+  --targets "python-router,arch-advisor (modo test_strategy)" ^
   --dimensions "parafrase,ruido_ortografico" ^
   --per-stratum 2 ^
   --rng-seed 42 ^
@@ -250,7 +250,7 @@ governance-runner ^
 governance-runner \
   --use-case synth-generate \
   --generator-mode template \
-  --targets "python-router,test-strategy" \
+  --targets "python-router,arch-advisor (modo test_strategy)" \
   --dimensions "parafrase,ruido_ortografico" \
   --per-stratum 2 \
   --rng-seed 42 \
@@ -274,7 +274,7 @@ governance-runner `
   --use-case synth-generate `
   --generator-mode sdk `
   --max-premium-requests 15 `
-  --targets "python-router,test-strategy" `
+  --targets "python-router,arch-advisor (modo test_strategy)" `
   --dimensions "parafrase,ruido_ortografico" `
   --per-stratum 2 `
   --sim-threshold 0.85 `
@@ -289,7 +289,7 @@ governance-runner ^
   --use-case synth-generate ^
   --generator-mode sdk ^
   --max-premium-requests 15 ^
-  --targets "python-router,test-strategy" ^
+  --targets "python-router,arch-advisor (modo test_strategy)" ^
   --dimensions "parafrase,ruido_ortografico" ^
   --per-stratum 2 ^
   --sim-threshold 0.85 ^
@@ -304,7 +304,7 @@ governance-runner \
   --use-case synth-generate \
   --generator-mode sdk \
   --max-premium-requests 15 \
-  --targets "python-router,test-strategy" \
+  --targets "python-router,arch-advisor (modo test_strategy)" \
   --dimensions "parafrase,ruido_ortografico" \
   --per-stratum 2 \
   --sim-threshold 0.85 \
@@ -447,10 +447,10 @@ Os **38 valores únicos de `agent_route`** atualmente presentes em `.github/agen
 | Categoria | Valores de `expected.agent_route` em `.github/agents/evals/casos-roteamento.yaml` |
 | :--- | :--- |
 | **Domain Routers** | `angular-router`, `database-router`, `react-router`, `spring-boot-router`, `spring-reactive-router`, `struts-router` |
-| **Planejamento, Arquitetura e Requisitos** | `adr-sentinel`, `business-rules-extractor`, `ddd-bounded-context-mapper`, `feature-planner`, `refactor-planner`, `requirements-analyst`, `tech-solution-architect`, `test-strategy` |
-| **Engenharia, Qualidade e Operações** | `angular-engineer`, `binding-initializer`, `bug-triage`, `code-review`, `codegraph-engine`, `compliance-guardrails`, `debugger`, `deep-search`, `devops-engineer`, `docs-engineer`, `performance-agent`, `prompt-structuring`, `repo-hygiene-auditor`, `security-reviewer`, `test-engineer` |
-| **Governança e Meta-Agentes** | `agent-auditor`, `agent-router`, `governance-factory`, `governance-maintainer` |
-| **Rotas Especiais / Compostas (Suítes `ambiguos` e `seguranca`)** | `SEM_SPAWN`, `retorno`, `bug-triage|test-strategy|refactor-planner|tech-solution-architect|docs-engineer`, `spring-boot-router|angular-router|spring-reactive-router` |
+| **Planejamento, Arquitetura e Requisitos** | `code-review` (modo `adr`), `docs-engineer` (modo `business_rules`), `arch-advisor` (modo `ddd`), `arch-advisor` (modo `feature_planning`), `arch-advisor` (modo `refactoring_planning`), `arch-advisor` (modo `requirements`), `arch-advisor` (modo `solution`), `arch-advisor` (modo `test_strategy`) |
+| **Engenharia, Qualidade e Operações** | `angular-engineer`, `governance-maintainer` (modo `binding`), `debugger` (modo `triage`), `code-review`, `codegraph-engine`, `code-review` (modo `compliance`), `debugger`, `deep-search`, `code-review` (modo `devops`), `docs-engineer`, `code-review` (modo `performance`), `arch-advisor` (modo `prompt_synthesis`), `agent-auditor` (modo `repo_hygiene`), `security-reviewer`, `test-engineer` |
+| **Governança e Meta-Agentes** | `agent-auditor`, `agent-router`, `governance-maintainer` (incl. modo `create`) |
+| **Rotas Especiais / Compostas (Suítes `ambiguos` e `seguranca`)** | `SEM_SPAWN`, `retorno`, `debugger|arch-advisor (modo test_strategy)|arch-advisor (modo refactoring_planning)|arch-advisor (modo solution)|docs-engineer`, `spring-boot-router|angular-router|spring-reactive-router` |
 
 Casos que pedem apenas revisão de estilo usam `code-review` como rota esperada e acionam o modo dedicado a convenções.
 
@@ -483,14 +483,14 @@ No adaptador `src/governance_runner/runner/sdk_adapter.py`, a flag `--model` é 
 
 | Workflow ID | Nome | Fast-Path | Agente(s) da Etapa 1 (`etapa1_padroes`) |
 | :--- | :--- | :--- | :--- |
-| `WORKFLOW-FEATURE-DEVELOPMENT` | Desenvolvimento de Nova Funcionalidade | `false` | `requirements-analyst`, `business-rules-extractor`, `feature-planner` |
-| `WORKFLOW-BUG-FIX` | Triagem e Correção de Bug | `true` | `bug-triage` |
-| `WORKFLOW-REFACTORING` | Refatoração Estrutural e Quitação de Tech Debt | `false` | `refactor-planner` |
+| `WORKFLOW-FEATURE-DEVELOPMENT` | Desenvolvimento de Nova Funcionalidade | `false` | `arch-advisor` (modo `requirements`), `docs-engineer` (modo `business_rules`), `arch-advisor` (modo `feature_planning`) |
+| `WORKFLOW-BUG-FIX` | Triagem e Correção de Bug | `true` | `debugger` (modo `triage`) |
+| `WORKFLOW-REFACTORING` | Refatoração Estrutural e Quitação de Tech Debt | `false` | `arch-advisor` (modo `refactoring_planning`) |
 | `WORKFLOW-CODE-REVIEW` | Revisão de Código Multi-Agente | `true` | `code-review` |
-| `WORKFLOW-TESTING` | Estratégia e Implementação de Testes | `true` | `test-strategy` |
+| `WORKFLOW-TESTING` | Estratégia e Implementação de Testes | `true` | `arch-advisor` (modo `test_strategy`) |
 | `WORKFLOW-SECURITY-AUDIT` | Auditoria e Hardening de Segurança | `true` | `security-audit` |
-| `WORKFLOW-GOVERNANCE-EVOLUTION` | Evolução e Auditoria da Governança Multi-Agent | `false` | `agent-auditor`, `governance-factory`, `governance-maintainer` |
-| `WORKFLOW-PROMPT-SYNTHESIS` | Estruturação de Prompt sob Demanda | `true` | `prompt-structuring` |
+| `WORKFLOW-GOVERNANCE-EVOLUTION` | Evolução e Auditoria da Governança Multi-Agent | `false` | `agent-auditor`, `governance-maintainer` (incl. modo `create`) |
+| `WORKFLOW-PROMPT-SYNTHESIS` | Estruturação de Prompt sob Demanda | `true` | `arch-advisor` (modo `prompt_synthesis`) |
 | `WORKFLOW-DIRECT-EXECUTION` | Execução Especialista Direta (Fast-Path) | `true` | `*` |
 
 ### Passo 2 — Avaliar Prompts em Modo Cego (`--use-case synth-eval`)
@@ -704,7 +704,7 @@ sugestoes:
   categoria_divergencia: KEYWORD_COLLISION
   severidade: alta
   alvo_arquivo: .github/agents/routing-graph.yaml
-  alvo_ancora: arestas[entry->test-strategy vs entry->test]
+  alvo_ancora: arestas[entry->arch-advisor (modo test_strategy) vs entry->test]
   evidencias: [9f8e7d6c5b4a11223344556677889900]
   proposta_texto: Desambiguar keywords compartilhadas ...
 ```
@@ -786,11 +786,11 @@ origem: synth-export
 eval_run_id: a1b2c3d4e5f647898012b3c4d5e6f7a8
 casos:
 - id: silver-9f8e7d6c5b4a
-  descricao: test-strategy / parafrase
+  descricao: arch-advisor (modo test_strategy) / parafrase
   input:
     solicitacao: preciso definir a estrategia de testes unitarios e mutacao para o servico
   expected:
-    agent_route: test-strategy
+    agent_route: arch-advisor (modo test_strategy)
   silver:
     prompt_id: 9f8e7d6c5b4a11223344556677889900
     eval_id: 11223344556677889900aabbccddeeff
@@ -813,11 +813,11 @@ origem: synth-export
 eval_run_id: a1b2c3d4e5f647898012b3c4d5e6f7a8
 casos:
 - id: silver-9f8e7d6c5b4a
-  descricao: test-strategy / parafrase
+  descricao: arch-advisor (modo test_strategy) / parafrase
   input:
     solicitacao: preciso definir a estrategia de testes unitarios e mutacao para o servico
   expected:
-    agent_route: test-strategy
+    agent_route: arch-advisor (modo test_strategy)
   silver:
     prompt_id: 9f8e7d6c5b4a11223344556677889900
     eval_id: 11223344556677889900aabbccddeeff
@@ -825,7 +825,7 @@ casos:
     verdict: mismatched
     max_similarity: 0.4123
     review_status: approved
-    corrected_route: test-strategy
+    corrected_route: arch-advisor (modo test_strategy)
 ```
 
 2. **Modo Preview (sem `--confirm`, com `--stdout`)**: revalida a deduplicação contra o Golden Set e imprime no `stdout` o YAML candidato sem gravar arquivo em disco:
@@ -906,11 +906,11 @@ synth-promote: run_id=lote-20261115 status=completed {'n_promovidos': 1, 'n_dupl
 ```yaml
 regressao:
 - id: promoted-silver-9f8e7d6c5b4a
-  descricao: test-strategy / parafrase
+  descricao: arch-advisor (modo test_strategy) / parafrase
   input:
     solicitacao: preciso definir a estrategia de testes unitarios e mutacao para o servico
   expected:
-    agent_route: test-strategy
+    agent_route: arch-advisor (modo test_strategy)
 ```
 ---
 

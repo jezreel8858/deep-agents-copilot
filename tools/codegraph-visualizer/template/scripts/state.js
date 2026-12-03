@@ -1,3 +1,9 @@
+// Escape graph metadata before inserting it into HTML strings.
+function graphText(value) {
+  const replacements = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  return String(value ?? '').replace(/[&<>"']/g, character => replacements[character]);
+}
+
 /**
  * state.js — Estado Reativo, Lookup Maps e Contadores Globais
  */

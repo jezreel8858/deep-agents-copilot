@@ -41,7 +41,7 @@ Durante o interrogatório, registrar **concorrentemente** (nunca apenas ao final
 - **Decisões arquiteturais tomadas**: decisão + racional + responsável pela resposta.
 - **Glossário ubíquo**: termos de domínio definidos durante a conversa, evitando deriva semântica em artefatos subsequentes.
 
-Este registro concorrente alimenta diretamente `docs/plans/requirements/<AAAAMMDD-HHMMSS>-<modulo>.md`, ADRs (`@adr-sentinel`) ou o Blueprint Técnico (`@tech-solution-architect`).
+Este registro concorrente alimenta diretamente `docs/plans/requirements/<AAAAMMDD-HHMMSS>-<modulo>.md`, ADRs (`@code-review`, modo `adr`) ou o Blueprint Técnico (`@arch-advisor` (modo `solution`)).
 
 ---
 
@@ -77,9 +77,9 @@ Quando o impasse técnico não pode ser resolvido apenas com o usuário do chat 
 
 | Consumidor | Papel na Relação | Momento de Uso |
 |---|---|---|
-| `@requirements-analyst` | Elicitação de requisito ambíguo | Antes de materializar `docs/plans/requirements/<AAAAMMDD-HHMMSS>-<modulo>.md` |
-| `@tech-solution-architect` | Trade-off de blueprint técnico | Antes de fechar contrato de API/modelo de dados |
-| `@refactor-planner` | Decisão de escopo de refatoração | Antes de fechar o DAG de etapas quando o escopo é ambíguo |
+| `@arch-advisor` (modo `requirements`) | Elicitação de requisito ambíguo | Antes de materializar `docs/plans/requirements/<AAAAMMDD-HHMMSS>-<modulo>.md` |
+| `@arch-advisor` (modo `solution`) | Trade-off de blueprint técnico | Antes de fechar contrato de API/modelo de dados |
+| `@arch-advisor` (modo `refactoring_planning`) | Decisão de escopo de refatoração | Antes de fechar o DAG de etapas quando o escopo é ambíguo |
 
 ---
 

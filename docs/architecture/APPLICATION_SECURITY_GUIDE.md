@@ -11,7 +11,7 @@
 Em ecossistemas modernos de engenharia assistida por agentes de IA, a segurança de software deixa de ser uma auditoria tardia e isolada e se torna uma **propriedade intrínseca, contínua e determinística** do ciclo de vida de desenvolvimento (*Shift-Left Security*).
 
 ### 1.1 Princípios Fundamentais
-1. **Shift-Left Real (Segurança no Design e no Commit)**: As vulnerabilidades devem ser detectadas e sanadas no momento da concepção da arquitetura (`tech-solution-architect`), na escrita do código pelos especialistas de domínio e na validação pré-merge (`security-reviewer`), onde o custo de correção é exponencialmente menor.
+1. **Shift-Left Real (Segurança no Design e no Commit)**: As vulnerabilidades devem ser detectadas e sanadas no momento da concepção da arquitetura (`arch-advisor` (modo `solution`)), na escrita do código pelos especialistas de domínio e na validação pré-merge (`security-reviewer`), onde o custo de correção é exponencialmente menor.
 2. **Defesa em Profundidade (Layered AppSec)**: Nenhuma ferramenta de segurança isolada é suficiente. A segurança efetiva combina análise de código-fonte (SAST), análise de dependências e alcançabilidade (SCA + Reachability), testes de runtime e APIs (DAST), instrumentação dinâmica (IAST), varredura ativa de segredos (Secrets Detection) e gestão integrada de postura (ASPM).
 3. **Redução Rigorosa de Falso-Positivo**: Alertas infundados geram fadiga de segurança (*alert fatigue*) e desvios desnecessários. Toda sinalização de vulnerabilidade exige validação do fluxo completo: **Input controlado por atacante + Sink alcançável + Impacto/Blast Radius real**.
 4. **Zero Tolerância para Segredos Expostos**: Credenciais, chaves criptográficas e tokens de acesso nunca devem residir no código-fonte ou no histórico de versionamento.
@@ -131,7 +131,7 @@ A segurança é operacionalizada de forma determinística dentro dos Workflows C
 - A sequência canônica executa: *(1)* Triagem pelo `@security-reviewer`; *(2)* Mapeamento de blast radius pelo `@codegraph-engine` (R-045); *(3)* Bump cirúrgico de versão do manifesto no sandbox pelo especialista; *(4)* Adaptação de eventuais breaking changes com suite de testes; e *(5)* Validação final com nova varredura limpa.
 
 ### 5.3 No `WORKFLOW-RELEASE-READINESS` (Workflow 8 — Estado 3)
-- Antes de qualquer tag ou release, o `@security-reviewer` em conjunto com o `@repo-hygiene-auditor` executa a **Varredura Final de Segredos e Higiene**.
+- Antes de qualquer tag ou release, o `@security-reviewer` em conjunto com o `@agent-auditor` (modo `repo_hygiene`) executa a **Varredura Final de Segredos e Higiene**.
 - Verifica ausência de arquivos `.env` commitados, ausência de tokens de alta entropia nos diffs e conformidade de licenças de pacotes terceiros.
 
 ---

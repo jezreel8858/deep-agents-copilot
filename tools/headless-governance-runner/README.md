@@ -40,6 +40,33 @@ python -m pip install -e "tools/headless-governance-runner[dev]"
 python -m pip install github-copilot-sdk
 ```
 
+## Modo `synth-agent-parity` (paridade de agents na consolidação — D4)
+
+Compara o agent original (baseline) com o agent destino no modo indicado (treatment), caso a caso, usando a mesma rubrica determinística do `synth-skill-ab` (`pontuar_rubrica_skill`).
+
+- Casos: `tests/evals/agent_parity_cases.yaml` (`case_id`, `wave`, `source_agent`, `target_agent`, `target_mode`, `prompt`, `required_clauses`, `forbidden_antipatterns`, `source_skills`, `target_skills`, `tolerance`, `min_score`). Mínimo de 3 casos por agent removido.
+- `model_map` (no YAML) converte o `model:` do frontmatter no id do SDK; sem entrada, usa o modelo padrão do SDK e o relatório registra `default`.
+- Vereditos por caso: `PASS`, `FAIL`, `BASELINE_WEAK` (o original não atende o caso: revisar o caso), `ERROR` (falha de ferramenta, nunca conta como evidência) e `NOT_RUN`.
+- Agent apto à remoção: ao menos 3 casos e todos `PASS`.
+- Agents já removidos: `--baseline-ref <commit>` carrega o original com `git show`.
+- Saída: `.cache/agent_parity/<run_id>.json` e `.md` (tabela para o plano da onda). Exit code: `0` todos PASS, `1` algum caso não PASS, `2` casos ou orçamento inválidos.
+- A sessão não tem ferramentas (permission handler nega tudo): os prompts precisam ser autocontidos.
+- `--case-ids A,B` reexecuta só os casos indicados; a regra de no mínimo 3 casos continua validada sobre o conjunto completo do agent.
+- `--parallel N` (1–8, padrão 1) avalia N casos ao mesmo tempo, e em cada caso baseline e treatment também rodam juntos (até `2N` processos `copilot-runtime`). O custo em premium requests não muda. Se o orçamento estourar, os casos ainda não iniciados ficam `NOT_RUN`. Comece com 4 por causa de rate limit e memória. Com `--parallel > 1`, o `[i/n]` do progresso segue a ordem de conclusão; o relatório mantém a ordem do YAML.
+
+```bash
+# validação dos casos, sem chamadas ao modelo (0 premium requests)
+python -m governance_runner.cli --use-case synth-agent-parity --wave 1
+
+# execução real (2 premium requests por caso)
+COPILOT_SDK_TOKEN=... python -m governance_runner.cli --use-case synth-agent-parity \
+  --generator-mode sdk --wave 1 --max-premium-requests 36 --parallel 4
+
+# onda posterior, com o agent original já removido do worktree
+python -m governance_runner.cli --use-case synth-agent-parity --generator-mode sdk \
+  --wave 2 --baseline-ref 5095bbc --max-premium-requests 40
+```
+
 ## Modos `synth-*` (geração, avaliação, utilidade A/B de skills e diagnóstico sintético)
 
 - `synth-generate`:

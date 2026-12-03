@@ -122,9 +122,9 @@ matriz_confusao:
     bug-triage: 1
   business-rules-extractor:
     refactor-planner: 1
-  prompt-structuring:
+  arch-advisor:
     <unparseable>: 1
-    prompt-structuring: 1
+    arch-advisor: 1
   security-reviewer:
     security-reviewer: 1
   tech-solution-architect:
@@ -585,7 +585,7 @@ por_aresta:
   f1: null
   fn: 0
   fp: 0
-  para: runtime-verifier
+  para: test-engineer
   precision: null
   recall: null
   suporte:

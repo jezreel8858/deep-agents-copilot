@@ -97,10 +97,11 @@ class WorkflowEvaluator:
             has_run_subagent = "run_subagent" in agent_tools
             has_no_mutation = not bool(agent_tools.intersection(mutation_tools))
 
-            step_ok = has_run_subagent
+            # Delegação plana (R-068): a etapa não delega; só o raiz despacha.
+            step_ok = not has_run_subagent
             error_msg = []
-            if not has_run_subagent:
-                error_msg.append("Ausência de run_subagent")
+            if has_run_subagent:
+                error_msg.append("Possui run_subagent (delegação deve ser plana)")
 
             if invariantes.get("proibir_mutacao") is True and not has_no_mutation:
                 step_ok = False

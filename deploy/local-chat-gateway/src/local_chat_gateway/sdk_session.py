@@ -2075,7 +2075,7 @@ async def stream_chat_ag_ui(
             # subagent ainda "aberto" (`SubagentStartedEvent` emitido, sem
             # `Completed`/`Failed` correspondente) quando o subagent pausa
             # aguardando resposta do usuario (ex.: handoff `agent-router` ->
-            # `prompt-structuring`, que dispara `ask_questions` e suspende a
+            # `arch-advisor`, que dispara `ask_questions` e suspende a
             # propria execucao). O front-end valida o protocolo AG-UI e
             # REJEITA `RunFinishedEvent` enquanto houver subagent sem
             # encerramento, travando o chat com

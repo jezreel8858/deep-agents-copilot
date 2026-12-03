@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 import pytest
 
+from governance_runner.execution_profile import POLICY_VERSION, RiskEvidence, assess_execution
 from local_chat_gateway.telemetry import (
     _build_otlp_payload,
     emit_chat_trace,
@@ -213,6 +214,7 @@ async def test_emit_governance_route_span_emite_atributos_deep_agents() -> None:
             nivel="rule_based",
             score=0.95,
             drift_detectado=False,
+            risk_assessment=assess_execution(RiskEvidence()),
         )
         await asyncio.sleep(0.01)
         mock_dispatch.assert_called_once()
@@ -229,6 +231,11 @@ async def test_emit_governance_route_span_emite_atributos_deep_agents() -> None:
         assert attrs["deep_agents.routing.nivel"] == {"stringValue": "rule_based"}
         assert attrs["deep_agents.routing.score"] == {"doubleValue": 0.95}
         assert attrs["deep_agents.routing.drift_detectado"] == {"boolValue": False}
+        assert attrs["governance.execution.profile"] == {"stringValue": "STRICT"}
+        assert attrs["governance.risk.level"] == {"stringValue": "UNKNOWN"}
+        assert attrs["governance.risk.assessment_status"] == {"stringValue": "PROVISIONAL"}
+        assert attrs["governance.risk.reason_codes"] == {"stringValue": "INSUFFICIENT_EVIDENCE"}
+        assert attrs["governance.policy.version"] == {"stringValue": POLICY_VERSION}
 
 
 @pytest.mark.asyncio
@@ -250,6 +257,7 @@ async def test_emit_governance_route_span_omite_nivel_score_quando_none() -> Non
         assert "deep_agents.routing.nivel" not in attrs
         assert "deep_agents.routing.score" not in attrs
         assert "deep_agents.routing.workflow" not in attrs
+        assert "governance.execution.profile" not in attrs
 
 
 @pytest.mark.asyncio
@@ -499,7 +507,7 @@ async def test_emit_governance_route_span_retem_referencia_forte_do_future() -> 
         await emit_governance_route_span(
             "http://otel-collector:4318",
             session_id="sessao-1",
-            escolhido="bug-triage",
+            escolhido="debugger",
             workflow="WORKFLOW-BUG-FIX",
             nivel="rule_based",
             score=0.9,

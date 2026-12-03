@@ -164,7 +164,7 @@ Diretrizes para armazenamento e recuperação de contexto:
 Controles de comportamento autônomo e interação humana:
 
 1. Neutralidade Obrigatória em ask_questions: Apresentar opções objetivas e transparentes; nunca formular perguntas indutivas para obter aprovação de ações perigosas.
-2. Limite Estrito de Auto-Refinamento: Teto rígido de 5 iterações (R-041) exclusivo para prompt-structuring; proibido em outros agents.
+2. Limite Estrito de Auto-Refinamento: Teto rígido de 5 iterações (R-041) exclusivo para arch-advisor (modo prompt_synthesis); proibido em outros agents.
 3. Proibição de Aninhamento Não Autorizado: O agent-router opera sob Delegação Plana; subagentes não podem instanciar enxames autônomos fora do grafo declarado.
 ```
 

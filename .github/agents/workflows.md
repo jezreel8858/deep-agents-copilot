@@ -9,7 +9,7 @@
 ## 1. Visão Geral e Motivação
 
 ### 1.1 O Desafio Observado
-Em sistemas multi-agent complexos, solicitações com intenções operacionais imediatas (ex.: relato de um bug em produção, erro 500, botão quebrado, falha de layout CSS) sofriam desvios e latência desnecessária quando interceptadas indiscriminadamente pelo `@prompt-structuring`. O modelo tentava reformatar ou realizar perguntas de clarificação sobre erros que já possuíam sintomas e stack traces explícitos, quebrando a fidelidade da cadeia de resolução.
+Em sistemas multi-agent complexos, solicitações com intenções operacionais imediatas (ex.: relato de um bug em produção, erro 500, botão quebrado, falha de layout CSS) sofriam desvios e latência desnecessária quando interceptadas indiscriminadamente pelo `@arch-advisor` (modo `prompt_synthesis`). O modelo tentava reformatar ou realizar perguntas de clarificação sobre erros que já possuíam sintomas e stack traces explícitos, quebrando a fidelidade da cadeia de resolução.
 
 ### 1.2 A Solução de Mercado (Anthropic & LangGraph)
 Conforme documentado no framework *Building Effective Agents* (Anthropic) e nas arquiteturas de estado finito do LangGraph:
@@ -28,7 +28,7 @@ Conforme documentado no framework *Building Effective Agents* (Anthropic) e nas 
 **Aplicação nos Workflows Canônicos**: Este padrão já está estruturalmente presente em `WORKFLOW-BUG-FIX` (Estado 2 = Gerador do Red Test; Estado 5 = Avaliador Cético via Quality Gate) e `WORKFLOW-FEATURE-DEVELOPMENT` (Estado 2 = negociação do contrato de aceitação; Estado 5 = Gerador da implementação; Estado 6 = Avaliador Cético via Gates de Segurança/UI/Code Review). Para tornar essa separação explícita e auditável:
 
 1. **Mini-Contrato de Aceitação Pré-Negociado (Sprint Contract)**: Antes de o Gerador produzir o artefato final, ele propõe por escrito os critérios objetivos de "concluído" (comportamento esperado, casos de borda cobertos, forma de verificação). O Avaliador revisa e aprova esse contrato **antes** da implementação — evitando que a definição de sucesso seja inventada retroativamente pelo próprio Gerador.
-2. **Rubrica de Corte Objetiva do Avaliador**: O Avaliador Cético (`runtime-verifier`, `code-review`, `security-reviewer`, `angular-developer` conforme o gate) julga contra critérios explícitos com limiar de corte (`threshold`), não contra impressão subjetiva. Qualquer critério abaixo do limiar reprova o artefato inteiro, mesmo que os demais critérios estejam excelentes (nenhuma média compensatória).
+2. **Rubrica de Corte Objetiva do Avaliador**: O Avaliador Cético (`test-engineer`, `code-review`, `security-reviewer`, `angular-developer` conforme o gate) julga contra critérios explícitos com limiar de corte (`threshold`), não contra impressão subjetiva. Qualquer critério abaixo do limiar reprova o artefato inteiro, mesmo que os demais critérios estejam excelentes (nenhuma média compensatória).
 3. **Independência de Avaliação**: O Avaliador nunca é a mesma invocação/contexto que gerou o artefato — mesmo quando o mesmo agent desempenha os dois papéis em momentos distintos do workflow (ex.: `<stack>-developer` gera; `@code-review` avalia), a avaliação ocorre em uma etapa e contexto discretos, com acesso às evidências de execução real (testes rodados, logs, diffs) e não apenas ao código-fonte estático.
 4. **Registro no `workflow_state`**: Todo workflow que aplica este padrão declara os campos `sprint_contract` (critérios negociados) e `avaliacao_cetica` (rubrica aplicada, nota por critério, veredito) — ver Typed State Bags de `WORKFLOW-BUG-FIX` § 3.1 e `WORKFLOW-FEATURE-DEVELOPMENT` § 3.4.
 
@@ -69,7 +69,7 @@ flowchart TD
 
 **Regras Normativas do Mecanismo**:
 
-1. **Gatilho**: O Avaliador Cético (§ 1.4) reprova o artefato por achados de qualidade **não-bloqueantes** (ex.: legibilidade, convenções de estilo, cobertura de casos de borda adicionais, documentação interna ou modularização). **R-065 (Guard de Severidade Arquitetural no Loop de Qualidade)**: Achados bloqueantes de segurança (OWASP Top 10, CVEs críticas), violações funcionais de regra de negócio, violação de Contract Testing/API pública (WORKFLOW-REFACTORING), violação de blueprint/Sprint Contract do `tech-solution-architect` ou `<stack>-arch-advisor` (WORKFLOW-FEATURE-DEVELOPMENT) e quebra de Matriz De-Para/Symbol Exhaustion Gate (WORKFLOW-FRAMEWORK-MIGRATION) NÃO entram neste loop — seguem imediatamente os fluxos de rollback (§ 8) ou retornam ao `<stack>-arch-advisor`/`tech-solution-architect` via domain-router, nunca diretamente a especialista de implementação nominal (ex.: `<stack>-developer`).
+1. **Gatilho**: O Avaliador Cético (§ 1.4) reprova o artefato por achados de qualidade **não-bloqueantes** (ex.: legibilidade, convenções de estilo, cobertura de casos de borda adicionais, documentação interna ou modularização). **R-065 (Guard de Severidade Arquitetural no Loop de Qualidade)**: Achados bloqueantes de segurança (OWASP Top 10, CVEs críticas), violações funcionais de regra de negócio, violação de Contract Testing/API pública (WORKFLOW-REFACTORING), violação de blueprint/Sprint Contract do `arch-advisor` (modo `solution`) ou `<stack>-arch-advisor` (WORKFLOW-FEATURE-DEVELOPMENT) e quebra de Matriz De-Para/Symbol Exhaustion Gate (WORKFLOW-FRAMEWORK-MIGRATION) NÃO entram neste loop — seguem imediatamente os fluxos de rollback (§ 8) ou retornam ao `<stack>-arch-advisor`/`arch-advisor` (modo `solution`) via domain-router, nunca diretamente a especialista de implementação nominal (ex.: `<stack>-developer`).
 2. **Ciclo de Refinamento com Mesmo Avaliador**: O Gerador original recebe o feedback estruturado do Avaliador Cético, aplica as correções cirúrgicas e submete o artefato revisado compulsoriamente para o **mesmo Avaliador** que emitiu o parecer (preservando o histórico da rubrica e evitando discrepâncias entre avaliadores distintos).
 3. **Teto Rígido de 3 Iterações (R-055 / Anti-Silo Reuse)**: O loop é estritamente limitado ao teto de **3 iterações** (idêntico ao limiar do Circuit Breaker R-050.2, reaproveitado deliberadamente para coerência e integridade da governança). É vedado qualquer loop aberto ou indeterminado.
 4. **Critério de Corte Objetivo**: A reavaliação utiliza a mesma rubrica com limiar de corte (`threshold`) pré-estabelecida no Estado de avaliação (§ 1.4) — qualquer critério abaixo do corte mantém a reprovação, sendo terminantemente proibida média compensatória.
@@ -95,21 +95,23 @@ quality_review_loop:
 flowchart TD
     UserReq["Solicitação do Usuário (Turno N)"] --> Router["@agent-router\n(R-037 & Health Check R-034)"]
     Router --> IntentEval{"Classificação de Intenção\n& Fast-Path Check"}
-    IntentEval -- "Bug / Erro / Layout / 500" --> WF1["⚡ WORKFLOW-BUG-FIX\nFast-Path direto para @bug-triage"]
-    IntentEval -- "Refatoração Estrutural" --> WF2["⚡ WORKFLOW-REFACTORING\nFast-Path direto para @refactor-planner"]
+    IntentEval -- "Bug / Erro / Layout / 500" --> WF1["⚡ WORKFLOW-BUG-FIX\nFast-Path direto para @debugger"]
+    IntentEval -- "Refatoração Estrutural" --> WF2["⚡ WORKFLOW-REFACTORING\nFast-Path direto para @arch-advisor"]
     IntentEval -- "Análise Técnica / Grafo / Segurança" --> WF3["⚡ WORKFLOW-TECHNICAL-ANALYSIS\nFast-Path direto para Especialista"]
     IntentEval -- "Governança / Auditoria de Agents" --> WF5["⚡ WORKFLOW-GOVERNANCE-MAINTENANCE\nFast-Path direto para @agent-auditor"]
     IntentEval -- "CVE / Atualizar Dependência" --> WF6["⚡ WORKFLOW-DEPENDENCY-VULNERABILITY-REMEDIATION\nFast-Path direto para @security-reviewer"]
-    IntentEval -- "Pre-Flight Release / Deploy" --> WF8["⚡ WORKFLOW-RELEASE-READINESS\nFast-Path direto para @tech-solution-architect"]
-    IntentEval -- "Migração de Framework / Major Version" --> WF7["🚀 WORKFLOW-FRAMEWORK-MIGRATION\nDireto para @tech-solution-architect (6 estados no headless / 7 passos no Copilot com Gate R-064)"]
-    IntentEval -- "Síntese / Refino de Prompt / Novo Chat" --> WF9["⚡ WORKFLOW-PROMPT-SYNTHESIS\nDireto para @prompt-structuring (5 etapas)"]
-    IntentEval -- "Feature Nova / Pedido Ambíguo" --> Structuring["@prompt-structuring\n(R-041 — loop máx. 5x)"]
+    IntentEval -- "Pre-Flight Release / Deploy" --> WF8["⚡ WORKFLOW-RELEASE-READINESS\nFast-Path direto para @arch-advisor"]
+    IntentEval -- "Migração de Framework / Major Version" --> WF7["🚀 WORKFLOW-FRAMEWORK-MIGRATION\nDireto para @arch-advisor (6 estados no headless / 7 passos no Copilot com Gate R-064)"]
+    IntentEval -- "Síntese / Refino de Prompt / Novo Chat" --> WF9["⚡ WORKFLOW-PROMPT-SYNTHESIS\nDireto para @arch-advisor (5 etapas)"]
+    IntentEval -- "Feature Nova / Pedido Ambíguo" --> Structuring["@arch-advisor\n(R-041 — loop máx. 5x)"]
     Structuring --> RouterRet["@agent-router\n(Retomada com Prompt Refinado)"]
     RouterRet --> WF4["🚀 WORKFLOW-FEATURE-DEVELOPMENT\nPipeline Completo E2E"]
 ```
 <!-- workflow-sync:end roteamento-canonico-mermaid -->
 
 ### 2.1 Resumo dos Pipelines Determinísticos & Quality Gates
+
+A [política Graph-First](../../docs/agent-context/graph-first-evidence.md) define grounding e impacto pelo escopo estrutural. A avaliação do perfil define os controles de risco. Os dez moldes operacionais e o compilador compartilhado determinam a ordem fina. Os checkpoints e as fases canônicas mantêm sua ordem.
 
 <!-- workflow-sync:begin matriz-canonica -->
 | Workflow | Fast-Path | Pipeline Canônico & Quality Gate |
@@ -118,7 +120,7 @@ flowchart TD
 | `WORKFLOW-REFACTORING` | `⚡ Sim` | `1. Ground Truth -> 2. Blast Radius & Contratos -> 3. Plano Mikado -> [Plano de Implementação R-064] -> 4. Execução em Lote -> [5. Validação & Quality Review Loop (§ 1.5)]` |
 | `WORKFLOW-TECHNICAL-ANALYSIS` | `⚡ Sim` | `1. Despacho Especialista -> 2. Coleta Read-Only -> 3. Síntese Técnica & Propostas` |
 | `WORKFLOW-FEATURE-DEVELOPMENT` | `❌ Não (R-041)` | `1. Prompt Structuring -> 2. Requisitos -> 3. Blueprint -> 4. Estratégia Testes -> [Plano de Implementação R-064] -> 5. TDD -> [6. Duplo Gate & Quality Review Loop (§ 1.5)]` |
-| `WORKFLOW-GOVERNANCE-MAINTENANCE` | `⚡ Sim` | `1. Diagnóstico + RCA Upstream Q0 se corretivo (@agent-auditor) -> 2. Materialização R-064 em docs/plans/governance/ (@docs-engineer, status: DRAFT, preflight P1-P12) -> 3. Revisão Pré-HITL (@plan-critic § 10.7; NEEDS_REVISION: forma -> @docs-engineer via plano_materializacao_pendente, conteudo -> @agent-auditor via plano_revisao_conteudo, teto 2x ciclo) -> 4. Checkpoint Humano R-064 (ask_questions sobre plan_ref) -> 5. Execução em Lote (@governance-maintainer / @governance-factory, status: APPROVED) -> [QG Pós-Execução: 5a: Pipeline Toolsmith python -m tools.toolsmith_verify (protocol/governance_sync + pytest); 5b: Conformance Review semântico N1/N2/N3 diff vs. plano R-064 (@agent-auditor, § 10.9)]` |
+| `WORKFLOW-GOVERNANCE-MAINTENANCE` | `⚡ Sim` | `1. Diagnóstico + RCA Upstream Q0 se corretivo (@agent-auditor) -> 2. Materialização R-064 em docs/plans/governance/ (@docs-engineer, status: DRAFT, preflight P1-P12) -> 3. Revisão Pré-HITL (@plan-critic § 10.7; NEEDS_REVISION: forma -> @docs-engineer via plano_materializacao_pendente, conteudo -> @agent-auditor via plano_revisao_conteudo, teto 2x ciclo) -> 4. Checkpoint Humano R-064 (ask_questions sobre plan_ref) -> 5. Execução em Lote (@governance-maintainer (incl. modo create), status: APPROVED) -> [QG Pós-Execução: 5a: Pipeline Toolsmith python -m tools.toolsmith_verify (protocol/governance_sync + pytest); 5b: Conformance Review semântico N1/N2/N3 diff vs. plano R-064 (@agent-auditor, § 10.9)]` |
 | `WORKFLOW-DEPENDENCY-VULNERABILITY-REMEDIATION` | `⚡ Sim` | `1. Triagem SCA -> 2. Blast Radius -> [Plano de Implementação R-064] -> 3. Bump & Lockfile -> 4. Adaptação Breaking -> [5. Quality Gate SCA & Quality Review Loop (§ 1.5)]` |
 | `WORKFLOW-FRAMEWORK-MIGRATION` | `⚡ Sim` | `1. 5D & Símbolos (Estado 0/1/1b) -> 2. Blueprint & De-Para -> [2b/Etapa 3. Plano de Implementação R-064] -> 3. Codemod Lote (Etapa 4) -> 4. Paridade Dual (Etapa 5) -> 5. Baseline Gate (Etapa 6) -> [6. Redundancy Gate & Quality Review Loop (§ 1.5 / R-065 — Etapa 7)]` |
 | `WORKFLOW-RELEASE-READINESS` | `⚡ Sim` | `1. Contratos OpenAPI -> 2. Rollout DDL -> 3. Segredos & Higiene -> 4. Changelog & SemVer -> 5. Veredito Go/No-Go` |
@@ -130,7 +132,7 @@ flowchart TD
 ## 3. Especificação dos Workflows Canônicos e de Ciclo de Vida (9 Workflows Determinísticos)
 
 > **Nota de Exceção Explícita de Governança — Agentes de Bootstrap e Onboarding (R-050)**:
-> O agente `@binding-initializer` é categorizado formalmente como agente de bootstrap técnico e verificação estrutural (`tipo: health_check` / onboarding de tooling local). Por sua natureza de ciclo de vida prévio (execução isolada sob demanda para inicialização de bindings e geração de adapters), eles operam intencionalmente fora dos 9 workflows operacionais canônicos aqui especificados, estando catalogados em `catalog.yaml` para suporte operacional e diagnóstico de ambiente.
+> O agente `@governance-maintainer` (modo `binding`) é categorizado formalmente como agente de bootstrap técnico e verificação estrutural (`tipo: health_check` / onboarding de tooling local). Por sua natureza de ciclo de vida prévio (execução isolada sob demanda para inicialização de bindings e geração de adapters), eles operam intencionalmente fora dos 9 workflows operacionais canônicos aqui especificados, estando catalogados em `catalog.yaml` para suporte operacional e diagnóstico de ambiente.
 
 ---
 
@@ -148,7 +150,7 @@ Análise Técnica, Diagnóstico e Auditoria Especializada.
 Nova Feature e Evolução Funcional E2E.
 
 ### 3.5 [`WORKFLOW-GOVERNANCE-MAINTENANCE`](workflows/workflow-governance-maintenance.md)
-Governança e Manutenção do Ecossistema: `1. Diagnóstico + RCA Upstream Q0 se corretivo (@agent-auditor) -> 2. Materialização Física do Plano R-064 em docs/plans/governance/ (@docs-engineer, status: DRAFT, preflight P1-P12) + Revisão Pré-HITL (@plan-critic; NEEDS_REVISION: forma -> @docs-engineer / conteudo -> @agent-auditor via plano_revisao_conteudo) -> 3. Checkpoint Humano R-064 (ask_questions sobre plan_ref) -> 4. Execução em Lote (@governance-maintainer / @governance-factory, status: APPROVED) -> [5. QG (@agent-auditor)]`.
+Governança e Manutenção do Ecossistema: `1. Diagnóstico + RCA Upstream Q0 se corretivo (@agent-auditor) -> 2. Materialização Física do Plano R-064 em docs/plans/governance/ (@docs-engineer, status: DRAFT, preflight P1-P12) + Revisão Pré-HITL (@plan-critic; NEEDS_REVISION: forma -> @docs-engineer / conteudo -> @agent-auditor via plano_revisao_conteudo) -> 3. Checkpoint Humano R-064 (ask_questions sobre plan_ref) -> 4. Execução em Lote (@governance-maintainer (incl. modo create), status: APPROVED) -> [5. QG (@agent-auditor)]`.
 
 ### 3.6 [`WORKFLOW-DEPENDENCY-VULNERABILITY-REMEDIATION`](workflows/workflow-dependency-vulnerability-remediation.md)
 Remediação de Vulnerabilidades, CVEs e Atualização de Dependências.
@@ -178,4 +180,4 @@ Conteúdo movido para [`workflows/invariantes-e-protocolos.md`](workflows/invari
 - § 9. Rastreamento Multi-Projeto no `workflow_tracking` (R-050.3)
 - § 10. R-064 — Duplo Gate Documental de Planejamento e Implementação
 
-> **Árvore Universal R-064**: Subpastas tipadas canônicas de `docs/plans/<tipo>/`: `docs/plans/feature/`, `docs/plans/refactor/`, `docs/plans/architecture/`, `docs/plans/implementation/`, `docs/plans/test-strategy/`, `docs/plans/bug-triage/`, `docs/plans/requirements/` e `docs/plans/governance/`. O campo `author` registra sempre o `@<agente-planejador>` autor intelectual real (100% Read-Only), a persistência física ocorre via handoff para `@docs-engineer` / `@governance-maintainer`, `@tech-solution-architect` é proibido de materializar documentos no `WORKFLOW-BUG-FIX`, e todo plano exige `plan_type`, `allowed_files`, `status: APPROVED` e `approved: true`. Antes de qualquer checkpoint HITL (`ask_questions`) nos Gates 1 e 2, todo plano `DRAFT` passa pelo Quality Gate Pré-HITL Two-Tier Hybrid (preflight Python de frontmatter pelo chamador conforme [§ 10.7](workflows/invariantes-e-protocolos.md), seguido de revisão de conteúdo por `@plan-critic` Read-Only sob Context Firewall, Fast-Pass 1x, teto 2x / 3x em `tier: full`, Noise Budget ≤ 5 `BLOCKER`/`HIGH` sob R-064 § 10.7 e escalada `ESCALATED_HITL`; desambiguação canônica: **R-065** designa exclusivamente o Guard de Severidade Arquitetural no Loop de Qualidade da § 1.5, enquanto a proibição de prefixos `PLAN-`/`REQ-` em arquivos de `docs/plans/` pertence a **R-064 § 10.6**).
+> **Árvore Universal R-064**: Subpastas tipadas canônicas de `docs/plans/<tipo>/`: `docs/plans/feature/`, `docs/plans/refactor/`, `docs/plans/architecture/`, `docs/plans/implementation/`, `docs/plans/test-strategy/`, `docs/plans/bug-triage/`, `docs/plans/requirements/` e `docs/plans/governance/`. O campo `author` registra sempre o `@<agente-planejador>` autor intelectual real (100% Read-Only), a persistência física ocorre via handoff para `@docs-engineer`, `@arch-advisor` (modo `solution`) é proibido de materializar documentos no `WORKFLOW-BUG-FIX`, e todo plano exige `plan_type`, `allowed_files`, `status: APPROVED` e `approved: true`. Antes de qualquer checkpoint HITL (`ask_questions`) nos Gates 1 e 2, todo plano `DRAFT` passa pelo Quality Gate Pré-HITL Two-Tier Hybrid (preflight Python de frontmatter pelo chamador conforme [§ 10.7](workflows/invariantes-e-protocolos.md), seguido de revisão de conteúdo por `@plan-critic` Read-Only sob Context Firewall, Fast-Pass 1x, teto 2x / 3x em `tier: full`, Noise Budget ≤ 5 `BLOCKER`/`HIGH` sob R-064 § 10.7 e escalada `ESCALATED_HITL`; desambiguação canônica: **R-065** designa exclusivamente o Guard de Severidade Arquitetural no Loop de Qualidade da § 1.5, enquanto a proibição de prefixos `PLAN-`/`REQ-` em arquivos de `docs/plans/` pertence a **R-064 § 10.6**).

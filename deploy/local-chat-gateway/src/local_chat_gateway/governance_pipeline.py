@@ -21,12 +21,13 @@ import logging
 import re
 import unicodedata
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 import governance_runner.routing as _routing_facade
+from governance_runner.execution_profile import RiskAssessment, RiskEvidence, assess_execution
 from governance_runner.routing.stack_context import StackContext
 
 from local_chat_gateway import governance
@@ -187,6 +188,9 @@ class DecisaoTurno:
     handoff_motivo: str | None = None
     motivo_workflow: str | None = None
     """Motivo do handoff para exibicao transparente no chat (R-042)."""
+    risk_assessment: RiskAssessment = field(
+        default_factory=lambda: assess_execution(RiskEvidence()), compare=False
+    )
 
 
 _SAUDACOES_PURAS: frozenset[str] = frozenset({
@@ -244,13 +248,13 @@ def eh_intake_ou_saudacao_router(mensagem: str) -> bool:
 # Bug real de produção (2026-10-01): mensagens sem NENHUM sinal técnico (ex.:
 # pedidos abertos como "faca uma analise") são classificadas `NivelRouting.OUT_OF_DOMAIN`
 # por `governance.rotear` (nenhuma keyword casa). O fallback cego de `_escolher_fallback`
-# escolhia diretamente um especialista caro -- `tech-solution-architect`.
+# escolhia diretamente um especialista caro -- `arch-advisor`.
 # `.github/copilot-instructions.md` (R-041) determina o destino correto para
 # pedido ambíguo/não-estruturado MID-WORKFLOW (drift detectado a partir de um
-# especialista, origem != agent-router): `@prompt-structuring` (etapa 1 de
+# especialista, origem != agent-router): `@arch-advisor (modo prompt_synthesis)` (etapa 1 de
 # `WORKFLOW-PROMPT-SYNTHESIS`), com exibicao de handoff transparente ao usuario.
 _WORKFLOW_FALLBACK_AMBIGUO = governance.Workflow.PROMPT_SYNTHESIS
-_AGENTE_FALLBACK_AMBIGUO = "prompt-structuring"
+_AGENTE_FALLBACK_AMBIGUO = "arch-advisor"
 # Entry point canônico (routing-graph.yaml `nos[0].id`, `tipo: entry_point`,
 # "nunca é destino, apenas origem") -- usado no router intake e em handoffs.
 _AGENTE_ROUTER_ID = "agent-router"
@@ -282,7 +286,7 @@ def _resolver_decisao_rota(
 
     Bug real de produção (2026-10-02): mensagens de triagem/meta ao próprio
     router (ex.: "qual a sua funcao?") classificadas `OUT_OF_DOMAIN` (nenhuma
-    keyword técnica casa) eram sempre forçadas para `prompt-structuring` --
+    keyword técnica casa) eram sempre forçadas para `arch-advisor` --
     um especialista NUNCA pedido, divergindo do comportamento do plugin
     Copilot da IDE (onde o próprio modelo, com a persona completa do
     agent-router + tool `run_subagent`, responde diretamente ou delega por
@@ -299,13 +303,14 @@ def _resolver_decisao_rota(
     `sdk_session.py`/RT-04) decidir se/para onde delegar, exatamente como no
     plugin oficial.
 
-    O fallback histórico para `prompt-structuring` é preservado APENAS para
+    O fallback histórico para `arch-advisor` é preservado APENAS para
     o caso mid-workflow (`origem_agente != agent-router`, i.e. deriva de
     intenção detectada a partir de um especialista já ativo sem uma
     reclassificação confiável) -- retornar ao `agent-router` nesse ponto
     exigiria modelar uma transição de "abort" ainda não coberta pela máquina
     de estados R-050, fora de escopo desta correção cirúrgica.
     """
+    assessment = decisao_rota.risk_assessment or assess_execution(RiskEvidence())
     if decisao_rota.nivel is governance.NivelRouting.OUT_OF_DOMAIN:
         if origem_agente == _AGENTE_ROUTER_ID:
             return DecisaoTurno(
@@ -318,6 +323,7 @@ def _resolver_decisao_rota(
                 agente_exibido=_AGENTE_ROUTER_ID,
                 handoff_origem=None,
                 handoff_motivo=None,
+                risk_assessment=assessment,
             )
         if _destino_ambiguo_disponivel(tabela):
             handoff_origem = origem_agente if origem_agente != _AGENTE_FALLBACK_AMBIGUO else None
@@ -336,6 +342,7 @@ def _resolver_decisao_rota(
                 agente_exibido=_AGENTE_FALLBACK_AMBIGUO,
                 handoff_origem=handoff_origem,
                 handoff_motivo=handoff_motivo,
+                risk_assessment=assessment,
             )
 
     handoff_origem = origem_agente if origem_agente != decisao_rota.escolhido else None
@@ -359,6 +366,7 @@ def _resolver_decisao_rota(
         handoff_origem=handoff_origem,
         handoff_motivo=handoff_motivo,
         motivo_workflow=decisao_rota.motivo_workflow,
+        risk_assessment=assessment,
     )
 
 
@@ -467,6 +475,200 @@ class ResultadoTransicao:
     erro_tipo: str | None = None
 
 
+def gateway_graph_dispatch(root, workflow, profile, scope, trace, saved=None, dispatch_id=None, impacts=()):
+    from governance_runner.routing.graph_policy import PROFILES, compile_for_root
+
+    history = saved if saved and saved["workflow"] == workflow and saved["scope"].get("project") == scope.get("project") else None
+    trace = history["trace"] if history else trace
+    if history and history.get("locked"):
+        profile = max(profile, history["profile"], key=PROFILES.index)
+    compiled = compile_for_root(
+        root, workflow, profile, impacts, scope, workflow_trace_id=trace,
+        previous_scope=history["scope"] if history else None,
+        previous_pipeline=history["pipeline"] if history else None,
+        completed=history["completed"] if history else None,
+        locked=history.get("locked", False) if history else False,
+    )
+    completed = compiled["completed"]
+    pending = next((item for item in compiled["pipeline"]["etapas"] if item["step_id"] not in completed), None)
+    state = {"trace": trace, "workflow": workflow, "profile": profile, "scope": compiled["normalized_scope"],
+             "pipeline": compiled["pipeline"], "completed": completed, "dispatch_id": dispatch_id,
+             "locked": history.get("locked", False) if history else False,
+             "candidate_plan_ref": history.get("candidate_plan_ref") if history else None}
+    return state, pending
+
+
+def gateway_graph_receipt(root, state, stage, content):
+    import re
+
+    from yaml import YAMLError, load
+
+    from local_chat_gateway.project_overlay import UniqueKeysLoader
+
+    if len(content) > 65536:
+        return None
+    blocks = re.findall(r"```(?:yaml|yml)\s*\n(.*?)\n```", content, re.DOTALL)
+    try:
+        rows = [load(block, Loader=UniqueKeysLoader) for block in blocks]
+    except YAMLError:
+        return None
+    receipts = [row["receipt"] for row in rows if isinstance(row, dict) and isinstance(row.get("receipt"), dict)]
+    if len(receipts) != 1:
+        return None
+    receipt = receipts[0]
+    if receipt.get("n") != stage["n"] or receipt.get("handoff_seq") != stage["n"] or (
+        receipt.get("agent") != stage["agent"] or receipt.get("status") != "done"
+    ):
+        return None
+    delta = receipt.get("step_delta")
+    if not isinstance(delta, dict) or not isinstance(delta.get("plan_conformance"), dict):
+        return None
+    if delta.get("mode") not in {"readonly_analysis", "mutation"} or (
+        delta["mode"] == "mutation" and not stage.get("mutates")
+    ):
+        return None
+    conformance = delta["plan_conformance"]
+    if conformance.get("within_allowed_files") is not True or conformance.get("out_of_scope_files"):
+        return None
+    accepted = accept_gateway_graph_step(root, state, stage, delta)
+    if accepted is None:
+        return None
+    from governance_runner.routing.graph_policy import PLAN_REF, validate_scope
+
+    observation = delta.get("structural_observation")
+    if not accepted["locked"] and isinstance(observation, dict) and stage["agent"] in {
+        "@debugger", "@arch-advisor", "@agent-auditor", "@security-reviewer", "@test-engineer"
+    }:
+        observations = {"kind", "symbols", "target_files", "target_modules", "endpoints", "target_hints"}
+        if set(observation) <= observations:
+            scope = {**accepted["scope"], **observation, "source": "step_verified"}
+            try:
+                validate_scope(scope)
+                accepted["scope"] = scope
+            except ValueError:
+                return None
+    plan_ref = receipt.get("plan_ref")
+    if stage["agent"] in {"@docs-engineer", "@plan-critic"} and isinstance(plan_ref, str) and PLAN_REF.fullmatch(plan_ref):
+        accepted["candidate_plan_ref"] = plan_ref
+    return accepted
+
+
+def accept_gateway_graph_step(root, state, stage, delta, *, trusted_collector=False):
+    from governance_runner.routing.graph_policy import validate_step
+
+    completed = state["completed"]
+    claims = {step_id: value["claim"] for step_id, value in completed.items() if value.get("claim")}
+    verdict = validate_step(root, state["pipeline"], claims, stage["n"], stage["agent"], delta,
+                            completed=completed, trusted_collector=trusted_collector)
+    if verdict["reasonCode"] != "allowed":
+        return None
+    return {**state, "completed": {**completed, stage["step_id"]: {
+        "agent": stage["agent"], "claim": verdict.get("claim"), "skip": verdict.get("skip"),
+        "inconclusive": verdict.get("inconclusive", False),
+        "inconclusive_evidence_ids": verdict.get("inconclusive_evidence_ids", []),
+        "graph_dependencies": verdict.get("graph_dependencies", {}),
+    }}}
+
+
+def gateway_graph_approve(root, state, stage, impacts=(), roots=()):
+    from governance_runner.routing.graph_policy import load_evidence_provider, prepare_baselines
+
+    provider = load_evidence_provider(root)
+    plan_ref = state.get("candidate_plan_ref")
+    meta = provider.approved_plan(root, plan_ref)
+    if meta.get("workflow_id", meta.get("workflow")) != state["workflow"] or not meta.get("allowed_files"):
+        raise ValueError("approved plan scope")
+    scope = {**state["scope"], "plan_ref": plan_ref, "allowed_files": meta["allowed_files"],
+             **{key: meta[key] for key in ("affected_projects", "migration_batches") if key in meta}}
+    updated, pending = gateway_graph_dispatch(
+        root, state["workflow"], state["profile"], scope, state["trace"],
+        {**state, "locked": False}, state["dispatch_id"], impacts,
+    )
+    if pending is None or pending["step_id"] != stage["step_id"]:
+        raise ValueError("pending stage changed")
+    prepare_baselines(root, updated["pipeline"], roots=roots, stage=pending)
+    updated["locked"] = True
+    return updated, pending
+
+
+def gateway_graph_preflight(root, state, stage, roots=()):
+    from governance_runner.routing.graph_policy import prepare_baselines, validate_step
+
+    if stage.get("mutates"):
+        try:
+            prepare_baselines(root, state["pipeline"], roots=roots, stage=stage)
+        except PermissionError as error:
+            return str(error)
+
+    completed = state["completed"]
+    claims = {step_id: value["claim"] for step_id, value in completed.items() if value.get("claim")}
+    check = validate_step(root, state["pipeline"], claims, stage["n"], stage["agent"], {},
+                          completed=completed, preflight=True)
+    return check["reasonCode"]
+
+
+def gateway_graph_collect(root, requirement, roots):
+    from governance_runner.routing.graph_policy import load_evidence_provider
+
+    provider = load_evidence_provider(root)
+    participants = requirement.get("affected_projects")
+    requests = (
+        [{**requirement, **scope, "project": name} for name, scope in sorted(participants.items())]
+        if participants else
+        [{**requirement, "mode": mode} for mode in requirement.get("modes", [requirement["mode"]])]
+    )
+    claims = [provider.result_for(
+        root, item["project"], item["mode"], item.get("symbols", []),
+        baseline=item.get("baseline"), roots=roots, allowed_files=item.get("allowed_files", []),
+        selectors=item, comparison_scope=item.get("comparison_scope"),
+        workflow_trace_id=item.get("workflow_trace_id"), plan_ref=item.get("plan_ref"), batch_id=item.get("batch_id"),
+    ) for item in requests]
+    return {"graph_evidence": claims if len(claims) > 1 else claims[0]}
+
+
+def gateway_graph_storage(state, session_id, claims):
+    """Keep accepted claims in process memory and persist only receipt metadata."""
+    if state is None:
+        return None
+    completed = {}
+    for step_id, receipt in state["completed"].items():
+        claim = receipt.get("claim")
+        if not claim:
+            completed[step_id] = receipt
+            continue
+        parts = claim if isinstance(claim, list) else [claim]
+        ids = [item["evidence_id"] for item in parts]
+        key = (session_id, state["trace"], step_id, tuple(ids))
+        claims[key] = claim
+        claims.move_to_end(key)
+        if len(claims) > 256:
+            claims.popitem(last=False)
+        completed[step_id] = {**receipt, "claim": None, "inline_evidence_ids": ids}
+    return {**state, "completed": completed}
+
+
+def gateway_graph_restore(state, session_id, claims):
+    if state is None:
+        return None
+    completed = {}
+    for step_id, receipt in state["completed"].items():
+        ids = receipt.get("inline_evidence_ids")
+        if ids:
+            key = (session_id, state["trace"], step_id, tuple(ids))
+            if key not in claims:
+                raise PermissionError("graph_session_evidence_expired")
+            claims.move_to_end(key)
+            receipt = {**receipt, "claim": claims[key]}
+        completed[step_id] = receipt
+    return {**state, "completed": completed}
+
+
+def gateway_graph_context(state, stage):
+    from governance_runner.routing.graph_policy import graph_dispatch_context
+
+    return graph_dispatch_context(state["pipeline"], state["completed"], stage, state["trace"])
+
+
 def avaliar_transicao(
     sessao: governance.Sessao,
     evento: governance.Evento,
@@ -489,7 +691,8 @@ def avaliar_transicao(
         preenchida, ou `sucesso=False` com `erro` preenchido.
     """
     try:
-        nova_sessao = governance.transicionar(sessao, evento, tabela)
+        # O gateway persiste as fases canonicas e aplica seus guardas no despacho.
+        nova_sessao = governance.transicionar(sessao, evento, tabela, projection_only=True)
     except governance.TransicaoInvalidaError as exc:
         return ResultadoTransicao(
             sucesso=False,

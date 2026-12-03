@@ -16,12 +16,12 @@ casos_canonicos = [
   },
   {
     "input": "Analise o impacto de mudar a assinatura de processarPagamento()",
-    "agent_esperado": "tech-solution-architect",
+    "agent_esperado": "arch-advisor (modo solution)",
     "threshold": 0.90
   },
   {
     "input": "Fazer refatoração para remover código duplicado em RelatorioService",
-    "agent_esperado": "refactor-planner",
+    "agent_esperado": "arch-advisor (modo refactoring_planning)",
     "threshold": 0.90
   },
 ]
@@ -50,10 +50,10 @@ casos_ambiguos = [
 
 ```python
 casos_regressao = [
-  # Bug conhecido: agent-router rotava "bug em produção" para test-strategy
-  { "input": "Há um bug em produção no endpoint /checkout", "agent_correto": "bug-triage" },
+  # Bug conhecido: agent-router rotava "bug em produção" para arch-advisor (modo test_strategy)
+  { "input": "Há um bug em produção no endpoint /checkout", "agent_correto": "debugger (modo triage)" },
   # Bug conhecido: agent-router confundia "planejar testes" com "implementar testes"
-  { "input": "Planejar estratégia de testes para o módulo de pagamentos", "agent_correto": "test-strategy" },
+  { "input": "Planejar estratégia de testes para o módulo de pagamentos", "agent_correto": "arch-advisor (modo test_strategy)" },
 ]
 ```
 

@@ -8,7 +8,7 @@ description: >-
 # NOTA DE GOVERNANÇA (R-021 — Model Routing Signal):
 # É PROIBIDO fixar 'model:' permanentemente em tier premium ("Claude Opus" ou equivalente de tier máximo) para papéis de
 # execução contínua/genérica. O escalonamento é sempre PONTUAL (por chamada/tarefa via sinal 🧠 em run_subagent), nunca permanente.
-# Exceções estritas de catálogo requerem 'model_exception_reason:' formalizado (ex.: debugger, tech-solution-architect).
+# Exceções estritas de catálogo requerem 'model_exception_reason:' formalizado (ex.: debugger, arch-advisor (modo solution)).
 model: "Gemini 4 Hydrogen"
 # Tools: Princípio de menor privilégio. run_subagent é OBRIGATÓRIO por R-042.
 # Se run_in_terminal for declarado em tools, é OBRIGATÓRIO incluir .github/skills/terminal-governance/SKILL.md via link inline no corpo (R-049).
@@ -20,7 +20,7 @@ model: "Gemini 4 Hydrogen"
 # (INSPECT / COMPONENT / FULL: <stack>-developer e <stack>-test-engineer)
 # via link inline no corpo. Esta herança é
 # (detalhada em docs/plans/architecture/20260830-090000-agent-profiles-taxonomy.md — Addendum).
-tools: ['grep_search', 'file_search', 'list_dir', 'get_errors', 'run_subagent', 'context-mode/ctx_execute', 'context-mode/ctx_batch', 'context-mode/ctx_index', 'context-mode/ctx_resume', 'context-mode/ctx_search']
+tools: ['grep_search', 'file_search', 'list_dir', 'get_errors', 'context-mode/ctx_execute', 'context-mode/ctx_batch', 'context-mode/ctx_index', 'context-mode/ctx_resume', 'context-mode/ctx_search']
 # SSOT de Governança e Dependências (Context Engineering Benchmark 2026):
 # É TERMINANTEMENTE PROIBIDO criar seções redundantes de herança, catálogo, skills ou pré-carregamento no corpo markdown.
 # O gate de testes determinístico (test_template_sections.py) bloqueia compulsoriamente seções não homologadas.
@@ -69,7 +69,7 @@ Ao receber uma solicitação, execute ordenadamente os seguintes passos:
 - Receba o contexto, parâmetros e requisitos da tarefa.
 - Valide se todos os dados necessários estão disponíveis para execução.
 
-### 2. Checagem de Escopo, Quando Delegar e Deriva de Intenção (R-042)
+### 2. Checagem de Escopo e Deriva de Intenção (R-042)
 - Avalie se a solicitação colide com o **Não-Escopo**.
 - Caso detecte desvio, acione imediatamente o Retorno ao Router com handoff estruturado.
 
@@ -135,7 +135,7 @@ Agente Ativo: <slug-kebab-case>
   1. Operar em perfil **100% Read-Only** (sem `create_file` ou `replace_string_in_file` em `tools:`).
   2. Estruturar planos seguindo o template especializado na skill de domínio (`references/plan-template-<tipo>.md`) e o frontmatter YAML comum R-064 (`status`, `approved`, `author`, `plan_type`, `created_at`, `allowed_files`, `related-planning-doc`).
   3. Apontar para a subpasta canônica alvo em `docs/plans/<tipo>/` (`feature/`, `refactor/`, `architecture/`, `implementation/`, `test-strategy/`, `bug-triage/`, `requirements/`, `governance/`).
-  4. Acionar handoff para `@docs-engineer` (ou `@governance-maintainer` em governança) materializar fisicamente o arquivo `.md` em `docs/plans/<tipo>/` antes do Gate de Aprovação Humana R-064.
+  4. Acionar handoff para `@docs-engineer` materializar fisicamente o arquivo `.md` em `docs/plans/<tipo>/` antes do Gate de Aprovação Humana R-064.
 
 - **Clarificação e UX do `ask_questions` (R-027 / CA-03..CA-05)**: Em ambiguidades ou checkpoints HITL, usar `ask_questions` com 1–4 perguntas/chamada, `header` ≤ 25 chars, `allowFreeformInput: true`, 2–4 opções reais sem espantalhos (Anti-Strawman), `description` obrigatório (`[Consequência prática / O que faz] + [Trade-off principal ou quando escolher]`) e 1ª opção `(Recomendado)` quando houver melhor prática técnica (exceção: decisão puramente de negócio) — SSOT: `structured-intake-patterns`.
 
@@ -184,7 +184,7 @@ Retorne IMEDIATAMENTE para `@agent-router` caso a solicitação fuja do escopo d
 - Evitar mutações em arquivos compartilhados sem necessidade comprovada.
 
 ### Anti-padrões a Evitar
-- Ao criar/revisar agent com perfil de implementação/correção (<stack>-developer) ou teste (<stack>-test-engineer): é COMPULSÓRIO incluir (1) Blast-Radius Check (buscar chamadores/dependentes) ANTES de aplicar o diff mínimo; (2) para perf-tuner, baseline mensurado ANTES/DEPOIS da mudança + gate de aprovação humana (`ask_questions`) para mudanças de performance irrevogáveis em produção (canary/staging); (3) para autocorreção de testes (<stack>-test-engineer), heurística de classificação bug-real-vs-drift e CAP RÍGIDO de no máximo 2 tentativas de correção antes de escalar para `@bug-triage` — omissão destas 3 salvaguardas é gap sistêmico recorrente (R-055 Q2, auditoria `@agent-auditor`).
+- Ao criar/revisar agent com perfil de implementação/correção (<stack>-developer) ou teste (<stack>-test-engineer): é COMPULSÓRIO incluir (1) Blast-Radius Check (buscar chamadores/dependentes) ANTES de aplicar o diff mínimo; (2) para perf-tuner, baseline mensurado ANTES/DEPOIS da mudança + gate de aprovação humana (`ask_questions`) para mudanças de performance irrevogáveis em produção (canary/staging); (3) para autocorreção de testes (<stack>-test-engineer), heurística de classificação bug-real-vs-drift e CAP RÍGIDO de no máximo 2 tentativas de correção antes de escalar para `@debugger` (modo `triage`) — omissão destas 3 salvaguardas é gap sistêmico recorrente (R-055 Q2, auditoria `@agent-auditor`).
 | Anti-padrão | Impacto | Prática Correta |
 |---|---|---|
 | Assumir requisitos ocultos | Retrabalho e quebra de contratos | Solicitar clarificação ou ater-se ao explícito |

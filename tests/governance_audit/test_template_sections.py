@@ -215,7 +215,7 @@ def test_smell_2_9_all_agents_have_mandatory_scope_and_contract_sections():
     Escopo (CRÍTICO: ESCOPO) e Formato de Saída / Contrato Operacional.
     """
     agent_files = [p for p in AGENTS_DIR.glob("**/*.agent.md") if "templates" not in p.parts]
-    assert len(agent_files) >= 30
+    assert len(agent_files) >= 14  # piso da consolidação (meta: 14 agents)
 
     gaps = []
     for af in agent_files:
@@ -236,7 +236,7 @@ def test_smell_2_9_root_agents_conform_to_canonical_agent_templates():
     """
     agent_tpl_dir = AGENTS_DIR / "templates"
     root_agents = [p for p in AGENTS_DIR.glob("*.agent.md") if "templates" not in p.parts]
-    assert len(root_agents) >= 20
+    assert len(root_agents) >= 14
 
     core_required = {"escopo", "workflow", "contrato_saida", "retorno_router", "checklist"}
 
@@ -438,7 +438,7 @@ def test_homologation_gate_blocks_unhomologated_injections(tmp_path: Path):
 
 
 # ─────────────────────────────────────────────────────────────
-# 7. ONDA 5 (CA-06) — Contratos Estritos de Prompts (24), Skills (81) e Blindagem @governance-factory
+# 7. ONDA 5 (CA-06) — Contratos Estritos de Prompts (24), Skills (81) e Blindagem @governance-maintainer
 # ─────────────────────────────────────────────────────────────
 
 def test_ca06_all_prompts_have_6_canonical_sections_and_native_variables():
@@ -530,10 +530,10 @@ def test_ca06_all_skills_have_5_canonical_sections_and_frontmatter_triggers():
 
 def test_ca06_governance_factory_references_official_templates():
     """
-    Blindagem @governance-factory.agent.md: garante que o agente fábrica referencia
+    Blindagem @governance-maintainer.agent.md: garante que o agente fábrica referencia
     explicitamente os templates canônicos oficiais de agents, prompts e skills.
     """
-    gf_path = AGENTS_DIR / "governance-factory.agent.md"
+    gf_path = AGENTS_DIR / "governance-maintainer.agent.md"
     assert gf_path.is_file(), f"Arquivo não encontrado: {gf_path}"
     content = gf_path.read_text(encoding="utf-8")
 
@@ -543,7 +543,7 @@ def test_ca06_governance_factory_references_official_templates():
         ".github/skills/templates/skill-template.md",
     ]
     missing = [ref for ref in expected_refs if ref not in content]
-    assert not missing, f"governance-factory.agent.md não referencia os templates oficiais: {missing}"
+    assert not missing, f"governance-maintainer.agent.md não referencia os templates oficiais: {missing}"
 
 def test_templates_and_factory_enforce_commonmark_safe_formato_de_saida() -> None:
     """Garante que todos os templates SSOT (agents e prompt) e a fábrica exigem Formato de Saída CommonMark-safe."""
@@ -565,7 +565,7 @@ def test_templates_and_factory_enforce_commonmark_safe_formato_de_saida() -> Non
         )
 
     governance_docs = [
-        REPO_ROOT / ".github" / "agents" / "governance-factory.agent.md",
+        REPO_ROOT / ".github" / "agents" / "governance-maintainer.agent.md",
         REPO_ROOT / ".github" / "skills" / "governance-factory-patterns" / "SKILL.md",
         REPO_ROOT
         / ".github"

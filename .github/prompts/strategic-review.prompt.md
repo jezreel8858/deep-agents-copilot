@@ -4,9 +4,8 @@ description: >-
   Executa revisão estratégica sob demanda do próprio framework de governança
   (deep-agents-copilot) via prompt chaining aprovado item a item (R-033):
   pesquisa de mercado (@deep-search) → diagnóstico read-only de smells
-  (@agent-auditor) → plano de simplificação sem execução (@refactor-planner) →
-  handoff condicional pós-aprovação humana (@governance-factory /
-  @governance-maintainer). NÃO cria agent novo, NÃO fixa model premium
+  (@agent-auditor) → plano de simplificação sem execução (@arch-advisor (modo refactoring_planning)) →
+  handoff condicional pós-aprovação humana (@governance-maintainer, incl. modo create). NÃO cria agent novo, NÃO fixa model premium
   permanente (R-021) e NÃO executa nenhuma mutação sem aprovação explícita.
 agent: 'agent'
 router_bypass: slash_workflow
@@ -39,7 +38,7 @@ Invocação via comando slash `/strategic-review` (argumento: `[tema-de-pesquisa
 - ❌ **NÃO cria nenhum agent novo.** A necessidade de um "arquiteto do
   projeto" persistente foi avaliada e rejeitada por `@agent-auditor` +
   `@deep-search` — é redundante com `deep-search` + `agent-auditor` +
-  `refactor-planner` + `governance-factory`/`governance-maintainer`.
+  `arch-advisor` (modo `refactoring_planning`) + `governance-maintainer` (incl. modo `create`).
   Não reabrir essa discussão.
 - ❌ **NÃO fixa `model:` permanente em tier premium (Opus) em nenhum
   catálogo (R-021).** Este prompt roda em tier padrão (Sonnet); qualquer
@@ -117,7 +116,7 @@ Delegar via `run_subagent` **somente após o usuário confirmar prosseguir**:
 - **Saída esperada**: lista de smells/gaps priorizados com severidade e
   referência `arquivo:linha`. Nenhuma mutação é executada nesta etapa.
 
-### PASSO 3 — Plano de simplificação (`@refactor-planner`)
+### PASSO 3 — Plano de simplificação (`@arch-advisor` (modo `refactoring_planning`))
 
 Delegar via `run_subagent` **somente após o usuário confirmar prosseguir**:
 
@@ -133,7 +132,7 @@ Delegar via `run_subagent` **somente após o usuário confirmar prosseguir**:
   perguntando explicitamente: aprovar integralmente, aprovar parcialmente
   (selecionar fases) ou rejeitar.
 - **Só em caso de aprovação explícita**, delegar via `run_subagent`:
-  - `@governance-factory` — para fases que envolvam criação/revisão de
+  - `@governance-maintainer` (modo `create`) — para fases que envolvam criação/revisão de
     artefato de governança (agent, skill, prompt, stack).
   - `@governance-maintainer` — para fases que envolvam execução em lote
     de mudanças já aprovadas via context-mode.
@@ -149,7 +148,7 @@ Delegar via `run_subagent` **somente após o usuário confirmar prosseguir**:
 - Nota **R-033**: cada etapa é apresentada e validada com o usuário antes de
   avançar para a próxima — proibida execução em cadeia sem checkpoint.
 - Nota **R-055**: se o plano da etapa 3 apontar melhoria que se repete em
-  múltiplos artefatos análogos, o `@refactor-planner` deve avaliar e
+  múltiplos artefatos análogos, o `@arch-advisor` (modo `refactoring_planning`) deve avaliar e
   declarar propagação sistêmica (Q1/Q2/Q3), não correção isolada.
 - Este prompt não substitui `/plan`, `/implement` ou `/validate` — a
   etapa 4, quando aprovada, delega para os agents de execução, que seguem
@@ -160,7 +159,7 @@ Delegar via `run_subagent` **somente após o usuário confirmar prosseguir**:
 - `/deep-search` → pesquisa avulsa sem o encadeamento completo.
 - `/plan` + `/implement` + `/validate` → ciclo de execução após aprovação
   do plano gerado na etapa 3.
-- `@governance-factory` → criação/revisão pontual de um único artefato
+- `@governance-maintainer` (modo `create`) → criação/revisão pontual de um único artefato
   (sem necessidade do fluxo estratégico completo).
 
 ---
@@ -195,9 +194,7 @@ Apresente o resultado consolidado da execução de `/strategic-review` conforme 
 
 **Orçamento de Turnos & Warm Start (R-060):** Teto de **5 tool turns** por ciclo (1: Batch Gather / Warm Start silencioso; 2: Execução em lote; 3: Validação). Ao atingir o Turno 4 sem conclusão, acione o Circuit Breaker, salve evidências no `ctx_index` e finalize ou use `ask_questions` (`R-027`: 1–4 perguntas, `header` ≤ 25 chars, `allowFreeformInput: true`, 2–4 opções reais, `description` com `[Consequência prática + Trade-off]` e 1ª opção `(Recomendado)`).
 
-**Recibo Estruturado de Etapa (R-068):** Encerre entregas de pipeline com bloco YAML `receipt` + `step_delta` conforme `.github/skills/agent-contracts/references/receipt-step-delta-schema.yaml` (`mode: readonly_analysis` para Score 0; máx. 10 itens inline; excedente em `ctx_index` `wf:<trace>:delta:step-<n>`).
-
-**Pós-Mutação & Conformidade de Plano (R-051 / R-064):** Execute mutações em lote atômico, rode `get_errors` agrupado uma única vez ao final e preencha `step_delta.plan_conformance` (`within_allowed_files`, `out_of_scope_files`) contra `allowed_files` do `plan_ref` ativo.
+**Recibo de Etapa (R-068):** Se o `task` trouxer o molde `receipt`, encerre com **um único** bloco ```yaml preenchido a partir dele (schema `.github/skills/agent-contracts/references/receipt-step-delta-schema.yaml`): identidade do despacho inalterada, `status: done | failed | blocked` e `notes_for_next_step` iniciando com o `profile_note`, sem recalcular o perfil (`invariantes-e-protocolos.md` § 4.4); fatos de risco verificados diferentes dos despachados vão na linha seguinte como `Evidência verificada: <JSON de risk_evidence>`. Em etapa com escrita, preencha `files_modified`/`files_created` e `plan_conformance` contra `allowed_files` do `plan_ref`. Sem molde, a entrega está fora de pipeline: não emita recibo.
 
 **Emissão Obrigatória de Telemetria de Handoff (R-042) & Hidratação:** A cada `run_subagent`, registre `telemetry_entry` (`[HANDOFF]`) via `ctx_index` com `session_id` e `sequence_index`.
   - **`CLAUSE_OTEL_PASSTHROUGH` (Routers):** Repasse inalterado `correlation_context` (`session_id`, `workflow_id`, `workflow_trace_id`, `active_plan_ref` (`N/A — pré-plano` se ausente), `parent_plan_ref`, `handoff_summary` ≤ 5 linhas/500 chars), mantendo `@agent-router` sem `context-mode` (`R-054`).

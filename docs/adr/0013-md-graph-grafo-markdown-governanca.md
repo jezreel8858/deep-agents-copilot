@@ -6,12 +6,12 @@ date: 2026-10-08
 decision-makers:
   - governance-maintainer
   - docs-engineer
-  - tech-solution-architect
+  - arch-advisor (modo solution)
 consulted:
   - agent-auditor
   - codegraph-engine
 informed:
-  - adr-sentinel
+  - code-review
   - pr-gatekeeper
 type: architectural-decision
 diataxis: explanation

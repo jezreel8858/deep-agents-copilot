@@ -1,5 +1,10 @@
 {
   "servers": {
+    "governance-receipt": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["{WORKSPACE_ROOT}/tools/hooks/receipt_mcp.js"]
+    },
     "codegraph": {
       "type": "stdio",
       "command": "cmd.exe",
@@ -18,11 +23,10 @@
         "/c",
         "npx",
         "-y",
-        "tavily-mcp@latest"
+        "tavily-mcp@0.2.22"
       ],
       "env": {
-        "TAVILY_API_KEY": "",
-        "NODE_TLS_REJECT_UNAUTHORIZED": "0"
+        "TAVILY_API_KEY": ""
       },
       "disabled": false
     },
@@ -33,7 +37,7 @@
         "/c",
         "npx",
         "-y",
-        "context-mode",
+        "context-mode@2.1.10",
         "server",
         "--agent",
         "copilot-cli"
@@ -64,7 +68,7 @@
       "command": "uvx",
       "args": [
         "-q",
-        "mcp-atlassian"
+        "mcp-atlassian==0.24.8"
       ],
       "env": {
         "JIRA_URL": "https://your-company.atlassian.net",

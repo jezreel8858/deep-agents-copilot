@@ -19,7 +19,6 @@
     "handoff-governance"
   ],
   "tools": [
-    "run_subagent",
     "run_in_terminal",
     "context-mode/ctx_execute",
     "context-mode/ctx_execute",

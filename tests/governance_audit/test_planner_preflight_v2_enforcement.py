@@ -2,7 +2,7 @@
 
 Valida os quatro contratos canônicos do plano de implementação:
 - (a) Presença de planner-preflight-checklist.md nos emissores nominais D-01A
-      (mantendo governance-factory.agent.md fora da constante nominal obrigatória);
+      (mantendo governance-maintainer.agent.md fora da constante nominal obrigatória);
 - (b) Marcadores atômicos T-01, target_files e verification_command nos templates
       plan-template-implementation.md e plan-template-refactor.md;
 - (c) Cláusula Hard-Stop Schema v2 (validate_plan_v2_frontmatter e política
@@ -37,17 +37,12 @@ TEMPLATE_IMPLEMENTATION_REL: str = (
 TEMPLATE_REFACTOR_REL: str = (
     ".github/skills/refactoring-planning-patterns/references/plan-template-refactor.md"
 )
-GOVERNANCE_FACTORY_REL: str = ".github/agents/governance-factory.agent.md"
+GOVERNANCE_FACTORY_REL: str = ".github/agents/governance-maintainer.agent.md"
 
 EMISSORES_D01A_RELATIVOS: tuple[str, ...] = (
     ".github/agents/agent-auditor.agent.md",
     ".github/agents/arch-advisor.agent.md",
-    ".github/agents/bug-triage.agent.md",
-    ".github/agents/feature-planner.agent.md",
-    ".github/agents/refactor-planner.agent.md",
-    ".github/agents/requirements-analyst.agent.md",
-    ".github/agents/tech-solution-architect.agent.md",
-    ".github/agents/test-strategy.agent.md",
+    ".github/agents/debugger.agent.md",
 )
 
 TEMPLATES_ATOMICOS_RELATIVOS: tuple[str, ...] = (
@@ -126,11 +121,11 @@ def _construir_frontmatter_v2_valido(created_at: str = "2026-11-15") -> dict[str
 
 
 def test_deve_manter_cardinalidade_e_fronteira_d01a_dos_emissores() -> None:
-    """Garante exatamente emissores únicos em D-01A e governance-factory fora do sensor."""
+    """Garante exatamente emissores únicos em D-01A e governance-maintainer fora do sensor."""
     assert len(EMISSORES_D01A_RELATIVOS) == len(set(EMISSORES_D01A_RELATIVOS))
     assert ".github/agents/arch-advisor.agent.md" in EMISSORES_D01A_RELATIVOS
     assert GOVERNANCE_FACTORY_REL not in EMISSORES_D01A_RELATIVOS, (
-        "Fronteira D-01A violada: governance-factory.agent.md deve permanecer fora "
+        "Fronteira D-01A violada: governance-maintainer.agent.md deve permanecer fora "
         "da constante nominal obrigatória dos emissores."
     )
     assert (REPO_ROOT / PREFLIGHT_CHECKLIST_REL).is_file(), (

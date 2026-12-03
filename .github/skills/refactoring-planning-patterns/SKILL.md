@@ -19,7 +19,7 @@ tools: []
 
 # Refactoring Planning Patterns
 
-> Base de conhecimento especializada em **planejamento e governança de refatorações estruturais e arquiteturais**. Utilizada pelo `@refactor-planner` para estruturar planos acíclicos atômicos (DAGs) com garantias de zero-downtime, rede de segurança e rollback desacoplado de reversão de commit.
+> Base de conhecimento especializada em **planejamento e governança de refatorações estruturais e arquiteturais**. Utilizada pelo `@arch-advisor` (modo `refactoring_planning`) para estruturar planos acíclicos atômicos (DAGs) com garantias de zero-downtime, rede de segurança e rollback desacoplado de reversão de commit.
 
 ## Quando NÃO Usar
 
@@ -168,7 +168,7 @@ Evitar dependência exclusiva de `git revert` em produção. Planejar contingên
 
 - **`plan_type: refactor`** → `docs/plans/refactor/<AAAAMMDD-HHMMSS>-<identificador>.md`.
 - Frontmatter YAML comum R-064 obrigatório; `allowed_files` = blast radius planejado do DAG.
-- `@refactor-planner` permanece **100% Read-Only**: emite o plano (DAG, Safety Net, Matriz de Rollback); `@docs-engineer` materializa o `.md`.
+- `@arch-advisor` (modo `refactoring_planning`) permanece **100% Read-Only**: emite o plano (DAG, Safety Net, Matriz de Rollback); `@docs-engineer` materializa o `.md`.
 - Template completo: `references/plan-template-refactor.md`.
 
 ## Checklist Verificável de Planejamento
@@ -209,3 +209,8 @@ Evitar dependência exclusiva de `git revert` em produção. Planejar contingên
 - `references/plan-template-refactor.md` — template de plano `refactor` (R-064).
 
 Para análise em DDD, consulte [mapeamento de bounded contexts](references/bounded-contexts.md).
+
+## Modos do arch-advisor
+
+- [modo-refactoring-planning.md](references/modo-refactoring-planning.md) — Contrato detalhado do modo `refactoring_planning` do arch-advisor: DAG, safety net e formato de saída.
+- [modo-ddd.md](references/modo-ddd.md) — Contrato detalhado do modo `ddd` do arch-advisor: bounded contexts, mapa de calor e formato de saída.

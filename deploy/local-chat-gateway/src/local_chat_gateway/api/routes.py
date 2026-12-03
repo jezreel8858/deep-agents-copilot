@@ -15,9 +15,12 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
+import hashlib
 import logging
 import time
 import uuid
+from collections import OrderedDict
 from collections.abc import AsyncIterator, Callable, Mapping
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
@@ -27,6 +30,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy.exc import SQLAlchemyError
 
+from governance_runner.execution_profile import Impact
 from governance_runner.routing.stack_context import (
     DELIVERY_ROLES,
     StackContextError,
@@ -253,6 +257,7 @@ def _governance_permission_handler(
     governance_root: Path,
     working_directory: Path,
     enable_workflow_writes: bool,
+    compiled_stage_approved: bool | None = None,
 ) -> Callable[[str, Mapping[str, Any]], bool]:
     """Use the same scoped authorization regardless of the governance flag."""
     policy = (
@@ -275,6 +280,7 @@ def _governance_permission_handler(
         return policy.autorizar_escrita(
             sessao=sessao, evento=evento, tabela=tabela, catalogo=catalogo,
             checkpoint_aberto=checkpoint_aberto, caminho_destino=path,
+            compiled_stage_approved=compiled_stage_approved,
         ).allowed
 
     return _handler
@@ -601,6 +607,7 @@ async def _real_or_stub_stream(
     trace_id: str | None = None,
     custom_agents: list[Mapping[str, Any]] | None = None,
     additional_directories: tuple[str, ...] = (),
+    graph_receipt: Callable[[str], Any] | None = None,
 ) -> AsyncIterator[str]:
     """Tenta o SDK real; recua para o stub em `SDKUnavailableError`."""
     start_time_ns = int(time.time() * 1_000_000_000)
@@ -630,6 +637,8 @@ async def _real_or_stub_stream(
                 if nome_tool and nome_tool not in tools_executadas:
                     tools_executadas.append(nome_tool)
             yield f"data: {chunk.model_dump_json()}\n\n"
+        if graph_receipt is not None:
+            await graph_receipt(conteudo_acumulado)
         yield "data: [DONE]\n\n"
         await emit_chat_trace(
             settings.otel_exporter_otlp_endpoint,
@@ -671,6 +680,7 @@ async def _real_or_stub_completion(
     trace_id: str | None = None,
     custom_agents: list[Mapping[str, Any]] | None = None,
     additional_directories: tuple[str, ...] = (),
+    graph_receipt: Callable[[str], Any] | None = None,
 ) -> ChatCompletion:
     """Versao nao-streaming: acumula os deltas do SDK real ou usa o stub."""
     start_time_ns = int(time.time() * 1_000_000_000)
@@ -698,6 +708,8 @@ async def _real_or_stub_completion(
                 nome_tool = _extrair_nome_tool_do_delta(delta)
                 if nome_tool and nome_tool not in tools_executadas:
                     tools_executadas.append(nome_tool)
+        if graph_receipt is not None:
+            await graph_receipt(conteudo)
         await emit_chat_trace(
             settings.otel_exporter_otlp_endpoint,
             session_id=session_id,
@@ -761,6 +773,7 @@ class _ContextoTurno:
     agent_name_exibido: str
     checkpoint_aberto: bool
     custom_agents: list[Mapping[str, Any]] | None
+    graph_receipt: Callable[[str], Any] | None = None
     additional_directories: tuple[str, ...] = ()
     write_authorizer: WriteAuthorizer | None = None
     handoff_origem: str | None = None
@@ -843,6 +856,12 @@ def _build_write_authorizer(
             )
             if attestation is None:
                 return None
+            graph = session.graph_workflow
+            if graph is not None and (
+                not graph.get("locked") or graph.get("scope", {}).get("plan_ref") != attestation.plan_ref
+                or tuple(sorted(graph.get("scope", {}).get("allowed_files", []))) != tuple(sorted(attestation.allowed_files))
+            ):
+                return None
             current = WriteAuthorization(attestation, operator, revision)
             if expected is None:
                 return current
@@ -887,9 +906,12 @@ async def _preparar_turno_de_governanca(
     catalogo = request.app.state.catalogo
     record = session_store.get_session(session_id)
     agente_anterior = record.agente_ativo if record is not None else None
+    stored_graph = record.graph_workflow if record else None
+    compiled_agents = {stage["agent"].lstrip("@") for stage in (stored_graph or {}).get("pipeline", {}).get("etapas", [])}
     if (
         agente_anterior
         and agente_anterior not in catalogo.agentes
+        and agente_anterior not in compiled_agents
         and session_store.reiniciar_workflow_obsoleto(session_id, agente_anterior)
     ):
         return (
@@ -941,6 +963,7 @@ async def _preparar_turno_de_governanca(
 
     checkpoint_aberto = checkpoint is not None
     checkpoint_id_para_resolver = None
+    res = None
     if checkpoint is not None:
         res = parse_checkpoint_response(
             mensagem_atual, checkpoint_id_aberto=checkpoint.checkpoint_id
@@ -971,7 +994,117 @@ async def _preparar_turno_de_governanca(
         score=decisao.score,
         drift_detectado=decisao.drift_detectado,
         trace_id=turno_trace_id,
+        risk_assessment=decisao.risk_assessment,
     )
+    graph_root = settings.governance_github_dir.resolve().parent
+    graph_state = graph_stage = None
+    graph_roots = tuple(Path(item.path_container).resolve() for item in projects)
+    graph_receipt = None
+    graph_dispatch_id = uuid.uuid4().hex
+    # Only an actual, bound bootstrap publication enables executable graph dispatch.
+    # Existing unbound/legacy sessions continue to expose the canonical phase projection.
+    bootstrap_state = graph_root / ".context/bootstrap/state.json"
+    scope_header = request.headers.get("X-Graph-Structural")
+    registered = None
+    if binding is not None and bootstrap_state.is_file():
+        try:
+            if bootstrap_state.resolve() != bootstrap_state or bootstrap_state.stat().st_size > 2_097_152:
+                raise ValueError("invalid bootstrap state")
+            registered = json.loads(bootstrap_state.read_text(encoding="utf-8"))["projects"].get(binding[0].id)
+        except (OSError, TypeError, KeyError, ValueError):
+            return "[GRAPH-FIRST] N?o foi poss?vel verificar o estado publicado do projeto."
+    graph_claims = getattr(request.app.state, "graph_claims", None)
+    if graph_claims is None:
+        graph_claims = request.app.state.graph_claims = OrderedDict()
+
+    def restore_graph(saved):
+        return governance_pipeline.gateway_graph_restore(saved, session_id, graph_claims)
+
+    def store_graph(graph):
+        return governance_pipeline.gateway_graph_storage(graph, session_id, graph_claims)
+
+    page_request = mensagem_atual.strip().split(maxsplit=4)
+    if page_request and page_request[0] == "/graph-evidence":
+        from governance_runner.routing.graph_policy import graph_evidence_page
+
+        saved = estado_esperado.graph_workflow
+        if not (registered and saved and saved["scope"].get("project") == binding[0].id
+                and Path(registered["path"]).resolve() == Path(binding[0].path_container).resolve()):
+            return "[GRAPH-FIRST] Evidência indisponível nesta sessão."
+        try:
+            saved = restore_graph(saved)
+        except PermissionError as exc:
+            return f"[GRAPH-FIRST] Evidência indisponível nesta sessão ({exc})."
+        pending = next((item for item in saved["pipeline"]["etapas"]
+                        if item["step_id"] not in saved["completed"]), None)
+        if (len(page_request) != 4 or not pending or page_request[1] != pending["step_id"]
+                or not page_request[3].isascii() or not page_request[3].isdecimal() or len(page_request[3]) > 6):
+            return "[GRAPH-FIRST] Use /graph-evidence <step_id> <evidence_id> <offset> para a etapa pendente."
+        _, selected = governance_pipeline.gateway_graph_context(saved, pending)
+        return json.dumps(graph_evidence_page(selected, page_request[2], int(page_request[3])), ensure_ascii=True)
+    if binding is not None and decisao.workflow is not None and (registered or estado_esperado.graph_workflow or scope_header):
+        try:
+            if not registered:
+                raise ValueError("project graph unavailable")
+            project_id = binding[0].id
+            saved = None if decisao.drift_detectado else restore_graph(estado_esperado.graph_workflow)
+            if Path(registered["path"]).resolve() != Path(binding[0].path_container).resolve():
+                raise ValueError("project binding changed")
+            scope = {"project": project_id, "baseline": registered["commit"], "source": "binding"}
+            if saved:
+                scope = saved["scope"]
+            elif scope_header:
+                if len(scope_header) > 8192:
+                    raise ValueError("invalid structural scope")
+                supplied = json.loads(scope_header)
+                if not isinstance(supplied, dict) or set(supplied) - {
+                    "kind", "symbols", "target_files", "target_modules", "endpoints", "target_hints", "facts_only"
+                }:
+                    raise ValueError("invalid structural scope")
+                scope = {**scope, **supplied}
+            verified_codes = {item.value for item in Impact}
+            impacts = tuple(code for code in decisao.risk_assessment.reason_codes if code in verified_codes)
+            graph_state, graph_stage = governance_pipeline.gateway_graph_dispatch(
+                graph_root, decisao.workflow.value, decisao.risk_assessment.execution_profile.value,
+                scope, turno_trace_id, saved, graph_dispatch_id, impacts,
+            )
+            if graph_stage is None:
+                return "[GRAPH-FIRST] Pipeline conclu?do. Envie um novo objetivo para iniciar outro workflow."
+            gate = graph_stage["gate"] == "human_explicit"
+            if gate and not graph_state["locked"]:
+                step_key = graph_stage["step_id"]
+                key = hashlib.sha256(f'{graph_state["trace"]}:{step_key}'.encode()).hexdigest()[:16]
+                checkpoint_prefix = f"cp-{key}-"
+                if not (checkpoint_id_para_resolver or "").startswith(checkpoint_prefix):
+                    question = (
+                        f"Aprovar o plano e a etapa Graph-First {step_key}? "
+                        "Confirme o plano aprovado e a baseline retida. Responda 1 para aprovar, 2 para recusar."
+                    )
+                    if checkpoint is None:
+                        gate_id = checkpoint_prefix + uuid.uuid4().hex[:8]
+                        session_store.record_checkpoint(gate_id, session_id, question)
+                    return f"[CHECKPOINT] {question}"
+                if res is None or res.option != 1:
+                    session_store.resolve_checkpoint(checkpoint_id_para_resolver)
+                    return "[GRAPH-FIRST] Etapa n?o aprovada."
+                graph_state, graph_stage = await asyncio.to_thread(
+                    governance_pipeline.gateway_graph_approve, graph_root, graph_state, graph_stage, impacts, graph_roots,
+                )
+                sessao_transicao_aprovacoes = sessao_atual.aprovacoes | {step_key}
+            else:
+                sessao_transicao_aprovacoes = sessao_atual.aprovacoes
+            if graph_stage.get("mutates") and not graph_state["locked"]:
+                return "[GRAPH-FIRST] A etapa mutativa precisa de aprova??o e baseline retida."
+            preflight = await asyncio.to_thread(
+                governance_pipeline.gateway_graph_preflight, graph_root, graph_state, graph_stage, graph_roots,
+            )
+            if preflight not in {"allowed", "graph_evidence_required"}:
+                return f"[GRAPH-FIRST] Despacho bloqueado: {preflight}."
+        except PermissionError as exc:
+            return f"[GRAPH-FIRST] Evidência indisponível nesta sessão ({exc})."
+        except (ImportError, OSError, TypeError, KeyError, ValueError, RuntimeError):
+            return "[GRAPH-FIRST] Pipeline estrutural indispon?vel para o projeto vinculado."
+
     sessao_transicao = sessao_atual
     if decisao.drift_detectado:
         sessao_transicao = governance.transicionar(
@@ -985,7 +1118,13 @@ async def _preparar_turno_de_governanca(
         if decisao.workflow != sessao_atual.workflow:
             sessao_transicao = replace(sessao_transicao, aprovacoes=frozenset())
 
-    if decisao.workflow is None and sessao_transicao.fase is governance.Fase.ROUTER:
+    if graph_state is not None:
+        assert graph_stage is not None and decisao.workflow is not None
+        agente = graph_stage["agent"].lstrip("@")
+        sessao_nova = replace(sessao_transicao, fase=governance.Fase.EM_WORKFLOW, workflow=decisao.workflow,
+                              etapa=graph_stage["n"], agente_ativo=agente, aprovacoes=sessao_transicao_aprovacoes)
+        evento_turno = governance.Evento(origem="chat_completions", agente_solicitado=agente)
+    elif decisao.workflow is None and sessao_transicao.fase is governance.Fase.ROUTER:
         # Permanece no agent-router em Fase.ROUTER (intake / saudacao) sem transicionar workflow
         sessao_nova = sessao_transicao
         evento_turno = governance.Evento(
@@ -1040,7 +1179,16 @@ async def _preparar_turno_de_governanca(
         assert (
             sessao_nova is not None
         )  # garantido por `sucesso=True` em ResultadoTransicao
-    role = decisao.agente_exibido or sessao_nova.agente_ativo
+    role = sessao_nova.agente_ativo if graph_state is not None else (decisao.agente_exibido or sessao_nova.agente_ativo)
+    graph_context = ""
+    if graph_state and graph_stage and not graph_stage.get("graph_requirement"):
+        from governance_runner.routing.graph_policy import format_graph_dispatch
+
+        projected, _ = governance_pipeline.gateway_graph_context(graph_state, graph_stage)
+        try:
+            graph_context = format_graph_dispatch(projected, graph_stage["agent"])
+        except PermissionError as exc:
+            return f"[GRAPH-FIRST] Contexto estrutural indisponível ({exc})."
     try:
         stack_context = None
         knowledge = None
@@ -1068,7 +1216,7 @@ async def _preparar_turno_de_governanca(
             github_dir=settings.governance_github_dir,
             stack_context=stack_context,
             knowledge=knowledge,
-            budget_bytes=settings.governance_context_budget_bytes,
+            budget_bytes=settings.governance_context_budget_bytes - len(graph_context.encode("utf-8")),
             require_core=True,
         )
     except (StackContextError, governance_pipeline.ContextCompilationError) as exc:
@@ -1082,7 +1230,7 @@ async def _preparar_turno_de_governanca(
         "contexto_governanca: bytes=%s fontes=%s omissoes=%s",
         compiled.bytes_used, compiled.sources, compiled.omissions,
     )
-    system_message = compiled.text
+    system_message = compiled.text + graph_context
     write_revision = uuid.uuid4().hex
     persistiu = session_store.persistir_estado_turno(
         estado_esperado,
@@ -1096,11 +1244,51 @@ async def _preparar_turno_de_governanca(
         aprovacoes={nome: True for nome in sessao_nova.aprovacoes},
         projeto_escopo=projeto_escopo,
         write_revision=write_revision,
+        graph_workflow=store_graph(graph_state),
     )
     if not persistiu:
         return "[GOVERNANCA] A sessão ou o checkpoint mudou. Reenvie o objetivo do turno."
 
+    if graph_state is not None and graph_stage is not None:
+        if requirement := graph_stage.get("graph_requirement"):
+            try:
+                if settings.mcp_codegraph_enabled:
+                    delta = await asyncio.to_thread(
+                        governance_pipeline.gateway_graph_collect, graph_root, requirement, graph_roots,
+                    )
+                elif requirement["level"] == "optional":
+                    delta = {"graph_skip_reason": "unsupported_capability"}
+                else:
+                    return "[GRAPH-FIRST] CodeGraph está desabilitado para a etapa estrutural obrigatória."
+                accepted = await asyncio.to_thread(
+                    governance_pipeline.accept_gateway_graph_step, graph_root, graph_state, graph_stage, delta,
+                    trusted_collector=True,
+                )
+            except (ImportError, OSError, ValueError, RuntimeError):
+                return "[GRAPH-FIRST] Provedor de evid?ncia estrutural indispon?vel."
+            if accepted is None:
+                return "[GRAPH-FIRST] Etapa bloqueada. A evid?ncia estrutural n?o satisfez o pipeline."
+            if not session_store.persist_graph_receipt(session_id, graph_dispatch_id, store_graph(accepted)):
+                return "[GRAPH-FIRST] O despacho mudou enquanto a evid?ncia era validada."
+            attempt = accepted["completed"][graph_stage["step_id"]].get("inconclusive")
+            suffix = " Grounding inconclusivo registrado." if attempt else ""
+            return f"[GRAPH-FIRST] Evid?ncia aceita para {graph_stage['step_id']}.{suffix}"
+
+        async def graph_receipt(content):
+            accepted = await asyncio.to_thread(
+                governance_pipeline.gateway_graph_receipt, graph_root, graph_state, graph_stage, content,
+            )
+            if accepted is not None:
+                session_store.persist_graph_receipt(session_id, graph_dispatch_id, store_graph(accepted))
+
+        system_message += (
+            f"\n\nEtapa Graph-First {graph_stage['n']} ({graph_stage['step_id']}). "
+            f"Emita um receipt YAML com n={graph_stage['n']}, handoff_seq={graph_stage['n']}, "
+            f"agent={graph_stage['agent']}, status=done, step_delta.mode e "
+            "step_delta.plan_conformance (within_allowed_files e out_of_scope_files)."
+        )
     project_root = Path(projeto.path_container).resolve() if projeto is not None else None
+    compiled_write_ready = graph_stage is not None and graph_stage.get("mutates", False) and graph_state["locked"]
     permission_handler = _governance_permission_handler(
         sessao=sessao_nova, evento=evento_turno, tabela=tabela_transicao, catalogo=catalogo,
         checkpoint_aberto=checkpoint_aberto,
@@ -1108,7 +1296,8 @@ async def _preparar_turno_de_governanca(
         permission_mode=settings.gateway_permission_mode,
         governance_root=settings.governance_github_dir,
         working_directory=Path(settings.gateway_workspace_dir),
-        enable_workflow_writes=settings.gateway_governance_permissions,
+        enable_workflow_writes=settings.gateway_governance_permissions and compiled_write_ready,
+        compiled_stage_approved=graph_state["locked"] if graph_stage is not None and graph_state is not None else None,
     )
     custom_agents = getattr(request.app.state, "custom_agents", None)
     write_authorizer = None
@@ -1117,6 +1306,7 @@ async def _preparar_turno_de_governanca(
         and settings.gateway_governance_permissions
         and settings.gateway_approved_plan_attestations_path is not None
         and operator_credential_fingerprint(settings) is not None
+        and compiled_write_ready
         and role in {"developer", "test-engineer", "docs-engineer", "governance-maintainer"}
         and projeto is not None
         and project_root is not None
@@ -1137,7 +1327,8 @@ async def _preparar_turno_de_governanca(
         system_message=system_message,
         permission_handler=permission_handler,
         agent_name=sessao_nova.agente_ativo,
-        agent_name_exibido=decisao.agente_exibido or sessao_nova.agente_ativo,
+        agent_name_exibido=role,
+        graph_receipt=graph_receipt,
         checkpoint_aberto=checkpoint_aberto,
         custom_agents=custom_agents,
         additional_directories=(str(project_root),) if project_root is not None else (),
@@ -1221,6 +1412,7 @@ async def chat_completions(
                 trace_id=turno_trace_id,
                 custom_agents=contexto.custom_agents,
                 additional_directories=contexto.additional_directories,
+                graph_receipt=contexto.graph_receipt,
             ),
             media_type="text/event-stream",
         )
@@ -1235,6 +1427,7 @@ async def chat_completions(
         trace_id=turno_trace_id,
         custom_agents=contexto.custom_agents,
         additional_directories=contexto.additional_directories,
+        graph_receipt=contexto.graph_receipt,
     )
 
 
@@ -1458,6 +1651,7 @@ async def agui_run(
             yield encoder.encode(RunErrorEvent(message=str(exc)))
             return
 
+        graph_text = []
         async for ag_ui_event in stream_chat_ag_ui(
             token=token,
             model=settings.copilot_model,
@@ -1491,7 +1685,12 @@ async def agui_run(
             score_roteamento=contexto.score_roteamento,
             drift_detectado=contexto.drift_detectado,
         ):
+            from ag_ui.core import TextMessageContentEvent
+            if contexto.graph_receipt is not None and isinstance(ag_ui_event, TextMessageContentEvent):
+                graph_text.append(ag_ui_event.delta)
             yield encoder.encode(ag_ui_event)
+        if contexto.graph_receipt is not None:
+            await contexto.graph_receipt("".join(graph_text))
 
     return StreamingResponse(_gerar(), media_type=encoder.get_content_type())
 

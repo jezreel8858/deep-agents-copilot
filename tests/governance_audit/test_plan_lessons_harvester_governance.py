@@ -47,10 +47,8 @@ PROMPTS_QUICKSTART_PATH = REPO_ROOT / ".github" / "prompts" / "QUICK-START.md"
 
 FIVE_PLANNER_AGENTS = [
     REPO_ROOT / ".github" / "agents" / "agent-auditor.agent.md",
-    REPO_ROOT / ".github" / "agents" / "tech-solution-architect.agent.md",
-    REPO_ROOT / ".github" / "agents" / "bug-triage.agent.md",
-    REPO_ROOT / ".github" / "agents" / "requirements-analyst.agent.md",
-    REPO_ROOT / ".github" / "agents" / "governance-factory.agent.md",
+    REPO_ROOT / ".github" / "agents" / "debugger.agent.md",
+    REPO_ROOT / ".github" / "agents" / "governance-maintainer.agent.md",
 ]
 
 PLANNER_AGENTS = [

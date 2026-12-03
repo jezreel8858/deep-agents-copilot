@@ -14,6 +14,12 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from governance_runner.execution_profile import (
+    ExecutionProfile,
+    RiskEvidence,
+    RiskLevel,
+    assess_execution,
+)
 from governance_runner.routing.model import EtapaSpec, NivelRouting
 
 from local_chat_gateway import governance_pipeline
@@ -77,6 +83,29 @@ def test_preparar_turno_chama_rotear_quando_sessao_sem_workflow() -> None:
     assert resultado.roteou_novamente is True
     assert resultado.workflow is Workflow.FEATURE_DEVELOPMENT
     assert resultado.agente_escolhido == "python-developer"
+    assert resultado.risk_assessment.risk_level is RiskLevel.UNKNOWN
+
+
+def test_deve_projetar_avaliacao_verificada_sem_mudar_destino() -> None:
+    avaliacao = assess_execution(RiskEvidence(
+        mutates=False, scope_verified=True, impacts=frozenset(), high_confidence=True,
+    ))
+    rota = DecisaoRota(
+        escolhido="arch-advisor",
+        workflow=Workflow.TECHNICAL_ANALYSIS,
+        nivel=NivelRouting.RULE_BASED,
+        score=1.0,
+        risk_assessment=avaliacao,
+    )
+    sessao = _sessao(fase=Fase.ROUTER, workflow=None, etapa=0, agente_ativo="agent-router")
+    with patch("local_chat_gateway.governance_pipeline.governance.rotear", return_value=rota):
+        resultado = governance_pipeline.preparar_turno(
+            sessao, "Explique a função", MagicMock(), MagicMock(),
+        )
+    assert resultado.risk_assessment is avaliacao
+    assert resultado.risk_assessment.execution_profile is ExecutionProfile.FAST
+    assert resultado.workflow is rota.workflow
+    assert resultado.agente_escolhido == rota.escolhido
 
 
 def test_preparar_turno_saudacao_permanece_no_router_sem_workflow() -> None:
@@ -110,7 +139,7 @@ def test_preparar_turno_out_of_domain_no_turno_inicial_permanece_no_router() -> 
     """Bug real de producao (2026-10-02): mensagem ambigua/meta ao proprio
     router no turno INICIAL (ex.: "qual a sua funcao?") classificada
     `OUT_OF_DOMAIN` (nenhuma keyword tecnica casa) NAO deve mais ser forcada
-    para um especialista fixo (`prompt-structuring`) -- deve permanecer no
+    para um especialista fixo (`arch-advisor`) -- deve permanecer no
     `agent-router`, deixando o MODELO REAL (persona + tool `run_subagent` +
     custom_agents, RT-04) decidir se/para onde delegar, exatamente como no
     plugin Copilot da IDE (ver pesquisa Tavily citada em
@@ -124,12 +153,12 @@ def test_preparar_turno_out_of_domain_no_turno_inicial_permanece_no_router() -> 
         catalogo=MagicMock(name="catalogo"),
         etapas={
             (_WORKFLOW_FALLBACK_AMBIGUO, 1): EtapaSpec(
-                agent_permitidos=frozenset({"requirements-analyst", _AGENTE_FALLBACK_AMBIGUO})
+                agent_permitidos=frozenset({"arch-advisor", _AGENTE_FALLBACK_AMBIGUO})
             )
         },
     )
     decisao_rota = DecisaoRota(
-        escolhido="tech-solution-architect",
+        escolhido="arch-advisor",
         workflow=Workflow.TECHNICAL_ANALYSIS,
         nivel=NivelRouting.OUT_OF_DOMAIN,
         score=0.0,
@@ -160,7 +189,7 @@ def test_preparar_turno_out_of_domain_no_turno_inicial_permanece_no_router() -> 
 
 
 def test_preparar_turno_out_of_domain_mid_workflow_preserva_fallback_prompt_structuring() -> None:
-    """Fallback histórico (`prompt-structuring`) preservado APENAS quando a
+    """Fallback histórico (`arch-advisor`) preservado APENAS quando a
     origem NÃO é o `agent-router` (drift detectado a partir de um
     especialista já ativo, sem reclassificação confiável) -- retornar ao
     `agent-router` nesse ponto exigiria modelar uma transição de "abort"
@@ -180,12 +209,12 @@ def test_preparar_turno_out_of_domain_mid_workflow_preserva_fallback_prompt_stru
         catalogo=MagicMock(name="catalogo"),
         etapas={
             (_WORKFLOW_FALLBACK_AMBIGUO, 1): EtapaSpec(
-                agent_permitidos=frozenset({"requirements-analyst", _AGENTE_FALLBACK_AMBIGUO})
+                agent_permitidos=frozenset({"arch-advisor", _AGENTE_FALLBACK_AMBIGUO})
             )
         },
     )
     decisao_rota = DecisaoRota(
-        escolhido="tech-solution-architect",
+        escolhido="arch-advisor",
         workflow=Workflow.TECHNICAL_ANALYSIS,
         nivel=NivelRouting.OUT_OF_DOMAIN,
         score=0.0,
@@ -215,7 +244,7 @@ def test_preparar_turno_out_of_domain_mid_workflow_preserva_fallback_prompt_stru
 
 def test_preparar_turno_out_of_domain_preserva_fallback_antigo_quando_grafo_nao_modela_prompt_synthesis() -> None:
     """Defensivo: se a `TabelaTransicao` compilada NAO declarar
-    `WORKFLOW-PROMPT-SYNTHESIS`/`prompt-structuring` (ex.: fixtures reduzidas
+    `WORKFLOW-PROMPT-SYNTHESIS`/`arch-advisor` (ex.: fixtures reduzidas
     de teste como `tests/fixtures/valid_graph.yaml`, que modelam apenas um
     subconjunto dos 9 workflows canônicos), o override de ambiguidade é
     pulado -- `decisao_rota.escolhido`/`.workflow` originais (resolvidos por
@@ -343,7 +372,7 @@ def test_avaliar_transicao_retorna_sucesso_com_sessao_atualizada() -> None:
         resultado = governance_pipeline.avaliar_transicao(sessao, evento, tabela)
 
     # Assert
-    mock_transicionar.assert_called_once_with(sessao, evento, tabela)
+    mock_transicionar.assert_called_once_with(sessao, evento, tabela, projection_only=True)
     assert resultado.sucesso is True
     assert resultado.sessao_atualizada == nova_sessao
     assert resultado.erro is None
@@ -476,7 +505,7 @@ def test_montar_contexto_usa_github_dir_explicito_quando_fornecido(
     instalacao do pacote (`_RAIZ_REPOSITORIO` calculado de `__file__`)."""
     github_dir_real = tmp_path / ".github"
     (github_dir_real / "agents").mkdir(parents=True)
-    (github_dir_real / "agents" / "bug-triage.agent.md").write_text(
+    (github_dir_real / "agents" / "debugger.agent.md").write_text(
         "PERSONA-REAL", encoding="utf-8"
     )
     (github_dir_real / "copilot-instructions.md").write_text(
@@ -484,7 +513,7 @@ def test_montar_contexto_usa_github_dir_explicito_quando_fornecido(
     )
 
     resultado = governance_pipeline.montar_contexto(
-        "bug-triage",
+        "debugger",
         Workflow.BUG_FIX,
         1,
         github_dir=github_dir_real,
@@ -705,7 +734,7 @@ def test_preparar_turno_com_grafo_real_seleciona_release_por_gatilho() -> None:
 
     decisao = governance_pipeline.preparar_turno(sessao, pedido, grafo, tabela)
 
-    assert decisao.agente_escolhido == "tech-solution-architect"
+    assert decisao.agente_escolhido == "arch-advisor"
     assert decisao.workflow is Workflow.RELEASE_READINESS
     assert decisao.motivo_workflow == "gatilho_declarado"
 
@@ -752,16 +781,46 @@ def test_preparar_turno_consumes_intencao_e_preserva_deriva_no_grafo_real():
     table = governance_pipeline.governance.compilar_tabela_transicao(graph)
     first = _sessao(fase=Fase.ROUTER, workflow=None, etapa=0, agente_ativo="agent-router")
     decision = governance_pipeline.preparar_turno(first, "Pode consertar esse defeito?", graph, table)
-    assert (decision.agente_escolhido, decision.workflow) == ("bug-triage", Workflow.BUG_FIX)
+    assert (decision.agente_escolhido, decision.workflow) == ("debugger", Workflow.BUG_FIX)
     assert decision.score == 0.5
 
-    analysis = _sessao(workflow=Workflow.TECHNICAL_ANALYSIS, agente_ativo="tech-solution-architect")
+    analysis = _sessao(workflow=Workflow.TECHNICAL_ANALYSIS, agente_ativo="arch-advisor")
     generic = governance_pipeline.preparar_turno(
         analysis, "Preciso implementar a alteração agora", graph, table
     )
     assert generic.drift_detectado
-    assert generic.agente_escolhido == "prompt-structuring"
+    assert generic.agente_escolhido == "arch-advisor"
 
     continued = governance_pipeline.preparar_turno(analysis, "continue", graph, table)
-    assert continued.agente_escolhido == "tech-solution-architect"
+    assert continued.agente_escolhido == "arch-advisor"
     assert not continued.roteou_novamente
+
+
+def test_gateway_graph_dispatch_uses_canonical_next_stage_and_checks_receipt():
+    from pathlib import Path
+
+    root = next(parent for parent in Path(__file__).resolve().parents if (parent / ".github/agents/workflows").is_dir())
+    state, stage = governance_pipeline.gateway_graph_dispatch(
+        root, "WORKFLOW-BUG-FIX", "FAST", {"project": "api", "kind": "runtime"}, "gateway-trace",
+        dispatch_id="test-dispatch",
+    )
+    assert stage["step_id"] == "triagem_rca"
+    assert stage["agent"] == "@debugger"
+    receipt = """```yaml
+receipt:
+  n: 1
+  handoff_seq: 1
+  agent: "@debugger"
+  status: done
+  step_delta:
+    mode: readonly_analysis
+    plan_conformance: {within_allowed_files: true, out_of_scope_files: []}
+```"""
+    assert governance_pipeline.gateway_graph_receipt(root, state, stage, receipt.replace("@debugger", "@developer")) is None
+    accepted = governance_pipeline.gateway_graph_receipt(root, state, stage, receipt)
+    assert accepted["completed"]["triagem_rca"]["agent"] == "@debugger"
+    next_state, next_stage = governance_pipeline.gateway_graph_dispatch(
+        root, state["workflow"], "FAST", state["scope"], "other-trace", accepted, "next-dispatch",
+    )
+    assert next_state["trace"] == "gateway-trace"
+    assert next_stage["step_id"] == "plano_materializacao"

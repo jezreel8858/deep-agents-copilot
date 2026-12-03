@@ -1,13 +1,7 @@
 {
   "protocol": "A2A/1.0.0",
-  "total_agentcards": 33,
+  "total_agentcards": 15,
   "agents": {
-    "adr-sentinel": {
-      "name": "Adr Sentinel",
-      "role": "auditor",
-      "domain": "Auditoria de conformidade arquitetural contra Architectural Decision Records (ADRs)",
-      "version": "1.0.0"
-    },
     "agent-auditor": {
       "name": "Agent Auditor",
       "role": "auditor",
@@ -32,24 +26,6 @@
       "domain": "Entrega de software com contexto do projeto",
       "version": "1.0.0"
     },
-    "binding-initializer": {
-      "name": "Binding Initializer",
-      "role": "specialist",
-      "domain": "Inicializacao de binding context",
-      "version": "1.0.0"
-    },
-    "bug-triage": {
-      "name": "Bug Triage",
-      "role": "fixer",
-      "domain": "Triagem de bugs e regressao",
-      "version": "1.0.0"
-    },
-    "business-rules-extractor": {
-      "name": "Business Rules Extractor",
-      "role": "specialist",
-      "domain": "Extracao e validacao de regras de negocio",
-      "version": "1.1.0"
-    },
     "code-review": {
       "name": "Code Review",
       "role": "specialist",
@@ -62,27 +38,9 @@
       "domain": "Grafo de conhecimento de codigo-fonte (imports, chamadas, blast radius, dataflow/CFG, ciclos, dead code), motor unico via lib externa @optave/codegraph (CLI local, zero API keys, Node.js/TypeScript nativo)",
       "version": "4.1.1"
     },
-    "compliance-guardrails": {
-      "name": "Compliance Guardrails",
-      "role": "specialist",
-      "domain": "Avaliacao de conformidade regulatoria de aplicacao (read-only)",
-      "version": "1.0.0"
-    },
-    "database-specialist": {
-      "name": "Database Specialist",
-      "role": "specialist",
-      "domain": "Migracoes de schema, otimizacao de query e integridade referencial",
-      "version": "1.0.0"
-    },
-    "ddd-bounded-context-mapper": {
-      "name": "Ddd Bounded Context Mapper",
-      "role": "planner",
-      "domain": "Mapeamento semantico de Bounded Contexts (DDD), dominios de negocio e God Classes",
-      "version": "1.0.0"
-    },
     "debugger": {
       "name": "Debugger",
-      "role": "specialist",
+      "role": "fixer",
       "domain": "Investigacao de causa raiz a partir de sintoma/stack trace",
       "version": "1.0.0"
     },
@@ -98,40 +56,16 @@
       "domain": "Entrega de software com contexto do projeto",
       "version": "1.0.0"
     },
-    "devops-engineer": {
-      "name": "Devops Engineer",
-      "role": "specialist",
-      "domain": "Revisao de artefatos DevOps (read-only)",
-      "version": "1.0.0"
-    },
     "docs-engineer": {
       "name": "Docs Engineer",
       "role": "specialist",
       "domain": "Ciclo de vida de documentacao tecnica (autoria + curadoria)",
       "version": "1.0.0"
     },
-    "feature-planner": {
-      "name": "Feature Planner",
-      "role": "planner",
-      "domain": "Decomposicao de feature nova em subtasks executaveis",
-      "version": "2.0.0"
-    },
-    "governance-factory": {
-      "name": "Governance Factory",
-      "role": "implementer",
-      "domain": "Governanca e autoria de artefatos e stacks (agent/skill/prompt/stack)",
-      "version": "1.3.0"
-    },
     "governance-maintainer": {
       "name": "Governance Maintainer",
       "role": "implementer",
       "domain": "Manutenção atômica, refatoração e sincronização em lote de artefatos declarativos da governanca",
-      "version": "1.0.0"
-    },
-    "performance-agent": {
-      "name": "Performance Agent",
-      "role": "specialist",
-      "domain": "Revisao especializada de performance (read-only)",
       "version": "1.0.0"
     },
     "plan-critic": {
@@ -146,58 +80,16 @@
       "domain": "Preparacao de entrega (PR/commit/changelog)",
       "version": "2.0.0"
     },
-    "prompt-structuring": {
-      "name": "Prompt Structuring",
-      "role": "specialist",
-      "domain": "Refinamento estrutural de prompt (passo mandatorio)",
-      "version": "2.0.0"
-    },
-    "refactor-planner": {
-      "name": "Refactor Planner",
-      "role": "planner",
-      "domain": "Planejamento e decomposição macro de refatoração",
-      "version": "2.0.0"
-    },
-    "repo-hygiene-auditor": {
-      "name": "Repo Hygiene Auditor",
-      "role": "auditor",
-      "domain": "Auditoria de higiene estrutural, documentação essencial e padrões de repositório",
-      "version": "1.0.0"
-    },
-    "requirements-analyst": {
-      "name": "Requirements Analyst",
-      "role": "specialist",
-      "domain": "Elicitacao e estruturacao de requisitos (prospectivo, pre-tecnico)",
-      "version": "2.1.0"
-    },
-    "runtime-verifier": {
-      "name": "Runtime Verifier",
-      "role": "gatekeeper",
-      "domain": "Verificacao de saude do ambiente de execucao (build/sandbox)",
-      "version": "1.0.0"
-    },
     "security-reviewer": {
       "name": "Security Reviewer",
       "role": "specialist",
       "domain": "Revisao especializada de seguranca de aplicacao (read-only)",
       "version": "1.0.0"
     },
-    "tech-solution-architect": {
-      "name": "Tech Solution Architect",
-      "role": "specialist",
-      "domain": "Arquitetura técnica, blueprint, contratos de integração e divisão por stack",
-      "version": "2.2.0"
-    },
     "test-engineer": {
       "name": "Test Engineer",
       "role": "tester",
       "domain": "Entrega de software com contexto do projeto",
-      "version": "1.0.0"
-    },
-    "test-strategy": {
-      "name": "Test Strategy",
-      "role": "tester",
-      "domain": "Estrategia de testes",
       "version": "1.0.0"
     }
   }

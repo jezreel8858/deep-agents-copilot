@@ -3,7 +3,13 @@
 from __future__ import annotations
 
 import json
+import os
+import shutil
+import subprocess
+import sys
 from pathlib import Path
+
+import pytest
 
 from tools.export_bundle import discover_available_stacks, export_bundle
 
@@ -12,6 +18,78 @@ def test_discover_available_stacks_finds_canonical_ecosystems() -> None:
     stacks = discover_available_stacks()
     for expected in ("spring-boot", "angular", "python", "react", "ejb", "struts", "database"):
         assert expected in stacks, f"Stack '{expected}' não descoberta nos manifestos de contexto"
+
+
+def test_bundle_copilot_distribui_mcp_consultivo_para_ambos_os_hosts(tmp_path: Path) -> None:
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node.js indisponível para verificar o MCP empacotado")
+    bundle = tmp_path / "bundle copilot"
+    export_bundle(stack="core", target="copilot", output_dir=bundle)
+    nome = "validate_advisory_receipt"
+    chamadas = [
+        {"id": 1, "method": "initialize", "params": {"protocolVersion": "2025-03-26"}},
+        {"method": "notifications/initialized"},
+        {"id": 2, "method": "tools/list"},
+        {"id": 3, "method": "tools/call", "params": {"name": nome, "arguments": {
+            "trace": "wf-bundle", "n": 1, "agent": "@deep-search",
+            "handoff_seq": 1, "text": "Sem recibo.",
+        }}},
+        {"id": 4, "method": "tools/call", "params": {"name": "assess_execution_profile", "arguments": {
+            "trace": "wf-bundle",
+            "evidence": {"mutates": False, "scope_verified": True, "high_confidence": True, "impacts": []},
+        }}},
+    ]
+    chamadas.append(
+        {"id": 5, "method": "tools/call", "params": {"name": "assess_execution_profile", "arguments": {
+            "workflow": "WORKFLOW-TECHNICAL-ANALYSIS",
+            "evidence": {"mutates": False, "scope_verified": True, "high_confidence": True, "impacts": []},
+        }}}
+    )
+    for relative in ("tools/bootstrap/graph_evidence.py", "tools/bootstrap/integrations.py",
+                     "tools/codegraph-visualizer/generator/contract_parser.py",
+                     ".github/schemas/graph-evidence.schema.json"):
+        assert (bundle / relative).is_file()
+    collector = subprocess.run(
+        [sys.executable, "-B", "-m", "tools.bootstrap.graph_evidence", "--help"],
+        cwd=bundle, capture_output=True, text=True, timeout=15, check=False,
+    )
+    assert collector.returncode == 0, collector.stderr
+    assert "--target-file" in collector.stdout
+    entrada = "".join(json.dumps({"jsonrpc": "2.0", **c}) + "\n" for c in chamadas)
+    for host, raiz in (("idea", "{WORKSPACE_ROOT}"), ("vscode", "${workspaceFolder}")):
+        modelo = bundle / ".config" / f"{host}_governance_receipt.json"
+        servidores = json.loads(modelo.read_text(encoding="utf-8"))["servers"]
+        assert servidores == {"governance-receipt": {
+            "type": "stdio", "command": "node", "args": [f"{raiz}/tools/hooks/receipt_mcp.js"],
+        }}
+        args = [arg.replace(raiz, bundle.as_posix()) for arg in servidores["governance-receipt"]["args"]]
+        resultado = subprocess.run(
+            [node, *args], cwd=tmp_path, input=entrada, capture_output=True,
+            text=True, timeout=30, check=True, env=os.environ | {"DAC_PYTHON": sys.executable},
+        )
+        inicializacao, lista, chamada, avaliacao, graph = map(json.loads, resultado.stdout.splitlines())
+        server = inicializacao["result"]["serverInfo"]
+        assert server["version"] == "2.6.0" and len(server["runtimeFingerprint"]) == 64
+        compiled = json.loads(graph["result"]["content"][0]["text"])
+        assert compiled["runtime_fingerprint"] == server["runtimeFingerprint"]
+        assert compiled["pipeline_version"] == 3
+        assert compiled["pipeline"]["etapas"][0]["agent"] == "@codegraph-engine"
+        assert compiled["next_dispatch"]["agent"] == "@codegraph-engine"
+        assert not resultado.stderr
+        assert inicializacao["result"]["protocolVersion"] == "2025-03-26"
+        assert [tool["name"] for tool in lista["result"]["tools"]] == [
+            "assess_execution_profile", nome, "validate_step_receipt", "resolve_target_project",
+        ]
+        receipt_tool = next(tool for tool in lista["result"]["tools"] if tool["name"] == "validate_step_receipt")
+        assert "evidence_page" in receipt_tool["inputSchema"]["properties"]
+        assert json.loads(chamada["result"]["content"][0]["text"]) == {
+            "canAdvance": False, "reasonCode": "receipt_required",
+        }
+        # A política empacotada é executada a partir do próprio bundle.
+        assert json.loads(avaliacao["result"]["content"][0]["text"])["profile_note"] == (
+            "Perfil: FAST | Risco: LOW | Status: CONFIRMED"
+        )
 
 
 def test_export_spring_boot_bundle_for_all_runtimes(tmp_path: Path) -> None:
@@ -23,11 +101,32 @@ def test_export_spring_boot_bundle_for_all_runtimes(tmp_path: Path) -> None:
     assert (copilot_out / ".github" / "agents" / "arch-advisor.agent.md").exists()
     assert (copilot_out / ".github/skills/spring-boot-backend-patterns/references/implementacao.md").exists()
     assert Path(res_copilot["zip_archive"]).exists()
+    script = copilot_out / "tools/headless-governance-runner/src/governance_runner/execution_profile.py"
+    leitura = {"mutates": False, "scope_verified": True, "high_confidence": True, "impacts": []}
+    for entrada, perfil, codigo in (
+        ({}, "STRICT", 0),
+        (leitura, "FAST", 0),
+        ({**leitura, "mutates": True}, "STANDARD", 0),
+        ({**leitura, "mutates": True, "impacts": ["SECURITY"]}, "STRICT", 0),
+        ({**leitura, "execution_profile": "FAST"}, "STRICT", 1),
+        ({**leitura, "scope_verified": 1}, "STRICT", 1),
+        ('{"impacts":["SECURITY"],"impacts":[]}', "STRICT", 1),
+    ):
+        resultado = subprocess.run(
+            [sys.executable, "-I", "-B", str(script)], cwd=copilot_out,
+            input=entrada if isinstance(entrada, str) else json.dumps(entrada),
+            capture_output=True, text=True, timeout=15, check=False,
+        )
+        assert resultado.returncode == codigo, resultado.stderr
+        avaliacao = json.loads(resultado.stdout)
+        assert avaliacao["execution_profile"] == perfil
+        assert "allowed" not in avaliacao
 
     # 2. Claude Code
     claude_out = tmp_path / "spring-claude"
     res_claude = export_bundle(stack="spring-boot", target="claude-code", output_dir=claude_out)
     assert res_claude["verdict"] == "PASS"
+    assert not (claude_out / "tools/hooks/receipt_mcp.js").exists()
     assert (claude_out / "CLAUDE.md").exists()
     assert (claude_out / ".claude" / "agents" / "developer.md").exists()
     assert (claude_out / ".claude" / "skills" / "agent-contracts" / "SKILL.md").exists()
@@ -36,6 +135,7 @@ def test_export_spring_boot_bundle_for_all_runtimes(tmp_path: Path) -> None:
     cursor_out = tmp_path / "spring-cursor"
     res_cursor = export_bundle(stack="spring-boot", target="cursor", output_dir=cursor_out)
     assert res_cursor["verdict"] == "PASS"
+    assert not (cursor_out / "tools/hooks/receipt_mcp.js").exists()
     mdc_file = cursor_out / ".cursor" / "rules" / "agent-developer.mdc"
     assert mdc_file.exists()
     assert "alwaysApply: false" in mdc_file.read_text(encoding="utf-8")

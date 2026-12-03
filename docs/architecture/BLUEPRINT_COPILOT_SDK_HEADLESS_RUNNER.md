@@ -1,6 +1,6 @@
 # Blueprint Técnico — GitHub Copilot SDK como Orquestrador Headless de Governança (CI/CD)
 
-> **Status**: PROPOSTO · **Data**: 2026 · **Estado de origem**: `WF4_BLUEPRINT_SPEC` (WORKFLOW-FEATURE-DEVELOPMENT, Etapa 3) · **Autor**: tech-solution-architect · **Curadoria**: docs-engineer
+> **Status**: PROPOSTO · **Data**: 2026 · **Estado de origem**: `WF4_BLUEPRINT_SPEC` (WORKFLOW-FEATURE-DEVELOPMENT, Etapa 3) · **Autor**: arch-advisor (modo solution) · **Curadoria**: docs-engineer
 > **Nota de Rastreabilidade**: Documento padronizado conforme a convenção de Blueprints Técnicos em `docs/architecture/` (`BLUEPRINT_*.md`), desambiguando da série numérica canônica de ADRs pontuais em `docs/adr/` (anteriormente referenciado preliminarmente como `ADR-001`).
 > **Base normativa**: [copilot-instructions.md](../../.github/copilot-instructions.md) (R-037, R-042, R-046, R-050, R-060, R-064) · [routing-graph.yaml](../../.github/agents/routing-graph.yaml) · [catalog.yaml](../../.github/agents/catalog.yaml) · [casos-roteamento.yaml](../../.github/agents/evals/casos-roteamento.yaml) · [handoff-governance](../../.github/skills/handoff-governance/SKILL.md) · [agent-evals-lab](../../.github/skills/agent-evals-lab/SKILL.md)
 > **Reconcilia com**: [BLUEPRINT_AGENT_OBSERVABILITY.md](./BLUEPRINT_AGENT_OBSERVABILITY.md) (proxy stdio + OTel Collector → Langfuse Cloud)
@@ -34,7 +34,7 @@ Estrutura real: `version`, `nos` (37: 1 `entry_point`, 1 `health_check`, 1 `mand
 
 ## 2. Contexto
 
-Hoje `WORKFLOW-GOVERNANCE-MAINTENANCE`, os evals (`tests/evals/`, skill `agent-evals-lab`) e as auditorias (`repo-hygiene-auditor`, `agent-auditor`) só executam dentro de sessão interativa na IDE. O roteamento (R-037 agent-router first, R-042 anti sticky-session, R-050 workflows canônicos) é imposto por instruções em Markdown, seguido por convenção do LLM; violações só são detectadas *a posteriori* (suíte `regressao` de `casos-roteamento.yaml`, 35 casos — muitos nasceram de desvios reais, ex.: `regr-028`).
+Hoje `WORKFLOW-GOVERNANCE-MAINTENANCE`, os evals (`tests/evals/`, skill `agent-evals-lab`) e as auditorias (`agent-auditor` (incl. modo `repo_hygiene`)) só executam dentro de sessão interativa na IDE. O roteamento (R-037 agent-router first, R-042 anti sticky-session, R-050 workflows canônicos) é imposto por instruções em Markdown, seguido por convenção do LLM; violações só são detectadas *a posteriori* (suíte `regressao` de `casos-roteamento.yaml`, 35 casos — muitos nasceram de desvios reais, ex.: `regr-028`).
 
 O Copilot SDK expõe o mesmo runtime de orquestração do Copilot CLI (planejamento, tool invocation, multi-turno, MCP nativo, BYOK) como biblioteca, permitindo: (1) executar agents fora da IDE; (2) interpor **código** entre a decisão do LLM e a execução de tools/delegações.
 
@@ -91,7 +91,7 @@ flowchart LR
   end
   subgraph AG["Agents (.github/agents/*.agent.md)"]
     AR["agent-router<br/>(somente níveis 2/3, candidatos restritos)"]
-    DS["downstream<br/>agent-auditor · code-review · repo-hygiene-auditor"]
+    DS["downstream<br/>agent-auditor · code-review · agent-auditor (modo repo_hygiene)"]
   end
   subgraph OUT["Resultado"]
     CK["Checks API<br/>(status check)"]
@@ -214,7 +214,7 @@ jobs:
           GOV_SKIP_IF_DIFF_LINES_LT: '5'
 ```
 
-**(c) `repo-hygiene-auditor` semanal** — `.github/workflows/governance-hygiene-schedule.yml`
+**(c) `agent-auditor` (modo `repo_hygiene`) semanal** — `.github/workflows/governance-hygiene-schedule.yml`
 
 ```yaml
 name: Governance · Repo Hygiene (weekly)
@@ -277,7 +277,7 @@ Contrato mínimo do relatório JSON: `{use_case, veredito, trilha:[{workflow, et
 3. **Construir DiGraph** (nós = `nos[*].id`; arestas = `arestas[*]` com `tipo` inferido — RG-01).
 4. **Invariantes de grafo** (fail-closed, erro de carga aborta o runner):
    - exatamente 1 `entry_point` = `agent-router`, com **grau de entrada 0** ("nunca é destino");
-   - `mandatory_pre_step` (`prompt-structuring`) tem aresta de retorno obrigatória para `agent-router`;
+   - `mandatory_pre_step` (`arch-advisor` (modo `prompt_synthesis`)) tem aresta de retorno obrigatória para `agent-router`;
    - todo nó `downstream`/`domain_router` alcançável a partir de `agent-router`;
    - todo `estados.*.agent` resolve para nó existente ou alias `specialist-<papel>` válido (RG-04);
    - todo nó existe em `catalog.yaml` e tem `.agent.md`.
@@ -339,7 +339,7 @@ def transicionar(s: Sessao, ev: Evento, t: TabelaTransicao) -> Sessao:
 | **R-037** agent-router first | Instrução em `copilot-instructions.md` §1.1 | (1) `Fase.ROUTER` é o estado inicial obrigatório de `Sessao`; (2) guard `ViolacaoR037`; (3) invariante de grafo "entry_point com grau de entrada 0"; (4) o SDK **não** expõe `run_subagent` livre — só a custom tool `delegar()` que chama `transicionar` | `test_evento_fora_do_router_levanta_R037`, `test_entry_point_sem_arestas_de_entrada` |
 | **R-042** anti sticky-session | Agent downstream "deve checar deriva" | `drift.detectar_deriva()` função pura, invocada pelo runner **a cada turno** antes de qualquer tool; resultado positivo força `Fase.ROUTER` | `test_deriva_verbo_analisar_para_implementar`, `test_execucao_pedida_a_agent_read_only` |
 | **R-050** 9 workflows canônicos | Árvore de decisão em Markdown | `TabelaTransicao` compilada de `workflows[*].estados`; `TransicaoInvalida` para salto/retrocesso não declarado; `sub_rotinas_permitidas` como allowlist de `delegar()` em modo sub-rotina | `test_pular_etapa_levanta_transicao_invalida` (parametrizado nos 9 workflows) |
-| **R-041** fast-path | `fast_path_bypass` na aresta de `prompt-structuring` | `router.rotear()` retorna `workflow` direto se `workflow.fast_path` e gatilho casar; senão exige etapa `prompt-structuring` (loop ≤5, retorno a `agent-router`) | `test_fast_path_bug_fix_pula_prompt_structuring` |
+| **R-041** fast-path | `fast_path_bypass` na aresta de `arch-advisor` (modo `prompt_synthesis`) | `router.rotear()` retorna `workflow` direto se `workflow.fast_path` e gatilho casar; senão exige etapa `arch-advisor` (modo `prompt_synthesis`) (loop ≤5, retorno a `agent-router`) | `test_fast_path_bug_fix_pula_prompt_structuring` |
 | **R-064 / Inv. 11** checkpoint humano | Instrução "nunca satisfeito por continuação genérica" | `aprovacao_id` explícito (id do `ask_questions`/label de PR); texto livre nunca vira aprovação | `test_prossiga_generico_nao_aprova_checkpoint` (espelho mecânico de `regr-028`) |
 | **R-060** teto de turnos | Instrução | `budget.py` conta turnos/premium requests; excedeu → `CircuitBreaker` | `test_sexto_turno_aciona_circuit_breaker` |
 
@@ -407,13 +407,13 @@ def test_rota_rule_based(grafo, caso):
 
 def test_bug_com_npe_vai_para_bug_triage(grafo):
     d = rotear("NullPointerException em OrderService no /checkout", grafo)
-    assert (d.escolhido, d.workflow) == ("bug-triage", Workflow.BUG_FIX)
+    assert (d.escolhido, d.workflow) == ("debugger (modo triage)", Workflow.BUG_FIX)
 ```
 
 ```python
 # test_drift_r042.py — deriva bloqueia sticky-session
 def test_pedido_de_implementacao_em_agent_read_only_devolve_ao_router(tabela):
-    s = Sessao(Fase.EM_WORKFLOW, Workflow.TECHNICAL_ANALYSIS, 2, "tech-solution-architect")
+    s = Sessao(Fase.EM_WORKFLOW, Workflow.TECHNICAL_ANALYSIS, 2, "arch-advisor (modo solution)")
     ev = Evento(origem="usuario", turno=Turno("agora implemente a correção no service"))
     novo = transicionar(s, ev, tabela)
     assert novo.fase is Fase.ROUTER and novo.agente_ativo == "agent-router"
@@ -442,7 +442,7 @@ def test_pular_etapa_e_rejeitado(tabela, wf):
 | Guards R-037/R-064/R-060 | ≥1 positivo + 1 negativo cada | espelhos mecânicos de `regressao` (ex.: `regr-028`) |
 | Cobertura de código `routing/` | ≥ 95% linhas, 100% branches de guard | `pytest --cov=governance_runner.routing` |
 
-### 7.4 — Estratégia de Testes Formal (validada por @test-strategy)
+### 7.4 — Estratégia de Testes Formal (validada por @arch-advisor (modo test_strategy))
 
 A presente seção formaliza a estratégia de testes para o motor de governança determinístico e runner headless, estabelecendo matrizes de risco, segregação em camadas de pirâmide, casos de teste críticos e gates objetivos de transição de fase.
 
@@ -604,7 +604,7 @@ Os testes determinísticos provam que, **no runner**, a governança é estrutura
 |---|---|---|---|
 | **PoC** | Workflow (a) `agent-auditor` read-only em PR (opt-in por label `governance-audit`); motor `routing/` + `graph_loader` + invariantes; sticky comment | **Nenhum** (check `neutral`) | 10 PRs auditados; custo médio medido; 0 violação de guard em trilha; Q-01 (token/billing) resolvida |
 | **Piloto** | + workflow (b) `code-review` em push; `tests/routing_unit/` completo (matriz §7.3) no `routing-quality-gate.yml`; spans `deep_agents.*` no Langfuse; convergência do `workflow_eval_simulator.py` | **Soft**: `routing_unit` obrigatório (determinístico); auditoria LLM não bloqueia | Cobertura ≥95% em `routing/`; taxa de falso positivo do auditor < 10% (amostragem humana) |
-| **Produção** | + workflow (c) `repo-hygiene-auditor` semanal; gate **hard** (branch protection) para achados `critical`; dashboard de custo de premium requests + alerta 80% | **Hard** | 4 semanas estáveis; orçamento mensal dentro do limite; runbook de rollback publicado |
+| **Produção** | + workflow (c) `agent-auditor` (modo `repo_hygiene`) semanal; gate **hard** (branch protection) para achados `critical`; dashboard de custo de premium requests + alerta 80% | **Hard** | 4 semanas estáveis; orçamento mensal dentro do limite; runbook de rollback publicado |
 
 ---
 
@@ -622,14 +622,14 @@ Os testes determinísticos provam que, **no runner**, a governança é estrutura
 
 - **Opção escolhida**: **O2 — Runner headless com Copilot SDK (Python)**, com motor de roteamento puro compilado de `routing-graph.yaml`.
 - **Justificativa objetiva**: única opção com score ponderado máximo (4.35) e nota ≥4 nos critérios obrigatórios C1 (enforcement) e C2 (testabilidade); O3 retido como estratégia de saída por design (RK-01).
-- **Condições para ACEITO**: (1) Q-01 confirmada via `@deep-search`; (2) aprovação humana do roadmap; (3) persistência formal via `@docs-engineer`; (4) estratégia de testes formal validada por `@test-strategy` (seção 7.4) — CONCLUÍDA.
+- **Condições para ACEITO**: (1) Q-01 confirmada via `@deep-search`; (2) aprovação humana do roadmap; (3) persistência formal via `@docs-engineer`; (4) estratégia de testes formal validada por `@arch-advisor` (modo `test_strategy`) (seção 7.4) — CONCLUÍDA.
 
 ### 13.1 Context Firewall — Divisão de Tarefas
 
 #### [BACKEND_TASKS]
 1. Pacote `governance_runner.routing` (model, graph_loader + schema, router, state_machine, drift, handoff) — Especialista: `@python-router` → implementer Python
 2. Adições aditivas ao `routing-graph.yaml` (RG-01..RG-03) + atualização de `casos-roteamento.yaml` — Especialista: `@docs-engineer` (governança) com `WORKFLOW-GOVERNANCE-MAINTENANCE`
-3. `tests/routing_unit/` conforme §7 + convergência do `workflow_eval_simulator.py` — Especialista: `@test-strategy` → `@python-router`
+3. `tests/routing_unit/` conforme §7 + convergência do `workflow_eval_simulator.py` — Especialista: `@arch-advisor` (modo `test_strategy`) → `@python-router`
 4. `sdk_adapter`, `budget`, `reporters`, `telemetry` + 3 workflows YAML — Especialista: `@python-router` (após PoC aprovada)
 
 #### [FRONTEND_TASKS]

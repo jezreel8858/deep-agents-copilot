@@ -96,10 +96,10 @@ rawProjects.forEach(function(p, idx) {
   chip.style.setProperty('--proj-color', pColor);
   chip.style.setProperty('--proj-border', pBorder);
   chip.style.setProperty('--proj-bg', pBg);
-  chip.title = 'Filtrar projeto ' + p.displayName + ' (segundo clique desfaz)';
+  chip.title = 'Filtrar projeto ' + graphText(p.displayName) + ' (segundo clique desfaz)';
   chip.onclick = function(e) { toggleProjectChip(pId, e); };
   chip.innerHTML = '<span class="chip-color-dot" style="background:' + pColor + '; box-shadow:0 0 6px ' + pColor + ';"></span>' +
-    '<span>' + p.displayName + '</span>' +
+    '<span>' + graphText(p.displayName) + '</span>' +
     '<span class="chip-count">' + count + '</span>';
   chip.setAttribute('data-proj', pId);
   headerChips.appendChild(chip);
@@ -107,7 +107,7 @@ rawProjects.forEach(function(p, idx) {
   // 2. Legend Row
   var leg = document.createElement('div');
   leg.className = 'legend-row';
-  leg.innerHTML = '<span class="legend-dot" style="background:' + pColor + ';"></span><span><b>' + p.displayName + '</b> (' + p.type + ')</span>';
+  leg.innerHTML = '<span class="legend-dot" style="background:' + pColor + ';"></span><span><b>' + graphText(p.displayName) + '</b> (' + graphText(p.type) + ')</span>';
   legendRows.appendChild(leg);
 });
 
@@ -282,7 +282,7 @@ function openRepoMenuOverlay(triggerEl, event) {
       '<input type="checkbox" class="mat-mdc-checkbox" id="chk_proj_overlay_' + pId + '"' + (isChecked ? ' checked' : '') + '>' +
       '<label style="cursor:pointer; display:flex; align-items:center; gap:8px;">' +
       '<span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:' + color + ';"></span>' +
-      '<span>' + p.displayName + '</span> <small style="color:#64748b;">(' + count + ')</small>' +
+      '<span>' + graphText(p.displayName) + '</span> <small style="color:#64748b;">(' + count + ')</small>' +
       '</label>' +
       '</div>';
   });
@@ -724,7 +724,7 @@ searchInput.addEventListener('input', function() {
     matches.slice(0, 10).forEach(function(m) {
       var item = document.createElement('div');
       item.className = 'suggestion-item';
-      item.innerHTML = '<span><b>' + m.label + '</b> <small style="color:#64748b;">(' + m.typeTag + ')</small></span><span style="font-size:10.5px; color:#94a3b8;">' + m.projectDisplayName + '</span>';
+      item.innerHTML = '<span><b>' + graphText(m.label) + '</b> <small style="color:#64748b;">(' + graphText(m.typeTag) + ')</small></span><span style="font-size:10.5px; color:#94a3b8;">' + graphText(m.projectDisplayName) + '</span>';
       item.onclick = function() {
         selectAndFocusNode(m.id);
         suggestionsBox.style.display = 'none';

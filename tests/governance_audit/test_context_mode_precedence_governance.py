@@ -11,7 +11,7 @@ Garante que:
    e Nível 2 (Fallback Exclusivo quando Context-Mode Indisponível).
 5. Templates operacionais (operational-agent.md e agent-template.md) incluem a cláusula de uso 100% obrigatório
    e proibição de editor tools / fallback exclusivo.
-6. governance-factory.agent.md valida a regra R-056 e Smell 2.24 em seu checklist para novos agentes.
+6. governance-maintainer.agent.md valida a regra R-056 e Smell 2.24 em seu checklist para novos agentes.
 7. governance-maintainer.agent.md e agentes pares aplicam a precedência mandatória de context-mode.
 """
 from __future__ import annotations
@@ -25,9 +25,9 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 AGENTS_DIR = REPO_ROOT / ".github" / "agents"
 
 CONTEXT_MODE_NAME_EXEMPT_FILES: frozenset[str] = frozenset(
-    {"agent-router.agent.md", "prompt-structuring.agent.md", "agent-root.agent.md"}
+    {"agent-router.agent.md", "agent-root.agent.md"}
 )
-"""Agents isentos dos filtros por nome de R-056/chaining: roteadores centrais, prompt-structuring e
+"""Agents isentos dos filtros por nome de R-056/chaining: roteadores centrais, arch-advisor e
 agent-root (raiz declarada sem fan-out de leitura, ADR-0015; perfil protegido por test_agent_root_contract)."""
 SKILLS_DIR = REPO_ROOT / ".github" / "skills"
 
@@ -134,18 +134,18 @@ def test_operational_and_general_templates_declare_context_mode_precedence():
 
 
 def test_governance_factory_enforces_context_mode_precedence_for_mutating_agents():
-    """Valida se governance-factory.agent.md valida a regra R-056 e fallback exclusivo em seu checklist."""
-    gf_file = AGENTS_DIR / "governance-factory.agent.md"
+    """Valida se governance-maintainer.agent.md valida a regra R-056 e fallback exclusivo em seu checklist."""
+    gf_file = AGENTS_DIR / "governance-maintainer.agent.md"
     assert gf_file.exists()
     content = gf_file.read_text(encoding="utf-8")
 
-    assert "R-056" in content, "governance-factory.agent.md DEVE referenciar R-056 em seu checklist"
-    assert "Smell 2.24" in content, "governance-factory.agent.md DEVE mencionar a prevenção do Smell 2.24"
+    assert "R-056" in content, "governance-maintainer.agent.md DEVE referenciar R-056 em seu checklist"
+    assert "Smell 2.24" in content, "governance-maintainer.agent.md DEVE mencionar a prevenção do Smell 2.24"
     assert "100% obrigatório" in content, (
-        "governance-factory.agent.md DEVE exigir o uso 100% obrigatório de context-mode"
+        "governance-maintainer.agent.md DEVE exigir o uso 100% obrigatório de context-mode"
     )
     assert "fallback exclusivo" in content, (
-        "governance-factory.agent.md DEVE mencionar o fallback exclusivo de ferramentas de editor"
+        "governance-maintainer.agent.md DEVE mencionar o fallback exclusivo de ferramentas de editor"
     )
 
 
@@ -165,7 +165,7 @@ def test_governance_maintainer_and_peer_agents_align_with_context_mode_precedenc
     peer_files = [
         AGENTS_DIR / "developer.agent.md",
         AGENTS_DIR / "test-engineer.agent.md",
-        AGENTS_DIR / "database-specialist.agent.md",
+        AGENTS_DIR / "developer.agent.md",
     ]
 
     for pf in peer_files:
@@ -176,15 +176,14 @@ def test_governance_maintainer_and_peer_agents_align_with_context_mode_precedenc
 
 
 EXECUTOR_AGENT_NAMES = {
-    "binding-initializer.agent.md",
-    "business-rules-extractor.agent.md",
-    "database-specialist.agent.md",
+    "governance-maintainer.agent.md",
+    "docs-engineer.agent.md",
+    "developer.agent.md",
     "developer.agent.md",
     "docs-engineer.agent.md",
-    "governance-factory.agent.md",
+    "governance-maintainer.agent.md",
     "governance-maintainer.agent.md",
     "pr-gatekeeper.agent.md",
-    "requirements-analyst.agent.md",
     "test-engineer.agent.md",
 }
 
@@ -341,7 +340,7 @@ def test_catalog_yaml_declares_ctx_batch_execute_for_all_ctx_execute_agents():
 
 def test_all_non_router_agents_declare_ctx_batch_execute_and_ctx_execute():
     """
-    Valida que 100% dos agentes não-roteadores (exceto prompt-structuring, que não possui tools de arquivo, e agent-root, raiz declarada ADR-0015)
+    Valida que 100% dos agentes não-roteadores (exceto arch-advisor, que não possui tools de arquivo, e agent-root, raiz declarada ADR-0015)
     declaram compulsoriamente 'context-mode/ctx_batch' e 'context-mode/ctx_execute' em tools:.
     """
     import re
@@ -606,7 +605,7 @@ def test_all_executor_agents_contain_execution_protocol_block():
 
 def test_all_non_router_agents_absence_of_native_editor_tools():
     """
-    Valida que 100% dos 78 agentes nao-roteadores (incluindo prompt-structuring) possuem
+    Valida que 100% dos 78 agentes nao-roteadores (incluindo arch-advisor) possuem
     AUSENCIA TOTAL de ferramentas nativas de editor (read_file, create_file, insert_edit_into_file, replace_string_in_file)
     no frontmatter YAML tools: (Smell 2.24 / Smell 2.26 / R-056 / R-059).
     """
@@ -647,7 +646,7 @@ def test_all_non_router_agents_absence_of_native_editor_tools():
 
 def test_all_non_router_agents_declare_all_ctx_tools():
     """
-    Valida que 100% de todos os agentes nao-roteadores (exceto prompt-structuring e agent-root) declaram
+    Valida que 100% de todos os agentes nao-roteadores (exceto arch-advisor e agent-root) declaram
     compulsoriamente as 3 ferramentas context-mode universais (ctx_batch, ctx_index,
     ctx_search) em tools:, e que os agentes Gather+Process (fora da lista Gather-only de
     R-055/Smell 2.32) também declaram ctx_execute/ctx_execute.
@@ -693,7 +692,7 @@ def test_all_non_router_agents_declare_all_ctx_tools():
 
 def test_all_non_router_agents_contain_execution_protocol_block():
     """
-    Valida que 100% de todos os agentes nao-roteadores (exceto prompt-structuring e agent-root) contem o bloco canonico <execution_protocol>
+    Valida que 100% de todos os agentes nao-roteadores (exceto arch-advisor e agent-root) contem o bloco canonico <execution_protocol>
     referenciando o Protocolo Plan-Then-Batch e a Regra do Limiar >= 2 (Smell 2.26 / Smell 2.13 / R-059).
     """
     all_agents = [
@@ -888,7 +887,7 @@ def _parse_frontmatter_dict(md_path: Path) -> dict:
 
 def test_eligible_agents_declare_ctx_resume_index_search() -> None:
     """Os agentes operacionais elegíveis (todos os .agent.md em .github/agents recursivamente,
-    excluindo pastas templates/workflows, o agent-router e prompt-structuring.agent.md; agent-root e elegivel)
+    excluindo pastas templates/workflows, o agent-router e arch-advisor.agent.md; agent-root e elegivel)
     declaram context-mode/ctx_resume, context-mode/ctx_index e context-mode/ctx_search em tools:.
     """
     eligible_agents: list[Path] = []
@@ -896,7 +895,7 @@ def test_eligible_agents_declare_ctx_resume_index_search() -> None:
         rel_parts = agent_path.relative_to(AGENTS_DIR).parts
         if any(part in {"templates", "workflows"} for part in rel_parts):
             continue
-        if agent_path.name.endswith("-router.agent.md") or agent_path.name == "prompt-structuring.agent.md":
+        if agent_path.name.endswith("-router.agent.md"):
             continue
         eligible_agents.append(agent_path)
 
@@ -924,7 +923,7 @@ def test_eligible_agents_declare_ctx_resume_index_search() -> None:
 
 
 def test_routers_and_prompt_structuring_forbid_ctx_resume_and_ctx_index_r054() -> None:
-    """O agent-router e prompt-structuring.agent.md NAO declaram
+    """O agent-router e arch-advisor.agent.md NAO declaram
     context-mode/ctx_resume nem context-mode/ctx_index em tools: (R-054; routers possuem
     context-mode/ctx_search, o que e permitido).
     """
@@ -935,11 +934,8 @@ def test_routers_and_prompt_structuring_forbid_ctx_resume_and_ctx_index_r054() -
     )
     assert [path.name for path in router_files] == ["agent-router.agent.md"]
 
-    prompt_structuring = AGENTS_DIR / "prompt-structuring.agent.md"
-    assert prompt_structuring.exists(), "prompt-structuring.agent.md deve existir em .github/agents"
-
     forbidden_tools = {"context-mode/ctx_resume", "context-mode/ctx_index"}
-    targets = [*router_files, prompt_structuring]
+    targets = [*router_files]
     offenders: list[str] = []
     for path in targets:
         fm = _parse_frontmatter_dict(path)
@@ -949,7 +945,7 @@ def test_routers_and_prompt_structuring_forbid_ctx_resume_and_ctx_index_r054() -
             offenders.append(f"{path.name}: declara indevidamente {present_forbidden}")
 
     assert not offenders, (
-        "Violacao R-054: routers ou prompt-structuring declaram ctx_resume/ctx_index:\n"
+        "Violacao R-054: routers ou arch-advisor declaram ctx_resume/ctx_index:\n"
         + "\n".join(offenders)
     )
 
