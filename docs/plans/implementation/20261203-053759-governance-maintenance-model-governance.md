@@ -29,6 +29,16 @@ baseline_commit: 39f49df73b30c83cbe6a54cf1dd4653eb034ecb7
 rollback_plan: Reverter catálogo, política e perfil como um lote. Restaurar somente
   seleções compatíveis com os bloqueios vigentes.
 allowed_files:
+- .github/agents/agent-auditor.agent.md
+- .github/agents/agent-root.agent.md
+- .github/agents/agent-router.agent.md
+- .github/agents/code-review.agent.md
+- .github/agents/codegraph-engine.agent.md
+- .github/agents/deep-search.agent.md
+- .github/agents/docs-engineer.agent.md
+- .github/agents/governance-maintainer.agent.md
+- .github/agents/plan-critic.agent.md
+- .github/agents/security-reviewer.agent.md
 - .github/workflows/routing-quality-gate.yml
 - docs/architecture/model-profiles-allowlist.md
 - docs/guides/model-profiles.md
@@ -311,3 +321,33 @@ Revisão independente pendente. Aprovação humana e materialização direta aut
 - `model-profiles.yaml` e os frontmatters canônicos foram preservados. O PR final para `develop` depende dos gates e das evidências obrigatórias.
 
 Resultado da execução até aqui: `PARTIALLY_COMPLETED`.
+
+## Aditamento aprovado para avaliação na IDE
+
+A pedido do usuário, versionar as atribuições recomendadas dos agentes em um PR de avaliação para `develop`. O PR disponibiliza a matriz para inspeção na IDE. A validação operacional será feita pelo usuário. Os perfis `balanceado` e `economico` e as atribuições de prompts preservam os valores efetivos anteriores. Nenhuma homologação foi registrada e as regras de promoção e D6 continuam aplicáveis antes da integração.
+
+### T-07 — Propor a matriz dos agentes no PR de avaliação
+
+```yaml
+id: T-07
+dependencies:
+- T-01
+- T-04
+target_files:
+- .github/agents/agent-auditor.agent.md
+- .github/agents/agent-root.agent.md
+- .github/agents/agent-router.agent.md
+- .github/agents/code-review.agent.md
+- .github/agents/codegraph-engine.agent.md
+- .github/agents/deep-search.agent.md
+- .github/agents/docs-engineer.agent.md
+- .github/agents/governance-maintainer.agent.md
+- .github/agents/plan-critic.agent.md
+- .github/agents/security-reviewer.agent.md
+- model-profiles.yaml
+- docs/plans/implementation/20261203-053759-governance-maintenance-model-governance.md
+verification_command: python -m pytest tests/governance_audit/test_model_profiles_parity.py
+  -q
+acceptance: As 15 atribuições recomendadas coincidem com o perfil default no PR de
+  avaliação. A validação na IDE e os gates de promoção continuam pendentes.
+```

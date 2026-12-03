@@ -6,7 +6,7 @@ description: >-
   agents/skills/prompts: confirma apenas achados sustentados por evidência
   verificável, separa hipóteses e oportunidades de defeitos, pode concluir sem
   alterações e recomenda handoff para executores.
-model: Claude Sonnet 5.5
+model: GPT-6.2 Sol
 tools: ['grep_search', 'file_search', 'list_dir', 'context-mode/ctx_search', 'context-mode/ctx_execute', 'context-mode/ctx_batch', 'context-mode/ctx_index', 'context-mode/ctx_resume']
 ---
 # Perfil Operacional

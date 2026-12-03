@@ -63,9 +63,16 @@ profiles:
       light: Gemini 4 Hydrogen
       utility: Gemini 4 Hydrogen
     agents:
-      plan-critic: GPT-6.1 Terra
-      code-review: Gemini 4 Hydrogen
-      security-reviewer: Grok 4.7
+      plan-critic: GPT-6.2 Sol
+      code-review: GPT-6.2 Sol
+      security-reviewer: GPT-6.2 Sol
+      agent-auditor: GPT-6.2 Sol
+      agent-root: Gemini 4 Hydrogen
+      agent-router: Gemini 4 Hydrogen
+      codegraph-engine: MAI Code 2 Flash
+      deep-search: Gemini 4 Hydrogen
+      docs-engineer: Claude Haiku 5.5
+      governance-maintainer: Claude Sonnet 5.5
 
   balanceado:
     extends: default
@@ -73,7 +80,17 @@ profiles:
     quality_warning: "Arquitetura e debug profundo perdem raciocínio premium."
     tiers:
       premium: Claude Sonnet 5.5
-
+    agents:
+      agent-auditor: Claude Sonnet 5.5
+      agent-root: Claude Sonnet 5.5
+      agent-router: Claude Sonnet 5.5
+      code-review: Gemini 4 Hydrogen
+      codegraph-engine: MAI Code 2
+      deep-search: Claude Sonnet 5.5
+      docs-engineer: MAI Code 2
+      governance-maintainer: MAI Code 2
+      plan-critic: GPT-6.1 Terra
+      security-reviewer: Grok 4.7
   economico:
     extends: balanceado
     description: "Rebaixa orquestração para Gemini 4 Hydrogen e demais tiers operacionais para Claude Haiku 5.5; preserva D6."
@@ -88,3 +105,10 @@ profiles:
       plan-critic: Claude Haiku 5.5
       security-reviewer: Claude Haiku 5.5
       code-review: Claude Haiku 5.5
+      agent-auditor: Claude Haiku 5.5
+      agent-root: Gemini 4 Hydrogen
+      agent-router: Gemini 4 Hydrogen
+      codegraph-engine: Claude Haiku 5.5
+      deep-search: Claude Haiku 5.5
+      docs-engineer: Claude Haiku 5.5
+      governance-maintainer: Claude Haiku 5.5
