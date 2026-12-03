@@ -79,3 +79,26 @@ O mapeamento de agentes e prompts para tiers de custo (`tier_map` em `model-prof
 - **`balanceado`:** Otimização intermediária (`extends: default`), substituindo `Claude Opus 5.5` por `Claude Sonnet 5.5` no tier `premium`, usando `Gemini 4 Hydrogen` em `debugger` (modo `triage`) e herdando execução e revisão do `default`.
 - **`economico`:** Modo de baixo consumo (`extends: balanceado`), rebaixando `orchestration` e `stack-arch` para `Gemini 4 Hydrogen`, e padronizando `standard`, `light`, `utility` e `stack-squad` em `Claude Haiku 5.5`. Mantém conformidade estrita com a Regra D6 (custo do pai >= custo do filho no grafo de roteamento).
 
+
+
+## Capacidades e evidência operacional
+
+`model-capabilities.yaml` complementa a allowlist e os perfis. A fotografia
+legada liga cada chave aos modelos resolvidos no commit registrado e tem data
+de revisão. Ela preserva temporariamente as atribuições existentes, inclusive
+quando um overlay herda o mesmo valor no mesmo perfil. A allowlist continua
+prioritária para modelos desconhecidos, retirados ou incompatíveis com fixação.
+
+O resolvedor valida o resultado após herança, tier e override. Para novas
+seleções, o catálogo exige homologação por responsabilidade, risco, modelo,
+variante, ambiente e configuração. Recibos JSON referenciados devem estar no
+repositório, com SHA-256 e conteúdo compatíveis com o registro. O receipt de
+aprovação vincula a decisão e o fluxo de revisão controla a inclusão desses
+artefatos no Git. Benchmarks externos servem à triagem de candidatos.
+A atualização da allowlist não altera homologações.
+
+Alternativas de um perfil têm ordem explícita e passam pela mesma verificação.
+A delegação premium estática exige uma aresta existente no grafo, motivo no
+frontmatter, autorização para o par e homologação do modelo do especialista.
+A configuração estática valida os escopos declarados. Compatibilidade real,
+telemetria e enforcement em execução são verificações separadas por cliente.

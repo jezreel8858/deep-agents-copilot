@@ -53,6 +53,9 @@ def _retirement_finding(entry: AllowedModel, today: dt.date) -> Finding | None:
     if entry.retirement_date is None or entry.status == "retired":
         return None
     days = (entry.retirement_date - today).days
+    if days <= 0:
+        return Finding("RETIREMENT_DATE_PASSED",
+                       f"'{entry.name}' atingiu a data de retirada ({entry.retirement_date})", ERROR)
     if days <= RETIREMENT_WINDOW_DAYS:
         return Finding("RETIREMENT_SOON",
                        f"'{entry.name}' sera aposentado em {entry.retirement_date} ({days} dias)", WARN)

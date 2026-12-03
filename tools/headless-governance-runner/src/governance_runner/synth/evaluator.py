@@ -8,7 +8,7 @@ import fnmatch
 import hashlib
 import re
 import time
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Callable, Mapping, Protocol, Sequence
 
@@ -116,6 +116,10 @@ class ResultadoAvaliacao:
     observed_etapa: int | None = None
     workflow_source: str | None = None
     workflow_route_consistent: int | None = None
+    requested_model: str | None = None
+    effective_model: str | None = None
+    model_identity: str = "unconfirmed"
+    model_calls: tuple[dict[str, Any], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -268,6 +272,8 @@ def avaliar_prompt_item(
             latency_ms=lat_ms,
             premium_requests=1,
             error=f"{exc.__class__.__name__}: {exc}",
+            requested_model=modelo,
+            model_identity="blocked",
         )
 
     lat_ms = int((time.perf_counter() - t0) * 1000)
@@ -275,6 +281,12 @@ def avaliar_prompt_item(
     if budget_callback is not None:
         budget_callback(premium_usado)
 
+    identity_fields = {
+        "requested_model": getattr(resp, "requested_model", None) or modelo,
+        "effective_model": getattr(resp, "effective_model", None),
+        "model_identity": getattr(resp, "model_identity", "unconfirmed"),
+        "model_calls": tuple(asdict(call) for call in getattr(resp, "model_calls", ())),
+    }
     observed, source = extrair_rota_observada(resp)
     obs_wf, obs_etapa, wf_source = extrair_workflow_observado(resp)
     trecho = (str(getattr(resp, "texto", None) or ""))[:_MAX_RESPONSE_EXCERPT]
@@ -294,6 +306,7 @@ def avaliar_prompt_item(
             observed_etapa=obs_etapa,
             workflow_source=wf_source,
             workflow_route_consistent=None,
+            **identity_fields,
         )
 
     consist_wf_rota: int | None = None
@@ -322,6 +335,7 @@ def avaliar_prompt_item(
         observed_etapa=obs_etapa,
         workflow_source=wf_source,
         workflow_route_consistent=consist_wf_rota,
+        **identity_fields,
     )
 
 

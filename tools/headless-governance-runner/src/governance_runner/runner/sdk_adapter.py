@@ -111,6 +111,10 @@ class SessaoLimiteExcedidoError(RuntimeError):
 _OPCOES_ISOLAMENTO_OBRIGATORIAS: tuple[str, ...] = ("available_tools",)
 
 
+class SDKSessionError(RuntimeError):
+    """O serviço recusou a execução da sessão."""
+
+
 class SDKAdapterUnavailableError(RuntimeError):
     """Uma sessão SDK não pôde confirmar a execução do adapter."""
 
@@ -180,6 +184,27 @@ class SDKRequest:
 
 
 @dataclass(frozen=True)
+class ModelCall:
+    model: str | None
+    provider: str | None = None
+    reasoning_effort: str | None = None
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+    cost_multiplier: float | None = None
+
+    @classmethod
+    def from_usage(cls, event: Any) -> ModelCall:
+        return cls(
+            model=getattr(event, "response_model", None) or getattr(event, "model", None),
+            provider=getattr(event, "model_provider", None) or getattr(event, "provider", None),
+            reasoning_effort=getattr(event, "reasoning_effort", None),
+            input_tokens=getattr(event, "input_tokens", None),
+            output_tokens=getattr(event, "output_tokens", None),
+            cost_multiplier=getattr(event, "cost", None),
+        )
+
+
+@dataclass(frozen=True)
 class SDKResponse:
     """Resposta estruturada da sessão do Copilot SDK.
 
@@ -195,9 +220,29 @@ class SDKResponse:
     # ferramenta capturados da sessao (ex.: {"tool": "delegar", "para": "x"}).
     texto: str = ""
     tool_events: tuple[dict[str, Any], ...] = ()
+    requested_model: str | None = None
+    model_calls: tuple[ModelCall, ...] = ()
     _delegation_decision: GovernanceDecision | None = field(
         default=None, kw_only=True, repr=False, compare=False
     )
+
+
+    @property
+    def effective_model(self) -> str | None:
+        observed = {call.model for call in self.model_calls}
+        if len(observed) == 1:
+            return next(iter(observed))
+        return None
+
+    @property
+    def model_identity(self) -> str:
+        # Comparação literal: aliases de cliente requerem mapeamento verificado.
+        if self.requested_model and any(call.model and call.model != self.requested_model
+                                        for call in self.model_calls):
+            return "mismatch"
+        if self.requested_model and self.effective_model == self.requested_model:
+            return "confirmed"
+        return "unconfirmed"
 
 
 class CopilotSDKClient(Protocol):
@@ -373,6 +418,8 @@ class _ClienteSDKReal:
             return asyncio.run(self._invoke_async(request))
         except (SDKAuthenticationError, SessaoLimiteExcedidoError):
             raise
+        except SDKSessionError:
+            raise
         except Exception as exc:  # noqa: BLE001 - reclassifica ou repropaga
             if _parece_erro_autenticacao(exc):
                 raise SDKAuthenticationError("authentication failed") from exc
@@ -444,18 +491,26 @@ class _ClienteSDKReal:
 
         fragmentos_resposta: list[str] = []
         eventos_ferramenta: list[dict[str, Any]] = []
+        model_calls: list[ModelCall] = []
         concluido = asyncio.Event()
         tipo_uso = getattr(session_events, "AssistantUsageData", None)
+        tipo_falha = getattr(session_events, "SessionErrorData", None)
+        falhas_sessao: list[tuple[str, int | None]] = []
         contagem = {"chamadas_modelo": 0, "limite_excedido": 0}
 
         def _on_event(event: Any) -> None:
             dado = getattr(event, "data", None)
             if isinstance(dado, session_events.AssistantMessageData):
                 fragmentos_resposta.append(str(dado.content))
+            elif isinstance(tipo_falha, type) and isinstance(dado, tipo_falha):
+                code = getattr(dado, "error_code", None) or getattr(dado, "error_type", None)
+                falhas_sessao.append((code or "session_error", getattr(dado, "status_code", None)))
+                concluido.set()
             elif isinstance(dado, idle_types):
                 concluido.set()
             elif isinstance(tipo_uso, type) and isinstance(dado, tipo_uso):
                 contagem["chamadas_modelo"] += 1
+                model_calls.append(ModelCall.from_usage(dado))
                 limite = request.max_chamadas_modelo
                 if limite is not None and contagem["chamadas_modelo"] > limite:
                     contagem["limite_excedido"] = 1
@@ -478,7 +533,7 @@ class _ClienteSDKReal:
             return await self._executar_sessao(
                 copilot, request, _bridge_permissao, _on_event, opcoes_tools, concluido,
                 contagem, fragmentos_resposta, eventos_ferramenta, delegacao_indisponivel,
-                dir_isolado,
+                dir_isolado, model_calls, falhas_sessao,
             )
 
     async def _executar_sessao(
@@ -494,6 +549,8 @@ class _ClienteSDKReal:
         eventos_ferramenta: list[dict[str, Any]],
         delegacao_indisponivel: GovernanceDecision | None,
         dir_isolado: str,
+        model_calls: list[ModelCall],
+        falhas_sessao: list[tuple[str, int | None]],
     ) -> SDKResponse:
         prompt = _compor_prompt(request)
         opcoes_cliente: dict[str, Any] = {"github_token": self._token}
@@ -533,6 +590,10 @@ class _ClienteSDKReal:
                         f"Sessao do Copilot SDK nao concluiu em {timeout}s "
                         "(timeout de seguranca — possivel travamento de rede/runtime)."
                     ) from exc
+                if falhas_sessao:
+                    code, status = falhas_sessao[0]
+                    status_text = f" (HTTP {status})" if status is not None else ""
+                    raise SDKSessionError(f"{code}{status_text}")
                 if contagem["limite_excedido"]:
                     await _abortar_silenciosamente(session)
                     raise SessaoLimiteExcedidoError(
@@ -547,6 +608,8 @@ class _ClienteSDKReal:
             turnos_consumidos=max(1, contagem["chamadas_modelo"]),
             texto=texto_resposta,
             tool_events=tuple(eventos_ferramenta),
+            requested_model=request.modelo or self._modelo,
+            model_calls=tuple(model_calls),
             _delegation_decision=delegacao_indisponivel,
         )
 

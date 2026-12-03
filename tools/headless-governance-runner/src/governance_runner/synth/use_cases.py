@@ -779,6 +779,12 @@ def executar_synth_eval(
             latency_ms=res.latency_ms,
             premium_requests=res.premium_requests,
             error=res.error,
+            model_evidence={
+                "requested_model": res.requested_model,
+                "effective_model": res.effective_model,
+                "identity": res.model_identity,
+                "calls": res.model_calls,
+            },
         )
         avaliados += 1
         if res.verdict == "matched":

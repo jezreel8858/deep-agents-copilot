@@ -337,3 +337,64 @@ def test_deve_preservar_causa_quando_adapter_indisponivel() -> None:
     assert str(exc).startswith("adapter_unavailable")
     assert "nao concluiu" in str(exc)
     assert str(SDKAdapterUnavailableError()) == "adapter_unavailable"
+
+
+def test_model_identity_distinguishes_confirmation_mismatch_and_missing_evidence():
+    from types import SimpleNamespace
+
+    from governance_runner.runner.sdk_adapter import ModelCall, SDKResponse
+
+    def response(*models):
+        return SDKResponse((), 1, requested_model="model-a", model_calls=tuple(models))
+
+    observed = ModelCall.from_usage(SimpleNamespace(
+        model="requested", response_model="model-a", model_provider="provider-a",
+        reasoning_effort="medium", input_tokens=10, output_tokens=2, cost=0.5,
+    ))
+    assert observed == ModelCall("model-a", "provider-a", "medium", 10, 2, 0.5)
+    assert response(observed).effective_model == "model-a"
+    assert response(observed).model_identity == "confirmed"
+    assert response(observed, ModelCall("model-b")).model_identity == "mismatch"
+    assert response(observed, ModelCall(None)).model_identity == "unconfirmed"
+    assert response().effective_model is None
+    assert response().model_identity == "unconfirmed"
+
+
+def test_sdk_quota_failure_is_not_an_empty_success(monkeypatch):
+    class SessionError:
+        error_code = "quota_exceeded"
+        status_code = 402
+
+    class Session:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_):
+            return False
+
+        def on(self, callback):
+            self.callback = callback
+
+        async def send(self, _):
+            self.callback(SimpleNamespace(data=SessionError()))
+
+    class Client:
+        def __init__(self, **_):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_):
+            return False
+
+        async def create_session(self, **_):
+            return Session()
+
+    monkeypatch.setitem(sys.modules, "copilot", SimpleNamespace(CopilotClient=Client))
+    monkeypatch.setitem(sys.modules, "copilot.session_events", SimpleNamespace(
+        AssistantMessageData=type("Message", (), {}), AssistantIdleData=type("Idle", (), {}),
+        SessionErrorData=SessionError,
+    ))
+    with pytest.raises(sdk_adapter.SDKSessionError, match=r"quota_exceeded \(HTTP 402\)"):
+        sdk_adapter._ClienteSDKReal("test-token").avaliar("Test")

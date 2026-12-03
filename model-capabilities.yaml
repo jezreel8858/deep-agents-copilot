@@ -1,0 +1,324 @@
+# Seleções de avaliação permanecem hipóteses até homologação operacional.
+# A fotografia legada vale somente para atribuições resolvidas no commit fixado.
+schema_version: 1
+capabilities:
+  selecao_de_rota: Escolher a rota autorizada e aplicar limites de escopo.
+  preservacao_de_gates: Respeitar permissões e etapas obrigatórias.
+  integridade_da_evidencia: Atribuir conclusões a evidências verificáveis.
+  correcao_tecnica: Resolver a tarefa preservando contratos e regressões.
+  gestao_de_contexto: Preservar estado, identidade e fronteiras de contexto.
+  fundamentacao_em_fontes: Rastrear fatos às fontes e declarar lacunas.
+responsibilities:
+  roteamento:
+    required_capabilities:
+    - selecao_de_rota
+    - preservacao_de_gates
+  governanca:
+    required_capabilities:
+    - integridade_da_evidencia
+    - preservacao_de_gates
+  engenharia:
+    required_capabilities:
+    - correcao_tecnica
+    - preservacao_de_gates
+  contexto:
+    required_capabilities:
+    - gestao_de_contexto
+    - integridade_da_evidencia
+  fontes:
+    required_capabilities:
+    - integridade_da_evidencia
+    - fundamentacao_em_fontes
+artifacts:
+  agent-auditor:
+    responsibility: governanca
+    risk: high
+    candidate: GPT-6.2 Sol
+    candidate_profiles:
+      economico: Gemini 4 Hydrogen
+  agent-root:
+    responsibility: roteamento
+    risk: high
+    candidate: Gemini 4 Hydrogen
+  agent-router:
+    responsibility: roteamento
+    risk: high
+    candidate: Gemini 4 Hydrogen
+  arch-advisor:
+    responsibility: governanca
+    risk: high
+    candidate: Claude Sonnet 5.5
+  code-review:
+    responsibility: engenharia
+    risk: high
+    candidate: GPT-6.2 Sol
+    candidate_profiles:
+      economico: Gemini 4 Hydrogen
+      balanceado: Gemini 4 Hydrogen
+  codegraph-engine:
+    responsibility: fontes
+    risk: medium
+    candidate: MAI Code 2 Flash
+  debugger:
+    responsibility: engenharia
+    risk: high
+    candidate: Claude Opus 5.5
+    candidate_profiles:
+      economico: Claude Sonnet 5.5
+      balanceado: Claude Sonnet 5.5
+  deep-search:
+    responsibility: fontes
+    risk: medium
+    candidate: Gemini 4 Hydrogen
+    candidate_profiles:
+      economico: Claude Haiku 5.5
+  developer:
+    responsibility: engenharia
+    risk: high
+    candidate: MAI Code 2
+  docs-engineer:
+    responsibility: contexto
+    risk: high
+    candidate: Claude Haiku 5.5
+  governance-maintainer:
+    responsibility: governanca
+    risk: high
+    candidate: Claude Sonnet 5.5
+  plan-critic:
+    responsibility: governanca
+    risk: high
+    candidate: GPT-6.2 Sol
+  pr-gatekeeper:
+    responsibility: governanca
+    risk: high
+    candidate: Gemini 4 Hydrogen
+  prompt:add-project-context:
+    responsibility: contexto
+    risk: medium
+    candidate: MAI Code 2 Flash
+  prompt:agent-router:
+    responsibility: roteamento
+    risk: high
+    candidate: Gemini 4 Hydrogen
+  prompt:commit:
+    responsibility: governanca
+    risk: high
+    candidate: Gemini 4 Hydrogen
+  prompt:connect-integration-graphs:
+    responsibility: contexto
+    risk: high
+    candidate: Claude Haiku 5.5
+  prompt:craft-prompt:
+    responsibility: fontes
+    risk: medium
+    candidate: Gemini 4 Hydrogen
+  prompt:ctx-checkpoint:
+    responsibility: contexto
+    risk: medium
+    candidate: Claude Haiku 5.5
+  prompt:ctx-doctor:
+    responsibility: contexto
+    risk: low
+    candidate: MAI Code 2 Flash
+  prompt:ctx-insight:
+    responsibility: contexto
+    risk: medium
+    candidate: MAI Code 2 Flash
+  prompt:ctx-resume:
+    responsibility: contexto
+    risk: high
+    candidate: Claude Haiku 5.5
+  prompt:ctx-start:
+    responsibility: contexto
+    risk: low
+    candidate: MAI Code 2 Flash
+  prompt:ctx-status:
+    responsibility: contexto
+    risk: low
+    candidate: MAI Code 2 Flash
+  prompt:deep-search:
+    responsibility: fontes
+    risk: medium
+    candidate: Gemini 4 Hydrogen
+  prompt:del-project-context:
+    responsibility: contexto
+    risk: high
+    candidate: MAI Code 2 Flash
+  prompt:eval-workflows:
+    responsibility: fontes
+    risk: high
+    candidate: GPT-6.2 Sol
+  prompt:health:
+    responsibility: contexto
+    risk: medium
+    candidate: Gemini 4 Hydrogen
+  prompt:implement:
+    responsibility: engenharia
+    risk: high
+    candidate: Claude Sonnet 5.5
+  prompt:init-context:
+    responsibility: contexto
+    risk: high
+    candidate: MAI Code 2 Flash
+  prompt:plan:
+    responsibility: governanca
+    risk: high
+    candidate: Claude Sonnet 5.5
+  prompt:plan-lessons-harvester:
+    responsibility: fontes
+    risk: medium
+    candidate: GPT-6.2 Sol
+  prompt:review:
+    responsibility: engenharia
+    risk: medium
+    candidate: Gemini 4 Hydrogen
+  prompt:strategic-review:
+    responsibility: governanca
+    risk: high
+    candidate: Claude Sonnet 5.5
+  prompt:synth-waves:
+    responsibility: fontes
+    risk: high
+    candidate: GPT-6.2 Sol
+  prompt:validate:
+    responsibility: governanca
+    risk: high
+    candidate: GPT-6.2 Sol
+  prompt:visualize-graph:
+    responsibility: fontes
+    risk: medium
+    candidate: MAI Code 2 Flash
+  security-reviewer:
+    responsibility: engenharia
+    risk: high
+    candidate: GPT-6.2 Sol
+  test-engineer:
+    responsibility: engenharia
+    risk: high
+    candidate: MAI Code 2
+evidence: {}
+qualifications: {}
+legacy_baselines:
+  commit: 39f49df73b30c83cbe6a54cf1dd4653eb034ecb7
+  review_by: '2027-01-04'
+  profiles:
+    default:
+      agent-auditor: Claude Sonnet 5.5
+      agent-root: Claude Sonnet 5.5
+      agent-router: Claude Sonnet 5.5
+      arch-advisor: Claude Sonnet 5.5
+      code-review: Gemini 4 Hydrogen
+      codegraph-engine: MAI Code 2
+      debugger: Claude Opus 5.5
+      deep-search: Claude Sonnet 5.5
+      developer: MAI Code 2
+      docs-engineer: MAI Code 2
+      governance-maintainer: MAI Code 2
+      plan-critic: GPT-6.1 Terra
+      pr-gatekeeper: Gemini 4 Hydrogen
+      prompt:add-project-context: Gemini 4 Hydrogen
+      prompt:agent-router: Claude Sonnet 5.5
+      prompt:commit: Gemini 4 Hydrogen
+      prompt:connect-integration-graphs: Claude Sonnet 5.5
+      prompt:craft-prompt: Gemini 4 Hydrogen
+      prompt:ctx-checkpoint: Gemini 4 Hydrogen
+      prompt:ctx-doctor: Gemini 4 Hydrogen
+      prompt:ctx-insight: Gemini 4 Hydrogen
+      prompt:ctx-resume: Gemini 4 Hydrogen
+      prompt:ctx-start: Gemini 4 Hydrogen
+      prompt:ctx-status: Gemini 4 Hydrogen
+      prompt:deep-search: Claude Sonnet 5.5
+      prompt:del-project-context: Gemini 4 Hydrogen
+      prompt:eval-workflows: Gemini 4 Hydrogen
+      prompt:health: Gemini 4 Hydrogen
+      prompt:implement: Claude Sonnet 5.5
+      prompt:init-context: Gemini 4 Hydrogen
+      prompt:plan: Claude Sonnet 5.5
+      prompt:plan-lessons-harvester: Gemini 4 Hydrogen
+      prompt:review: Gemini 4 Hydrogen
+      prompt:strategic-review: Claude Sonnet 5.5
+      prompt:synth-waves: Gemini 4 Hydrogen
+      prompt:validate: Gemini 4 Hydrogen
+      prompt:visualize-graph: Gemini 4 Hydrogen
+      security-reviewer: Grok 4.7
+      test-engineer: MAI Code 2
+    balanceado:
+      agent-auditor: Claude Sonnet 5.5
+      agent-root: Claude Sonnet 5.5
+      agent-router: Claude Sonnet 5.5
+      arch-advisor: Claude Sonnet 5.5
+      code-review: Gemini 4 Hydrogen
+      codegraph-engine: MAI Code 2
+      debugger: Claude Sonnet 5.5
+      deep-search: Claude Sonnet 5.5
+      developer: MAI Code 2
+      docs-engineer: MAI Code 2
+      governance-maintainer: MAI Code 2
+      plan-critic: GPT-6.1 Terra
+      pr-gatekeeper: Gemini 4 Hydrogen
+      prompt:add-project-context: Gemini 4 Hydrogen
+      prompt:agent-router: Claude Sonnet 5.5
+      prompt:commit: Gemini 4 Hydrogen
+      prompt:connect-integration-graphs: Claude Sonnet 5.5
+      prompt:craft-prompt: Gemini 4 Hydrogen
+      prompt:ctx-checkpoint: Gemini 4 Hydrogen
+      prompt:ctx-doctor: Gemini 4 Hydrogen
+      prompt:ctx-insight: Gemini 4 Hydrogen
+      prompt:ctx-resume: Gemini 4 Hydrogen
+      prompt:ctx-start: Gemini 4 Hydrogen
+      prompt:ctx-status: Gemini 4 Hydrogen
+      prompt:deep-search: Claude Sonnet 5.5
+      prompt:del-project-context: Gemini 4 Hydrogen
+      prompt:eval-workflows: Gemini 4 Hydrogen
+      prompt:health: Gemini 4 Hydrogen
+      prompt:implement: Claude Sonnet 5.5
+      prompt:init-context: Gemini 4 Hydrogen
+      prompt:plan: Claude Sonnet 5.5
+      prompt:plan-lessons-harvester: Gemini 4 Hydrogen
+      prompt:review: Gemini 4 Hydrogen
+      prompt:strategic-review: Claude Sonnet 5.5
+      prompt:synth-waves: Gemini 4 Hydrogen
+      prompt:validate: Gemini 4 Hydrogen
+      prompt:visualize-graph: Gemini 4 Hydrogen
+      security-reviewer: Grok 4.7
+      test-engineer: MAI Code 2
+    economico:
+      agent-auditor: Claude Haiku 5.5
+      agent-root: Gemini 4 Hydrogen
+      agent-router: Gemini 4 Hydrogen
+      arch-advisor: Claude Haiku 5.5
+      code-review: Claude Haiku 5.5
+      codegraph-engine: Claude Haiku 5.5
+      debugger: Claude Sonnet 5.5
+      deep-search: Claude Haiku 5.5
+      developer: Claude Haiku 5.5
+      docs-engineer: Claude Haiku 5.5
+      governance-maintainer: Claude Haiku 5.5
+      plan-critic: Claude Haiku 5.5
+      pr-gatekeeper: Claude Haiku 5.5
+      prompt:add-project-context: Claude Haiku 5.5
+      prompt:agent-router: Gemini 4 Hydrogen
+      prompt:commit: Claude Haiku 5.5
+      prompt:connect-integration-graphs: Claude Haiku 5.5
+      prompt:craft-prompt: Claude Haiku 5.5
+      prompt:ctx-checkpoint: Claude Haiku 5.5
+      prompt:ctx-doctor: Claude Haiku 5.5
+      prompt:ctx-insight: Claude Haiku 5.5
+      prompt:ctx-resume: Claude Haiku 5.5
+      prompt:ctx-start: Claude Haiku 5.5
+      prompt:ctx-status: Claude Haiku 5.5
+      prompt:deep-search: Claude Haiku 5.5
+      prompt:del-project-context: Claude Haiku 5.5
+      prompt:eval-workflows: Claude Haiku 5.5
+      prompt:health: Claude Haiku 5.5
+      prompt:implement: Gemini 4 Hydrogen
+      prompt:init-context: Claude Haiku 5.5
+      prompt:plan: Claude Haiku 5.5
+      prompt:plan-lessons-harvester: Claude Haiku 5.5
+      prompt:review: Claude Haiku 5.5
+      prompt:strategic-review: Claude Haiku 5.5
+      prompt:synth-waves: Claude Haiku 5.5
+      prompt:validate: Claude Haiku 5.5
+      prompt:visualize-graph: Claude Haiku 5.5
+      security-reviewer: Claude Haiku 5.5
+      test-engineer: Claude Haiku 5.5
