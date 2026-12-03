@@ -1435,3 +1435,20 @@ def test_capability_receipt_rejects_downgrade_and_conflicting_replay(tmp_path):
     assert accepted["canAdvance"] is True
     assert replayed["canAdvance"] is True and replayed["replayed"] is True
     assert conflict["reasonCode"] == "receipt_replay_conflict"
+
+
+
+def test_capability_trace_cannot_be_reopened_after_mcp_restart(tmp_path):
+    args = {"trace": "capability-restart", "workflow": "WORKFLOW-TECHNICAL-ANALYSIS",
+            "evidence": LEITURA_VERIFICADA, "structural": {"kind": "conceptual"},
+            "requested_capability": {"agent": "@code-review", "mode": "performance"}}
+    first, _ = _mcp(tmp_path, [("assess_execution_profile", args)])
+    restarted, _ = _mcp(tmp_path, [
+        ("assess_execution_profile", args),
+        ("assess_execution_profile", {"trace": args["trace"], "evidence": args["evidence"]}),
+    ])
+    dispatch = _tool_result(first[0])["next_dispatch"]
+    assert (dispatch["agent"], dispatch["agent_mode"], dispatch["alternativas"]) == (
+        "@code-review", "performance", []
+    )
+    assert {_tool_result(reply)["pipeline_error"] for reply in restarted} == {"trace_authority_unavailable"}

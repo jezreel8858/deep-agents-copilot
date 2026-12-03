@@ -41,7 +41,7 @@ Pedido recebido?
 
 ## Modos
 
-Além de `author` e `curate`, o agent tem o modo `business_rules:extract`. O contrato do modo está em `modes` no `catalog.yaml`.
+Além de `author` e `curate`, o agent tem o modo `business_rules:extract`. O contrato do modo está em `modes` no `catalog.yaml`. Em workflow governado, use o modo autorizado no despacho. Quando `output_contract` exigir `materialized_plan`, informe o caminho gravado em `step_delta.materialized_plan_ref`.
 
 | Modo | Use quando | Reference |
 |---|---|---|

@@ -20,6 +20,7 @@
         },
         {
           "nome": "plano_materializacao",
+          "output_contracts": {"@docs-engineer": "materialized_plan"},
           "graph_inputs": ["graph_grounding"],
           "agent": "@docs-engineer",
           "agent_mode": "author"
@@ -115,6 +116,7 @@
         },
         {
           "nome": "plan_materialization",
+          "output_contracts": {"@docs-engineer": "materialized_plan"},
           "graph_inputs": ["refactor_plan"],
           "agent": "@docs-engineer",
           "agent_mode": "author"
@@ -195,6 +197,7 @@
           "agent": "@arch-advisor",
           "agent_mode": "solution",
           "alternative_agent_modes": {"@security-reviewer": "default", "@code-review": "geral", "@codegraph-engine": "context_grounding", "@deep-search": "default"},
+          "selectable_agent_modes": {"@code-review": ["geral", "performance", "compliance", "devops", "adr", "somente_estilo"], "@arch-advisor": ["solution", "business_rules:analyze"]},
           "alternativas": [
             "@security-reviewer",
             "@code-review",
@@ -267,6 +270,7 @@
         },
         {
           "nome": "plano_materializacao",
+          "output_contracts": {"@docs-engineer": "materialized_plan"},
           "graph_inputs": ["graph_grounding", "blueprint_tecnico"],
           "agent": "@docs-engineer",
           "agent_mode": "author"
@@ -360,6 +364,7 @@
         },
         {
           "nome": "plano_materializacao",
+          "output_contracts": {"@docs-engineer": "materialized_plan"},
           "graph_inputs": ["graph_grounding"],
           "agent": "@docs-engineer",
           "agent_mode": "author"
@@ -414,6 +419,7 @@
         },
         {
           "nome": "plano_materializacao",
+          "output_contracts": {"@docs-engineer": "materialized_plan"},
           "graph_inputs": ["blast_radius_dependencia"],
           "agent": "@docs-engineer",
           "agent_mode": "author"
@@ -494,6 +500,7 @@
         },
         {
           "nome": "plano_materializacao",
+          "output_contracts": {"@docs-engineer": "materialized_plan"},
           "graph_inputs": ["inventario_dependencias"],
           "agent": "@docs-engineer",
           "agent_mode": "author"
@@ -699,6 +706,7 @@
         },
         {
           "nome": "plano_materializacao",
+          "output_contracts": {"@docs-engineer": "materialized_plan"},
           "graph_inputs": ["graph_grounding"],
           "agent": "@docs-engineer",
           "agent_mode": "author"

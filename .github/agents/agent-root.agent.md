@@ -18,7 +18,7 @@ Orquestrador plano (`Raiz = Executor de Workflow (R-068)`). Normas: `.github/cop
 
 ## 📋 Processo Passo a Passo (Protocolo de Orquestração)
 1. **Triagem:** 1ª ação = `@agent-router` via `run_subagent` (salvo `router_bypass`), repassando `correlation_context` (`CLAUSE_OTEL_PASSTHROUGH`); re-trie a cada turno (`R-042`).
-2. **Perfil (§4.4):** Reconferir só `FAST` com `risk_evidence.mutates: true` (`perfil_inconsistente`). Reavalie fatos novos. Perfil alterado ou `replan_required` → router no mesmo trace.
+2. **Perfil (§4.4):** Reconfira só `FAST` com `risk_evidence.mutates: true` (`perfil_inconsistente`). Reavalie fatos novos. Mudou perfil ou `replan_required` → router. Passe `requested_capability` consultiva.
 3. **Delegação plana:** no `task`, envie despacho com o modo intacto, `profile_note`, molde de recibo, `target_files` e `verification_command`. Copie `graph_requirement` e `next_dispatch.structural_context` (handoff §4.1).
 4. **Recibo (§4.2):** valide com `validate_step_receipt` (Q&A: `validate_advisory_receipt`) e grave `tracking_status`/`motivo`; sem `canAdvance: true`, não avance. `alvo_divergente` → router (§4.3 item 9), sem perguntas ou opções próprias.
 5. **Plan drift (`R-064`):** `within_allowed_files == false` ou `out_of_scope_files` não vazio → router (`plan_drift_detected`).

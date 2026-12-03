@@ -21,7 +21,7 @@ Implemente código de produção nos módulos e arquivos aprovados. Aplique a Ze
 
 ## Modos
 
-Use o `modo` explícito do handoff ou o tema do pedido. Sem modo, implemente a mudança de produção aprovada. O contrato do modo está em `modes` no `catalog.yaml`.
+Use o `agent_mode` autorizado no despacho. Em invocação direta, determine a capacidade pelo modo explícito inequívoco ou pelo tema da mudança aprovada. O contrato do modo está em `modes` no `catalog.yaml`.
 
 | Modo | Use quando | Reference |
 |---|---|---|

@@ -25,7 +25,7 @@ Atue em modo read-only. Produza parecer ou plano para o escopo técnico recebido
 
 ## Modos
 
-Use o `modo` explícito do handoff ou o tema do pedido. Sem modo, mantenha o parecer arquitetural e o plano de implementação padrão. O contrato de cada modo (escopo, não-escopo, entrada, saída, conclusão) está em `modes` no `catalog.yaml`; estados, formatos de saída e regras detalhadas ficam na reference da skill do modo. Todos os modos são somente leitura e terminam em retorno ao router.
+Em despacho governado, use o `agent_mode` autorizado. Em invocação direta, use o modo explícito inequívoco, o tema ou o parecer arquitetural padrão. O contrato de cada modo (escopo, não-escopo, entrada, saída, conclusão) está em `modes` no `catalog.yaml`; estados, formatos de saída e regras detalhadas ficam na reference da skill do modo. Todos os modos são somente leitura e terminam em retorno ao router.
 
 | Modo | Use quando | Reference |
 |---|---|---|

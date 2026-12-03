@@ -136,6 +136,8 @@ Para cada regra no documento, usar `code-tracing` para localizar no código novo
    └─ 📋 Nova — lógica nova não documentada
 ```
 
+No receipt governado, use `assessment: validated` e veredito individual `preserved`, `changed`, `violated` ou `new`. Use os códigos de categoria abaixo e severidade `alta` ou `média` para alteração ou violação. Use `assessment: no_rules` apenas com lista de regras vazia, justificativa e referências arquivo:linha que cubram todos os arquivos autorizados. Um resultado insuficiente deve bloquear a validação.
+
 ### Matriz de Severidade (Fase 3)
 
 Seguir o template da skill `business-rules-governance` §5 (Formato de Relatório de Validação).
