@@ -348,6 +348,7 @@ def install_fixture_mcp(root):
         "tools/plan_lineage_query/schema.py",
         "tools/headless-governance-runner/src/governance_runner/routing/graph_policy.py",
         ".github/agents/workflows/pipeline-templates.json",
+        ".github/agents/catalog.yaml",
         *[file.relative_to(ROOT).as_posix() for file in (ROOT / "tools/bootstrap").glob("*.py")],
         *[f"deploy/local-chat-gateway/src/local_chat_gateway/{file}" for file in
           ("__init__.py", "knowledge_refresh.py", "project_overlay.py", "projects_catalog.py")],
@@ -368,6 +369,8 @@ def verify_native_receipt_via_mcp(root, published_evidence):
     scope = {"kind": "local", "project": "api", "facts_only": True, "target_files": ["main.ts"]}
     receipt = {
         "receipt_id": "native", "n": 1, "agent": "@codegraph-engine", "banner_ref": "codegraph-engine",
+        "workflow_trace_id": trace, "step_id": "mapeamento_estrutural", "agent_mode_contract": 1,
+        "agent_mode": "architecture_analysis",
         "handoff_seq": 1, "artefato": "N/A", "plan_ref": "N/A", "gate_resolucao": "none",
         "verdict_from_agent": "graph complete", "status": "done",
         "step_delta": {"mode": "readonly_analysis", "graph_evidence": published_evidence,
@@ -892,7 +895,9 @@ def test_bug_fix_mcp_red_green_lock_delta_and_review(tmp_path, capsys):
                 saw_review = True
             receipt = {"receipt_id": f"bug-{n}", "n": n, "agent": agent, "banner_ref": agent[1:],
                        "handoff_seq": n, "artefato": "N/A", "plan_ref": plan_ref, "gate_resolucao": "none",
-                       "verdict_from_agent": "done", "status": "done", "step_delta": delta}
+                       "verdict_from_agent": "done", "status": "done", "step_delta": delta,
+                       "workflow_trace_id": trace, "step_id": step["step_id"],
+                       "agent_mode_contract": step["agent_mode_contract"], "agent_mode": step["agent_mode"]}
             def submit(value):
                 return call("validate_step_receipt", {"trace": trace, "n": n, "agent": agent, "handoff_seq": n,
                             "text": "```yaml\nreceipt: " + json.dumps(value) + "\n```"})

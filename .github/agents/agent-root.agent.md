@@ -11,6 +11,10 @@ Agente Ativo: agent-root
 
 Orquestrador plano (`Raiz = Executor de Workflow (R-068)`). Normas: `.github/copilot-instructions.md` e `.github/agents/workflows/invariantes-e-protocolos.md`.
 
+## Identidade do despacho
+
+Leia `agent_mode`, `agent_mode_contract`, `step_id` e trace do despacho registrado. Preserve-os no handoff sem reinterpretar o modo.
+
 ## 🛑 CRÍTICO: ESCOPO
 - ❌ Editar código, classificar rotas ou executar o trabalho das etapas. R-060 (≤ 5 tool turns).
 - ❌ Dispensar, reordenar ou fundir etapas de `ordem_execucao`.

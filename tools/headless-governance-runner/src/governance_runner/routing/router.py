@@ -342,4 +342,5 @@ def _rotear(solicitacao: str, grafo: Grafo) -> DecisaoRota:
         score=melhor_score,
         motivo_workflow=motivo_workflow,
         motivo_rota=motivo_rota,
+        agent_mode=melhor_aresta.agent_mode if melhor_aresta and motivo_rota is None else None,
     )

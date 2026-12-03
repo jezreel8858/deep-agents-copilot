@@ -388,6 +388,10 @@ def criar_cliente_sdk_real(token: str, *, modelo: str | None = None) -> CopilotS
 def _avaliar_permissao_sdk(
     request: SDKRequest, tool_name: str, params: Mapping[str, Any]
 ) -> PermissaoDecisao:
+    from governance_runner.routing.graph_policy import requires_jira_write_authorization
+
+    if requires_jira_write_authorization(tool_name):
+        return PermissaoDecisao(False, "jira_scoped_authorization_unavailable")
     if request.graph_session is not None and tool_name.lower() not in _TOOLS_LEITURA_PERMITIDAS:
         return PermissaoDecisao(False, "graph_headless_read_only")
     try:

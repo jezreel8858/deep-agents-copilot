@@ -14,7 +14,8 @@ TEMPLATES = json.loads((WORKFLOWS_DIR / "pipeline-templates.json").read_text(enc
 CATALOG = yaml.safe_load((REPO_ROOT / ".github" / "agents" / "catalog.yaml").read_text(encoding="utf-8"))
 GRAPH = yaml.safe_load((REPO_ROOT / ".github" / "agents" / "routing-graph.yaml").read_text(encoding="utf-8"))
 PERFIS = {"FAST", "STANDARD", "STRICT"}
-CAMPOS = {"nome", "agent", "mutates", "min_profile", "impacts", "condicao", "alternativas"}
+CAMPOS = {
+    "agent_mode", "alternative_agent_modes", "nome", "agent", "mutates", "min_profile", "impacts", "condicao", "alternativas"}
 CAMPOS = CAMPOS | {"graph_mode", "graph_when", "graph_optional", "graph_inputs"}
 
 
@@ -86,3 +87,14 @@ def test_analise_tecnica_troca_especialista_so_por_lista_fechada() -> None:
     etapa = next(e for e in TEMPLATES["workflows"]["WORKFLOW-TECHNICAL-ANALYSIS"]["stages"] if e["nome"] == "parecer_tecnico")
     assert etapa["agent"] == "@arch-advisor"
     assert "@code-review" in etapa["alternativas"]
+
+
+def test_modos_das_etapas_correspondem_ao_catalogo():
+    assert TEMPLATES["agent_mode_contract"] == 1
+    for workflow in TEMPLATES["workflows"].values():
+        for stage in workflow["stages"]:
+            alternatives = stage.get("alternative_agent_modes", {})
+            assert set(alternatives) == set(stage.get("alternativas", []))
+            for agent, mode in {stage["agent"]: stage["agent_mode"], **alternatives}.items():
+                item = CATALOG["agents"][agent.removeprefix("@")]
+                assert mode in {item["default_mode"], *item.get("modes", {})}

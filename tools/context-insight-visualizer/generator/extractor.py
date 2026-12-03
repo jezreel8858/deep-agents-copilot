@@ -1110,7 +1110,12 @@ class ContextDataExtractor:
                                     subagent_events.append({
                                         "task": f"Invocação de subagente ({ag}): {entry.get('task', '')}",
                                         "createdAt": ts,
-                                        "sessionId": entry.get("sessionId", "hook")
+                                        "sessionId": entry.get("sessionId", "hook"),
+                                        **({"requestedAgentMode": entry["requestedAgentMode"],
+                                            "agentModeProvenance": "declared"}
+                                           if isinstance(entry.get("requestedAgentMode"), str)
+                                           and re.fullmatch(r"[a-z][a-z0-9_-]*(?::[a-z][a-z0-9_-]*)*",
+                                                            entry["requestedAgentMode"]) else {}),
                                     })
                             except Exception:
                                 pass

@@ -32,6 +32,22 @@ schema:
       pattern: "^@[a-z0-9-]+$"
       description: "Slug concreto do catálogo (nunca 'specialist-<papel>')"
       example: "@spring-boot-developer"
+    agent_mode:
+      type: string
+      required: false
+      description: "Obrigatório quando o despacho autoritativo usar agent_mode_contract 1."
+    agent_mode_contract:
+      type: integer
+      required: false
+      description: "Versão copiada do despacho; um receipt não pode escolher o contrato."
+    workflow_trace_id:
+      type: string
+      required: false
+      description: "Trace do despacho, obrigatório no contrato de capacidade."
+    step_id:
+      type: string
+      required: false
+      description: "Etapa estável do despacho, obrigatória no contrato de capacidade."
     banner_ref:
       type: string
       required: true

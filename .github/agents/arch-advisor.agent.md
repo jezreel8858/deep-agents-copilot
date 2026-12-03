@@ -66,6 +66,8 @@ Agente Ativo: arch-advisor
 
 Use o schema de recibo e delta de `agent-contracts`. Registre o escopo, evidência ou referência de overflow, verificação e próximo passo. Mantenha o mesmo identificador de plano no reingresso.
 
+O modo `business_rules:analyze` trata análise semântica complexa em leitura. Entregue referências e lacunas ao docs-engineer. A revisão independente de preservação cabe ao code-review.
+
 ## ⚙️ Protocolo de Execução Obrigatório
 
 <execution_protocol>

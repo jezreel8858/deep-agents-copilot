@@ -120,6 +120,9 @@ class ResultadoAvaliacao:
     effective_model: str | None = None
     model_identity: str = "unconfirmed"
     model_calls: tuple[dict[str, Any], ...] = ()
+    requested_agent_mode: str | None = None
+    dispatched_agent_mode: str | None = None
+    reported_agent_mode: str | None = None
 
 
 @dataclass(frozen=True)
@@ -250,6 +253,14 @@ def avaliar_prompt_item(
         else None
     )
 
+    from governance_runner.routing.graph_policy import AGENT_MODE
+
+    def declared_mode(value: object) -> str | None:
+        return value if isinstance(value, str) and AGENT_MODE.fullmatch(value) else None
+
+    requested_mode = declared_mode(prompt_row.get("agent_mode"))
+    # A separate dispatched value is supplied only by a fixture or runtime adapter with that signal.
+    dispatched_mode = declared_mode(prompt_row.get("dispatched_agent_mode"))
     t0 = time.perf_counter()
     try:
         avaliar_com_instrucoes = getattr(cliente_sdk, "avaliar_com_instrucoes", None)
@@ -274,6 +285,8 @@ def avaliar_prompt_item(
             error=f"{exc.__class__.__name__}: {exc}",
             requested_model=modelo,
             model_identity="blocked",
+            requested_agent_mode=requested_mode,
+            dispatched_agent_mode=dispatched_mode,
         )
 
     lat_ms = int((time.perf_counter() - t0) * 1000)
@@ -286,6 +299,9 @@ def avaliar_prompt_item(
         "effective_model": getattr(resp, "effective_model", None),
         "model_identity": getattr(resp, "model_identity", "unconfirmed"),
         "model_calls": tuple(asdict(call) for call in getattr(resp, "model_calls", ())),
+        "requested_agent_mode": requested_mode,
+        "dispatched_agent_mode": dispatched_mode,
+        "reported_agent_mode": declared_mode(getattr(resp, "reported_agent_mode", None)),
     }
     observed, source = extrair_rota_observada(resp)
     obs_wf, obs_etapa, wf_source = extrair_workflow_observado(resp)

@@ -784,6 +784,9 @@ def executar_synth_eval(
                 "effective_model": res.effective_model,
                 "identity": res.model_identity,
                 "calls": res.model_calls,
+                "requested_agent_mode": res.requested_agent_mode,
+                "dispatched_agent_mode": res.dispatched_agent_mode,
+                "reported_agent_mode": res.reported_agent_mode,
             },
         )
         avaliados += 1

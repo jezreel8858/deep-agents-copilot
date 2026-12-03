@@ -41,12 +41,14 @@ Pedido recebido?
 
 ## Modos
 
-Além de `author` e `curate`, o agent tem o modo `business_rules`. O contrato do modo está em `modes` no `catalog.yaml`.
+Além de `author` e `curate`, o agent tem o modo `business_rules:extract`. O contrato do modo está em `modes` no `catalog.yaml`.
 
 | Modo | Use quando | Reference |
 |---|---|---|
-| `business_rules` | Extrair ou validar regras de negócio do código: `extract` gera documento canônico com regras `BR-001..BR-NNN` por categoria (VAL, CALC, AUTH, FLOW, CSTR, INTG, DOM, AUD) em `docs/business-rules/business-rules-<modulo>.md`; `validate` classifica cada regra como preservada, alterada ou com **violações** (severidade por categoria); código sem regra de negócio declara que **nenhuma** regra foi encontrada e não inventa; em pipeline (`task` com molde `receipt`) o despacho já autoriza criar o documento: grave sem esperar e marque `done` só com o documento gravado; Jira somente leitura | [regras](../skills/business-rules-governance/references/modo-business-rules.md) |
+| `business_rules:extract` | Extrair e documentar regras BR-NNN com categoria e evidência arquivo:linha. Se não houver regra sustentada, registre isso expressamente. Materialize somente no destino autorizado. Jira é somente leitura. | [regras](../skills/business-rules-governance/references/modo-business-rules.md) |
 
+
+Em `author` ou `curate`, use apenas os destinos documentais autorizados. Em `business_rules:extract`, extraia e materialize regras rastreáveis. A compatibilidade de entrada de `business_rules` é resolvida antes do handoff; o gate de validação independente pertence a `code-review:business_rules:validate`.
 
 ## Padrões Obrigatórios
 

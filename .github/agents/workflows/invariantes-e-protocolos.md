@@ -655,3 +655,7 @@ Ao concluir a escrita, o agente executor promove o plano de `status: "APPROVED"`
 - **`PASS_WITH_WARNINGS`**: Conformidade integral em N1 e N2, com observações cosméticas ou não-bloqueantes em N3 registradas na seção `## Parecer de Conformidade Pós-Execução (R-064)`. Promove para `status: "COMPLETED"`.
 - **`FAIL`**: Violação de escopo em N1, tarefa omitida/incompleta em N2 ou desvio semântico/invariante em N3. O plano permanece em `status: "REVIEW_PENDING"` (`post_exec_review_verdict: "FAIL"`) e o fluxo retorna obrigatoriamente ao agente executor com `motivo: "conformidade_reprovada_retorno_execucao"` contendo a lista determinística de desvios a corrigir.
 - **Teto de Iterações e Circuit Breaker (Máx. 2 Rodadas)**: O loop corretivo pós-execução (`Executor ⇄ Revisor Pós-Execução`) possui teto rígido de **2 rodadas**. Se o veredito permanecer `FAIL` após a 2ª rodada corretiva (ou se for detectada violação estrutural grave R-065), o fluxo é suspenso e escalado obrigatoriamente ao usuário humano via `ask_questions` (R-027).
+
+## Identidade do modo no despacho
+
+Quando a etapa usar `agent_mode_contract: 1`, o pipeline registra o par agente e `agent_mode`. O handoff e o receipt preservam o modo e carregam trace, step_id e sequência. O validador usa o estado do despacho. Recibos legados não avançam etapas que exigem o contrato de capacidade. O modo e as skills não concedem autorização de escrita. A assistência de Jira permanece condicionada ao ponto de autorização verificado no cliente.

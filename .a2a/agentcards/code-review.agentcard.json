@@ -68,6 +68,19 @@
   "metadata": {
     "catalog_source": ".github/agents/catalog.yaml",
     "priority": 4.5,
-    "estimated_time_minutes": 20
+    "estimated_time_minutes": 20,
+    "operational_modes": {
+      "contract": 1,
+      "default": "geral",
+      "declared": [
+        "adr",
+        "business_rules:validate",
+        "compliance",
+        "devops",
+        "geral",
+        "performance",
+        "somente_estilo"
+      ]
+    }
   }
 }

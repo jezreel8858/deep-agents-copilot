@@ -1,40 +1,47 @@
 {
   "$comment": "Moldes de pipeline por workflow (§ 4.3 item 6). O MCP governance-receipt compõe o pipeline pela politica estrutural e pelo perfil; o router copia sem editar. min_profile: inclui pela politica estrutural e pelo perfil; impacts: inclui se algum impacto declarado; mutates: a 1ª etapa mutativa recebe gate human_explicit; alternativas: únicos slugs que podem substituir o agent da etapa conforme o tema do pedido; consultivo: workflow sem etapa mutativa.",
   "version": 3,
+  "agent_mode_contract": 1,
   "workflows": {
     "WORKFLOW-BUG-FIX": {
       "stages": [
         {
           "nome": "graph_grounding",
           "agent": "@codegraph-engine",
+          "agent_mode": "context_grounding",
           "graph_mode": "context_grounding",
           "graph_when": "target"
         },
         {
           "nome": "triagem_rca",
           "graph_inputs": ["graph_grounding"],
-          "agent": "@debugger"
+          "agent": "@debugger",
+          "agent_mode": "triage"
         },
         {
           "nome": "plano_materializacao",
           "graph_inputs": ["graph_grounding"],
-          "agent": "@docs-engineer"
+          "agent": "@docs-engineer",
+          "agent_mode": "author"
         },
         {
           "nome": "revisao_plano",
           "graph_inputs": ["graph_grounding"],
-          "agent": "@plan-critic"
+          "agent": "@plan-critic",
+          "agent_mode": "default"
         },
         {
           "nome": "red_test_caracterizacao",
           "graph_inputs": ["graph_grounding"],
           "agent": "@test-engineer",
+          "agent_mode": "default",
           "mutates": true
         },
         {
           "nome": "migracao_schema",
           "graph_inputs": ["graph_grounding"],
           "agent": "@developer",
+          "agent_mode": "database",
           "mutates": true,
           "impacts": [
             "SCHEMA_MIGRATION",
@@ -45,27 +52,32 @@
           "nome": "correcao_minima",
           "graph_inputs": ["graph_grounding"],
           "agent": "@developer",
+          "agent_mode": "default",
           "mutates": true
         },
         {
           "nome": "validacao_green",
-          "agent": "@test-engineer"
+          "agent": "@test-engineer",
+          "agent_mode": "default"
         },
         {
           "nome": "structural_impact_gate",
           "agent": "@codegraph-engine",
+          "agent_mode": "structural_delta",
           "graph_mode": "structural_delta",
           "graph_when": "structural"
         },
         {
           "nome": "revisao_codigo",
           "graph_inputs": ["structural_impact_gate"],
-          "agent": "@code-review"
+          "agent": "@code-review",
+          "agent_mode": "geral"
         },
         {
           "nome": "revisao_seguranca",
           "graph_inputs": ["structural_impact_gate"],
           "agent": "@security-reviewer",
+          "agent_mode": "default",
           "min_profile": "STRICT"
         }
       ]
@@ -75,23 +87,27 @@
         {
           "nome": "dependency_blast_radius",
           "agent": "@codegraph-engine",
+          "agent_mode": "impact_analysis",
           "graph_mode": "impact_analysis",
           "graph_when": "always"
         },
         {
           "nome": "ground_truth_rules_extraction",
           "graph_inputs": ["dependency_blast_radius"],
-          "agent": "@docs-engineer"
+          "agent": "@docs-engineer",
+          "agent_mode": "business_rules:extract"
         },
         {
           "nome": "refactor_plan",
           "graph_inputs": ["dependency_blast_radius"],
-          "agent": "@arch-advisor"
+          "agent": "@arch-advisor",
+          "agent_mode": "refactoring_planning"
         },
         {
           "nome": "security_checkpoint",
           "graph_inputs": ["dependency_blast_radius"],
           "agent": "@security-reviewer",
+          "agent_mode": "default",
           "impacts": [
             "SECURITY",
             "SENSITIVE_DATA"
@@ -100,17 +116,20 @@
         {
           "nome": "plan_materialization",
           "graph_inputs": ["refactor_plan"],
-          "agent": "@docs-engineer"
+          "agent": "@docs-engineer",
+          "agent_mode": "author"
         },
         {
           "nome": "plan_review",
           "graph_inputs": ["refactor_plan"],
-          "agent": "@plan-critic"
+          "agent": "@plan-critic",
+          "agent_mode": "default"
         },
         {
           "nome": "characterization_tests",
           "graph_inputs": ["dependency_blast_radius"],
           "agent": "@test-engineer",
+          "agent_mode": "default",
           "mutates": true,
           "condicao": "Golden Master se a cobertura atual for insuficiente; senão done registrando a cobertura existente"
         },
@@ -118,6 +137,7 @@
           "nome": "schema_expand_contract",
           "graph_inputs": ["dependency_blast_radius"],
           "agent": "@developer",
+          "agent_mode": "database",
           "mutates": true,
           "impacts": [
             "SCHEMA_MIGRATION",
@@ -128,27 +148,32 @@
           "nome": "refactor_execution",
           "graph_inputs": ["dependency_blast_radius"],
           "agent": "@developer",
+          "agent_mode": "default",
           "mutates": true
         },
         {
           "nome": "ground_truth_validation",
-          "agent": "@docs-engineer"
+          "agent": "@code-review",
+          "agent_mode": "business_rules:validate"
         },
         {
           "nome": "structural_impact_gate",
           "agent": "@codegraph-engine",
+          "agent_mode": "structural_delta",
           "graph_mode": "structural_delta",
           "graph_when": "always"
         },
         {
           "nome": "code_review",
           "graph_inputs": ["structural_impact_gate"],
-          "agent": "@code-review"
+          "agent": "@code-review",
+          "agent_mode": "geral"
         },
         {
           "nome": "security_review",
           "graph_inputs": ["structural_impact_gate"],
           "agent": "@security-reviewer",
+          "agent_mode": "default",
           "min_profile": "STRICT"
         }
       ]
@@ -159,6 +184,7 @@
         {
           "nome": "mapeamento_estrutural",
           "agent": "@codegraph-engine",
+          "agent_mode": "architecture_analysis",
           "min_profile": "STANDARD",
           "graph_mode": "architecture_analysis",
           "graph_when": "code"
@@ -167,6 +193,8 @@
           "nome": "parecer_tecnico",
           "graph_inputs": ["mapeamento_estrutural"],
           "agent": "@arch-advisor",
+          "agent_mode": "solution",
+          "alternative_agent_modes": {"@security-reviewer": "default", "@code-review": "geral", "@codegraph-engine": "context_grounding", "@deep-search": "default"},
           "alternativas": [
             "@security-reviewer",
             "@code-review",
@@ -178,6 +206,7 @@
           "nome": "analise_seguranca",
           "graph_inputs": ["mapeamento_estrutural"],
           "agent": "@security-reviewer",
+          "agent_mode": "default",
           "impacts": [
             "SECURITY",
             "SENSITIVE_DATA"
@@ -190,16 +219,19 @@
         {
           "nome": "estruturacao_prompt",
           "agent": "@arch-advisor",
+          "agent_mode": "prompt_synthesis",
           "min_profile": "STANDARD",
           "condicao": "Se o pedido for ambíguo ou de alto nível; senão done registrando que não se aplica"
         },
         {
           "nome": "elicitacao_requisitos",
-          "agent": "@arch-advisor"
+          "agent": "@arch-advisor",
+          "agent_mode": "requirements"
         },
         {
           "nome": "graph_grounding",
           "agent": "@codegraph-engine",
+          "agent_mode": "context_grounding",
           "graph_mode": "context_grounding",
           "graph_when": "code"
         },
@@ -207,18 +239,21 @@
           "nome": "blueprint_tecnico",
           "graph_inputs": ["graph_grounding"],
           "agent": "@arch-advisor",
+          "agent_mode": "solution",
           "min_profile": "STANDARD"
         },
         {
           "nome": "estrategia_testes",
           "graph_inputs": ["graph_grounding"],
           "agent": "@arch-advisor",
+          "agent_mode": "test_strategy",
           "min_profile": "STANDARD"
         },
         {
           "nome": "checkpoint_seguranca",
           "graph_inputs": ["graph_grounding"],
           "agent": "@security-reviewer",
+          "agent_mode": "default",
           "impacts": [
             "SECURITY",
             "SENSITIVE_DATA"
@@ -227,22 +262,26 @@
         {
           "nome": "plano_implementacao",
           "graph_inputs": ["graph_grounding", "blueprint_tecnico"],
-          "agent": "@arch-advisor"
+          "agent": "@arch-advisor",
+          "agent_mode": "feature_planning"
         },
         {
           "nome": "plano_materializacao",
           "graph_inputs": ["graph_grounding", "blueprint_tecnico"],
-          "agent": "@docs-engineer"
+          "agent": "@docs-engineer",
+          "agent_mode": "author"
         },
         {
           "nome": "revisao_plano",
           "graph_inputs": ["graph_grounding", "blueprint_tecnico"],
-          "agent": "@plan-critic"
+          "agent": "@plan-critic",
+          "agent_mode": "default"
         },
         {
           "nome": "testes_red",
           "graph_inputs": ["graph_grounding"],
           "agent": "@test-engineer",
+          "agent_mode": "default",
           "mutates": true,
           "condicao": "TDD: testes falhando antes da implementação; test-last (ordem_testes do módulo): done registrando o modo"
         },
@@ -250,6 +289,7 @@
           "nome": "migracao_schema",
           "graph_inputs": ["graph_grounding"],
           "agent": "@developer",
+          "agent_mode": "database",
           "mutates": true,
           "impacts": [
             "SCHEMA_MIGRATION",
@@ -260,38 +300,45 @@
           "nome": "implementacao",
           "graph_inputs": ["graph_grounding"],
           "agent": "@developer",
+          "agent_mode": "default",
           "mutates": true
         },
         {
           "nome": "testes_pos_implementacao",
           "agent": "@test-engineer",
+          "agent_mode": "default",
           "mutates": true,
           "condicao": "test-last: autoria dos testes; TDD: done registrando a cobertura entregue em testes_red"
         },
         {
           "nome": "validacao_runtime",
-          "agent": "@test-engineer"
+          "agent": "@test-engineer",
+          "agent_mode": "default"
         },
         {
           "nome": "structural_impact_gate",
           "agent": "@codegraph-engine",
+          "agent_mode": "structural_delta",
           "graph_mode": "structural_delta",
           "graph_when": "structural"
         },
         {
           "nome": "revisao_codigo",
           "graph_inputs": ["structural_impact_gate"],
-          "agent": "@code-review"
+          "agent": "@code-review",
+          "agent_mode": "geral"
         },
         {
           "nome": "revisao_seguranca",
           "graph_inputs": ["structural_impact_gate"],
           "agent": "@security-reviewer",
+          "agent_mode": "default",
           "min_profile": "STRICT"
         },
         {
           "nome": "preparacao_pr",
           "agent": "@pr-gatekeeper",
+          "agent_mode": "default",
           "min_profile": "STANDARD"
         }
       ]
@@ -301,40 +348,47 @@
         {
           "nome": "graph_grounding",
           "agent": "@codegraph-engine",
+          "agent_mode": "architecture_analysis",
           "graph_mode": "architecture_analysis",
           "graph_when": "code"
         },
         {
           "nome": "diagnostico_readonly",
           "graph_inputs": ["graph_grounding"],
-          "agent": "@agent-auditor"
+          "agent": "@agent-auditor",
+          "agent_mode": "default"
         },
         {
           "nome": "plano_materializacao",
           "graph_inputs": ["graph_grounding"],
-          "agent": "@docs-engineer"
+          "agent": "@docs-engineer",
+          "agent_mode": "author"
         },
         {
           "nome": "revisao_plano",
           "graph_inputs": ["graph_grounding"],
-          "agent": "@plan-critic"
+          "agent": "@plan-critic",
+          "agent_mode": "default"
         },
         {
           "nome": "execucao_governada",
           "graph_inputs": ["graph_grounding"],
           "agent": "@governance-maintainer",
+          "agent_mode": "default",
           "mutates": true
         },
         {
           "nome": "structural_impact_gate",
           "agent": "@codegraph-engine",
+          "agent_mode": "structural_delta",
           "graph_mode": "structural_delta",
           "graph_when": "structural"
         },
         {
           "nome": "quality_gate_governanca",
           "graph_inputs": ["structural_impact_gate"],
-          "agent": "@agent-auditor"
+          "agent": "@agent-auditor",
+          "agent_mode": "default"
         }
       ]
     },
@@ -342,62 +396,73 @@
       "stages": [
         {
           "nome": "triagem_vulnerabilidade",
-          "agent": "@security-reviewer"
+          "agent": "@security-reviewer",
+          "agent_mode": "default"
         },
         {
           "nome": "blast_radius_dependencia",
           "agent": "@codegraph-engine",
+          "agent_mode": "impact_analysis",
           "graph_mode": "impact_analysis",
           "graph_when": "always"
         },
         {
           "nome": "plano_implementacao",
           "graph_inputs": ["blast_radius_dependencia"],
-          "agent": "@arch-advisor"
+          "agent": "@arch-advisor",
+          "agent_mode": "feature_planning"
         },
         {
           "nome": "plano_materializacao",
           "graph_inputs": ["blast_radius_dependencia"],
-          "agent": "@docs-engineer"
+          "agent": "@docs-engineer",
+          "agent_mode": "author"
         },
         {
           "nome": "revisao_plano",
           "graph_inputs": ["blast_radius_dependencia"],
-          "agent": "@plan-critic"
+          "agent": "@plan-critic",
+          "agent_mode": "default"
         },
         {
           "nome": "bump_manifesto",
           "graph_inputs": ["blast_radius_dependencia"],
           "agent": "@developer",
+          "agent_mode": "default",
           "mutates": true
         },
         {
           "nome": "adaptacao_breaking_changes",
           "graph_inputs": ["blast_radius_dependencia"],
           "agent": "@developer",
+          "agent_mode": "default",
           "mutates": true,
           "condicao": "Se o bump quebrar APIs consumidas; senão done registrando compilação limpa"
         },
         {
           "nome": "validacao_regressao",
           "graph_inputs": ["blast_radius_dependencia"],
-          "agent": "@test-engineer"
+          "agent": "@test-engineer",
+          "agent_mode": "default"
         },
         {
           "nome": "structural_impact_gate",
           "agent": "@codegraph-engine",
+          "agent_mode": "structural_delta",
           "graph_mode": "structural_delta",
           "graph_when": "always"
         },
         {
           "nome": "revisao_codigo",
           "graph_inputs": ["structural_impact_gate"],
-          "agent": "@code-review"
+          "agent": "@code-review",
+          "agent_mode": "geral"
         },
         {
           "nome": "gate_sca",
           "graph_inputs": ["structural_impact_gate"],
-          "agent": "@security-reviewer"
+          "agent": "@security-reviewer",
+          "agent_mode": "default"
         }
       ]
     },
@@ -405,38 +470,45 @@
       "stages": [
         {
           "nome": "avaliacao_compatibilidade",
-          "agent": "@arch-advisor"
+          "agent": "@arch-advisor",
+          "agent_mode": "solution"
         },
         {
           "nome": "inventario_dependencias",
           "agent": "@codegraph-engine",
+          "agent_mode": "architecture_analysis",
           "graph_mode": "architecture_analysis",
           "graph_when": "always"
         },
         {
           "nome": "extracao_regras",
           "graph_inputs": ["inventario_dependencias"],
-          "agent": "@docs-engineer"
+          "agent": "@docs-engineer",
+          "agent_mode": "business_rules:extract"
         },
         {
           "nome": "blueprint_migracao",
           "graph_inputs": ["inventario_dependencias"],
-          "agent": "@arch-advisor"
+          "agent": "@arch-advisor",
+          "agent_mode": "solution"
         },
         {
           "nome": "plano_materializacao",
           "graph_inputs": ["inventario_dependencias"],
-          "agent": "@docs-engineer"
+          "agent": "@docs-engineer",
+          "agent_mode": "author"
         },
         {
           "nome": "revisao_plano",
           "graph_inputs": ["inventario_dependencias"],
-          "agent": "@plan-critic"
+          "agent": "@plan-critic",
+          "agent_mode": "default"
         },
         {
           "nome": "testes_caracterizacao",
           "graph_inputs": ["inventario_dependencias"],
           "agent": "@test-engineer",
+          "agent_mode": "default",
           "mutates": true,
           "condicao": "Golden Master se a cobertura atual for insuficiente; senão done registrando a cobertura existente"
         },
@@ -444,6 +516,7 @@
           "nome": "migracao_schema",
           "graph_inputs": ["inventario_dependencias"],
           "agent": "@developer",
+          "agent_mode": "database",
           "mutates": true,
           "impacts": [
             "SCHEMA_MIGRATION",
@@ -453,6 +526,7 @@
         {
           "nome": "blast_radius_lote",
           "agent": "@codegraph-engine",
+          "agent_mode": "impact_analysis",
           "graph_mode": "impact_analysis",
           "graph_when": "always"
         },
@@ -460,11 +534,13 @@
           "nome": "reescrita_codemod",
           "graph_inputs": ["blast_radius_lote"],
           "agent": "@developer",
+          "agent_mode": "default",
           "mutates": true
         },
         {
           "nome": "validacao_incremental_lote",
           "agent": "@codegraph-engine",
+          "agent_mode": "migration_validation",
           "graph_mode": "migration_validation",
           "graph_when": "always"
         },
@@ -472,38 +548,45 @@
           "nome": "testes_paridade",
           "graph_inputs": ["validacao_incremental_lote"],
           "agent": "@test-engineer",
+          "agent_mode": "default",
           "mutates": true
         },
         {
           "nome": "structural_impact_gate",
           "agent": "@codegraph-engine",
+          "agent_mode": "migration_validation",
           "graph_mode": "migration_validation",
           "graph_when": "always"
         },
         {
           "nome": "validacao_regras",
           "graph_inputs": ["structural_impact_gate"],
-          "agent": "@docs-engineer"
+          "agent": "@code-review",
+          "agent_mode": "business_rules:validate"
         },
         {
           "nome": "auditoria_reversa",
           "graph_inputs": ["structural_impact_gate"],
-          "agent": "@docs-engineer"
+          "agent": "@docs-engineer",
+          "agent_mode": "author"
         },
         {
           "nome": "validacao_runtime",
           "graph_inputs": ["structural_impact_gate"],
-          "agent": "@test-engineer"
+          "agent": "@test-engineer",
+          "agent_mode": "default"
         },
         {
           "nome": "revisao_codigo",
           "graph_inputs": ["structural_impact_gate"],
-          "agent": "@code-review"
+          "agent": "@code-review",
+          "agent_mode": "geral"
         },
         {
           "nome": "revisao_seguranca",
           "graph_inputs": ["structural_impact_gate"],
           "agent": "@security-reviewer",
+          "agent_mode": "default",
           "min_profile": "STRICT"
         }
       ]
@@ -513,6 +596,7 @@
         {
           "nome": "structural_impact_gate",
           "agent": "@codegraph-engine",
+          "agent_mode": "structural_delta",
           "graph_mode": "structural_delta",
           "graph_when": "structural",
           "graph_optional": true
@@ -520,12 +604,14 @@
         {
           "nome": "compatibilidade_contratos",
           "graph_inputs": ["structural_impact_gate"],
-          "agent": "@arch-advisor"
+          "agent": "@arch-advisor",
+          "agent_mode": "solution"
         },
         {
           "nome": "preflight_banco",
           "graph_inputs": ["structural_impact_gate"],
           "agent": "@code-review",
+          "agent_mode": "geral",
           "impacts": [
             "SCHEMA_MIGRATION",
             "DATA_INTEGRITY"
@@ -534,29 +620,34 @@
         {
           "nome": "varredura_seguranca",
           "graph_inputs": ["structural_impact_gate"],
-          "agent": "@security-reviewer"
+          "agent": "@security-reviewer",
+          "agent_mode": "default"
         },
         {
           "nome": "higiene_repositorio",
           "agent": "@agent-auditor",
+          "agent_mode": "repo_hygiene",
           "min_profile": "STANDARD"
         },
         {
           "nome": "changelog_semver",
           "graph_inputs": ["structural_impact_gate"],
-          "agent": "@pr-gatekeeper"
+          "agent": "@pr-gatekeeper",
+          "agent_mode": "default"
         },
         {
           "nome": "documentacao_release",
           "graph_inputs": ["structural_impact_gate"],
           "agent": "@docs-engineer",
+          "agent_mode": "author",
           "mutates": true,
           "condicao": "Se changelog ou notas de release precisarem de escrita; senão done registrando que já estão atualizados"
         },
         {
           "nome": "veredito_release",
           "graph_inputs": ["structural_impact_gate"],
-          "agent": "@code-review"
+          "agent": "@code-review",
+          "agent_mode": "geral"
         }
       ]
     },
@@ -565,11 +656,13 @@
       "stages": [
         {
           "nome": "elicitacao",
-          "agent": "@arch-advisor"
+          "agent": "@arch-advisor",
+          "agent_mode": "requirements"
         },
         {
           "nome": "grounding_codebase",
           "agent": "@codegraph-engine",
+          "agent_mode": "architecture_analysis",
           "min_profile": "STANDARD",
           "graph_mode": "architecture_analysis",
           "graph_when": "code"
@@ -578,12 +671,14 @@
           "nome": "pesquisa_contexto",
           "graph_inputs": ["grounding_codebase"],
           "agent": "@deep-search",
+          "agent_mode": "default",
           "min_profile": "STANDARD"
         },
         {
           "nome": "sintese_prompt",
           "graph_inputs": ["grounding_codebase"],
-          "agent": "@arch-advisor"
+          "agent": "@arch-advisor",
+          "agent_mode": "prompt_synthesis"
         }
       ]
     },
@@ -592,46 +687,54 @@
         {
           "nome": "graph_grounding",
           "agent": "@codegraph-engine",
+          "agent_mode": "architecture_analysis",
           "graph_mode": "architecture_analysis",
           "graph_when": "code"
         },
         {
           "nome": "plano_ui",
           "graph_inputs": ["graph_grounding"],
-          "agent": "@arch-advisor"
+          "agent": "@arch-advisor",
+          "agent_mode": "solution"
         },
         {
           "nome": "plano_materializacao",
           "graph_inputs": ["graph_grounding"],
-          "agent": "@docs-engineer"
+          "agent": "@docs-engineer",
+          "agent_mode": "author"
         },
         {
           "nome": "revisao_plano",
           "graph_inputs": ["graph_grounding"],
-          "agent": "@plan-critic"
+          "agent": "@plan-critic",
+          "agent_mode": "default"
         },
         {
           "nome": "setup_auth",
           "graph_inputs": ["graph_grounding"],
           "agent": "@test-engineer",
+          "agent_mode": "default",
           "mutates": true
         },
         {
           "nome": "loop_vfl",
           "graph_inputs": ["graph_grounding"],
           "agent": "@developer",
+          "agent_mode": "default",
           "mutates": true
         },
         {
           "nome": "structural_impact_gate",
           "agent": "@codegraph-engine",
+          "agent_mode": "structural_delta",
           "graph_mode": "structural_delta",
           "graph_when": "structural"
         },
         {
           "nome": "revisao_codigo",
           "graph_inputs": ["structural_impact_gate"],
-          "agent": "@code-review"
+          "agent": "@code-review",
+          "agent_mode": "geral"
         }
       ]
     }

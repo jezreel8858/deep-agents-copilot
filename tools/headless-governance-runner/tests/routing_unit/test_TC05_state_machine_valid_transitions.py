@@ -325,8 +325,14 @@ def test_headless_compiles_and_replans_from_the_checkout(tabela_real):
     assert started.graph_dispatch.pipeline["template_version"] == 3
     with pytest.raises(TransicaoInvalidaError, match="graph_step_out_of_order"):
         transicionar(started, Evento(origem="usuario", agente_solicitado="debugger"), tabela_real)
+    def receipt(current, number):
+        stage = current.graph_dispatch.pipeline["etapas"][number - 1]
+        return GraphCompletion(number, stage["agent"], {}, handoff_seq=number,
+                               agent_mode=stage["agent_mode"], agent_mode_contract=stage["agent_mode_contract"],
+                               step_id=stage["step_id"], workflow_trace_id=current.graph_dispatch.trace)
+
     completed = transicionar(started, Evento(
-        origem="usuario", agente_solicitado="debugger", graph_completion=GraphCompletion(1, "@debugger", {}),
+        origem="usuario", agente_solicitado="debugger", graph_completion=receipt(started, 1),
     ), tabela_real)
     replanned = transicionar(completed, Evento(
         origem="usuario", tipo=TipoEvento.REPLANEJAMENTO_ESTRUTURAL,
@@ -340,5 +346,38 @@ def test_headless_compiles_and_replans_from_the_checkout(tabela_real):
     with pytest.raises(TransicaoInvalidaError, match="graph_evidence_required"):
         transicionar(replanned, Evento(
             origem="usuario", agente_solicitado="codegraph-engine",
-            graph_completion=GraphCompletion(2, "@codegraph-engine", {}),
+            graph_completion=receipt(replanned, 2),
         ), tabela_real)
+
+
+def test_capability_completion_is_bound_to_headless_dispatch(tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    from governance_runner.routing import state_machine
+    from governance_runner.routing.model import Evento, Fase, GraphCompletion, GraphDispatch, Sessao, Workflow
+
+    workflow = next(iter(Workflow))
+    stage = {
+        "n": 1, "step_id": "intake", "agent": "@arch-advisor", "gate": "none",
+        "agent_mode": "requirements", "agent_mode_contract": 1,
+        "agent_modes": {"@arch-advisor": "requirements"},
+    }
+    dispatch = GraphDispatch(root=tmp_path, workflow=workflow, pipeline={"etapas": [stage]}, trace="bound")
+    session = Sessao(Fase.EM_WORKFLOW, workflow, 1, "arch-advisor", graph_dispatch=dispatch)
+    monkeypatch.setattr(state_machine, "validate_step", lambda *args, **kw: {"reasonCode": "allowed"})
+
+    def event(completion):
+        return Evento(origem="fixture", agente_solicitado="arch-advisor", graph_completion=completion)
+
+    legacy = GraphCompletion(1, "@arch-advisor", {}, handoff_seq=1)
+    with pytest.raises(state_machine.TransicaoInvalidaError, match="receipt_mode_mismatch"):
+        state_machine._advance_compiled(session, event(legacy))
+    valid = replace(legacy, agent_mode="requirements", agent_mode_contract=1,
+                    step_id="intake", workflow_trace_id="bound")
+    with pytest.raises(state_machine.TransicaoInvalidaError, match="receipt_mode_mismatch"):
+        state_machine._advance_compiled(session, event(replace(valid, workflow_trace_id="other")))
+    advanced = state_machine._advance_compiled(session, event(valid))
+    assert advanced.graph_progress == 1
+    assert state_machine._advance_compiled(advanced, event(valid)) is advanced
+    with pytest.raises(state_machine.TransicaoInvalidaError, match="receipt_replay_conflict"):
+        state_machine._advance_compiled(advanced, event(replace(valid, delta={"different": True})))

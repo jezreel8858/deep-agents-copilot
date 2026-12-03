@@ -35,7 +35,8 @@ PLANO_DECOMPOSICAO_COPILOT_SDK_HEADLESS_RUNNER.md):
 
 from __future__ import annotations
 
-from dataclasses import replace
+from dataclasses import asdict, replace
+from hashlib import sha256
 from uuid import uuid4
 
 from governance_runner.routing.model import (
@@ -52,7 +53,8 @@ from governance_runner.routing.model import (
 _AGENTE_ROUTER = "agent-router"
 
 
-from .graph_policy import DELTA_MODES, PROFILES, compile_for_root, prepare_baselines, validate_step
+from .graph_policy import (DELTA_MODES, PROFILES, compile_for_root, graph_json, prepare_baselines,
+                           receipt_matches_dispatch, validate_step)
 
 
 class TransicaoInvalidaError(Exception):
@@ -166,6 +168,8 @@ def _transicionar_a_partir_do_router(
         agente_ativo=agente_ativo,
         aprovacoes=aprovacoes,
         graph_dispatch=dispatch,
+        agent_mode=(dispatch.pipeline["etapas"][0].get("agent_modes", {}).get("@" + agente_ativo.lstrip("@"))
+                    if dispatch else etapa_spec.agent_mode),
     )
 
 
@@ -242,6 +246,28 @@ def _graph_progress(sessao: Sessao, evento: Evento):
     stages = dispatch.pipeline["etapas"]
     if completion is None and sessao.graph_progress == len(stages):
         return sessao.graph_progress, sessao.graph_receipts, sessao.graph_completed, sessao.graph_locked
+    receipt_digest = None
+    if completion is not None and 0 < completion.number <= len(stages):
+        recorded = stages[completion.number - 1]
+        identity = {"agent": completion.agent}
+        for key in ("agent_mode_contract", "agent_mode", "step_id", "workflow_trace_id"):
+            value = getattr(completion, key)
+            if value is not None:
+                identity[key] = value
+        if not receipt_matches_dispatch(identity, recorded, dispatch.trace):
+            raise TransicaoInvalidaError("receipt_mode_mismatch")
+        if recorded.get("agent_mode_contract") is not None:
+            if completion.handoff_seq != recorded["n"]:
+                raise TransicaoInvalidaError("receipt_dispatch_mismatch")
+            try:
+                receipt_digest = sha256(graph_json(asdict(completion)).encode("ascii")).hexdigest()
+            except (ValueError, TypeError) as exc:
+                raise TransicaoInvalidaError("receipt_invalid") from exc
+            prior = dict(sessao.graph_completed).get(recorded["step_id"])
+            if prior is not None:
+                if prior.get("receipt_digest") != receipt_digest:
+                    raise TransicaoInvalidaError("receipt_replay_conflict")
+                return sessao.graph_progress, sessao.graph_receipts, sessao.graph_completed, sessao.graph_locked
     if completion is None or not sessao.graph_progress < completion.number <= len(stages) or any(
         not item.get("condicao") or item.get("graph_requirement", {}).get("level") == "required"
         for item in stages[sessao.graph_progress:completion.number - 1]
@@ -275,6 +301,8 @@ def _graph_progress(sessao: Sessao, evento: Evento):
                           "inconclusive": result.get("inconclusive", False),
                           "inconclusive_evidence_ids": result.get("inconclusive_evidence_ids", []),
                           "graph_dependencies": result.get("graph_dependencies", {})}
+    if receipt_digest is not None:
+        completed[step_id].update(receipt_digest=receipt_digest, agent_mode=completion.agent_mode)
     return (completion.number, tuple(receipts.items()), tuple(completed.items()),
             sessao.graph_locked or stage["gate"] == "human_explicit")
 
@@ -288,6 +316,8 @@ def _advance_compiled(sessao, evento):
         if evento.etapa_solicitada not in (None, completion.number):
             raise TransicaoInvalidaError("graph_step_out_of_order")
     progress, receipts, completed, locked = _graph_progress(sessao, evento)
+    if completion is not None and completion.number <= sessao.graph_progress:
+        return sessao
     aprovacoes = sessao.aprovacoes
     if locked and not sessao.graph_locked and completion:
         stage = stages[completion.number - 1]
@@ -299,6 +329,7 @@ def _advance_compiled(sessao, evento):
     remaining = stages[progress:]
     return replace(sessao, etapa=progress + 1 if remaining else progress,
                    agente_ativo=_compiled_agent(remaining[0]) if remaining else sessao.agente_ativo,
+                   agent_mode=remaining[0].get("agent_mode") if remaining else sessao.agent_mode,
                    aprovacoes=aprovacoes, graph_progress=progress, graph_receipts=receipts,
                    graph_completed=completed, graph_locked=locked, graph_ready_step=None)
 
@@ -358,6 +389,7 @@ def _transicionar_dentro_do_workflow(
         agente_ativo=agente_ativo,
         aprovacoes=aprovacoes,
         graph_dispatch=sessao.graph_dispatch,
+        agent_mode=etapa_spec.agent_mode,
         graph_progress=progress,
         graph_receipts=receipts,
         graph_completed=completed,

@@ -1383,3 +1383,38 @@ def test_mcp_fails_closed_on_compiler_unavailable(tmp_path: Path) -> None:
     assessment, blocked = map(_tool_result, replies)
     assert assessment["pipeline"] is None and assessment["pipeline_error"] == "graph_policy_unavailable"
     assert not blocked["canAdvance"] and blocked["reasonCode"] == "graph_policy_unavailable"
+
+
+def test_capability_receipt_rejects_downgrade_and_conflicting_replay(tmp_path):
+    trace = "capability-test"
+    valid = {
+        "receipt_id": "mode-test", "n": 1, "agent": "@arch-advisor", "banner_ref": "arch-advisor",
+        "handoff_seq": 1, "artefato": "N/A", "plan_ref": "N/A", "gate_resolucao": "none",
+        "verdict_from_agent": "intake", "status": "done", "workflow_trace_id": trace,
+        "step_id": "elicitacao", "agent_mode_contract": 1, "agent_mode": "requirements",
+        "step_delta": {"mode": "readonly_analysis",
+                       "notes_for_next_step": "Perfil: FAST | Risco: LOW | Status: CONFIRMED",
+                       "plan_conformance": {"within_allowed_files": True, "out_of_scope_files": []}},
+    }
+
+    def send(receipt):
+        return ("validate_step_receipt", {
+            "trace": trace, "agent": "@arch-advisor", "n": 1, "handoff_seq": 1,
+            "text": "```yaml\nreceipt: " + json.dumps(receipt) + "\n```",
+        })
+
+    legacy = {k: v for k, v in valid.items() if k not in {"agent_mode_contract", "agent_mode"}}
+    replies, _ = _mcp(tmp_path, [
+        ("assess_execution_profile", {"trace": trace, "workflow": "WORKFLOW-PROMPT-SYNTHESIS",
+                                     "evidence": LEITURA_VERIFICADA,
+                                     "structural": {"kind": "conceptual"}}),
+        send(legacy), send({**valid, "agent_mode": "solution"}), send({**valid, "workflow_trace_id": "other"}),
+        send(valid), send(valid), send({**valid, "verdict_from_agent": "different"}),
+    ])
+    assessment, downgraded, wrong, foreign, accepted, replayed, conflict = map(_tool_result, replies)
+    assert assessment["next_dispatch"]["agent_mode"] == "requirements"
+    assert "requirements-engineering-patterns" in assessment["next_dispatch"]["agent_skills"]["@arch-advisor"]
+    assert {out["reasonCode"] for out in (downgraded, wrong, foreign)} == {"receipt_mode_mismatch"}
+    assert accepted["canAdvance"] is True
+    assert replayed["canAdvance"] is True and replayed["replayed"] is True
+    assert conflict["reasonCode"] == "receipt_replay_conflict"

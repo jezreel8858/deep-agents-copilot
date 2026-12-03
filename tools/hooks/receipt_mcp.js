@@ -16,7 +16,7 @@ const path = require('node:path');
 const readline = require('node:readline');
 const { spawnSync } = require('node:child_process');
 const { createHash, randomBytes } = require('node:crypto');
-const { validateDispatchReceipt, extractReceiptFromText } = require('./validate_step_receipt');
+const { validateDispatchReceipt, extractReceiptFromText, matchesCapabilityReceipt } = require('./validate_step_receipt');
 
 const VALIDATE = 'validate_advisory_receipt';
 const ASSESS = 'assess_execution_profile';
@@ -44,6 +44,7 @@ function runtimeFingerprint() {
   try {
     const hash = createHash('sha256');
     for (const file of [__filename, CLASSIFIER, PIPELINE_TEMPLATES, GRAPH_POLICY,
+      path.resolve(GOVERNANCE_ROOT, '.github', 'agents', 'catalog.yaml'),
       path.resolve(GOVERNANCE_ROOT, 'tools', 'bootstrap', 'graph_evidence.py')]) {
       hash.update(fs.readFileSync(file));
     }
@@ -530,6 +531,15 @@ function validateGraphReceipt(stored, expected, delta) {
   return null;
 }
 
+function receiptDigest(receipt) {
+  function canonical(value) {
+    if (Array.isArray(value)) return value.map(canonical);
+    if (!isRecord(value)) return value;
+    return Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonical(value[key])]));
+  }
+  return createHash('sha256').update(JSON.stringify(canonical(receipt))).digest('hex');
+}
+
 function checkStepReceipt({ text, ...expected }) {
   const fail = (reasonCode, extra = {}) => ({
     canAdvance: false, tracking_status: 'failed', reasonCode, ...extra,
@@ -549,6 +559,23 @@ function checkStepReceipt({ text, ...expected }) {
   }
   const stored = assessments.get(expected.trace);
   if (!stored) return fail('profile_not_assessed');
+  const stage = stored.pipeline?.etapas.find((item) => item.n === expected.n);
+  if (!matchesCapabilityReceipt(receipt, stage, expected.trace)) return fail('receipt_mode_mismatch');
+  const strict = stage?.agent_mode_contract !== undefined;
+  const digest = strict ? receiptDigest(receipt) : null;
+  if (strict) {
+    const prior = stored.completed.get(stage.step_id);
+    if (prior) {
+      if (prior.receipt_digest !== digest) return fail('receipt_replay_conflict');
+      const projected = graphDispatch(stored);
+      return { canAdvance: true, tracking_status: 'done', reasonCode: 'allowed', replayed: true,
+        ...(projected.next_dispatch ? { next_dispatch: projected.next_dispatch } : {}) };
+    }
+    const next = stored.pipeline.etapas.find((item) => !stored.completed.has(item.step_id));
+    if (next?.step_id !== stage.step_id || expected.handoff_seq !== stage.n) {
+      return fail('receipt_dispatch_mismatch');
+    }
+  }
   const note = profileNote(stored.assessment);
   const delta = isRecord(receipt.step_delta) ? receipt.step_delta : {};
   const notes = delta.notes_for_next_step;
@@ -575,6 +602,12 @@ function checkStepReceipt({ text, ...expected }) {
   }
   const graphError = validateGraphReceipt(stored, expected, delta);
   if (graphError) return fail(graphError);
+  if (strict) {
+    const completed = stored.completed.get(stage.step_id);
+    if (!completed) return fail('graph_policy_unavailable');
+    completed.receipt_digest = digest;
+    completed.agent_mode = receipt.agent_mode;
+  }
   const projected = graphDispatch(stored);
   return { canAdvance: true, tracking_status: 'done', reasonCode: 'allowed',
     ...(projected.next_dispatch ? { next_dispatch: projected.next_dispatch } : {}),

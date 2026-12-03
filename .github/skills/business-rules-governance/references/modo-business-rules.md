@@ -1,6 +1,6 @@
-# Modo `business_rules` do docs-engineer — contrato detalhado
+# Extração e validação independente de regras de negócio
 
-> Conteúdo operacional migrado do agent especialista absorvido na consolidação (Onda 3). O contrato resumido do modo está em `modes.business_rules` do `.github/agents/catalog.yaml`; este documento guarda protocolo, formatos de saída e regras do modo. Os submodos são `extract` (gerar documentação de regras) e `validate` (verificar código refatorado contra as regras documentadas).
+> O despacho atribui extração e materialização a `docs-engineer:business_rules:extract`, análise complexa a `arch-advisor:business_rules:analyze` e validação independente a `code-review:business_rules:validate`. Preserve BR-NNN, categoria, severidade e arquivo:linha.
 
 # Perfil Operacional
 

@@ -457,6 +457,10 @@ def tool_call_nao_escrita_e_segura(
         escrita (leitura nativa, comando de shell classificado como
         seguro, ou prefixo de tool explicitamente liberado).
     """
+    from governance_runner.routing.graph_policy import requires_jira_write_authorization
+
+    if requires_jira_write_authorization(tool_name):
+        return False
     if tool_name.lower().startswith(READ_ONLY_TOOL_PREFIXES):
         return True
     if tool_mcp_e_cataloga(tool_name):

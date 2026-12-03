@@ -32,6 +32,7 @@ from __future__ import annotations
 import re
 from typing import Any, Final
 
+from governance_runner.routing.graph_policy import AGENT_MODE
 from governance_runner.routing.model import HandoffPayload, Workflow
 
 __all__ = ["HandoffPayloadInvalidoError", "validar_handoff"]
@@ -133,6 +134,13 @@ def validar_handoff(payload: dict[str, Any]) -> HandoffPayload:
     _exigir_string_nao_vazia(payload.get("versao"), "versao")
     para = _exigir_string_nao_vazia(payload.get("para"), "para")
     _exigir_string_nao_vazia(payload.get("motivo"), "motivo")
+    if "agent_mode" in payload or "agent_mode_contract" in payload:
+        mode = payload.get("agent_mode")
+        version = payload.get("agent_mode_contract")
+        if type(version) is not int or version != 1 or not isinstance(mode, str) or not AGENT_MODE.fullmatch(mode):
+            raise HandoffPayloadInvalidoError("Identidade de capacidade inválida no handoff.")
+        _exigir_string_nao_vazia(payload.get("step_id"), "step_id")
+        _exigir_string_nao_vazia(payload.get("workflow_trace_id"), "workflow_trace_id")
 
     emissor = payload.get("emissor")
     if not isinstance(emissor, dict):
