@@ -32,6 +32,7 @@ allowed_files:
 - .github/agents/agent-auditor.agent.md
 - .github/agents/agent-root.agent.md
 - .github/agents/agent-router.agent.md
+- .github/agents/catalog.yaml
 - .github/agents/code-review.agent.md
 - .github/agents/codegraph-engine.agent.md
 - .github/agents/deep-search.agent.md
@@ -49,6 +50,7 @@ allowed_files:
 - tests/evals/test_agent_parity_cases.py
 - tests/governance_audit/test_model_allowlist_governance.py
 - tests/governance_audit/test_model_profiles_parity.py
+- tests/governance_audit/test_router_model_tier_fanout.py
 - tests/model_profiles/test_capabilities.py
 - tests/model_profiles/test_hierarchy_allowlist.py
 - tests/model_profiles/test_local_profiles.py
@@ -334,6 +336,8 @@ dependencies:
 - T-01
 - T-04
 target_files:
+- .github/agents/catalog.yaml
+- tests/governance_audit/test_router_model_tier_fanout.py
 - .github/agents/agent-auditor.agent.md
 - .github/agents/agent-root.agent.md
 - .github/agents/agent-router.agent.md
@@ -351,3 +355,7 @@ verification_command: python -m pytest tests/governance_audit/test_model_profile
 acceptance: As 15 atribuições recomendadas coincidem com o perfil default no PR de
   avaliação. A validação na IDE e os gates de promoção continuam pendentes.
 ```
+
+### Acompanhamento dos checks do PR de avaliação
+
+O catálogo foi sincronizado com os frontmatters e o perfil efetivamente resolvido. A verificação do tier do router considera o override e mantém a exigência de classe de modelo para orquestração. Permanecem em análise a elegibilidade por homologação, as arestas que violam D6 e a política de custo e diversidade de provedores. A matriz candidata usa OpenAI em `plan-critic`, `code-review` e `security-reviewer`.

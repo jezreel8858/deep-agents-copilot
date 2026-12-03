@@ -54,7 +54,7 @@ tier_map:
 
 profiles:
   default:
-    description: "Planejamento com Claude, execução com MAI Code 2 e revisões com provedores distintos."
+    description: "Matriz candidata dos agentes para validação na IDE, com revisão concentrada em GPT-6.2 Sol."
     tiers:
       premium: Claude Opus 5.5
       orchestration: Claude Sonnet 5.5
