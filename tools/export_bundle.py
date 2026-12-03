@@ -66,6 +66,7 @@ def _find_agent_md(agent_id: str, agents_root: Path = AGENTS_ROOT) -> Path | Non
 def resolve_stack_dependencies(
     stack: str,
     repo_root: Path = REPO_ROOT,
+    *, include_policy: bool = False,
 ) -> dict[str, Any]:
     """Resolve todos os arquivos de agents, catálogos e skills necessários para uma stack."""
     agents_root = repo_root / ".github" / "agents"
@@ -96,12 +97,19 @@ def resolve_stack_dependencies(
         extra_files.extend(instructions / name for name in context["adapters"])
         for names in context["skills"].values():
             skill_names.update(names)
-    else:
+    if stack == "core" or include_policy:
         for ag_id in sorted(central_agents.keys()):
             if not ag_id.endswith("-router") or ag_id == "agent-router":
                 if ag_id not in agent_ids:
                     agent_ids.append(ag_id)
 
+    if include_policy:
+        normative = [repo_root / "AGENTS.md", repo_root / "CLAUDE.md", repo_root / ".github/copilot-instructions.md"]
+        normative.extend(sorted((agents_root / "workflows").glob("*.md")))
+        normative.extend(sorted((agents_root / "templates").glob("*.md")))
+        for file in normative:
+            if file.is_file():
+                skill_names.update(match.group(1) for match in SKILL_REF_RE.finditer(file.read_text(encoding="utf-8")))
     agent_files: list[Path] = []
     for ag_id in agent_ids:
         entry = central_agents.get(ag_id) or {}
@@ -211,7 +219,7 @@ def export_bundle(
         raise ValueError(f"Target inválido '{target}'. Use: {', '.join(TARGETS)}.")
 
     repo_root = repo_root.resolve()
-    resolved = resolve_stack_dependencies(stack=stack, repo_root=repo_root)
+    resolved = resolve_stack_dependencies(stack=stack, repo_root=repo_root, include_policy=target in {"claude-code", "codex"})
     output_root = output_dir.resolve()
     if repo_root.is_relative_to(output_root) or any(
         output_root.is_relative_to(repo_root / name) for name in (".git", ".github", ".codex", ".agents", ".claude")
@@ -237,9 +245,19 @@ def export_bundle(
         else:
             skill_destinations[src] = f".cursor/skills/{rel}"
 
+    native = target in {"claude-code", "codex"}
+    mapped_destinations = dict(skill_destinations)
+    if native:
+        agent_directory = ".claude/agents" if target == "claude-code" else ".codex/agents"
+        extension = "md" if target == "claude-code" else "toml"
+        mapped_destinations.update({
+            path.relative_to(repo_root).as_posix(): f"{agent_directory}/{path.name.removesuffix('.agent.md')}.{extension}"
+            for path in resolved["agent_files"]
+        })
+
     def rewrite(data: bytes, source: str, destination: str) -> bytes:
         return _rewrite_skill_links(
-            data.decode("utf-8"), source, destination, skill_destinations
+            data.decode("utf-8"), source, destination, mapped_destinations
         ).encode("utf-8")
 
 
@@ -281,7 +299,7 @@ def export_bundle(
         source = repo_root / "AGENTS.md"
         if not source.is_file():
             raise ValueError("AGENTS.md obrigatório para exportar Codex")
-        _write_artifact("AGENTS.md", "AGENTS.md", "instructions", source.read_bytes())
+        _write_artifact("AGENTS.md", "AGENTS.md", "instructions", rewrite(source.read_bytes(), "AGENTS.md", "AGENTS.md"))
 
     # Copilot, Codex and Claude share the canonical workflow paths referenced in the profiles.
     if target != "cursor":
@@ -296,7 +314,28 @@ def export_bundle(
         ):
             source = repo_root / relative
             if source.is_file() and not any(item.target_relpath == relative for item in exported):
-                _write_artifact(relative, relative, "policy", source.read_bytes())
+                data = source.read_bytes()
+                if native and source.suffix == ".md":
+                    data = rewrite(data, relative, relative)
+                _write_artifact(relative, relative, "policy", data)
+
+    if native:
+        for folder in (".github/agents/workflows", ".github/agents/templates"):
+            for source in sorted((repo_root / folder).glob("*")):
+                if source.is_file() and source.suffix in {".md", ".json", ".yaml"}:
+                    relative = source.relative_to(repo_root).as_posix()
+                    data = source.read_bytes()
+                    if source.suffix == ".md":
+                        data = rewrite(data, relative, relative)
+                    _write_artifact(relative, relative, "policy", data)
+        if target == "codex":
+            config = (
+                'sandbox_mode = "read-only"\n'
+                '[mcp_servers.governance-receipt]\n'
+                'command = "node"\n'
+                'args = ["tools/hooks/receipt_mcp.js"]\n'
+            )
+            _write_artifact("tools/hooks/receipt_mcp.js", ".codex/config.toml", "mcp_config", config.encode("utf-8"))
 
     # 2. Agents
     for ag_path in resolved["agent_files"]:
@@ -309,9 +348,17 @@ def export_bundle(
             meta, body = _strip_frontmatter(raw_bytes.decode("utf-8"))
             slug = ag_path.name.removesuffix(".agent.md")
             frontmatter = {"name": slug, "description": meta.get("description", slug)}
-            if slug in {"arch-advisor", "agent-router"}:
-                frontmatter["tools"] = ["Read", "Glob", "Grep"]
-                frontmatter["permissionMode"] = "plan"
+            read_tools = {"read_file": "Read", "list_dir": "Glob", "file_search": "Glob", "grep_search": "Grep"}
+            declared = meta.get("tools", [])
+            tools = [native_tool for name, native_tool in read_tools.items() if name in declared]
+            tools = list(dict.fromkeys(tools))
+            if "ask_questions" in declared:
+                tools.append("AskUserQuestion")
+            if slug in {"agent-root", "agent-router"} and "run_subagent" in declared:
+                tools.append("Agent")
+            frontmatter["tools"] = tools
+            frontmatter["disallowedTools"] = ["Bash", "Edit", "Write", "NotebookEdit"]
+            frontmatter["permissionMode"] = "plan"
             rendered = "---\n" + yaml.safe_dump(frontmatter, sort_keys=False, allow_unicode=True) + "---\n\n" + body
             _write_artifact(src_rel, dst_rel, "agent", rewrite(rendered.encode("utf-8"), src_rel, dst_rel))
         elif target == "codex":
@@ -321,8 +368,7 @@ def export_bundle(
             instructions = rewrite(body.encode("utf-8"), src_rel, dst_rel).decode("utf-8")
             fields = {"name": slug, "description": str(meta.get("description") or slug), "developer_instructions": instructions}
             toml = "".join(f"{key} = {json.dumps(value, ensure_ascii=False)}\n" for key, value in fields.items())
-            if slug in {"arch-advisor", "agent-router"}:
-                toml += "\n[features]\nshell_tool = false\napps = false\nplugins = false\nrequest_permissions_tool = false\n"
+            toml += "\n[features]\nshell_tool = false\napps = false\nplugins = false\nrequest_permissions_tool = false\n"
             _write_artifact(src_rel, dst_rel, "agent", toml.encode("utf-8"))
         elif target == "cursor":
             text = raw_bytes.decode("utf-8", errors="replace")
@@ -369,6 +415,9 @@ def export_bundle(
     if target in {"copilot", "claude-code", "codex"}:
         resolver = "tools/headless-governance-runner/src/governance_runner/routing/stack_context.py"
         _write_artifact(resolver, resolver, "skill_tool", _read_required(resolver))
+        if target == "claude-code":
+            policy = "tools/headless-governance-runner/src/governance_runner/routing/graph_policy.py"
+            _write_artifact(policy, policy, "skill_tool", _read_required(policy))
     if target in {"copilot", "codex"}:
         from runpy import run_path
 
@@ -440,6 +489,34 @@ def export_bundle(
             dst_rel = f".cursor/instructions/{relative_to_instructions}"
             _write_artifact(src_rel, dst_rel, kind, rewrite(raw_bytes, src_rel, dst_rel))
 
+    if native:
+        # Close shipped normative Markdown links using the original source path.
+        examined = set()
+        for artifact in exported:
+            source = artifact.source_relpath
+            if source in examined or not source.endswith(".md"):
+                continue
+            examined.add(source)
+            for match in RELATIVE_LINK_RE.finditer((repo_root / source).read_text(encoding="utf-8")):
+                relative = _source_link(match[2], source)
+                if not relative.startswith((".github/", "docs/", "tools/")) or relative.startswith(
+                    (".github/skills/", ".github/instructions/local/", "docs/plans/")
+                ):
+                    continue
+                candidate = repo_root / relative
+                if not candidate.is_file() or candidate.is_symlink() or not candidate.resolve().is_relative_to(repo_root):
+                    continue
+                if any(item.target_relpath == mapped_destinations.get(relative, relative) for item in exported):
+                    continue
+                if relative.startswith(".github/agents/") and relative.endswith(".agent.md"):
+                    continue
+                if candidate.suffix not in {".md", ".json", ".yaml", ".py", ".js"}:
+                    continue
+                content = _read_required(relative)
+                if candidate.suffix == ".md":
+                    content = rewrite(content, relative, relative)
+                _write_artifact(relative, relative, "policy_reference", content)
+
     manifest = {
         "bundle_version": "1.0.0",
         "stack": stack,
@@ -448,6 +525,9 @@ def export_bundle(
         "skills_included": resolved["skills"],
         "files_count": len(exported),
         "files": [asdict(item) for item in exported],
+        **({"path_aliases": {k: v for k, v in mapped_destinations.items() if k != v},
+            "runtime_capabilities": {"read_and_route": "unverified", "scoped_mutation": "degraded",
+                                    "external_tools": "unavailable_by_default"}} if native else {}),
     }
     manifest_bytes = json.dumps(manifest, indent=2, ensure_ascii=False).encode("utf-8")
     (output_dir / "bundle-manifest.json").write_bytes(manifest_bytes)

@@ -162,7 +162,8 @@ const resolveProperties = {
   module: { type: 'string', maxLength: 512, description: 'Caminho POSIX do módulo relativo ao projeto registrado.' },
   role: { type: 'string', enum: DELIVERY_ROLES },
   phase: { type: 'string', pattern: '^[a-z_]{1,32}$' },
-  mode: { type: 'string', pattern: '^[a-z_]{1,40}$' },
+  mode: capabilityProperties.mode,
+  trace: token, step_id: token,
   load_required: { type: 'boolean', description: 'Leitura explícita do conteúdo obrigatório somente para a fase atual.' },
   contextual_skills: { type: 'array', maxItems: 8, uniqueItems: true, items: { type: 'string', pattern: '^[a-z0-9-]{1,100}$' } },
 };
@@ -505,6 +506,15 @@ function loadProjects() {
 const MOTIVOS_BLOCKED = ['artefato_nao_gravado', 'aguarda_confirmacao', 'alvo_divergente'];
 
 function resolveTechnicalContext(project, args) {
+  const stored = args.trace === undefined ? undefined : assessments.get(args.trace);
+  const dispatch = args.trace === undefined ? undefined : graphDispatch(stored).next_dispatch;
+  if (args.trace !== undefined && (!stored || !dispatch || dispatch.step_id !== args.step_id
+    || ![dispatch.agent, ...dispatch.alternativas].includes('@' + args.role)
+    || dispatch.agent_modes?.['@' + args.role] !== args.mode
+    || stored.structural?.project !== args.id
+    || args.phase !== (args.role === 'arch-advisor' ? 'parecer' : 'autoria'))) {
+    return { context_status: 'blocked', reason: 'technical_dispatch_mismatch' };
+  }
   if (!project.path_externo || !path.isAbsolute(project.path_externo)) {
     return { context_status: 'blocked', reason: 'registered_root_unavailable' };
   }
@@ -515,8 +525,10 @@ function resolveTechnicalContext(project, args) {
     '--role', args.role, '--phase', args.phase];
   if (args.mode) command.push('--mode', args.mode);
   if (project.stack && /^[a-z0-9-]{1,100}$/.test(project.stack)) command.push('--declared-stack', project.stack);
+  if (project.adapter_local) command.push('--bound-adapter', project.adapter_local);
   for (const skill of args.contextual_skills || []) command.push('--contextual-skill', skill);
   if (args.load_required) command.push('--load-required');
+  if (dispatch) command.push('--trace', args.trace, '--step-id', args.step_id);
   const result = spawnSync(python, command, {
     encoding: 'utf8', timeout: CLASSIFIER_TIMEOUT_MS, shell: false, windowsHide: true, maxBuffer: 65536,
   });
@@ -527,6 +539,20 @@ function resolveTechnicalContext(project, args) {
     const value = JSON.parse(result.stdout);
     if (result.status === 2 && isRecord(value) && typeof value.context_status === 'string') return value;
     if (result.status === 0 && value.project === args.id && value.role === args.role) {
+      if (dispatch) {
+        const targets = stored.structural?.target_files || [];
+        const prefix = value.module === '.' ? '' : value.module + '/';
+        if (targets.length && !targets.every((target) => target === value.module || target.startsWith(prefix))) {
+          return { context_status: 'blocked', reason: 'technical_module_mismatch' };
+        }
+        if (typeof value.technical_context_digest !== 'string') {
+          return { context_status: 'blocked', reason: 'technical_delivery_unavailable' };
+        }
+        stored.technicalDelivery = { step: args.step_id, role: '@' + args.role, digest: value.technical_context_digest };
+        audit({ ts: new Date().toISOString(), tool: RESOLVE, trace: args.trace,
+          step_id: args.step_id, agent: '@' + args.role, technical_context_digest: value.technical_context_digest,
+          context_status: 'prepared' });
+      }
       return { context_status: 'resolved', ...value };
     }
   } catch { /* Saídas não estruturadas não são evidência. */ }
@@ -558,6 +584,8 @@ function resolveProject(args = {}) {
 function validResolveArguments(args) {
   if (!isRecord(args) || !Object.keys(args).every((key) => Object.hasOwn(resolveProperties, key))) return false;
   if (args.id !== undefined && !matches(resolveProperties.id, args.id)) return false;
+  if ((args.trace !== undefined || args.step_id !== undefined)
+    && (!matches(token, args.trace) || !matches(token, args.step_id) || args.load_required !== true)) return false;
   if (args.module === undefined && args.role === undefined && args.phase === undefined && args.mode === undefined && args.contextual_skills === undefined && args.load_required === undefined) {
     return true;
   }
@@ -710,6 +738,14 @@ function checkStepReceipt({ text, ...expected }) {
     }
     return { canAdvance: false, tracking_status: receipt.status, reasonCode: 'receipt_not_done', motivo };
   }
+  const technical = stored.technicalDelivery;
+  if (technical?.step === stage?.step_id && technical
+    && (technical.role !== expected.agent || technical.digest !== delta.technical_context_digest)) {
+    return fail('technical_delivery_mismatch');
+  }
+  if ((!technical || technical.step !== stage?.step_id) && delta.technical_context_digest !== undefined) {
+    return fail('technical_delivery_unobserved');
+  }
   const conformance = delta.plan_conformance;
   if (!['mutation', 'readonly_analysis'].includes(delta.mode) || !isRecord(conformance)) {
     return fail('receipt_invalid', { invalid_fields: ['step_delta'] });
@@ -726,6 +762,7 @@ function checkStepReceipt({ text, ...expected }) {
     if (!completed) return fail('graph_policy_unavailable');
     completed.receipt_digest = digest;
     completed.agent_mode = receipt.agent_mode;
+    if (technical?.step === stage.step_id) completed.technical_context_digest = technical.digest;
   }
   const projected = graphDispatch(stored);
   return { canAdvance: true, tracking_status: 'done', reasonCode: 'allowed',

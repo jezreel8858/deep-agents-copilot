@@ -31,4 +31,6 @@ triggers: ["Fundamentar decisões de arquitetura read-only e produzir planos pro
 
 ## Referências
 
+- [Procedimento detalhado](references/decisoes-e-reversibilidade.md)
+
 - [Procedimento relacionado](../design-pattern-selection-patterns/SKILL.md)

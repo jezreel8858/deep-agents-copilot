@@ -73,6 +73,46 @@ allowed_files:
 - tools/headless-governance-runner/**
 - tools/hooks/**
 - tools/project_adapter_materialization.py
+- .a2a/agentcards/arch-advisor.agentcard.json
+- .a2a/agentcards/developer.agentcard.json
+- .a2a/agentcards/test-engineer.agentcard.json
+- .github/instructions/README.md
+- .github/instructions/angular-v21-frontend.instructions.md
+- .github/instructions/react-frontend.instructions.md
+- .github/instructions/spring-boot-backend.instructions.md
+- .github/instructions/stack-contexts/angular.yaml
+- .github/instructions/stack-contexts/ejb.yaml
+- .github/instructions/stack-contexts/python.yaml
+- .github/instructions/stack-contexts/react.yaml
+- .github/instructions/stack-contexts/spring-boot.yaml
+- .github/instructions/stack-contexts/spring-reactive.yaml
+- .github/instructions/stack-contexts/struts.yaml
+- .github/skills/agent-safety-guardrails/SKILL.md
+- .github/skills/architecture-engineering-patterns/SKILL.md
+- .github/skills/architecture-engineering-patterns/references/decisoes-e-reversibilidade.md
+- .github/skills/ejb-backend-patterns/SKILL.md
+- .github/skills/python-backend-patterns/SKILL.md
+- .github/skills/software-engineering-patterns/SKILL.md
+- .github/skills/software-engineering-patterns/references/decisoes-e-verificacao.md
+- .github/skills/specialist-hybrid-advisory-implementation-patterns/SKILL.md
+- .github/skills/struts-backend-patterns/SKILL.md
+- .github/skills/technical-context-resolution/SKILL.md
+- .github/skills/technical-context-resolution/references/verificacao-por-stack.md
+- .github/skills/test-engineering-patterns/SKILL.md
+- .github/skills/test-engineering-patterns/references/desenho-e-sensibilidade.md
+- deploy/local-chat-gateway/src/local_chat_gateway/api/routes.py
+- deploy/local-chat-gateway/src/local_chat_gateway/governance_pipeline.py
+- docs/plans/implementation/20261203-183219-governance-maintenance-capability-first-engineering-quality.md
+- tests/evals/agent_parity_cases.yaml
+- tests/evals/capability_first_metrics.py
+- tests/evals/test_capability_first_metrics.py
+- tests/governance_audit/test_export_bundle.py
+- tests/governance_audit/test_r064_arch_advisor_gate.py
+- tools/headless-governance-runner/src/governance_runner/routing/stack_context.py
+- tools/headless-governance-runner/src/governance_runner/runner/sdk_adapter.py
+- tools/headless-governance-runner/tests/routing_unit/test_stack_context.py
+- tools/headless-governance-runner/tests/runner_unit/test_sdk_adapter.py
+- tools/hooks/receipt_mcp.js
 related-planning-doc: N/A — plano raiz (WORKFLOW-GOVERNANCE-MAINTENANCE)
 ---
 
@@ -443,3 +483,5 @@ Em ambiente isolado e autorizado, tornar indisponível somente o resolvedor/via 
 - [ ] Baseline comportamental, Graph-First e escopo executivo fechados antes de mutações.
 - [ ] Matriz definitiva de skills congelada antes de T-05 e validação incremental atribuída por onda no plano executivo.
 - [ ] Implementação, testes, auditoria e relatório comprovam todos os 31 aceites.
+
+A revisão técnica do PR #100 detalha o delta autorizado e a evidência por aceite no [plano executivo](../implementation/20261203-183219-governance-maintenance-capability-first-engineering-quality.md#revisão-técnica-do-pr-100).

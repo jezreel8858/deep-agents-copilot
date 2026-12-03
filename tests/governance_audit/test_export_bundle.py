@@ -219,11 +219,12 @@ def test_interactive_context_on_bundled_mcp_without_running_headless(tmp_path: P
     binding = tmp_path / "projects.yaml"
     binding.write_text(f"projetos:\n  - id: fixture\n    path_externo: {json.dumps(str(project))}\n", encoding="utf-8")
 
-    def call(module: str, *, load: bool = False) -> dict:
+    def call(module: str, *, load: bool = False, **arguments) -> dict:
         request = {
             "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
                 "name": "resolve_target_project", "arguments": {
                     "id": "fixture", "module": module, "role": "developer", "phase": "autoria", "load_required": load,
+                    **arguments,
                 },
             },
         }
@@ -247,4 +248,35 @@ def test_interactive_context_on_bundled_mcp_without_running_headless(tmp_path: P
     assert artifact["path"] == result["required_skills"][0]
     assert artifact["sha256"] == hashlib.sha256(artifact["content"].encode()).hexdigest()
     assert "Diretrizes — Procedimento de implementação" in artifact["content"]
+    assert any("react-frontend-patterns" in row["path"] for row in loaded["contextual_skill_artifacts"])
+    assert any("react-frontend.instructions.md" in row["path"] for row in loaded["adapter_artifacts"])
     assert "error" in call("../")
+    forged = call(".", load=True, trace="unobserved", step_id="fake-developer", mode="default")
+    blocked = json.loads(forged["result"]["content"][0]["text"])["technical_context"]
+    assert blocked == {"context_status": "blocked", "reason": "technical_dispatch_mismatch"}
+    assert {path.name for path in project.iterdir()} == {"package.json"}
+
+def test_native_bundle_preserves_read_only_and_router_delegation(tmp_path: Path) -> None:
+    import yaml
+
+    claude = tmp_path / "claude"
+    codex = tmp_path / "codex"
+    export_bundle("react", "claude-code", claude)
+    export_bundle("react", "codex", codex)
+    for role in ("arch-advisor", "developer", "test-engineer"):
+        raw = (claude / f".claude/agents/{role}.md").read_text(encoding="utf-8")
+        profile = yaml.safe_load(raw.split("---", 2)[1])
+        assert not {"Edit", "Bash", "Agent"} & set(profile["tools"])
+        assert {"Edit", "Write", "Bash"} <= set(profile["disallowedTools"])
+    router = (claude / ".claude/agents/agent-router.md").read_text(encoding="utf-8")
+    assert "Agent" in yaml.safe_load(router.split("---", 2)[1])["tools"]
+    config = tomllib.loads((codex / ".codex/config.toml").read_text(encoding="utf-8"))
+    assert config["sandbox_mode"] == "read-only"
+    assert all((codex / path).is_file() for path in config["mcp_servers"]["governance-receipt"]["args"])
+    assert (codex / ".github/agents/templates/agent-template.md").is_file()
+    assert (claude / "tools/headless-governance-runner/src/governance_runner/routing/graph_policy.py").is_file()
+    for output in (codex, claude):
+        manifest = json.loads((output / "bundle-manifest.json").read_text(encoding="utf-8"))
+        assert manifest["runtime_capabilities"]["scoped_mutation"] == "degraded"
+        assert all((output / path).is_file() for path in manifest["path_aliases"].values())
+        assert (output / ".github/instructions/angular-v21-frontend.instructions.md").is_file()

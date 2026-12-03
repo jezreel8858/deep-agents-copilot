@@ -26,3 +26,17 @@ def test_contextual_precision_and_recall_are_independent():
     assert scores["required_skill_loading"] == Rate(1, 1)
     assert scores["valid_completion"] == Rate(1, 1)
     assert scores["correct_block"].value is None
+
+def test_behavioral_metrics_preserve_profile_and_absence_of_evidence():
+    from tests.evals.capability_first_metrics import BehavioralRun, behavioral_summary
+
+    runs = [
+        BehavioralRun("developer", "trivial", "FAST", "baseline", context_tokens=120, tool_calls=2),
+        BehavioralRun("developer", "trivial", "FAST", "candidate", context_tokens=100, tool_calls=2),
+        BehavioralRun("developer", "complex", "STRICT", "candidate", context_tokens=350),
+    ]
+    result = behavioral_summary(runs)
+    fast = result["developer", "trivial", "FAST", "candidate"]
+    assert fast["context_tokens"] == {"observations": 1, "median": 100}
+    assert fast["quality"] == {"observations": 0, "median": None}
+    assert len(result) == 3

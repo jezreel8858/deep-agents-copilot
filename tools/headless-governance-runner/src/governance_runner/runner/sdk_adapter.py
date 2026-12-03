@@ -35,7 +35,9 @@ from governance_runner.policy import (
 )
 from governance_runner.routing.handoff import HandoffPayloadInvalidoError, validar_handoff
 from governance_runner.routing.model import DecisaoRota, HandoffPayload, Sessao
-from governance_runner.routing.stack_context import DELIVERY_ROLES, StackContext
+from governance_runner.routing.stack_context import (
+    DELIVERY_ROLES, StackContext, StackContextError, render_technical_delivery, scoped_dispatch_context,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -182,6 +184,7 @@ class SDKRequest:
     # Teto de chamadas ao modelo por sessão (eventos de uso); excedido => sessão abortada.
     max_chamadas_modelo: int | None = None
     graph_session: Sessao | None = None
+    technical_project_root: Path | None = None
 
 
 @dataclass(frozen=True)
@@ -757,6 +760,18 @@ def _compor_prompt(request: SDKRequest) -> str:
             raise PermissionError("graph_headless_read_only")
         agent = "@" + request.graph_session.agente_ativo.lstrip("@")
         prompt += format_graph_dispatch(dispatch, agent)
+        graph = request.graph_session.graph_dispatch
+        if graph is not None and request.technical_project_root is not None:
+            try:
+                technical = scoped_dispatch_context(
+                    graph.root / ".github", request.technical_project_root.resolve(),
+                    graph.scope, dispatch, agent.removeprefix("@"),
+                    available_tools=request.ferramentas_permitidas,
+                )
+            except StackContextError as exc:
+                raise PermissionError(str(exc)) from exc
+            if technical is not None:
+                prompt += render_technical_delivery(technical)
     if not request.system_prompt or request.sessao_isolada:
         return prompt
     return f"{_DELIM_SYSTEM_INICIO}\n{request.system_prompt}\n{_DELIM_SYSTEM_FIM}\n\n{prompt}"

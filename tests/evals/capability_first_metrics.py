@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from statistics import median
 
 
 @dataclass(frozen=True)
@@ -46,3 +47,36 @@ def capability_rates(records: list[Observation]) -> dict[str, Rate]:
         "contextual_precision": Rate(true_positives, sum(len(case.selected_contextual) for case in positive)),
         "contextual_recall": Rate(true_positives, sum(len(case.expected_contextual) for case in positive)),
     }
+
+@dataclass(frozen=True)
+class BehavioralRun:
+    role: str
+    complexity: str
+    profile: str
+    variant: str
+    context_tokens: int | None = None
+    loaded_skills: int | None = None
+    tool_calls: int | None = None
+    checks: int | None = None
+    receipts: int | None = None
+    elapsed_seconds: float | None = None
+    escalations: int | None = None
+    quality: float | None = None
+
+
+def behavioral_summary(runs: list[BehavioralRun]) -> dict[tuple[str, str, str, str], dict]:
+    """Keep evidence grouped by agent, complexity, risk profile and variant."""
+    groups: dict[tuple[str, str, str, str], list[BehavioralRun]] = {}
+    for run in runs:
+        key = run.role, run.complexity, run.profile, run.variant
+        groups.setdefault(key, []).append(run)
+    metrics = ("context_tokens", "loaded_skills", "tool_calls", "checks", "receipts",
+               "elapsed_seconds", "escalations", "quality")
+    result = {}
+    for key, group in groups.items():
+        summary = {}
+        for metric in metrics:
+            values = [value for run in group if (value := getattr(run, metric)) is not None]
+            summary[metric] = {"observations": len(values), "median": median(values) if values else None}
+        result[key] = summary
+    return result

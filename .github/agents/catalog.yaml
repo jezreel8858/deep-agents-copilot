@@ -938,7 +938,7 @@ agents:
         ativacao: Pedido de estratégia, matriz de riscos, cenários ou critérios de aceite de testes antes da autoria.
         escopo: Matriz P1/P2/P3 por backend e frontend, casos de borda, particionamento de equivalência e cenário de navegabilidade para rota nova.
         nao_escopo: Escrever testes executáveis; plano de refatoração ou de feature; cenários sem vínculo com risco real.
-        skills: [test-coverage-governance]
+        skills: [test-coverage-governance, test-engineering-patterns]
         entrada: Escopo do código ou da feature e fluxo de uso (gateway cross-cutting ou consulta de domínio).
         saida: Resumo da estratégia, matrizes de cenários com prioridade e risco, critérios de aceite e guardrails.
         conclusao: Despacho aos test-engineers da stack; plano plan_type test-strategy materializado pelo docs-engineer quando solicitado.

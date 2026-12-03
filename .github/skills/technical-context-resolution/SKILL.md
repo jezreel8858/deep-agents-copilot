@@ -31,6 +31,8 @@ triggers: ["Resolver contexto por módulo"]
 
 ## Referências
 
+- [Procedimento detalhado](references/verificacao-por-stack.md)
+
 - [Procedimento relacionado](../agent-contracts/SKILL.md)
 
-Para carga explícita no MCP, o consumidor pode usar `load_required: true` na fase corrente. O resultado retorna somente os artefatos obrigatórios, com conteúdo e SHA-256 dentro do limite de fase. Use o evento de entrega no consumidor como evidência e registre apenas referências e hashes na trilha. Quando a leitura ultrapassar o limite, aplique o fallback canônico proporcional ou bloqueie a dependência.
+Para carga explícita no MCP, o consumidor pode usar `load_required: true` na fase corrente. O resultado retorna artefatos L1 e L2 obrigatórios para a operação e instructions do módulo, com conteúdo e SHA-256 dentro do limite de fase. Use o evento de entrega no consumidor como evidência e registre apenas referências e hashes na trilha. Quando a leitura ultrapassar o limite, aplique o fallback canônico proporcional ou bloqueie a dependência.

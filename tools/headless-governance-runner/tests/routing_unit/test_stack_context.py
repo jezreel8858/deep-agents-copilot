@@ -106,3 +106,133 @@ def test_synthetic_stack_can_register_a_marker_without_changing_roles(tmp_path):
     assert context.stack == "synthetic"
     assert context.test_runner is None
     assert resolve_stack_context(github, project, project, "other-role", project="fixture") is None
+
+@pytest.mark.parametrize("mode,phase,reason", [
+    ("unknown-mode", "entrada", "unknown_agent_mode"),
+    ("business_rules:analyze", "autoria", "unknown_skill_phase"),
+    (None, "absent-phase", "unknown_skill_phase"),
+])
+def test_mode_and_phase_validate_even_without_stack(tmp_path, mode, phase, reason):
+    with pytest.raises(StackContextError, match=reason):
+        resolve_stack_context(GITHUB, tmp_path, tmp_path, "arch-advisor", project="fixture", mode=mode, phase=phase)
+
+
+@pytest.mark.parametrize("mode", [None, "default", "business_rules:analyze", "test_strategy"])
+def test_catalog_mode_controls_explicit_delivery(tmp_path, mode):
+    (tmp_path / "package.json").write_text('{"dependencies":{"react":"^19"}}', encoding="utf-8")
+    context = resolve_stack_context(GITHUB, tmp_path, tmp_path, "arch-advisor", project="fixture", mode=mode, phase="parecer")
+    artifacts = context.operation_artifacts(GITHUB)
+    assert context.mode == (mode or "default")
+    assert any("react-frontend-patterns" in row["path"] for row in artifacts["contextual_skill_artifacts"])
+    assert len(artifacts["adapter_artifacts"]) == 1
+    assert all("figma" not in row["path"] for rows in artifacts.values() for row in rows)
+    if mode == "test_strategy":
+        assert any("test-engineering-patterns" in item["path"] for item in artifacts["required_skill_artifacts"])
+
+
+def test_missing_active_context_fails_but_missing_discoverable_skill_does_not(tmp_path):
+    import shutil
+
+    github = tmp_path / "policy" / ".github"
+    shutil.copytree(GITHUB / "agents", github / "agents")
+    shutil.copytree(GITHUB / "instructions", github / "instructions")
+    for name in ("react-frontend-patterns", "software-engineering-patterns"):
+        shutil.copytree(GITHUB / "skills" / name, github / "skills" / name)
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "package.json").write_text('{"dependencies":{"react":"^19"}}', encoding="utf-8")
+    resolve = lambda: resolve_stack_context(github, project, project, "developer", project="fixture", phase="autoria")
+    assert resolve().operation_artifacts(github)["contextual_skill_artifacts"]
+    (github / "skills/react-frontend-patterns/SKILL.md").unlink()
+    with pytest.raises(StackContextError, match="missing_context_reference"):
+        resolve()
+
+
+def test_workspace_lock_conflict_distinguishes_resolved_and_installed_versions(tmp_path):
+    import json
+
+    module = tmp_path / "apps" / "ui"
+    module.mkdir(parents=True)
+    (module / "package.json").write_text('{"dependencies":{"react":"^19"}}', encoding="utf-8")
+    (tmp_path / "package.json").write_text('{"workspaces":["apps/*"]}', encoding="utf-8")
+    (tmp_path / "package-lock.json").write_text(json.dumps({"packages": {"node_modules/react": {"version": "19.1.0"}}}), encoding="utf-8")
+    installed = tmp_path / "node_modules" / "react"
+    installed.mkdir(parents=True)
+    (installed / "package.json").write_text('{"version":"19.2.0"}', encoding="utf-8")
+    context = resolve_stack_context(GITHUB, tmp_path, module, "developer", project="fixture", phase="autoria")
+    assert context.versions["locked_version"] == "19.1.0"
+    assert context.versions["framework_version"] == "19.2.0"
+    assert context.versions["version_status"] == "installed_lock_conflict"
+    assert "package-lock.json" in context.handoff(GITHUB, tmp_path)["evidence_refs"]
+
+
+def test_database_config_yields_dialect_only(tmp_path):
+    sentinel = "synthetic-secret-not-for-dispatch"
+    (tmp_path / "flyway.toml").write_text(f'url = "jdbc:postgresql://user:{sentinel}@localhost/db"\n', encoding="utf-8")
+    context = resolve_stack_context(GITHUB, tmp_path, tmp_path, "developer", project="fixture", phase="autoria")
+    handoff = context.handoff(GITHUB, tmp_path)
+    assert handoff["versions"]["database_dialect"] == "postgresql"
+    assert handoff["versions"]["migration_tool"] == "flyway"
+    assert sentinel not in str(handoff)
+
+def test_gradle_literal_and_lock_are_distinct(tmp_path):
+    (tmp_path / "build.gradle.kts").write_text(
+        'plugins {\n    id("org.springframework.boot") version "3.4.0"\n}\n'
+        'dependencies {\n    implementation("org.springframework.boot:spring-boot-starter-webflux")\n'
+        '    testImplementation("org.junit.jupiter:junit-jupiter:5.10.0")\n}\n', encoding="utf-8",
+    )
+    (tmp_path / "gradle.lockfile").write_text(
+        "org.springframework.boot:spring-boot-starter-webflux:3.4.2=runtimeClasspath\n", encoding="utf-8",
+    )
+    context = resolve_stack_context(GITHUB, tmp_path, tmp_path, "developer", project="fixture", phase="autoria")
+    assert context.stack == "spring-reactive"
+    assert context.versions["declared_version"] == "3.4.0"
+    assert context.versions["locked_version"] == "3.4.2"
+    assert context.framework_version is None
+    assert context.test_runner == "gradle-test"
+
+
+def test_maven_inheritance_does_not_invent_installed_version(tmp_path):
+    (tmp_path / "pom.xml").write_text(
+        "<project><artifactId>parent</artifactId><properties><java.version>21</java.version>"
+        "<struts.version>7.0.1</struts.version></properties></project>", encoding="utf-8",
+    )
+    module = tmp_path / "web"
+    module.mkdir()
+    (module / "pom.xml").write_text(
+        "<project><parent><artifactId>parent</artifactId></parent><dependencies><dependency>"
+        "<artifactId>struts2-core</artifactId><version>${struts.version}</version>"
+        "</dependency></dependencies></project>", encoding="utf-8",
+    )
+    context = resolve_stack_context(GITHUB, tmp_path, module, "arch-advisor", project="fixture", phase="parecer")
+    assert context.stack == "struts"
+    assert context.declared_version == "7.0.1"
+    assert context.versions["language_requirement"] == "21"
+    assert context.framework_version is None
+
+
+def test_attested_skill_delivery_changes_with_module_or_phase(tmp_path):
+    modules = (tmp_path / "a", tmp_path / "b")
+    for module in modules:
+        module.mkdir()
+        (module / "package.json").write_text('{"dependencies":{"react":"^19"}}', encoding="utf-8")
+    deliveries = []
+    for module, phase in [(modules[0], "autoria"), (modules[1], "autoria"), (modules[0], "entrada")]:
+        context = resolve_stack_context(GITHUB, tmp_path, module, "developer", project="fixture", phase=phase)
+        deliveries.append(context.delivery(GITHUB, tmp_path, trace="trace", step_id="step"))
+    assert len({row["technical_context_digest"] for row in deliveries}) == 3
+    with pytest.raises(StackContextError, match="required_skill_budget_exceeded"):
+        context.operation_artifacts(GITHUB, budget=1)
+
+def test_pnpm_workspace_uses_only_lockfile_importer_for_bound_module(tmp_path):
+    module = tmp_path / "packages" / "ui"
+    module.mkdir(parents=True)
+    (module / "package.json").write_text('{"dependencies":{"react":"^19"}}', encoding="utf-8")
+    (tmp_path / "pnpm-workspace.yaml").write_text("packages: ['packages/*']\n", encoding="utf-8")
+    (tmp_path / "pnpm-lock.yaml").write_text(
+        "importers:\n  packages/ui:\n    dependencies:\n      react: {version: 19.0.0(peer@1)}\n"
+        "  packages/other:\n    dependencies:\n      react: {version: 18.0.0}\n", encoding="utf-8",
+    )
+    context = resolve_stack_context(GITHUB, tmp_path, module, "developer", project="fixture", phase="autoria")
+    assert context.versions["locked_version"] == "19.0.0"
+    assert context.framework_version is None

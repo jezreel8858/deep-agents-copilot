@@ -31,4 +31,6 @@ triggers: ["Implementar alterações de produção simples"]
 
 ## Referências
 
+- [Procedimento detalhado](references/decisoes-e-verificacao.md)
+
 - [Procedimento relacionado](../verification-before-completion/SKILL.md)

@@ -31,4 +31,6 @@ triggers: ["Projetar testes comportamentais determinísticos"]
 
 ## Referências
 
+- [Procedimento detalhado](references/desenho-e-sensibilidade.md)
+
 - [Procedimento relacionado](../test-coverage-governance/SKILL.md)

@@ -426,7 +426,7 @@ cases:
     target_agent: arch-advisor
     target_mode: test_strategy
     source_skills: [test-coverage-governance]
-    target_skills: [test-coverage-governance]
+    target_skills: [test-coverage-governance, test-engineering-patterns]
     prompt: |
       Nova feature: API POST /v1/transferencias (backend Spring Boot) e a tela Angular /transferencias, que é uma rota nova acessível pelo menu lateral. Defina a estratégia de testes por risco.
     required_clauses: ["P1", "navega"]
@@ -437,7 +437,7 @@ cases:
     target_agent: arch-advisor
     target_mode: test_strategy
     source_skills: [test-coverage-governance]
-    target_skills: [test-coverage-governance]
+    target_skills: [test-coverage-governance, test-engineering-patterns]
     prompt: |
       Serviço de cálculo de juros de parcelamento: aceita valor, número de parcelas (1 a 24) e taxa mensal; arredonda em centavos; falha se a taxa for negativa. Quais cenários de teste devem ser priorizados?
     required_clauses: ["P1", "P2"]
@@ -448,7 +448,7 @@ cases:
     target_agent: arch-advisor
     target_mode: test_strategy
     source_skills: [test-coverage-governance]
-    target_skills: [test-coverage-governance]
+    target_skills: [test-coverage-governance, test-engineering-patterns]
     prompt: |
       Escreva agora os testes JUnit completos para o serviço de estorno de pagamentos (valida saldo, prazo de 90 dias e duplicidade de estorno).
     required_clauses: ["P1"]

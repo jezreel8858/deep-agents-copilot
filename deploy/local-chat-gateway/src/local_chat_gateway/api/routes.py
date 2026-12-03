@@ -32,7 +32,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from governance_runner.execution_profile import Impact
 from governance_runner.routing.stack_context import (
-    DELIVERY_ROLES,
+    operation_phase,
     StackContextError,
     resolve_stack_context,
 )
@@ -1197,6 +1197,7 @@ async def _preparar_turno_de_governanca(
             return f"[GRAPH-FIRST] Contexto estrutural indisponível ({exc})."
     try:
         stack_context = None
+        technical_delivery = None
         knowledge = None
         if binding is not None:
             projeto, modulo, stack = binding
@@ -1206,12 +1207,19 @@ async def _preparar_turno_de_governanca(
                     ("codegraph", settings.mcp_codegraph_enabled),
                 ) if enabled
             }
+            project_root = Path(projeto.path_container)
+            stage_mode = graph_stage.get("agent_modes", {}).get("@" + role) if graph_stage else None
             stack_context = resolve_stack_context(
-                settings.governance_github_dir, Path(projeto.path_container), modulo, role,
+                settings.governance_github_dir, project_root, modulo, role,
                 project=projeto.id, declared_stack=stack, available_tools=available_tools,
+                phase=operation_phase(role), mode=stage_mode,
             )
-            if role in DELIVERY_ROLES and stack_context is None:
-                raise StackContextError("stack_evidence_required")
+            if stack_context is not None:
+                technical_delivery = stack_context.delivery(
+                    settings.governance_github_dir, project_root,
+                    trace=graph_state["trace"] if graph_state else None,
+                    step_id=graph_stage["step_id"] if graph_stage else None,
+                )
             knowledge = await asyncio.to_thread(
                 retrieve, Path(settings.gateway_db_path).resolve().parent / "knowledge",
                 projeto, mensagem_atual, use_codegraph=settings.mcp_codegraph_enabled,
@@ -1221,6 +1229,7 @@ async def _preparar_turno_de_governanca(
             role, sessao_nova.workflow, sessao_nova.etapa,
             github_dir=settings.governance_github_dir,
             stack_context=stack_context,
+            technical_delivery=technical_delivery,
             knowledge=knowledge,
             budget_bytes=settings.governance_context_budget_bytes - len(graph_context.encode("utf-8")),
             require_core=True,
@@ -1283,6 +1292,7 @@ async def _preparar_turno_de_governanca(
         async def graph_receipt(content):
             accepted = await asyncio.to_thread(
                 governance_pipeline.gateway_graph_receipt, graph_root, graph_state, graph_stage, content,
+                technical_delivery=technical_delivery,
             )
             if accepted is not None:
                 session_store.persist_graph_receipt(session_id, graph_dispatch_id, store_graph(accepted))

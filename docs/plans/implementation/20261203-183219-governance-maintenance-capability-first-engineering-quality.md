@@ -73,6 +73,15 @@ allowed_files:
 - tools/headless-governance-runner/src/governance_runner/runner/sdk_adapter.py
 - tools/headless-governance-runner/tests/routing_unit/test_stack_context.py
 - tools/hooks/receipt_mcp.js
+- .github/agents/agent-router.agent.md
+- .github/skills/architecture-engineering-patterns/references/decisoes-e-reversibilidade.md
+- .github/skills/software-engineering-patterns/references/decisoes-e-verificacao.md
+- .github/skills/technical-context-resolution/references/verificacao-por-stack.md
+- .github/skills/test-engineering-patterns/references/desenho-e-sensibilidade.md
+- deploy/local-chat-gateway/src/local_chat_gateway/api/routes.py
+- deploy/local-chat-gateway/src/local_chat_gateway/governance_pipeline.py
+- docs/plans/governance/20261203-175226-governance-maintenance-capability-first-engineering-quality.md
+- tools/headless-governance-runner/tests/runner_unit/test_sdk_adapter.py
 ---
 
 # Capability-First Engineering Quality — execução direta e evidências
@@ -115,3 +124,62 @@ Para reverter, revisar o diff e reverter somente o conjunto desta execução, po
 ## Parecer do Revisor Cético Pré-HITL (R-064)
 
 Pendente. O preflight de forma é verificado separadamente, sem equivalência com parecer.
+
+## Revisão técnica do PR #100
+
+A solicitação de revisão autoriza os ajustes de implementação detalhados abaixo. A inclusão dos caminhos concretos deste lote na allowlist torna o delta auditável. O plano pai conserva os 31 aceites e a ordem T-01 a T-09. Ambos os planos continuam em DRAFT, com o gate independente pendente. Os dados de Graph-First observados nas fixtures provam o contrato exercitado, com evidência operacional por host ainda pendente.
+
+| Achado | Causa raiz | Correção | Arquivos | Teste | Evidência | Status |
+|---|---|---|---|---|---|---|
+| 1. Despacho headless | O chamador de `criar_delegar_tool` só executa auditoria; o transporte de etapas Graph-First e o gateway eram os pontos de entrada de entrega. | Resolver por escopo vinculado antes do prompt do destinatário. Preservar modo somente leitura do SDK e autorização do gateway. | `sdk_adapter.py`, `stack_context.py`, `api/routes.py`, `governance_pipeline.py` | Cliente SDK por papel e suíte gateway. | Prompt inclui artefato e identidade; escrita negada no caminho read-only. | Validado com fixtures; SDK de produção sem um novo executor de mutação. |
+| 2. Ativação e carga | O loader usava apenas L1. | Carregar L1, L2 selecionada e adapters aplicáveis em uma operação delimitada; separar descoberta de requisito. | Resolver, catálogo, manifests existentes | Modo test_strategy, React e dependência ausente | Conteúdo primário, adapter e recusa observados. | Validado localmente. |
+| 3. Hosts interativos | O MCP retornava o registro sem correlacionar a entrega a uma etapa. | Router reutiliza projeto vinculado, modo e fase. MCP relaciona o contexto ao despacho e verifica o digest no recibo; suporte a leitura direta em fallback. | `receipt_mcp.js`, perfil router, instructions | MCP STDIO exportado e testes operacionais | Carga sem inicializar headless, identidade de módulo e recusa de traço não autorizado. | Transporte validado; aplicação por agentes reais em IDE/CLI pendente. |
+| 4. Permissões | Projeção nativa distinguia só dois perfis e podia herdar ferramentas. | Limitar ferramentas Claude às declaradas/mapeadas, com delegação no router/raiz. Codex projeta sandbox padrão read-only. Declarar mutação nativa degradada sem controle territorial. | `export_bundle.py` | Asserções positivas de delegação e negativas de Edit/Write/Bash | Frontmatter/TOML e switches de capacidades inspecionados. | Projeção verificada; enforcement real por IDE pendente. |
+| 5. Versão, linguagem e runner | Evidência declarada, instalada e de lockfile podia ser confundida. | Nomear fontes distintas e registrar conflito/ausência, com manifests/locks de workspace, build Maven/Gradle, Python e dialeto sem dados de conexão. | `stack_context.py` | Workspaces npm, Maven, Gradle, Python, JDBC, ausência/conflito | Fixture comprova declarar e resolver sem inventar instalação. | Parcial: arquivos/ambientes cuja versão efetiva não é observável continuam desconhecidos. |
+| 6. Modos | Validador do MCP recusava namespace e resolução exigia chave explícita no catálogo. | Reusar validação canônica e default; fase verificada mesmo sem stack. | Resolver, MCP, catálogo | Default, business_rules:analyze, test_strategy e modo/fase inválidos | Dependências entregues pela fase correta. | Validado localmente. |
+| 7. Bundles | Políticas e recursos citados permaneciam no namespace de origem. | Projetar links e aliases nativos, fechar referências normativas e incluir componentes do resolver e configuração Codex. | Exportador e testes | Exportação limpa e reprodução ZIP | Artefatos e referências do manifesto existem no destino. | Smoke de pacote aprovado; ativação dos hosts reais pendente. |
+| 8. Profundidade | Perfis e skills não tinham referências procedurais suficientes. | Detalhar decisão, teste sensível ao defeito, arquitetura e matriz de verificação das oito stacks. | Quatro references e seus SKILL.md | Templates, referências e bundle | Links lidos a partir dos artefatos publicados. | Revisão semântica por avaliação A/B pendente. |
+| 9. Ciclo e evidência | Hash e preparação podiam ser interpretados como consumo; faltava vínculo ao destinatário. | Separar conteúdos, hash, preparação e confirmação no recibo existente. Vincular trace, etapa, papel e módulo e recalcular após troca. | Resolver, gateway, MCP | Troca de fase/módulo, escopo do MCP, fixtures adversariais de dados | Digest muda com contexto; segredos de conexão não saem. | Correlação determinística validada; aplicação semântica e OTEL real pendentes. |
+| 10. Testes e avaliação | As métricas de observação não registravam custo por perfil e complexidade. | Separar métricas de segurança e funcionalidade, custo e qualidade por papel/estrato/variante. | `tests/evals`, testes do runner, MCP, gateway, bundle | Suítes focadas e Actions | Observações ausentes não viram zeros nem prova de melhoria. | A/B real não executado sem invocar agentes adicionais. |
+| 11. Governança | A allowlist histórica não cobria o delta do gateway e novas referências. | Registrar caminhos concretos e reconciliar a intenção de escopo; manter o veredito de revisão pendente. | Plano pai e executivo | Preflight R-064 e confronto com diff | Linhagem e hashes verificados separadamente. | Revisão independente e conformidade formal pendentes. |
+| 12. Encerramento | Não havia evidência individual rastreável para todos os aceites. | Matriz abaixo liga o teste observado ou a lacuna a cada aceite original. | Este plano | Conferência documental e CI | Sem declaração de conclusão antes de fechar pendências. | PR em revisão. |
+
+### Evidência por aceite original
+
+| Aceite | Evidência ou pendência |
+|---|---|
+| 1 | Geradores e catálogo preservam 15 perfis. |
+| 2 | O diff não adiciona agent por stack; fixture sintética usa manifesto. |
+| 3 | Perfis e catálogo preservam limites e fases dos três papéis. Avaliação semântica A/B pendente. |
+| 4 | SDK read-only recusa escrita; funções de produção/teste preservadas no gateway. Mutação nativa exportada é degradada. |
+| 5 | L1 entregue por fase em fixture e falta de artefato bloqueada. |
+| 6 | L2 depende da evidência de módulo e é incluída na entrega. |
+| 7 | Teste MCP entrega conteúdo explícito; descoberta é opcional. |
+| 8 | Skill híbrida virou alias histórico; fixtures de paridade e templates passam. |
+| 9 | As duas ordens de teste são preservadas e testadas pelos workflows existentes. |
+| 10 | Resolver exercitado por módulo, com vínculo e paths confinados. |
+| 11 | Workspace e conflito de versão exercitados; stacks mistas não se fundem. |
+| 12 | Globs concorrentes de Angular/React/Java permanecem removidos e os adapters são despachados por módulo. |
+| 13 | Skills Python/EJB/Struts e referências transversais ligadas ao índice existente. |
+| 14 | Resolução contextual limita ferramentas declaradas; verificação de disponibilidade real por host segue pendente. |
+| 15 | Gate headless e projeções nativas read-only testados; política efetiva por host depende da instalação. |
+| 16 | Graph-First preservado no transporte SDK/gateway e em suas fixtures. |
+| 17 | Receipts legados permanecem aceitos; digest de contexto correlacionado em etapas preparadas. |
+| 18 | Suites de roteamento e gateway; confirmação final no Actions deste commit. |
+| 19 | Fechamento de referências normativas do bundle e links publicados; cenários externos/hosts ainda devem ser verificados. |
+| 20 | Skills novas têm caminhos de ativação e referências, com check de índice/consumidores. |
+| 21 | Políticas e fontes canônicas reutilizadas; assets projetados por runtime. |
+| 22 | Copilot, Claude e Codex gerados em formatos nativos; smoke real por host pendente. |
+| 23 | Restrições e capacidades degradadas separadas no manifesto e neste relato. |
+| 24 | Suites determinísticas e checks estruturais registrados no PR. |
+| 25 | Fixtures e métricas comportamentais disponíveis; execução com agentes reais pendente. |
+| 26 | Baseline de teste registrada; comparação A/B real pendente. |
+| 27 | Orçamento de carga e contagem estratificada disponíveis; observações de contexto reais pendentes. |
+| 28 | Testes negativos de escopo, trace e exportação; revisão de segurança independente pendente. |
+| 29 | Contrato de delegação plana preservado no SDK e roteador; delegação não ampliada. |
+| 30 | Diff comparado com os caminhos concretos desta revisão, e intenção de escopo reconciliada. |
+| 31 | Registros de fixtures e CI verificáveis; revisão independente e evidências operacionais por host pendentes. |
+
+### Cobertura real e riscos residuais
+
+Os testes de SDK usam cliente simulado e os de MCP executam o servidor stdio, sem iniciar um agente real. A equipe precisa observar entrega e aplicação em Copilot IntelliJ, VS Code, CLI/SDK, Codex e Claude Code antes de declarar paridade operacional. Para Codex e Claude, a projeção de escrita fica degradada até existir um executor nativo com controle territorial e de papel verificado. Valores não observáveis, incluindo versão de servidor de banco e instalações externas de Java/Python, permanecem desconhecidos. O corpus A/B previsto não foi executado porque a sessão tem instrução de não invocar outros agentes. Nenhum dado comportamental real foi substituído por avaliação textual.
