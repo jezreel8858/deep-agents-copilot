@@ -75,3 +75,34 @@ def test_rejects_a_circular_reference_list(tmp_path):
         resolve_stack_context(
             tmp_path, tmp_path, tmp_path, "developer", project="fixture", declared_stack="fixture"
         )
+
+def test_context_distinguishes_installed_dependency_from_manifest(tmp_path):
+    installed = tmp_path / "node_modules" / "react"
+    installed.mkdir(parents=True)
+    (installed / "package.json").write_text('{"version":"19.1.1"}', encoding="utf-8")
+    (tmp_path / "package.json").write_text(
+        '{"dependencies":{"react":"^19"},"scripts":{"test":"vitest run"}}', encoding="utf-8",
+    )
+    context = resolve_stack_context(GITHUB, tmp_path, tmp_path, "developer", project="fixture", phase="autoria")
+    assert context.framework_version == "19.1.1"
+    assert context.declared_version == "^19"
+    assert context.test_runner == "vitest"
+    assert {path.parent.name for path in context.required_skills} == {"software-engineering-patterns"}
+    with pytest.raises(StackContextError, match="binding_stack_conflict"):
+        resolve_stack_context(GITHUB, tmp_path, tmp_path, "developer", project="fixture", declared_stack="angular")
+
+
+def test_synthetic_stack_can_register_a_marker_without_changing_roles(tmp_path):
+    github = tmp_path / ".github"
+    manifests = github / "instructions" / "stack-contexts"
+    manifests.mkdir(parents=True)
+    (manifests / "synthetic.yaml").write_text(
+        "stack: synthetic\ndetection_files: [synthetic.toml]\nskills: {developer: []}\n", encoding="utf-8",
+    )
+    project = tmp_path / "example"
+    project.mkdir()
+    (project / "synthetic.toml").touch()
+    context = resolve_stack_context(github, project, project, "developer", project="fixture")
+    assert context.stack == "synthetic"
+    assert context.test_runner is None
+    assert resolve_stack_context(github, project, project, "other-role", project="fixture") is None

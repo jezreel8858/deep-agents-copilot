@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -183,3 +185,66 @@ def test_core_bundle_includes_local_binding_and_readiness_commands(tmp_path: Pat
     assert result["verdict"] == "PASS"
     assert (output / "tools/project_adapter_materialization.py").is_file()
     assert (output / "tools/runtime_readiness.py").is_file()
+
+def test_codex_bundle_uses_native_profiles_and_reproducible_archives(tmp_path: Path) -> None:
+    left = tmp_path / "left"
+    right = tmp_path / "right"
+    for destination in (left, right):
+        export_bundle("react", "codex", destination, create_zip=True)
+        assert (destination / "AGENTS.md").is_file()
+        assert (destination / ".agents/skills/technical-context-resolution/SKILL.md").is_file()
+        assert (destination / ".github/instructions/stack-contexts/react.yaml").is_file()
+        for role in ("arch-advisor", "developer", "test-engineer"):
+            agent = tomllib.loads((destination / f".codex/agents/{role}.toml").read_text(encoding="utf-8"))
+            assert agent["name"] == role
+            assert "skill_phases" in agent["developer_instructions"]
+            assert "model" not in agent
+            if role == "arch-advisor":
+                assert agent["features"]["shell_tool"] is False
+    assert left.with_suffix(".zip").read_bytes() == right.with_suffix(".zip").read_bytes()
+
+
+def test_interactive_context_on_bundled_mcp_without_running_headless(tmp_path: Path) -> None:
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node.js indisponível")
+    bundle = tmp_path / "bundle"
+    export_bundle("react", "codex", bundle)
+    project = tmp_path / "application"
+    project.mkdir()
+    (project / "package.json").write_text(
+        json.dumps({"dependencies": {"react": "^19"}, "scripts": {"test": "vitest run"}}),
+        encoding="utf-8",
+    )
+    binding = tmp_path / "projects.yaml"
+    binding.write_text(f"projetos:\n  - id: fixture\n    path_externo: {json.dumps(str(project))}\n", encoding="utf-8")
+
+    def call(module: str, *, load: bool = False) -> dict:
+        request = {
+            "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
+                "name": "resolve_target_project", "arguments": {
+                    "id": "fixture", "module": module, "role": "developer", "phase": "autoria", "load_required": load,
+                },
+            },
+        }
+        run = subprocess.run(
+            [node, str(bundle / "tools/hooks/receipt_mcp.js")],
+            input=json.dumps(request) + "\n", text=True, encoding="utf-8", capture_output=True,
+            env={**os.environ, "DAC_PROJECTS_FILE": str(binding), "DAC_PYTHON": sys.executable},
+            check=True, timeout=20,
+        )
+        return json.loads(run.stdout)
+
+    result = json.loads(call(".")["result"]["content"][0]["text"])["technical_context"]
+    assert result["role"] == "developer"
+    assert result["context_status"] == "resolved"
+    assert result["test_runner"] == "vitest"
+    assert result["required_skills"] == [".agents/skills/software-engineering-patterns/SKILL.md"]
+    assert result["adapters"] == [".github/instructions/react-frontend.instructions.md"]
+    assert "required_skill_artifacts" not in result
+    loaded = json.loads(call(".", load=True)["result"]["content"][0]["text"])["technical_context"]
+    artifact, = loaded["required_skill_artifacts"]
+    assert artifact["path"] == result["required_skills"][0]
+    assert artifact["sha256"] == hashlib.sha256(artifact["content"].encode()).hexdigest()
+    assert "Diretrizes — Procedimento de implementação" in artifact["content"]
+    assert "error" in call("../")

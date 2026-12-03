@@ -5,6 +5,7 @@ struts, database ou core) resolvendo transitivamente agents, sub-catálogos,
 skills e referências para múltiplos runtimes:
   - copilot (.github/agents, .github/skills, .github/copilot-instructions.md)
   - claude-code (.claude/agents, .claude/skills, CLAUDE.md)
+  - codex (.codex/agents, .agents/skills, AGENTS.md)
   - cursor (.cursor/rules/*.mdc)
 """
 
@@ -23,6 +24,8 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+
+TARGETS = ("copilot", "claude-code", "codex", "cursor")
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 AGENTS_ROOT = REPO_ROOT / ".github" / "agents"
@@ -104,6 +107,13 @@ def resolve_stack_dependencies(
         entry = central_agents.get(ag_id) or {}
         for sk in entry.get("related_skills") or []:
             skill_names.add(str(sk))
+        for names in (entry.get("required_skills") or [], *(entry.get("skill_phases") or {}).values()):
+            for skill in names:
+                if not re.fullmatch(r"[a-z0-9_-]+", skill) or not (skills_root / skill / "SKILL.md").is_file():
+                    raise ValueError(f"Skill obrigatória indisponível de {ag_id}: {skill}")
+                skill_names.add(skill)
+        for mode in (entry.get("modes") or {}).values():
+            skill_names.update(mode.get("skills") or [])
 
         md_path = _find_agent_md(ag_id, agents_root)
         if md_path and md_path.exists():
@@ -197,10 +207,16 @@ def export_bundle(
     create_zip: bool = False,
 ) -> dict[str, Any]:
     """Materializa o bundle da stack no diretório de saída para o runtime escolhido."""
-    if target not in {"copilot", "claude-code", "cursor"}:
-        raise ValueError(f"Target inválido '{target}'. Use: copilot, claude-code ou cursor.")
+    if target not in TARGETS:
+        raise ValueError(f"Target inválido '{target}'. Use: {', '.join(TARGETS)}.")
 
+    repo_root = repo_root.resolve()
     resolved = resolve_stack_dependencies(stack=stack, repo_root=repo_root)
+    output_root = output_dir.resolve()
+    if repo_root.is_relative_to(output_root) or any(
+        output_root.is_relative_to(repo_root / name) for name in (".git", ".github", ".codex", ".agents", ".claude")
+    ):
+        raise ValueError(f"Destino do bundle sobrepõe fontes da governança: {output_dir}")
     if output_dir.exists():
         shutil.rmtree(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -214,6 +230,8 @@ def export_bundle(
             skill_destinations[src] = src
         elif target == "claude-code":
             skill_destinations[src] = f".claude/skills/{rel}"
+        elif target == "codex":
+            skill_destinations[src] = f".agents/skills/{rel}"
         elif path.name == "SKILL.md":
             skill_destinations[src] = f".cursor/rules/skill-{path.parent.name}.mdc"
         else:
@@ -259,6 +277,27 @@ def export_bundle(
             rewrite(claude_md.read_bytes(), "CLAUDE.md", "CLAUDE.md"),
         )
 
+    elif target == "codex":
+        source = repo_root / "AGENTS.md"
+        if not source.is_file():
+            raise ValueError("AGENTS.md obrigatório para exportar Codex")
+        _write_artifact("AGENTS.md", "AGENTS.md", "instructions", source.read_bytes())
+
+    # Copilot, Codex and Claude share the canonical workflow paths referenced in the profiles.
+    if target != "cursor":
+        for relative in (
+            "CLAUDE.md",
+            ".github/copilot-instructions.md",
+            ".github/agents/catalog.yaml",
+            ".github/agents/routing-graph.yaml",
+            ".github/agents/workflows.md",
+            ".github/instructions/README.md",
+            ".github/projects.local.yaml.example",
+        ):
+            source = repo_root / relative
+            if source.is_file() and not any(item.target_relpath == relative for item in exported):
+                _write_artifact(relative, relative, "policy", source.read_bytes())
+
     # 2. Agents
     for ag_path in resolved["agent_files"]:
         src_rel = ag_path.relative_to(repo_root).as_posix()
@@ -267,7 +306,24 @@ def export_bundle(
             _write_artifact(src_rel, src_rel, "agent", raw_bytes)
         elif target == "claude-code":
             dst_rel = f".claude/agents/{ag_path.name.replace('.agent.md', '.md')}"
-            _write_artifact(src_rel, dst_rel, "agent", rewrite(raw_bytes, src_rel, dst_rel))
+            meta, body = _strip_frontmatter(raw_bytes.decode("utf-8"))
+            slug = ag_path.name.removesuffix(".agent.md")
+            frontmatter = {"name": slug, "description": meta.get("description", slug)}
+            if slug in {"arch-advisor", "agent-router"}:
+                frontmatter["tools"] = ["Read", "Glob", "Grep"]
+                frontmatter["permissionMode"] = "plan"
+            rendered = "---\n" + yaml.safe_dump(frontmatter, sort_keys=False, allow_unicode=True) + "---\n\n" + body
+            _write_artifact(src_rel, dst_rel, "agent", rewrite(rendered.encode("utf-8"), src_rel, dst_rel))
+        elif target == "codex":
+            meta, body = _strip_frontmatter(raw_bytes.decode("utf-8"))
+            slug = ag_path.name.removesuffix(".agent.md")
+            dst_rel = f".codex/agents/{slug}.toml"
+            instructions = rewrite(body.encode("utf-8"), src_rel, dst_rel).decode("utf-8")
+            fields = {"name": slug, "description": str(meta.get("description") or slug), "developer_instructions": instructions}
+            toml = "".join(f"{key} = {json.dumps(value, ensure_ascii=False)}\n" for key, value in fields.items())
+            if slug in {"arch-advisor", "agent-router"}:
+                toml += "\n[features]\nshell_tool = false\napps = false\nplugins = false\nrequest_permissions_tool = false\n"
+            _write_artifact(src_rel, dst_rel, "agent", toml.encode("utf-8"))
         elif target == "cursor":
             text = raw_bytes.decode("utf-8", errors="replace")
             meta, body = _strip_frontmatter(text)
@@ -310,7 +366,10 @@ def export_bundle(
             continue
         _write_artifact(tool, tool, "skill_tool", _read_required(tool))
 
-    if target == "copilot":
+    if target in {"copilot", "claude-code", "codex"}:
+        resolver = "tools/headless-governance-runner/src/governance_runner/routing/stack_context.py"
+        _write_artifact(resolver, resolver, "skill_tool", _read_required(resolver))
+    if target in {"copilot", "codex"}:
         from runpy import run_path
 
         graph_policy = "tools/headless-governance-runner/src/governance_runner/routing/graph_policy.py"
@@ -318,7 +377,7 @@ def export_bundle(
         contract_catalog = ".github/agents/catalog.yaml"
         policy = run_path(str(repo_root / graph_policy))
         templates = json.loads(_read_required(pipeline_templates))
-        if templates.get("agent_mode_contract"):
+        if target == "copilot" and templates.get("agent_mode_contract"):
             catalog = policy["read_capability_catalog"](repo_root)
             referenced = set()
             for workflow in templates["workflows"].values():
@@ -350,7 +409,9 @@ def export_bundle(
                 (repo_root / "docs/agent-context/templates/codegraph").glob("*.json")
             )),
         ):
-            _write_artifact(tool, tool, "skill_tool", _read_required(tool))
+            if not any(item.target_relpath == tool for item in exported):
+                _write_artifact(tool, tool, "skill_tool", _read_required(tool))
+    if target == "copilot":
         for host in ("idea", "vscode"):
             source = f".config/{host}_mcp.json"
             receipt_server = json.loads(_read_required(source))["servers"]["governance-receipt"]
@@ -370,9 +431,11 @@ def export_bundle(
         kind = "adapter" if extra_path.name.endswith(".instructions.md") else "stack_context"
         if target == "copilot":
             _write_artifact(src_rel, src_rel, kind, raw_bytes)
-        elif target == "claude-code":
-            dst_rel = f".claude/instructions/{relative_to_instructions}"
-            _write_artifact(src_rel, dst_rel, kind, rewrite(raw_bytes, src_rel, dst_rel))
+        elif target in {"claude-code", "codex"}:
+            _write_artifact(src_rel, src_rel, kind, rewrite(raw_bytes, src_rel, src_rel))
+            if target == "claude-code":
+                dst_rel = f".claude/instructions/{relative_to_instructions}"
+                _write_artifact(src_rel, dst_rel, kind, rewrite(raw_bytes, src_rel, dst_rel))
         elif target == "cursor":
             dst_rel = f".cursor/instructions/{relative_to_instructions}"
             _write_artifact(src_rel, dst_rel, kind, rewrite(raw_bytes, src_rel, dst_rel))
@@ -395,7 +458,10 @@ def export_bundle(
         with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
             for file_on_disk in sorted(output_dir.rglob("*")):
                 if file_on_disk.is_file():
-                    zf.write(file_on_disk, file_on_disk.relative_to(output_dir).as_posix())
+                    entry = zipfile.ZipInfo(file_on_disk.relative_to(output_dir).as_posix())
+                    entry.compress_type = zipfile.ZIP_DEFLATED
+                    entry.external_attr = 0o100644 << 16
+                    zf.writestr(entry, file_on_disk.read_bytes())
         zip_path_str = str(zip_path)
 
     return {
@@ -421,7 +487,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--target",
-        choices=("copilot", "claude-code", "cursor"),
+        choices=TARGETS,
         default="copilot",
         help="Runtime de destino do bundle.",
     )

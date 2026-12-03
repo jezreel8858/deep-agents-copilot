@@ -35,6 +35,7 @@ from governance_runner.policy import (
 )
 from governance_runner.routing.handoff import HandoffPayloadInvalidoError, validar_handoff
 from governance_runner.routing.model import DecisaoRota, HandoffPayload, Sessao
+from governance_runner.routing.stack_context import DELIVERY_ROLES, StackContext
 
 logger = logging.getLogger(__name__)
 
@@ -272,7 +273,12 @@ class DelegacaoNaoAutorizadaError(Exception):
 
 
 def criar_delegar_tool(
-    decisao: DecisaoRota, *, emissor_confiavel: str | None = None
+    decisao: DecisaoRota,
+    *,
+    emissor_confiavel: str | None = None,
+    technical_context: StackContext | None = None,
+    governance_github: Path | None = None,
+    project_root: Path | None = None,
 ) -> Callable[[str, Mapping[str, Any]], DelegacaoResultado]:
     """Restringe o handoff ao destino escolhido e ao emissor definido pelo host.
 
@@ -282,7 +288,12 @@ def criar_delegar_tool(
     destinos_validos = {decisao.escolhido}
 
     def delegar(para: str, payload: Mapping[str, Any]) -> DelegacaoResultado:
-        handoff_validado = validar_handoff(dict(payload))
+        raw_handoff = dict(payload)
+        if isinstance(raw_handoff.get("contexto"), Mapping):
+            context = dict(raw_handoff["contexto"])
+            context.pop("technical_context", None)
+            raw_handoff["contexto"] = context
+        handoff_validado = validar_handoff(raw_handoff)
         declarado = handoff_validado["emissor"]["nome"]
         decisao_handoff = decide_handoff(
             actor=declarado if emissor_confiavel is None else emissor_confiavel,
@@ -299,6 +310,14 @@ def criar_delegar_tool(
                 f"{decisao_handoff.reason_code}: destino nao pertence aos candidatos da DecisaoRota "
                 "ou difere do destino solicitado no payload"
             )
+        if technical_context is not None:
+            if para.lstrip("@") not in DELIVERY_ROLES or technical_context.role != para.lstrip("@"):
+                raise DelegacaoNaoAutorizadaError("technical_context_role_mismatch")
+            if governance_github is None or project_root is None or technical_context.unavailable_tools:
+                raise DelegacaoNaoAutorizadaError("technical_context_unavailable")
+            context = dict(handoff_validado["contexto"])
+            context["technical_context"] = technical_context.handoff(governance_github, project_root)
+            handoff_validado = validar_handoff({**handoff_validado, "contexto": context})
         return DelegacaoResultado(para=para, payload=handoff_validado)
 
     return delegar

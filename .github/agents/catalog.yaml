@@ -882,10 +882,18 @@ agents:
     - context-mode/ctx_batch
     - context-mode/ctx_index
     - context-mode/ctx_resume
+    skill_phases:
+      entrada: [agent-contracts]
+      contexto: [context-mode, technical-context-resolution]
+      seguranca: [agent-safety-guardrails]
+      resultado: [verification-before-completion]
+      parecer: [architecture-engineering-patterns]
+      gate_plano: [plan-conformance-patterns]
+      terminal: [terminal-governance]
     related_skills:
     - agent-contracts
     - context-mode
-    - specialist-hybrid-advisory-implementation-patterns
+    - technical-context-resolution
     - design-pattern-selection-patterns
     - integration-contract-analysis
     - requirements-engineering-patterns
@@ -1013,11 +1021,20 @@ agents:
     required_skills:
       - efficient-batch-code-modification
       - plan-conformance-patterns
+    skill_phases:
+      entrada: [agent-contracts]
+      contexto: [context-mode, technical-context-resolution]
+      seguranca: [agent-safety-guardrails]
+      resultado: [verification-before-completion]
+      autoria: [software-engineering-patterns]
+      gate_plano: [plan-conformance-patterns]
+      terminal: [terminal-governance]
+      lote: [efficient-batch-code-modification]
     related_skills:
     - verification-before-completion
     - agent-contracts
     - context-mode
-    - specialist-hybrid-advisory-implementation-patterns
+    - technical-context-resolution
     - efficient-batch-code-modification
     - code-tracing
     - plan-conformance-patterns
@@ -1028,7 +1045,7 @@ agents:
         ativacao: Pedido de migração Flyway, Liquibase ou Alembic, DDL, índice, plano de execução ou implementação e otimização de consulta SQL.
         escopo: Migração versionada e idempotente com rollback documentado, plano de execução (EXPLAIN ANALYZE), bind parameters e schema.tabela completo conforme database.instructions.md e o adapter do projeto.
         nao_escopo: DROP em produção sem estratégia de deprecação; concatenação de string em SQL; alteração de dados fora de migração aprovada; DDL manual em produção; revisão consultiva (code-review); planejamento e parecer arquitetural (arch-advisor).
-        skills: [specialist-hybrid-advisory-implementation-patterns]
+        skills: [technical-context-resolution, software-engineering-patterns]
         entrada: Plano de implementação aprovado (R-064), documentação de schema do projeto e SGBD alvo.
         saida: Script de migração com rollback, consulta implementada com bind parameters e evidência de validação.
         conclusao: Operação destrutiva bloqueada com exigência de deprecação; migração só concluída com rollback documentado e validação executada.
@@ -1068,11 +1085,20 @@ agents:
     - context-mode/ctx_execute
     required_skills:
       - test-coverage-governance
+    skill_phases:
+      entrada: [agent-contracts]
+      contexto: [context-mode, technical-context-resolution]
+      seguranca: [agent-safety-guardrails]
+      resultado: [verification-before-completion]
+      autoria: [test-engineering-patterns, test-coverage-governance]
+      gate_plano: [plan-conformance-patterns]
+      terminal: [terminal-governance]
+      lote: [efficient-batch-code-modification]
     related_skills:
     - verification-before-completion
     - agent-contracts
     - context-mode
-    - specialist-hybrid-advisory-implementation-patterns
+    - technical-context-resolution
     - test-coverage-governance
     - test-implementation-backend
     - test-implementation-frontend

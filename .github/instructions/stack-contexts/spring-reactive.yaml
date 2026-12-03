@@ -1,4 +1,5 @@
 stack: spring-reactive
+primary_skill: spring-reactive-webflux-patterns
 skills:
   arch-advisor:
   - agent-contracts

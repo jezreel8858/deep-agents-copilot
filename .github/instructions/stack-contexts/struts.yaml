@@ -1,14 +1,17 @@
 stack: struts
+primary_skill: struts-backend-patterns
 skills:
   arch-advisor:
+  - struts-backend-patterns
   - agent-contracts
   - context-mode
   - documentation-writing-patterns
   - handoff-governance
   - java-jdk-backend-governance
   - security-review-patterns
-  - specialist-hybrid-advisory-implementation-patterns
+  - technical-context-resolution
   developer:
+  - struts-backend-patterns
   - agent-contracts
   - code-tracing
   - context-mode
@@ -19,6 +22,7 @@ skills:
   - performance-engineering-patterns
   - terminal-governance
   test-engineer:
+  - struts-backend-patterns
   - agent-contracts
   - code-tracing
   - context-mode

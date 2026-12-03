@@ -22,6 +22,7 @@ const VALIDATE = 'validate_advisory_receipt';
 const ASSESS = 'assess_execution_profile';
 const STEP = 'validate_step_receipt';
 const RESOLVE = 'resolve_target_project';
+const DELIVERY_ROLES = ['arch-advisor', 'developer', 'test-engineer'];
 const PROJECTS_FILE = process.env.DAC_PROJECTS_FILE
   || path.resolve(__dirname, '..', '..', '.github', 'projects.local.yaml');
 const RECEIPT_FIELDS = ['receipt_id', 'n', 'agent', 'banner_ref', 'handoff_seq', 'artefato',
@@ -35,6 +36,7 @@ const VERSIONS = new Set(['2024-11-05', '2025-03-26', '2025-06-18', '2025-11-25'
 const CLASSIFIER = path.resolve(
   __dirname, '..', 'headless-governance-runner', 'src', 'governance_runner', 'execution_profile.py',
 );
+const CONTEXT_RESOLVER = path.join(path.dirname(CLASSIFIER), 'routing', 'stack_context.py');
 const PIPELINE_TEMPLATES = path.resolve(
   __dirname, '..', '..', '.github', 'agents', 'workflows', 'pipeline-templates.json',
 );
@@ -157,6 +159,12 @@ const assessProperties = {
 
 const resolveProperties = {
   id: { type: 'string', pattern: '^[a-z0-9][a-z0-9._-]{0,99}$' },
+  module: { type: 'string', maxLength: 512, description: 'Caminho POSIX do módulo relativo ao projeto registrado.' },
+  role: { type: 'string', enum: DELIVERY_ROLES },
+  phase: { type: 'string', pattern: '^[a-z_]{1,32}$' },
+  mode: { type: 'string', pattern: '^[a-z_]{1,40}$' },
+  load_required: { type: 'boolean', description: 'Leitura explícita do conteúdo obrigatório somente para a fase atual.' },
+  contextual_skills: { type: 'array', maxItems: 8, uniqueItems: true, items: { type: 'string', pattern: '^[a-z0-9-]{1,100}$' } },
 };
 
 const evidencePageProperties = {
@@ -208,7 +216,8 @@ const TOOLS = [
     name: RESOLVE,
     description: 'Lê o registro local de projetos (.github/projects.local.yaml). Sem id, lista os projetos '
       + 'para as opções da pergunta de alvo. Com id, devolve projeto_alvo {id, root_path, adapter_ref} '
-      + '(adapter_ref absoluto na raiz da governança, null sem adapter; registered false se o id não está registrado).',
+      + '(adapter_ref absoluto na raiz da governança, null sem adapter; registered false se o id não está registrado). '
+      + 'Com module, role e phase resolve referências técnicas do consumidor sem carregar skills.',
     annotations: { readOnlyHint: true, openWorldHint: false },
     inputSchema: { type: 'object', additionalProperties: false, properties: resolveProperties },
   },
@@ -495,7 +504,37 @@ function loadProjects() {
 
 const MOTIVOS_BLOCKED = ['artefato_nao_gravado', 'aguarda_confirmacao', 'alvo_divergente'];
 
-function resolveProject({ id } = {}) {
+function resolveTechnicalContext(project, args) {
+  if (!project.path_externo || !path.isAbsolute(project.path_externo)) {
+    return { context_status: 'blocked', reason: 'registered_root_unavailable' };
+  }
+  const root = project.path_externo;
+  const python = process.env.DAC_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
+  const command = ['-I', '-B', CONTEXT_RESOLVER, '--github-dir', path.join(GOVERNANCE_ROOT, '.github'),
+    '--project-root', root, '--module', path.resolve(root, args.module), '--project', args.id,
+    '--role', args.role, '--phase', args.phase];
+  if (args.mode) command.push('--mode', args.mode);
+  if (project.stack && /^[a-z0-9-]{1,100}$/.test(project.stack)) command.push('--declared-stack', project.stack);
+  for (const skill of args.contextual_skills || []) command.push('--contextual-skill', skill);
+  if (args.load_required) command.push('--load-required');
+  const result = spawnSync(python, command, {
+    encoding: 'utf8', timeout: CLASSIFIER_TIMEOUT_MS, shell: false, windowsHide: true, maxBuffer: 65536,
+  });
+  if (result.error || ![0, 2].includes(result.status)) {
+    return { context_status: 'blocked', reason: 'context_resolver_unavailable' };
+  }
+  try {
+    const value = JSON.parse(result.stdout);
+    if (result.status === 2 && isRecord(value) && typeof value.context_status === 'string') return value;
+    if (result.status === 0 && value.project === args.id && value.role === args.role) {
+      return { context_status: 'resolved', ...value };
+    }
+  } catch { /* Saídas não estruturadas não são evidência. */ }
+  return { context_status: 'blocked', reason: 'context_resolver_invalid_output' };
+}
+
+function resolveProject(args = {}) {
+  const { id, module } = args;
   const projects = loadProjects();
   if (!projects) return { available: false, reasonCode: 'projects_file_unavailable', projects: [] };
   if (id === undefined) {
@@ -507,16 +546,32 @@ function resolveProject({ id } = {}) {
   if (!found) {
     return { available: true, registered: false, projeto_alvo: null, projects: projects.map((p) => p.id) };
   }
-  return { available: true, registered: true, projeto_alvo: {
+  const result = { available: true, registered: true, projeto_alvo: {
     id, root_path: found.path_externo ?? null,
     // Absoluto: o adapter vive na governança, não no projeto-alvo (caso B).
     adapter_ref: found.adapter_local ? path.resolve(GOVERNANCE_ROOT, found.adapter_local) : null,
   } };
+  if (module !== undefined) result.technical_context = resolveTechnicalContext(found, args);
+  return result;
 }
 
 function validResolveArguments(args) {
-  return isRecord(args) && Object.keys(args).every((key) => key === 'id')
-    && (args.id === undefined || matches(resolveProperties.id, args.id));
+  if (!isRecord(args) || !Object.keys(args).every((key) => Object.hasOwn(resolveProperties, key))) return false;
+  if (args.id !== undefined && !matches(resolveProperties.id, args.id)) return false;
+  if (args.module === undefined && args.role === undefined && args.phase === undefined && args.mode === undefined && args.contextual_skills === undefined && args.load_required === undefined) {
+    return true;
+  }
+  if (!args.id || !DELIVERY_ROLES.includes(args.role) || !matches(resolveProperties.phase, args.phase)
+    || (args.mode !== undefined && !matches(resolveProperties.mode, args.mode))) return false;
+  if (args.contextual_skills !== undefined && (!Array.isArray(args.contextual_skills)
+    || args.contextual_skills.length > 8 || new Set(args.contextual_skills).size !== args.contextual_skills.length
+    || !args.contextual_skills.every((skill) => matches(resolveProperties.contextual_skills.items, skill)))) return false;
+  if (args.load_required !== undefined && typeof args.load_required !== 'boolean') return false;
+  if (typeof args.module !== 'string' || args.module.length > 512) return false;
+  return args.module === '.' || args.module.split('/').every((part) => part
+    && part !== '..' && part !== '.' && !part.includes('\\') && !part.includes(':')
+    && !Array.from(part).some((char) => char.charCodeAt(0) < 32));
+
 }
 
 function graphDispatch(stored, page) {

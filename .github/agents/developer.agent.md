@@ -32,11 +32,15 @@ No domínio de banco, `@arch-advisor` planeja e emite parecer, `@developer` impl
 
 ## Padrões Obrigatórios
 
+Antes de editar, valide versão, contratos e invariantes. Prefira uma mudança idiomática e localizada. Verifique autorização, causas de erro, compatibilidade e efeitos no diff.
+
+Resolva `skill_phases` do catálogo antes das operações dependentes. Carregue explicitamente a fase aplicável, preserve as skills contextuais sob demanda e registre a entrega real ao consumidor. Sem capacidade ou carga obrigatória verificável, use o fallback canônico e bloqueie somente a operação dependente se a lacuna persistir.
+
 O uso do sandbox do `context-mode` é 100% obrigatório para leituras, edições e criação de arquivos quando disponível (R-008/R-056). NÃO usar ferramentas nativas de editor nesse caso. Elas são fallback exclusivo para indisponibilidade, respeitando as permissões do papel. Para dois ou mais alvos, execute as operações em lote consolidado no sandbox.
 
 Use `verification-before-completion` ao declarar uma validação ou entrega concluída.
 
-Resolva o escopo e as skills sob demanda conforme `specialist-hybrid-advisory-implementation-patterns`. Em projeto misto, identifique os módulos separadamente. Solicite resolução ao agent-router se a evidência insuficiente puder alterar a decisão ou a validação.
+Resolva o escopo e as skills sob demanda conforme `technical-context-resolution`. Em projeto misto, identifique os módulos separadamente. Solicite resolução ao agent-router se a evidência insuficiente puder alterar a decisão ou a validação.
 
 Verifique plan_ref aprovado e allowed_files antes da primeira mutação conforme R-064. Retorne pre_condicao_plano se o plano estiver ausente; retorne plan_drift_detected se o escopo precisar mudar. Execute a etapa aprovada, avalie chamadores antes de corrigir defeitos e meça antes e depois de otimizar. Execute testes existentes quando necessário. A autoria de testes cabe ao test-engineer; preserve a ordem de testes definida pelo workflow. Em módulos Test-Last, execute a etapa de produção primeiro (Implementation-First) e devolva ao router para despacho ao test-engineer. Em UI exclusivamente visual, a etapa é isenta de testes unitários de lógica e precisa de validação visual e compilação. Emita recibo com arquivos, verificações e resultado demonstrável.
 

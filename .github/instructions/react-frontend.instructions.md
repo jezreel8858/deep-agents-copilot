@@ -1,5 +1,4 @@
 ---
-applyTo: ["**/*.tsx", "**/*.jsx", "**/*.ts", "**/*.js"]
 ---
 # Regras de estilo do React
 

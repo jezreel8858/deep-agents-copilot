@@ -1,14 +1,17 @@
 stack: python
+primary_skill: python-backend-patterns
 skills:
   arch-advisor:
+  - python-backend-patterns
   - agent-contracts
   - context-mode
   - documentation-writing-patterns
   - embedded-runtime-governance
   - performance-engineering-patterns
   - security-review-patterns
-  - specialist-hybrid-advisory-implementation-patterns
+  - technical-context-resolution
   developer:
+  - python-backend-patterns
   - agent-contracts
   - code-tracing
   - context-mode
@@ -17,6 +20,7 @@ skills:
   - performance-engineering-patterns
   - terminal-governance
   test-engineer:
+  - python-backend-patterns
   - agent-contracts
   - code-tracing
   - context-mode

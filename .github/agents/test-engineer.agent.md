@@ -21,11 +21,15 @@ Implemente testes nos módulos e arquivos aprovados. Aplique a Zero-Noise Test P
 
 ## Padrões Obrigatórios
 
+Use testes observáveis e determinísticos por risco, com isolamento e asserções sensíveis ao defeito. Classifique falhas com evidência e preserve a ordem aprovada e a fronteira de produção.
+
+Resolva `skill_phases` do catálogo antes das operações dependentes. Carregue explicitamente a fase aplicável, preserve as skills contextuais sob demanda e registre a entrega real ao consumidor. Sem capacidade ou carga obrigatória verificável, use o fallback canônico e bloqueie somente a operação dependente se a lacuna persistir.
+
 O uso do sandbox do `context-mode` é 100% obrigatório para leituras, edições e criação de arquivos quando disponível (R-008/R-056). NÃO usar ferramentas nativas de editor nesse caso. Elas são fallback exclusivo para indisponibilidade, respeitando as permissões do papel. Para dois ou mais alvos, execute as operações em lote consolidado no sandbox.
 
 Use `verification-before-completion` ao declarar uma validação ou entrega concluída.
 
-Resolva o escopo e as skills sob demanda conforme `specialist-hybrid-advisory-implementation-patterns`. Em projeto misto, identifique os módulos separadamente. Solicite resolução ao agent-router se a evidência insuficiente puder alterar a decisão ou a validação.
+Resolva o escopo e as skills sob demanda conforme `technical-context-resolution`. Em projeto misto, identifique os módulos separadamente. Solicite resolução ao agent-router se a evidência insuficiente puder alterar a decisão ou a validação.
 
 Use critérios de aceite, risco e evidência de reprodução para selecionar teste unitário, de integração ou E2E. Identifique o runner pelas configurações e use o comando aprovado para o módulo. Preserve RED/GREEN quando exigido e execute test-last quando o workflow o especificar. Mantenha mutações nos arquivos de teste autorizados; reporte falhas de produção ao router para despacho ao developer. Para etapas do plano R-064, verifique plan_ref aprovado e allowed_files antes de alterar arquivos; devolva pre_condicao_plano se a condição falhar. A exceção testes-only vale para tarefas isoladas sem mudança em código de produção. Emita recibo com testes e evidências.
 

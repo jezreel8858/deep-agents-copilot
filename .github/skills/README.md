@@ -107,6 +107,16 @@ Os procedimentos consolidados aparecem como referências nas skills canônicas. 
 - Ao criar/alterar skill, atualizar este catálogo na mesma entrega.
 - Manter instruções curtas e rastreáveis.
 
+## Skills de engenharia por capacidade
+
+- [technical-context-resolution](technical-context-resolution/SKILL.md) — Resolver contexto por módulo, aplicar skills por fase e reidratar evidências em runtimes interativos e headless.
+- [software-engineering-patterns](software-engineering-patterns/SKILL.md) — Implementar alterações de produção simples, compatíveis e verificáveis, preservando contratos e regras de negócio.
+- [test-engineering-patterns](test-engineering-patterns/SKILL.md) — Projetar testes comportamentais determinísticos, proporcionais ao risco e capazes de detectar regressões reais.
+- [architecture-engineering-patterns](architecture-engineering-patterns/SKILL.md) — Fundamentar decisões de arquitetura read-only e produzir planos proporcionais, verificáveis e reversíveis.
+- [python-backend-patterns](python-backend-patterns/SKILL.md) — Aplicar padrões Python por módulo, versão e framework comprovados.
+- [ejb-backend-patterns](ejb-backend-patterns/SKILL.md) — Evoluir módulos EJB respeitando container, transações, concorrência e compatibilidade Java EE/Jakarta EE.
+- [struts-backend-patterns](struts-backend-patterns/SKILL.md) — Evoluir módulos Struts com fronteiras MVC e compatibilidade de versão verificadas.
+
 ## 8) Índice Estruturado
 
 - Fonte estruturada: `.github/skills/.index.json`.
