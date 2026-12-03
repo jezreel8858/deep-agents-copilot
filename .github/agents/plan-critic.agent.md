@@ -7,7 +7,7 @@ description: >-
   Tier 2 semântico isolado por Context Firewall) com Dupla Lente (Gate 1 de
   domínio / Gate 2 de código), Fast-Pass e teto de iterações. Estritamente
   read-only — nunca edita planos nem implementa código.
-model: "GPT-6.1 Terra"
+model: "GPT-6.2 Sol"
 tools: ['grep_search', 'file_search', 'list_dir', 'ask_questions', 'context-mode/ctx_search', 'context-mode/ctx_batch', 'context-mode/ctx_index', 'context-mode/ctx_resume']
 ---
 # Perfil Operacional

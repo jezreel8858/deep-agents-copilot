@@ -104,6 +104,7 @@ allowed_files:
 - tests/evals/test_agent_parity_cases.py
 - tests/governance_audit/test_catalog_modes.py
 - tests/governance_audit/test_consolidacao_orfaos.py
+- tests/governance_audit/test_model_allowlist_governance.py
 - tests/governance_audit/test_otel_handoff_hydration_governance.py
 - tests/governance_audit/test_pipeline_templates.py
 - tests/governance_audit/test_sync_execution_protocol_invariants.py
@@ -1204,6 +1205,6 @@ Verificação de publicação: o pre-push limpa as variáveis Git locais herdada
 
 Verificação do PR #98: corrigir compatibilidade do bundle Copilot e cenários de integração do gateway e do catálogo. Alvos: `tests/governance_audit/test_consolidacao_orfaos.py`, `deploy/local-chat-gateway/tests/unit/test_governance_pipeline.py`, `tools/export_bundle.py`. A exportação usa o catálogo e as skills necessárias ao pipeline vigente.
 
-### Regularização do perfil default para os Actions do PR #98
+### Ajuste da CI com preservação do perfil anterior
 
-A pedido do usuário, o default volta às atribuições exatas da baseline legada `39f49df73b30c83cbe6a54cf1dd4653eb034ecb7`. Dez atribuições são sincronizadas entre perfil, frontmatters, catálogo e AgentCards. Os contratos de modo são preservados. Os perfis balanceado/economico e os prompts conservam seu comportamento. A allowlist, a matriz candidata e os gates de elegibilidade permanecem em vigor. Validação de candidatos na IDE continua separada da configuração canônica.
+Por decisão posterior do usuário, a matriz do PR #97 volta ao `default`. O perfil, os frontmatters, o catálogo e os AgentCards retornam byte a byte aos valores anteriores à tentativa de regularização por rollback. A CI passa a verificar a conformidade da matriz legada com custo e diversidade e a comparar a matriz candidata com os bloqueios esperados. Uma atribuição ou aresta nova sem autorização falha na CI. O resolvedor e seus diagnósticos de homologação e D6 permanecem em vigor e a matriz atual segue inelegível para aplicação canônica sob essa política. CI verde documenta conformidade dos testes com o estado conhecido, sem homologar modelos.

@@ -45,7 +45,7 @@
     "data_sensitivity": "internal"
   },
   "model_preferences": {
-    "recommended_model": "GPT-6.1 Terra",
+    "recommended_model": "GPT-6.2 Sol",
     "cost_tier": "1x"
   },
   "input_contract": {

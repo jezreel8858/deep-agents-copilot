@@ -47,7 +47,7 @@
     "data_sensitivity": "internal"
   },
   "model_preferences": {
-    "recommended_model": "Grok 4.7",
+    "recommended_model": "GPT-6.2 Sol",
     "cost_tier": "1x"
   },
   "input_contract": {

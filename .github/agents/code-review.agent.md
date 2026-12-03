@@ -6,7 +6,7 @@ description: >-
   impacto, testes e performance. Também opera nos modos somente_estilo,
   performance, compliance, devops e adr quando solicitado. Classifica achados por severidade, nunca
   corrige o código e delega para agents especializados quando necessário.
-model: "Gemini 4 Hydrogen"
+model: "GPT-6.2 Sol"
 tools: ['list_dir', 'grep_search', 'file_search', 'run_in_terminal', 'context-mode/ctx_batch', 'context-mode/ctx_search', 'context-mode/ctx_index', 'context-mode/ctx_resume']
 ---
 

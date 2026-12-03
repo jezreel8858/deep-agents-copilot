@@ -4,7 +4,7 @@ agents:
   agent-router:
     id: agent-router
     default_mode: default
-    model: Claude Sonnet 5.5
+    model: Gemini 4 Hydrogen
     priority: 1
     version: 2.0.0
     domain: Orquestracao agent-first
@@ -46,7 +46,7 @@ agents:
   agent-root:
     id: agent-root
     default_mode: default
-    model: Claude Sonnet 5.5
+    model: Gemini 4 Hydrogen
     priority: 1.1
     version: 1.0.0
     domain: Orquestracao agent-first (raiz)
@@ -78,7 +78,7 @@ agents:
   deep-search:
     id: deep-search
     default_mode: default
-    model: Claude Sonnet 5.5
+    model: Gemini 4 Hydrogen
     priority: 7
     version: 1.0.0
     domain: Pesquisa interna e externa (Retriever/Researcher)
@@ -134,7 +134,7 @@ agents:
   agent-auditor:
     id: agent-auditor
     default_mode: default
-    model: Claude Sonnet 5.5
+    model: GPT-6.2 Sol
     priority: 8.4
     version: 1.2.0
     domain: Auditoria semantica de governanca do catalogo (meta-nivel, read-only)
@@ -193,7 +193,7 @@ agents:
   governance-maintainer:
     id: governance-maintainer
     default_mode: default
-    model: MAI Code 2
+    model: Claude Sonnet 5.5
     priority: 8.9
     version: 1.0.0
     domain: Manutenção atômica, refatoração e sincronização em lote de artefatos declarativos da governanca
@@ -331,7 +331,7 @@ agents:
   plan-critic:
     id: plan-critic
     default_mode: default
-    model: GPT-6.1 Terra
+    model: GPT-6.2 Sol
     priority: 4.75
     version: 1.0.0
     domain: Revisao cetica universal pre-HITL de planos R-064 (Two-Tier Hybrid, Dupla Lente)
@@ -378,7 +378,7 @@ agents:
   codegraph-engine:
     id: codegraph-engine
     default_mode: context_grounding
-    model: MAI Code 2
+    model: MAI Code 2 Flash
     priority: 4.95
     version: 4.1.1
     domain: Grafo de conhecimento de codigo-fonte (imports, chamadas, blast radius,
@@ -510,7 +510,7 @@ agents:
   code-review:
     id: code-review
     default_mode: geral
-    model: Gemini 4 Hydrogen
+    model: GPT-6.2 Sol
     priority: 4.5
     domain: Revisao de codigo antes do merge (read-only, severidade)
     description: Revisa código (diff/PR) antes do merge por qualidade, segurança,
@@ -695,7 +695,7 @@ agents:
   docs-engineer:
     id: docs-engineer
     default_mode: author
-    model: MAI Code 2
+    model: Claude Haiku 5.5
     priority: 6.5
     version: 1.0.0
     domain: Ciclo de vida de documentacao tecnica (autoria + curadoria)
@@ -775,7 +775,7 @@ agents:
   security-reviewer:
     id: security-reviewer
     default_mode: default
-    model: Grok 4.7
+    model: GPT-6.2 Sol
     priority: 4.55
     version: 1.0.0
     domain: Revisao especializada de seguranca de aplicacao (read-only)
