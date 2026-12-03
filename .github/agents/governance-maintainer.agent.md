@@ -53,7 +53,7 @@ Antes de editar, consulte o [procedimento compartilhado de governança](../skill
 
 ## Modos
 
-Use o `modo` explícito do handoff ou o tema do pedido. O contrato de cada modo está em `modes` no `catalog.yaml`; detalhes ficam na reference da skill.
+Use o `agent_mode` autorizado no despacho. Em invocação direta, use o modo explícito inequívoco ou o tema do pedido. O contrato de cada modo está em `modes` no `catalog.yaml`; detalhes ficam na reference da skill.
 
 | Modo | Use quando | Reference |
 |---|---|---|

@@ -140,7 +140,9 @@ def test_fixed_stage_and_ambiguous_legacy_rules_reject_incompatible_capability(m
         select_stage_capability(stages, {"step_id": "gate", "agent": "code-review", "mode": "somente_estilo"}, catalog)
     with pytest.raises(ValueError, match="ambiguous"):
         resolve_capability(catalog, "docs-engineer", "business_rules")
-    assert resolve_capability(catalog, "business-rules-extractor") == ("docs-engineer", "business_rules:extract")
+    extraction_alias = next(alias for alias, mode in catalog["docs-engineer"]["aliases"].items()
+                            if mode == "business_rules:extract")
+    assert resolve_capability(catalog, extraction_alias) == ("docs-engineer", "business_rules:extract")
     assert resolve_capability(catalog, "docs-engineer", "business_rules", legacy_submode="extract") == (
         "docs-engineer", "business_rules:extract"
     )
@@ -181,3 +183,18 @@ def test_materialized_plan_requires_existing_artifact_with_matching_type(monkeyp
     assert not validate_output_contract(tmp_path, stage, "@docs-engineer", delta)
     artifact.write_text("---\nstatus: DRAFT\napproved: false\nplan_type: implementation\n---\n", encoding="utf-8")
     assert validate_output_contract(tmp_path, stage, "@docs-engineer", delta)
+
+
+
+def test_required_skill_missing_or_invalid_blocks_before_dispatch(monkeypatch, tmp_path):
+    monkeypatch.syspath_prepend(str(REPO_ROOT / "tools/headless-governance-runner/src"))
+    from governance_runner.routing.graph_policy import mode_skills
+
+    catalog = {"developer": {"required_skills": ["verification-before-completion"]}}
+    with pytest.raises(PermissionError, match="capability_skill_unavailable"):
+        mode_skills(tmp_path, catalog, "@developer", "default")
+    path = tmp_path / ".github/skills/verification-before-completion/SKILL.md"
+    path.parent.mkdir(parents=True)
+    path.write_text("---\nname: verification-before-completion\n---\n", encoding="utf-8")
+    with pytest.raises(PermissionError, match="capability_skill_invalid"):
+        mode_skills(tmp_path, catalog, "@developer", "default")

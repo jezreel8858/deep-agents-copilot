@@ -38,7 +38,7 @@ Você orquestra a **submissão e o gating de pull request** após a aprovação 
 
 ## Decision Tree
 
-Se o handoff definir `modo: jira_write`, aplique diretamente o contrato desse modo. A árvore abaixo é para entrega via Git/PR.
+Use o `agent_mode` autorizado no despacho. O modo `jira_write` exige autorização prévia da operação no cliente governado. A árvore abaixo é para entrega via Git/PR.
 
 ```text
 PASSO -1: Intake bifurcado (ask_questions, 2 chamadas — R-060)

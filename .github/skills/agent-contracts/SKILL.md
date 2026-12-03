@@ -167,6 +167,8 @@ Bloqueante:
 
 ## 4) Contrato de Handoff e Recibo de Conclusão (`step_delta`)
 
+A etapa governada usa o `agent_mode` autorizado que consta no despacho. Normalize campos de compatibilidade na entrada apenas quando agent e modo forem inequívocos. O default depende do contrato da etapa. Inferência por intenção é reservada a invocações não governadas. Em conflito, ou quando faltar autoridade para retomar o trace, bloqueie e encaminhe à re-triagem autorizada. O receipt relata a identidade do despacho e as saídas verificáveis indicadas pela etapa.
+
 Quando um agent delega para outro (ou retorna ao `@agent-router`), o payload mínimo de passagem é:
 
 ```yaml

@@ -137,6 +137,8 @@ def select_stage_capability(stages, requested, catalog):
 
 
 def mode_skills(root, catalog, agent, mode):
+    import yaml
+
     if catalog is None:
         return []
     definition = catalog[agent.removeprefix("@")]
@@ -152,6 +154,15 @@ def mode_skills(root, catalog, agent, mode):
             source = (folder / skill / "SKILL.md").resolve()
             if not source.is_relative_to(folder) or not source.is_file():
                 raise PermissionError("capability_skill_unavailable")
+            try:
+                frontmatter = re.match(r"^---\n(.*?)\n---(?:\n|$)", source.read_text(encoding="utf-8-sig"), re.S)
+                metadata = yaml.safe_load(frontmatter[1]) if frontmatter else None
+            except (OSError, UnicodeError, yaml.YAMLError) as exc:
+                raise PermissionError("capability_skill_invalid") from exc
+            if not isinstance(metadata, dict) or not all(
+                isinstance(metadata.get(key), str) and metadata[key].strip() for key in ("name", "description")
+            ):
+                raise PermissionError("capability_skill_invalid")
     return skills
 
 
@@ -926,8 +937,6 @@ def _validate_step(root, pipeline, receipts, number, agent, delta, verify, compl
     stage = next((stage for stage in stages if stage["n"] == number), None)
     if not stage or agent not in [stage["agent"], *stage.get("alternativas", [])]:
         return {"reasonCode": "receipt_dispatch_mismatch"}
-    if not validate_output_contract(root, stage, agent, delta):
-        return {"reasonCode": "receipt_output_contract_unsatisfied"}
 
     def identity(item):
         return item.get("step_id") if completed is not None else str(item["n"])
@@ -1027,6 +1036,8 @@ def _validate_step(root, pipeline, receipts, number, agent, delta, verify, compl
             verdict = check(receipts[identity(prerequisite)], policy)
             if verdict != "allowed":
                 return {"reasonCode": verdict}
+    if not validate_output_contract(root, stage, agent, delta):
+        return {"reasonCode": "receipt_output_contract_unsatisfied"}
     if not expected:
         return accepted
     ref, inline = delta.get("graph_evidence_ref"), delta.get("graph_evidence")
