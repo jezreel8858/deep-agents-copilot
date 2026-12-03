@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "status",
+    "issues"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "mode": {
+      "enum": [
+        "reconcile",
+        "full",
+        "repair",
+        "status",
+        "dry-run",
+        "add",
+        "remove",
+        "connect",
+        "query",
+        "setup-mcp"
+      ]
+    },
+    "status": {
+      "enum": [
+        "READY",
+        "DEGRADED",
+        "BLOCKED",
+        "CONFIGURED",
+        "NOT_VERIFIED",
+        "RESTART_REQUIRED",
+        "AUTH_REQUIRED",
+        "PERMISSION_REQUIRED",
+        "PENDING_APPROVAL"
+      ]
+    },
+    "startup": {
+      "enum": [
+        "COLD",
+        "WARM",
+        "UNKNOWN"
+      ]
+    },
+    "environment": {
+      "type": "object"
+    },
+    "governance": {
+      "type": "object"
+    },
+    "mcps": {
+      "type": "object"
+    },
+    "projects": {
+      "type": "object"
+    },
+    "integrations": {
+      "type": "object"
+    },
+    "execution": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "required": [
+        "files_modified",
+        "graphs_rebuilt",
+        "packages_installed",
+        "llm_resolution_calls"
+      ],
+      "properties": {
+        "files_modified": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "graphs_rebuilt": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "packages_installed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "llm_resolution_calls": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "elapsed_ms": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "issues": {
+      "type": "array",
+      "items": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "project": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+          }
+        }
+      }
+    },
+    "pending_actions": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    }
+  }
+}

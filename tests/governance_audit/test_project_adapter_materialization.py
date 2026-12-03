@@ -40,10 +40,10 @@ def test_refuses_bad_or_unconfirmed_write_before_creating_any_path(tmp_path, nam
 
 def test_add_project_keeps_scan_before_approval_and_write_after_it():
     prompt = (ROOT / ".github/prompts/add-project-context.prompt.md").read_text(encoding="utf-8")
-    scan_at = prompt.index('task: "modo=scan')
-    gate_at = prompt.index("Gate HITL Único via", scan_at)
-    write_at = prompt.index('task: "modo=generate-one')
-    assert scan_at < gate_at < write_at
+    proposal = prompt.index("tools/bootstrap/cli.js add")
+    gate = prompt.index("pending_actions", proposal)
+    write = prompt.index("--confirmed --approval-token", gate)
+    assert proposal < gate < write
     graph = yaml.safe_load((ROOT / ".github/agents/routing-graph.yaml").read_text(encoding="utf-8"))
     assert "adapter-generator" not in {node["id"] for node in graph["nos"]}
     binding = [edge for edge in graph["arestas"] if edge["para"] == "governance-maintainer"]

@@ -298,38 +298,19 @@ function assess({ trace = newTrace(), evidence, locked = false, workflow }) {
   return result;
 }
 
-const unquote = (value) => {
-  const text = value.trim();
-  if (text.startsWith('"')) {
-    try { return JSON.parse(text); } catch { return text.slice(1, -1); }
-  }
-  return text.replace(/^'|'$/g, '');
-};
-
-// Leitura mínima da lista `projetos`: só chaves escalares de cada item; o resto do arquivo é ignorado.
 function loadProjects() {
-  let text;
-  try { text = fs.readFileSync(PROJECTS_FILE, 'utf8'); } catch { return null; }
-  const projects = [];
-  let inList = false;
-  let current = null;
-  let keyIndent = -1;
-  for (const line of text.replace(/\r\n/g, '\n').split('\n')) {
-    if (/^\S/.test(line)) { inList = /^projetos\s*:/.test(line); current = null; continue; }
-    if (!inList) continue;
-    const item = line.match(/^(\s*)-\s+id\s*:\s*(.*)$/);
-    if (item) {
-      current = { id: unquote(item[2]) };
-      keyIndent = item[0].indexOf('id');
-      projects.push(current);
-      continue;
-    }
-    const pair = line.match(/^(\s*)([a-z_]+)\s*:\s*(\S.*)?$/);
-    if (current && pair && pair[1].length === keyIndent && pair[3] !== undefined) {
-      current[pair[2]] = unquote(pair[3]);
-    }
+  const python = process.env.DAC_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
+  const reader = path.join(GOVERNANCE_ROOT, 'deploy', 'local-chat-gateway', 'src', 'local_chat_gateway', 'project_overlay.py');
+  const result = spawnSync(python, ['-B', '-X', 'utf8', reader, PROJECTS_FILE], {
+    encoding: 'utf8', timeout: 5000, windowsHide: true,
+  });
+  if (result.status !== 0) return null;
+  try {
+    const projects = JSON.parse(result.stdout);
+    return Array.isArray(projects) ? projects : null;
+  } catch {
+    return null;
   }
-  return projects;
 }
 
 const GOVERNANCE_ROOT = path.resolve(__dirname, '..', '..');

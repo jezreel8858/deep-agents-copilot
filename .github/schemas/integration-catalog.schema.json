@@ -1,0 +1,155 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "integrations",
+    "issues"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "integrations": {
+      "type": "array",
+      "items": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "required": [
+          "id",
+          "protocol",
+          "method",
+          "route",
+          "consumer",
+          "provider",
+          "status",
+          "approval",
+          "evidence"
+        ],
+        "properties": {
+          "id": {
+            "pattern": "^[a-f0-9]{64}$",
+            "type": "string"
+          },
+          "protocol": {
+            "const": "http"
+          },
+          "method": {
+            "enum": [
+              "GET",
+              "POST",
+              "PUT",
+              "DELETE",
+              "PATCH",
+              "HEAD",
+              "OPTIONS",
+              "TRACE"
+            ]
+          },
+          "route": {
+            "pattern": "^/",
+            "type": "string"
+          },
+          "consumer": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "required": [
+              "project",
+              "symbol"
+            ],
+            "properties": {
+              "project": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+              },
+              "symbol": {
+                "type": "string"
+              }
+            }
+          },
+          "provider": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "required": [
+              "project",
+              "symbol"
+            ],
+            "properties": {
+              "project": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+              },
+              "symbol": {
+                "type": "string"
+              }
+            }
+          },
+          "status": {
+            "enum": [
+              "confirmed",
+              "candidate",
+              "ambiguous",
+              "stale",
+              "unsupported"
+            ]
+          },
+          "approval": {
+            "enum": [
+              "pending",
+              "approved",
+              "rejected"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "object",
+              "required": [
+                "project",
+                "revision",
+                "file",
+                "line",
+                "kind"
+              ],
+              "properties": {
+                "project": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                },
+                "revision": {
+                  "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$",
+                  "type": "string"
+                },
+                "file": {
+                  "pattern": "^(?!/|[A-Za-z]:|.*(?:^|/)\\.\\.(?:/|$))",
+                  "type": "string"
+                },
+                "line": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1
+                },
+                "kind": {
+                  "enum": [
+                    "call",
+                    "endpoint"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "issues": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    }
+  }
+}
