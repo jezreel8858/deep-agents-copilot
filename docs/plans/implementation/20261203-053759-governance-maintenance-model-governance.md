@@ -29,6 +29,16 @@ baseline_commit: 39f49df73b30c83cbe6a54cf1dd4653eb034ecb7
 rollback_plan: Reverter catálogo, política e perfil como um lote. Restaurar somente
   seleções compatíveis com os bloqueios vigentes.
 allowed_files:
+- .a2a/agentcards/agent-auditor.agentcard.json
+- .a2a/agentcards/agent-root.agentcard.json
+- .a2a/agentcards/agent-router.agentcard.json
+- .a2a/agentcards/code-review.agentcard.json
+- .a2a/agentcards/codegraph-engine.agentcard.json
+- .a2a/agentcards/deep-search.agentcard.json
+- .a2a/agentcards/docs-engineer.agentcard.json
+- .a2a/agentcards/governance-maintainer.agentcard.json
+- .a2a/agentcards/plan-critic.agentcard.json
+- .a2a/agentcards/security-reviewer.agentcard.json
 - .github/agents/agent-auditor.agent.md
 - .github/agents/agent-root.agent.md
 - .github/agents/agent-router.agent.md
@@ -336,6 +346,16 @@ dependencies:
 - T-01
 - T-04
 target_files:
+- .a2a/agentcards/agent-auditor.agentcard.json
+- .a2a/agentcards/agent-root.agentcard.json
+- .a2a/agentcards/agent-router.agentcard.json
+- .a2a/agentcards/code-review.agentcard.json
+- .a2a/agentcards/codegraph-engine.agentcard.json
+- .a2a/agentcards/deep-search.agentcard.json
+- .a2a/agentcards/docs-engineer.agentcard.json
+- .a2a/agentcards/governance-maintainer.agentcard.json
+- .a2a/agentcards/plan-critic.agentcard.json
+- .a2a/agentcards/security-reviewer.agentcard.json
 - .github/agents/catalog.yaml
 - tests/governance_audit/test_router_model_tier_fanout.py
 - .github/agents/agent-auditor.agent.md
@@ -359,3 +379,5 @@ acceptance: As 15 atribuições recomendadas coincidem com o perfil default no P
 ### Acompanhamento dos checks do PR de avaliação
 
 O catálogo foi sincronizado com os frontmatters e o perfil efetivamente resolvido. A verificação do tier do router considera o override e mantém a exigência de classe de modelo para orquestração. Permanecem em análise a elegibilidade por homologação, as arestas que violam D6 e a política de custo e diversidade de provedores. A matriz candidata usa OpenAI em `plan-critic`, `code-review` e `security-reviewer`.
+
+Os AgentCards foram regenerados a partir do catálogo. O exportador confirmou zero drift.

@@ -43,8 +43,8 @@
     "data_sensitivity": "internal"
   },
   "model_preferences": {
-    "recommended_model": "MAI Code 2",
-    "cost_tier": "1x"
+    "recommended_model": "Claude Haiku 5.5",
+    "cost_tier": "0.33x"
   },
   "input_contract": {
     "accepts_payload": "yaml / markdown",
