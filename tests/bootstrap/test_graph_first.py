@@ -353,6 +353,8 @@ def install_fixture_mcp(root):
         *[f"deploy/local-chat-gateway/src/local_chat_gateway/{file}" for file in
           ("__init__.py", "knowledge_refresh.py", "project_overlay.py", "projects_catalog.py")],
     ]
+    skill_descriptors = (ROOT / ".github/skills").glob("*/SKILL.md")
+    modules.extend(descriptor.relative_to(ROOT).as_posix() for descriptor in skill_descriptors)
     for name in modules:
         destination = root / name
         destination.parent.mkdir(parents=True, exist_ok=True)
@@ -831,6 +833,7 @@ def test_bug_fix_mcp_red_green_lock_delta_and_review(tmp_path, capsys):
                    "evidence": {"mutates": True, "scope_verified": True, "high_confidence": True, "impacts": []}}
         assessment = call("assess_execution_profile", request)
         completed = set()
+        assert "next_dispatch" in assessment, assessment
         next_dispatch = assessment["next_dispatch"]
         saw_red = saw_green = saw_delta = saw_review = False
         while True:
@@ -865,6 +868,13 @@ def test_bug_fix_mcp_red_green_lock_delta_and_review(tmp_path, capsys):
                 assert json.loads("".join(fragments)) == native
             if name == "graph_grounding":
                 delta["graph_evidence"] = native
+            elif next_dispatch.get("output_contracts", {}).get(agent) == "materialized_plan":
+                draft_ref = "docs/plans/implementation/20261203-130000-bug-native-draft.md"
+                (root / draft_ref).write_text(
+                    "---\nstatus: DRAFT\napproved: false\nplan_type: implementation\n---\n",
+                    encoding="utf-8",
+                )
+                delta["materialized_plan_ref"] = draft_ref
             elif name == "red_test_caracterizacao":
                 (project / "regression.ts").write_text(
                     'import assert from "node:assert/strict"; import { run } from "./main.ts"; assert.equal(run(), 4);',
