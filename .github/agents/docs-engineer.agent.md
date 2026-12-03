@@ -45,7 +45,7 @@ Além de `author` e `curate`, o agent tem o modo `business_rules:extract`. O con
 
 | Modo | Use quando | Reference |
 |---|---|---|
-| `business_rules:extract` | Extrair e documentar regras BR-NNN com categoria e evidência arquivo:linha. Se não houver regra sustentada, registre isso expressamente. Materialize somente no destino autorizado. Jira é somente leitura. | [regras](../skills/business-rules-governance/references/modo-business-rules.md) |
+| `business_rules:extract` | Extrair e documentar regras BR-NNN com categoria e evidência arquivo:linha. Se não houver regra sustentada, registre isso expressamente. No pipeline cujo gate permite escrita, o despacho já autoriza criar o documento no destino aprovado. Marque `done` só com o documento gravado. Jira é somente leitura. | [regras](../skills/business-rules-governance/references/modo-business-rules.md) |
 
 
 Em `author` ou `curate`, use apenas os destinos documentais autorizados. Em `business_rules:extract`, extraia e materialize regras rastreáveis. A compatibilidade de entrada de `business_rules` é resolvida antes do handoff; o gate de validação independente pertence a `code-review:business_rules:validate`.

@@ -311,11 +311,31 @@ def export_bundle(
         _write_artifact(tool, tool, "skill_tool", _read_required(tool))
 
     if target == "copilot":
+        from runpy import run_path
+
+        graph_policy = "tools/headless-governance-runner/src/governance_runner/routing/graph_policy.py"
+        pipeline_templates = ".github/agents/workflows/pipeline-templates.json"
+        contract_catalog = ".github/agents/catalog.yaml"
+        policy = run_path(str(repo_root / graph_policy))
+        templates = json.loads(_read_required(pipeline_templates))
+        if templates.get("agent_mode_contract"):
+            catalog = policy["read_capability_catalog"](repo_root)
+            referenced = set()
+            for workflow in templates["workflows"].values():
+                for stage in workflow["stages"]:
+                    for agent, mode in policy["stage_modes"](stage, catalog).items():
+                        referenced.update(policy["mode_skills"](repo_root, catalog, agent, mode))
+            for skill in sorted(referenced):
+                required = f".github/skills/{skill}/SKILL.md"
+                if required not in skill_destinations:
+                    _write_artifact(required, required, "skill", _read_required(required))
+
         for tool in (
+            contract_catalog,
             "tools/headless-governance-runner/src/governance_runner/execution_profile.py",
             "tools/hooks/receipt_mcp.js",
-            "tools/headless-governance-runner/src/governance_runner/routing/graph_policy.py",
-            ".github/agents/workflows/pipeline-templates.json",
+            graph_policy,
+            pipeline_templates,
             "tools/hooks/validate_step_receipt.js",
             "deploy/local-chat-gateway/src/local_chat_gateway/__init__.py",
             "deploy/local-chat-gateway/src/local_chat_gateway/project_overlay.py",

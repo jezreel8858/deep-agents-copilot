@@ -83,6 +83,7 @@ allowed_files:
 - deploy/local-chat-gateway/src/local_chat_gateway/telemetry.py
 - deploy/local-chat-gateway/src/local_chat_gateway/turn_recorder.py
 - deploy/local-chat-gateway/tests/integration/test_governance_phase5.py
+- deploy/local-chat-gateway/tests/unit/test_governance_pipeline.py
 - deploy/local-chat-gateway/tests/unit/test_permission_policy.py
 - docs/agent-context/ecosystem-bootstrap.md
 - docs/agent-context/graph-first-evidence.md
@@ -98,6 +99,7 @@ allowed_files:
 - tests/evals/evolution_pair_eval.py
 - tests/evals/test_agent_parity_cases.py
 - tests/governance_audit/test_catalog_modes.py
+- tests/governance_audit/test_consolidacao_orfaos.py
 - tests/governance_audit/test_otel_handoff_hydration_governance.py
 - tests/governance_audit/test_pipeline_templates.py
 - tests/governance_audit/test_sync_execution_protocol_invariants.py
@@ -116,6 +118,7 @@ allowed_files:
 - tools/context-insight-visualizer/generator/extractor.py
 - tools/context-insight-visualizer/hooks/record-subagent.js
 - tools/context-insight-visualizer/schemas/insight-data.schema.json
+- tools/export_bundle.py
 - tools/headless-governance-runner/src/governance_runner/execution_profile.py
 - tools/headless-governance-runner/src/governance_runner/routing/graph_loader.py
 - tools/headless-governance-runner/src/governance_runner/routing/graph_policy.py
@@ -1194,3 +1197,5 @@ Plano executivo: [20261203-110938-governance-maintenance-capability-first-agents
 A autorização de execução direta foi registrada após a explicitação do parecer pendente. O arquivo `tools/headless-governance-runner/src/governance_runner/routing/graph_policy.py` é alvo de composição e projeção do despacho em T-03/T-05.
 
 Verificação de publicação: o pre-push limpa as variáveis Git locais herdadas antes de rodar fixtures em repositórios temporários. Os checks continuam obrigatórios; escopo técnico desta correção: `.githooks/pre-push`.
+
+Verificação do PR #98: corrigir compatibilidade do bundle Copilot e cenários de integração do gateway e do catálogo. Alvos: `tests/governance_audit/test_consolidacao_orfaos.py`, `deploy/local-chat-gateway/tests/unit/test_governance_pipeline.py`, `tools/export_bundle.py`. A exportação usa o catálogo e as skills necessárias ao pipeline vigente.

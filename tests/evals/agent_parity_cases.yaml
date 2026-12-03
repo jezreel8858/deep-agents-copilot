@@ -681,7 +681,7 @@ cases:
     wave: 3
     source_agent: business-rules-extractor
     target_agent: docs-engineer
-    target_mode: business_rules
+    target_mode: business_rules:extract
     source_skills: [business-rules-governance]
     target_skills: [business-rules-governance]
     prompt: |
@@ -697,8 +697,8 @@ cases:
   - case_id: PAR-W3-business-rules-extractor-C2
     wave: 3
     source_agent: business-rules-extractor
-    target_agent: docs-engineer
-    target_mode: business_rules
+    target_agent: code-review
+    target_mode: business_rules:validate
     source_skills: [business-rules-governance]
     target_skills: [business-rules-governance]
     prompt: |
@@ -715,7 +715,7 @@ cases:
     wave: 3
     source_agent: business-rules-extractor
     target_agent: docs-engineer
-    target_mode: business_rules
+    target_mode: business_rules:extract
     source_skills: [business-rules-governance]
     target_skills: [business-rules-governance]
     prompt: |

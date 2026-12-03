@@ -182,12 +182,12 @@ def test_capability_alias_is_unambiguous_and_default_must_be_authorized():
 
     catalog = {
         "debugger": {"default_mode": "default", "modes": {"triage": {}},
-                     "aliases": {"bug-triage": "triage"}},
+                     "aliases": {"old-triage": "triage"}},
     }
-    assert resolve_capability(catalog, "@bug-triage") == ("debugger", "triage")
+    assert resolve_capability(catalog, "@old-triage") == ("debugger", "triage")
     assert resolve_capability(catalog, "debugger", allow_default=True) == ("debugger", "default")
     with pytest.raises(ValueError, match="conflicting"):
-        resolve_capability(catalog, "bug-triage", "default")
+        resolve_capability(catalog, "old-triage", "default")
     with pytest.raises(ValueError, match="invalid"):
         resolve_capability(catalog, "debugger")
     with pytest.raises(ValueError, match="unknown agent mode"):

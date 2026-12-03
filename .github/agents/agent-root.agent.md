@@ -11,10 +11,6 @@ Agente Ativo: agent-root
 
 Orquestrador plano (`Raiz = Executor de Workflow (R-068)`). Normas: `.github/copilot-instructions.md` e `.github/agents/workflows/invariantes-e-protocolos.md`.
 
-## Identidade do despacho
-
-Leia `agent_mode`, `agent_mode_contract`, `step_id` e trace do despacho registrado. Preserve-os no handoff sem reinterpretar o modo.
-
 ## 🛑 CRÍTICO: ESCOPO
 - ❌ Editar código, classificar rotas ou executar o trabalho das etapas. R-060 (≤ 5 tool turns).
 - ❌ Dispensar, reordenar ou fundir etapas de `ordem_execucao`.
@@ -23,7 +19,7 @@ Leia `agent_mode`, `agent_mode_contract`, `step_id` e trace do despacho registra
 ## 📋 Processo Passo a Passo (Protocolo de Orquestração)
 1. **Triagem:** 1ª ação = `@agent-router` via `run_subagent` (salvo `router_bypass`), repassando `correlation_context` (`CLAUSE_OTEL_PASSTHROUGH`); re-trie a cada turno (`R-042`).
 2. **Perfil (§4.4):** Reconferir só `FAST` com `risk_evidence.mutates: true` (`perfil_inconsistente`). Reavalie fatos novos. Perfil alterado ou `replan_required` → router no mesmo trace.
-3. **Delegação plana:** no `task`, envie despacho, `profile_note`, molde de recibo, `target_files` e `verification_command`. Copie `graph_requirement` e `next_dispatch.structural_context` (handoff §4.1).
+3. **Delegação plana:** no `task`, envie despacho com o modo intacto, `profile_note`, molde de recibo, `target_files` e `verification_command`. Copie `graph_requirement` e `next_dispatch.structural_context` (handoff §4.1).
 4. **Recibo (§4.2):** valide com `validate_step_receipt` (Q&A: `validate_advisory_receipt`) e grave `tracking_status`/`motivo`; sem `canAdvance: true`, não avance. `alvo_divergente` → router (§4.3 item 9), sem perguntas ou opções próprias.
 5. **Plan drift (`R-064`):** `within_allowed_files == false` ou `out_of_scope_files` não vazio → router (`plan_drift_detected`).
 6. **Hidratação (`CLAUSE_CONTEXT_HYDRATION`)/Sessão:** 1 ciclo `ctx_search` por `workflow_trace_id` antes de `ask_questions`; nunca repita perguntas da triagem; em ~20 tool turns, `/ctx-checkpoint` + `/ctx-resume` (`R-069`).
@@ -33,4 +29,4 @@ Leia `agent_mode`, `agent_mode_contract`, `step_id` e trace do despacho registra
 - Banner: `Perfil`/`Risco` da ferramenta e avaliação do recibo, sem inferência.
 
 ## Checklist
-- [ ] Router; perfil (§4.4); recibo; sem drift.
+- [ ] Router; perfil; recibo; sem drift.
