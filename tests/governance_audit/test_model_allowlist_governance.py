@@ -198,31 +198,43 @@ def test_cost_rank_unique_contiguous_and_tie_breaking():
     assert [model["cost_rank"] for model in by_rate] == expected_ranks
 
 
-def test_default_execution_cost_and_cross_provider_review():
+def test_legacy_execution_cost_and_cross_provider_review():
+    """A matriz legada continua atendendo à política de custo e de revisão."""
+    legacy = yaml.safe_load((REPO_ROOT / "model-capabilities.yaml").read_text(encoding="utf-8"))
+    assignments = legacy["legacy_baselines"]["profiles"]["default"]
+    models = {model["name"]: model for model in load_allowlist(REPO_ROOT)["models"]}
+    executor = models["MAI Code 2"]
+    for role in ("developer", "test-engineer", "docs-engineer", "governance-maintainer"):
+        assert models[assignments[role]] == executor
+
+    planner = models[assignments["arch-advisor"]]
+    assert planner["provider"] == "anthropic"
+    assert executor["cost"]["input"] < planner["cost"]["input"]
+    assert executor["cost"]["output"] < planner["cost"]["output"]
+
+    reviewers = ("plan-critic", "code-review", "security-reviewer")
+    providers = {models[assignments[role]]["provider"] for role in reviewers}
+    assert len(providers) == len(reviewers)
+    assert providers.isdisjoint({executor["provider"], "anthropic"})
+
+
+def test_candidate_default_documents_concentration_instead_of_claiming_diversity():
+    """A matriz candidata mantém executores baratos e concentração explícita na revisão."""
     profiles = load_profiles(REPO_ROOT)
     default = resolve_profile("default", profiles["profiles"])
     models = {model["name"]: model for model in load_allowlist(REPO_ROOT)["models"]}
-
-    key_to_tier = {key: tier for tier, keys in profiles["tier_map"].items() for key in keys}
+    tiers = {key: tier for tier, keys in profiles["tier_map"].items() for key in keys}
 
     def model_for(role):
-        return models[resolve_target_model(role, key_to_tier[role], default)]
+        return models[resolve_target_model(role, tiers[role], default)]
 
-    executor = models["MAI Code 2"]
-    for role in ("developer", "test-engineer", "docs-engineer", "governance-maintainer"):
-        assert model_for(role) == executor
-
-    planners = ("arch-advisor", "arch-advisor", "arch-advisor")
-    for role in planners:
-        planner = model_for(role)
-        assert planner["provider"] == "anthropic"
-        assert executor["cost"]["input"] < planner["cost"]["input"]
-        assert executor["cost"]["output"] < planner["cost"]["output"]
-
+    assert {model_for(role)["name"] for role in ("developer", "test-engineer")} == {"MAI Code 2"}
+    assert model_for("docs-engineer")["name"] == "Claude Haiku 5.5"
+    assert model_for("governance-maintainer")["name"] == "Claude Sonnet 5.5"
+    assert model_for("arch-advisor")["provider"] == "anthropic"
     reviewers = ("plan-critic", "code-review", "security-reviewer")
-    providers = {model_for(role)["provider"] for role in reviewers}
-    assert len(providers) == len(reviewers)
-    assert providers.isdisjoint({executor["provider"], "anthropic"})
+    assert {model_for(role)["name"] for role in reviewers} == {"GPT-6.2 Sol"}
+    assert {model_for(role)["provider"] for role in reviewers} == {"openai"}
 
 
 def test_all_repo_frontmatter_models_in_allowlist():

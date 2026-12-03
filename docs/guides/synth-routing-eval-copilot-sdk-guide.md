@@ -1296,3 +1296,20 @@ O ciclo iterativo de calibração do `@agent-router` e de `.github/agents/routin
 6. **`RoutingGraphError: Arquivo routing-graph inexistente / YAML invalido` (Exit code `4`)**: Confira se `--routing-graph` aponta para `.github/agents/routing-graph.yaml` e se o YAML contém os mapeamentos `nos` e `arestas`.
 7. **`DiagnosticPathError: Caminho bloqueado pela denylist / fora das raizes permitidas` (Exit code `5`)**: Em `synth-diagnose`, `--out` deve estar dentro de `.github/agents/evals/synthetic/` ou `.synth/` (ou autorizado via `--allow-root <dir>`), sem nunca usar `..` nem apontar para as 3 fontes Read-Only (`casos-roteamento.yaml`, `routing-graph.yaml`, `agent-router.agent.md`).
 8. **`PermissionError` no `synth-export` ou `synth-promote` (Exit code `2`)**: Em `synth-export`, `--out` deve residir em `.github/agents/evals/silver/`; em `synth-promote`, `--silver` deve vir de `.github/agents/evals/silver/` e a saída vai para `.github/agents/evals/promoted/promoted-<run_id>.yaml`.
+
+
+## Verificação de capacidade no uso cotidiano
+
+No fluxo governado, consulte o despacho e o receipt para conferir `agent_mode`,
+`agent_mode_contract`, `step_id`, `handoff_seq` e `workflow_trace_id`. A
+observação do usuário pode ser registrada voluntariamente com o agente, o modo,
+o trace, o resultado, o desvio observado, o comportamento esperado e a referência
+de evidência. Diferencie intenção declarada, modo despachado, modo reportado,
+avaliação do contrato e confirmação em uso. Quando um cliente não oferece prova
+de skill carregada ou aplicada, o runtime registra essa limitação.
+
+As fixtures do runner, gateway e hooks exercitam o contrato de modo sem chamadas
+pagas. A homologação fica para uso cotidiano no IntelliJ. A autorização de PR
+e a autorização Jira são distintas. O gateway e o runner recusam escrita Jira
+enquanto não dispuserem de autorização vinculável à operação prévia; outros
+clientes precisam de verificação própria antes de habilitar o efeito.

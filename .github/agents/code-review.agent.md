@@ -43,6 +43,8 @@ No modo `geral`, inclua as convenções no mesmo parecer do código e mantenha a
 
 Os modos `performance`, `compliance`, `devops` e `adr` aplicam só a dimensão do modo. Ative-os pelo `modo_revisao` explícito ou quando o pedido se restringir ao tema. O contrato de cada modo (escopo, não-escopo, entrada, saída, conclusão) está em `modes` no `catalog.yaml`, e as regras estão na skill do modo e em [code-review-patterns](../skills/code-review-patterns/SKILL.md#modos-de-revisão). Use o formato de saída deste agent. No modo `adr`, revise código implementado ou blueprint/design informado sem plano materializado; plano em `docs/plans/` é do `@plan-critic` (rubrica T2-5).
 
+Em `business_rules:validate`, compare a baseline BR-NNN com o diff e devolva veredito independente por regra com categoria, severidade e arquivo:linha. Mantenha somente leitura. O modo `somente_estilo` não conclui uma etapa que exige `geral`.
+
 ## Decision Tree
 
 ```text

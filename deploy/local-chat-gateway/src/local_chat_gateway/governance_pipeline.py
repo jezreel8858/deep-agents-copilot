@@ -516,8 +516,31 @@ def gateway_graph_receipt(root, state, stage, content):
     if len(receipts) != 1:
         return None
     receipt = receipts[0]
+    from hashlib import sha256
+    from governance_runner.routing.graph_policy import graph_json, receipt_matches_dispatch
+
+    recorded_stage = next((item for item in state["pipeline"]["etapas"]
+                           if item["step_id"] == stage["step_id"]), None)
+    if recorded_stage is None or not receipt_matches_dispatch(receipt, recorded_stage, state["trace"]):
+        return None
+    stage = recorded_stage
+    digest = None
+    if stage.get("agent_mode_contract") is not None:
+        try:
+            digest = sha256(graph_json(receipt).encode("ascii")).hexdigest()
+        except (TypeError, ValueError):
+            return None
+        previous = state["completed"].get(stage["step_id"])
+        if previous is not None:
+            return state if previous.get("receipt_digest") == digest else None
+        pending = next((item for item in state["pipeline"]["etapas"]
+                        if item["step_id"] not in state["completed"]), None)
+        if pending is None or pending["step_id"] != stage["step_id"]:
+            return None
+    if type(receipt.get("n")) is not int or type(receipt.get("handoff_seq")) is not int:
+        return None
     if receipt.get("n") != stage["n"] or receipt.get("handoff_seq") != stage["n"] or (
-        receipt.get("agent") != stage["agent"] or receipt.get("status") != "done"
+        receipt.get("agent") not in (stage["agent"], *stage.get("alternativas", ())) or receipt.get("status") != "done"
     ):
         return None
     delta = receipt.get("step_delta")
@@ -533,6 +556,9 @@ def gateway_graph_receipt(root, state, stage, content):
     accepted = accept_gateway_graph_step(root, state, stage, delta)
     if accepted is None:
         return None
+    if digest is not None:
+        accepted["completed"][stage["step_id"]]["receipt_digest"] = digest
+        accepted["completed"][stage["step_id"]]["agent_mode"] = receipt["agent_mode"]
     from governance_runner.routing.graph_policy import PLAN_REF, validate_scope
 
     observation = delta.get("structural_observation")

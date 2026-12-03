@@ -702,6 +702,7 @@ arestas:
   - de: agent-router
     para: arch-advisor
     modo: prompt_synthesis
+    agent_mode: prompt_synthesis
     prioridade: 0.5
     threshold_score: 0  # null — passo condicionado por fast-path
     nivel_routing: rule-based
@@ -749,6 +750,7 @@ arestas:
   - de: agent-router
     para: arch-advisor
     modo: solution
+    agent_mode: solution
     prioridade: 0.95
     threshold_score: 0.90
     nivel_routing: rule-based
@@ -816,6 +818,7 @@ arestas:
   - de: agent-router
     para: code-review
     modo_revisao: performance
+    agent_mode: performance
     prioridade: 1.56
     threshold_score: 0.90
     nivel_routing: rule-based
@@ -842,6 +845,7 @@ arestas:
   - de: agent-router
     para: code-review
     modo_revisao: compliance
+    agent_mode: compliance
     prioridade: 1.57
     threshold_score: 0.90
     nivel_routing: rule-based
@@ -886,6 +890,7 @@ arestas:
   - de: agent-router
     para: code-review
     modo_revisao: devops
+    agent_mode: devops
     prioridade: 1.7
     threshold_score: 0.90
     nivel_routing: rule-based
@@ -919,6 +924,7 @@ arestas:
   - de: agent-router
     para: code-review
     modo_revisao: somente_estilo
+    agent_mode: somente_estilo
     prioridade: 1.58
     threshold_score: 0.85
     nivel_routing: rule-based
@@ -938,6 +944,7 @@ arestas:
   - de: agent-router
     para: arch-advisor
     modo: requirements
+    agent_mode: requirements
     prioridade: 1.8
     threshold_score: 0.90
     nivel_routing: rule-based
@@ -997,6 +1004,7 @@ arestas:
   - de: agent-router
     para: arch-advisor
     modo: test_strategy
+    agent_mode: test_strategy
     prioridade: 2
     threshold_score: 0.90
     nivel_routing: rule-based
@@ -1045,6 +1053,7 @@ arestas:
   - de: agent-router
     para: arch-advisor
     modo: refactoring_planning
+    agent_mode: refactoring_planning
     prioridade: 3
     threshold_score: 0.90
     nivel_routing: rule-based
@@ -1066,6 +1075,7 @@ arestas:
   - de: agent-router
     para: arch-advisor
     modo: solution
+    agent_mode: solution
     prioridade: 4
     threshold_score: 0.90
     nivel_routing: rule-based
@@ -1111,6 +1121,7 @@ arestas:
   - de: agent-router
     para: governance-maintainer
     modo: create
+    agent_mode: create
     prioridade: 6
     threshold_score: 0.90
     nivel_routing: rule-based
@@ -1181,6 +1192,7 @@ arestas:
   - de: agent-router
     para: arch-advisor
     modo: solution
+    agent_mode: solution
     prioridade: 7
     threshold_score: 0.85
     nivel_routing: rule-based
@@ -1248,6 +1260,7 @@ arestas:
   - de: agent-router
     para: arch-advisor
     modo: solution
+    agent_mode: solution
     prioridade: 9
     threshold_score: 0.70
     nivel_routing: semantic
@@ -1259,6 +1272,7 @@ arestas:
   - de: agent-router
     para: pr-gatekeeper
     modo: jira_write
+    agent_mode: jira_write
     prioridade: 4.65
     threshold_score: 0.90
     nivel_routing: rule-based
@@ -1292,6 +1306,7 @@ arestas:
   - de: agent-router
     para: arch-advisor
     modo: feature_planning
+    agent_mode: feature_planning
     prioridade: 4.64
     threshold_score: 0.90
     nivel_routing: rule-based
@@ -1347,6 +1362,7 @@ arestas:
   - de: agent-router
     para: arch-advisor
     modo: ddd
+    agent_mode: ddd
     prioridade: 4.8
     threshold_score: 0.90
     nivel_routing: rule-based
@@ -1368,6 +1384,7 @@ arestas:
   - de: agent-router
     para: code-review
     modo_revisao: adr
+    agent_mode: adr
     prioridade: 4.7
     threshold_score: 0.90
     nivel_routing: rule-based
@@ -1409,6 +1426,7 @@ arestas:
   - de: agent-router
     para: agent-auditor
     modo: repo_hygiene
+    agent_mode: repo_hygiene
     prioridade: 4.85
     threshold_score: 0.90
     nivel_routing: rule-based

@@ -829,6 +829,8 @@ def test_bound_gateway_dispatches_graph_then_rca_and_keeps_trace(tmp_path, fake_
 
         async def finish_rca(*args, **kwargs):
             row = {"n": pending["n"], "handoff_seq": pending["n"], "agent": pending["agent"], "status": "done",
+                   "agent_mode_contract": pending["agent_mode_contract"], "step_id": pending["step_id"],
+                   "agent_mode": pending["agent_mode"], "workflow_trace_id": first_state["trace"],
                    "step_delta": {"mode": "readonly_analysis", "plan_conformance": {"within_allowed_files": True}}}
             callback = kwargs["graph_receipt"]
             await callback("```yaml\nreceipt: " + json.dumps(row) + "\n```")

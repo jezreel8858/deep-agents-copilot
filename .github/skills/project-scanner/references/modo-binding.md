@@ -305,3 +305,14 @@ Acione via `@governance-maintainer` ou `/init-context` para registrar novo proje
      sobrescrever destruiria conteúdo evoluído organicamente.
    - Agent informa o que já existe e orienta edição manual pontual, ou aciona `docs-engineer`
      para curadoria assistida (nunca regeneração cega a partir do esqueleto).
+
+
+## Operações determinísticas e fallback
+
+Use o bootstrap existente para status, proposta, registro, reconciliação e
+configuração de MCPs quando a operação e os controles equivalentes estiverem
+verificados. O modo binding conserva interpretação semântica, operações sem
+paridade comprovada e casos em que o adaptador não está disponível. Preserve
+raízes autorizadas, confirmação, idempotência, limites de persistência e
+backfill sem sobrescrita. Em falha ou resposta inconclusiva, verifique o estado
+antes de repetir a operação.

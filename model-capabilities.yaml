@@ -29,6 +29,106 @@ responsibilities:
     required_capabilities:
     - integridade_da_evidencia
     - fundamentacao_em_fontes
+  arch-advisor.business_rules.analyze:
+    required_capabilities:
+    - integridade_da_evidencia
+    - preservacao_de_gates
+  arch-advisor.requirements:
+    required_capabilities:
+    - integridade_da_evidencia
+    - preservacao_de_gates
+  arch-advisor.refactoring_planning:
+    required_capabilities:
+    - integridade_da_evidencia
+    - preservacao_de_gates
+  arch-advisor.test_strategy:
+    required_capabilities:
+    - integridade_da_evidencia
+    - preservacao_de_gates
+  arch-advisor.ddd:
+    required_capabilities:
+    - integridade_da_evidencia
+    - preservacao_de_gates
+  arch-advisor.solution:
+    required_capabilities:
+    - integridade_da_evidencia
+    - preservacao_de_gates
+  arch-advisor.feature_planning:
+    required_capabilities:
+    - integridade_da_evidencia
+    - preservacao_de_gates
+  arch-advisor.prompt_synthesis:
+    required_capabilities:
+    - integridade_da_evidencia
+    - preservacao_de_gates
+  debugger.triage:
+    required_capabilities:
+    - correcao_tecnica
+    - integridade_da_evidencia
+  docs-engineer.author:
+    required_capabilities:
+    - gestao_de_contexto
+    - integridade_da_evidencia
+  docs-engineer.curate:
+    required_capabilities:
+    - gestao_de_contexto
+    - integridade_da_evidencia
+  docs-engineer.business_rules.extract:
+    required_capabilities:
+    - integridade_da_evidencia
+    - fundamentacao_em_fontes
+  code-review.business_rules.validate:
+    required_capabilities:
+    - integridade_da_evidencia
+    - correcao_tecnica
+  code-review.geral:
+    required_capabilities:
+    - integridade_da_evidencia
+    - correcao_tecnica
+  code-review.somente_estilo:
+    required_capabilities:
+    - integridade_da_evidencia
+    - correcao_tecnica
+  code-review.performance:
+    required_capabilities:
+    - integridade_da_evidencia
+    - correcao_tecnica
+  code-review.compliance:
+    required_capabilities:
+    - integridade_da_evidencia
+    - correcao_tecnica
+  code-review.devops:
+    required_capabilities:
+    - integridade_da_evidencia
+    - correcao_tecnica
+  code-review.adr:
+    required_capabilities:
+    - integridade_da_evidencia
+    - correcao_tecnica
+  pr-gatekeeper.jira_write:
+    required_capabilities:
+    - preservacao_de_gates
+    - integridade_da_evidencia
+  agent-auditor.repo_hygiene:
+    required_capabilities:
+    - integridade_da_evidencia
+    - fundamentacao_em_fontes
+  governance-maintainer.create:
+    required_capabilities:
+    - preservacao_de_gates
+    - correcao_tecnica
+  governance-maintainer.binding:
+    required_capabilities:
+    - preservacao_de_gates
+    - correcao_tecnica
+  developer.database:
+    required_capabilities:
+    - correcao_tecnica
+    - preservacao_de_gates
+  codegraph-operations:
+    required_capabilities:
+    - integridade_da_evidencia
+    - fundamentacao_em_fontes
 artifacts:
   agent-auditor:
     responsibility: governanca
@@ -36,6 +136,8 @@ artifacts:
     candidate: GPT-6.2 Sol
     candidate_profiles:
       economico: Gemini 4 Hydrogen
+    mode_responsibilities:
+      repo_hygiene: agent-auditor.repo_hygiene
   agent-root:
     responsibility: roteamento
     risk: high
@@ -48,6 +150,15 @@ artifacts:
     responsibility: governanca
     risk: high
     candidate: Claude Sonnet 5.5
+    mode_responsibilities:
+      business_rules:analyze: arch-advisor.business_rules.analyze
+      requirements: arch-advisor.requirements
+      refactoring_planning: arch-advisor.refactoring_planning
+      test_strategy: arch-advisor.test_strategy
+      ddd: arch-advisor.ddd
+      solution: arch-advisor.solution
+      feature_planning: arch-advisor.feature_planning
+      prompt_synthesis: arch-advisor.prompt_synthesis
   code-review:
     responsibility: engenharia
     risk: high
@@ -55,10 +166,28 @@ artifacts:
     candidate_profiles:
       economico: Gemini 4 Hydrogen
       balanceado: Gemini 4 Hydrogen
+    mode_responsibilities:
+      business_rules:validate: code-review.business_rules.validate
+      geral: code-review.geral
+      somente_estilo: code-review.somente_estilo
+      performance: code-review.performance
+      compliance: code-review.compliance
+      devops: code-review.devops
+      adr: code-review.adr
   codegraph-engine:
     responsibility: fontes
     risk: medium
     candidate: MAI Code 2 Flash
+    mode_responsibilities:
+      context_grounding: codegraph-operations
+      impact_analysis: codegraph-operations
+      call_chain: codegraph-operations
+      dataflow: codegraph-operations
+      architecture_analysis: codegraph-operations
+      cross_repo: codegraph-operations
+      structural_delta: codegraph-operations
+      migration_validation: codegraph-operations
+      index_health: codegraph-operations
   debugger:
     responsibility: engenharia
     risk: high
@@ -66,6 +195,8 @@ artifacts:
     candidate_profiles:
       economico: Claude Sonnet 5.5
       balanceado: Claude Sonnet 5.5
+    mode_responsibilities:
+      triage: debugger.triage
   deep-search:
     responsibility: fontes
     risk: medium
@@ -76,14 +207,23 @@ artifacts:
     responsibility: engenharia
     risk: high
     candidate: MAI Code 2
+    mode_responsibilities:
+      database: developer.database
   docs-engineer:
     responsibility: contexto
     risk: high
     candidate: Claude Haiku 5.5
+    mode_responsibilities:
+      author: docs-engineer.author
+      curate: docs-engineer.curate
+      business_rules:extract: docs-engineer.business_rules.extract
   governance-maintainer:
     responsibility: governanca
     risk: high
     candidate: Claude Sonnet 5.5
+    mode_responsibilities:
+      create: governance-maintainer.create
+      binding: governance-maintainer.binding
   plan-critic:
     responsibility: governanca
     risk: high
@@ -92,6 +232,8 @@ artifacts:
     responsibility: governanca
     risk: high
     candidate: Gemini 4 Hydrogen
+    mode_responsibilities:
+      jira_write: pr-gatekeeper.jira_write
   prompt:add-project-context:
     responsibility: contexto
     risk: medium

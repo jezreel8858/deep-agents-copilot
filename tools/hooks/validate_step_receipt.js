@@ -715,6 +715,18 @@ const PROFILE_NOTE_RE = new RegExp(
   + ' \\| Status: (?:CONFIRMED|PROVISIONAL)$',
 );
 
+function matchesCapabilityReceipt(receipt, stage, trace) {
+  const version = stage?.agent_mode_contract;
+  if (version === undefined) {
+    return !Object.hasOwn(receipt, 'agent_mode') && !Object.hasOwn(receipt, 'agent_mode_contract');
+  }
+  const mode = stage.agent_modes?.[receipt.agent];
+  return version === 1 && receipt.agent_mode_contract === version
+    && typeof mode === 'string' && receipt.agent_mode === mode
+    && typeof trace === 'string' && trace.length > 0 && receipt.workflow_trace_id === trace
+    && typeof stage.step_id === 'string' && receipt.step_id === stage.step_id;
+}
+
 function validateDispatchReceipt({
   expected, eventTrace, text, cwd, gitChangedFiles, advisoryOnly = false, profileNote = null,
 }) {
@@ -728,6 +740,9 @@ function validateDispatchReceipt({
   }
   const { receipt, error } = parseReceipt(text);
   if (error) return { canAdvance: false, reasonCode: 'receipt_invalid' };
+  if (receipt && !matchesCapabilityReceipt(receipt, expected, expected.trace)) {
+    return { canAdvance: false, reasonCode: 'receipt_mode_mismatch' };
+  }
   if (advisoryOnly && receipt) {
     if (receipt.workflow_trace_id !== expected.trace) {
       return { canAdvance: false, reasonCode: 'receipt_dispatch_mismatch' };
@@ -954,6 +969,7 @@ module.exports = {
   checkAllowedFiles,
   validateReceiptPayload,
   validateDispatchReceipt,
+  matchesCapabilityReceipt,
   appendAuditLog,
   runHook,
 };

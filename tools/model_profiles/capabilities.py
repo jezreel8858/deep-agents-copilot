@@ -90,11 +90,12 @@ class Catalog:
         if not environments:
             return False
         policy = self.artifacts[artifact]
+        responsibilities = {policy["responsibility"], *policy.get("mode_responsibilities", {}).values()}
         return all(
             any(
                 decision["state"] == "qualified"
                 and decision["model"] == model
-                and decision["responsibility"] == policy["responsibility"]
+                and decision["responsibility"] == responsibility
                 and decision["risk"] == policy["risk"]
                 and decision["environment"] == environment
                 and decision["configuration"] == self.execution_environments[environment]["configuration"]
@@ -104,6 +105,7 @@ class Catalog:
                 for ident, decision in self.qualifications.items()
             )
             for environment in environments
+            for responsibility in responsibilities
         )
 
     def select(self, profile: str, legacy_profile: str, artifact: str, model: str,
@@ -208,6 +210,9 @@ def load(repo: Path, artifacts: set[str], models: set[str]) -> Catalog | None:
         entry = _mapping(policy, ident)
         _require(entry.get("responsibility") in responsibilities and entry.get("risk") in RISKS,
                  f"{ident}: responsabilidade ou risco inválido")
+        by_mode = _mapping(entry.get("mode_responsibilities", {}), ident)
+        _require(all(isinstance(r, str) and r in responsibilities for r in by_mode.values()),
+                 f"{ident}: responsabilidade de modo inválida")
         hypotheses = _mapping(entry.get("candidate_profiles", {}), ident)
         _require(all(isinstance(name, str) and name for name in
                      [entry.get("candidate"), *hypotheses.values()]),

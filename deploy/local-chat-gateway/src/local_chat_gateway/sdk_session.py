@@ -472,7 +472,11 @@ def _native_non_write_allowed(
     handler: Callable[[str, Mapping[str, Any]], bool],
     mode: str,
 ) -> bool:
+    from governance_runner.routing.graph_policy import requires_jira_write_authorization
+
     identifier, native_safe = _identificador_e_seguro_nativo(request)
+    if requires_jira_write_authorization(identifier):
+        return False
     allowed = (
         identifier != "write"
         and (identifier != "shell" or native_safe)

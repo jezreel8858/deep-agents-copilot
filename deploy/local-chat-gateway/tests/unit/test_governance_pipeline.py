@@ -811,6 +811,10 @@ receipt:
   n: 1
   handoff_seq: 1
   agent: "@debugger"
+  agent_mode: triage
+  agent_mode_contract: 1
+  step_id: triagem_rca
+  workflow_trace_id: gateway-trace
   status: done
   step_delta:
     mode: readonly_analysis
@@ -819,6 +823,7 @@ receipt:
     assert governance_pipeline.gateway_graph_receipt(root, state, stage, receipt.replace("@debugger", "@developer")) is None
     accepted = governance_pipeline.gateway_graph_receipt(root, state, stage, receipt)
     assert accepted["completed"]["triagem_rca"]["agent"] == "@debugger"
+    assert accepted["completed"]["triagem_rca"]["agent_mode"] == "triage"
     next_state, next_stage = governance_pipeline.gateway_graph_dispatch(
         root, state["workflow"], "FAST", state["scope"], "other-trace", accepted, "next-dispatch",
     )

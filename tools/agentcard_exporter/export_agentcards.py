@@ -133,6 +133,13 @@ def convert_agent_to_agentcard(agent_id: str, data: Dict[str, Any], catalog_path
             "estimated_time_minutes": data.get("estimated_time_minutes", 15)
         }
     }
+    if data.get("default_mode"):
+        default = data["default_mode"]
+        card["metadata"]["operational_modes"] = {
+            "contract": 1,
+            "default": default,
+            "declared": sorted({default, *data.get("modes", {})}),
+        }
     return card
 
 

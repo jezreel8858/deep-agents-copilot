@@ -62,6 +62,15 @@
   "metadata": {
     "catalog_source": ".github/agents/catalog.yaml",
     "priority": 6.5,
-    "estimated_time_minutes": 25
+    "estimated_time_minutes": 25,
+    "operational_modes": {
+      "contract": 1,
+      "default": "author",
+      "declared": [
+        "author",
+        "business_rules:extract",
+        "curate"
+      ]
+    }
   }
 }
