@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 import json
+import os
+import shutil
+import subprocess
+import sys
 from time import perf_counter
 
 import jsonschema
@@ -10,7 +14,7 @@ import pytest
 
 from test_ecosystem import ROOT, fixture_root, git, invoke, repo
 
-from tools.bootstrap.graph_evidence import CACHE, result_for, verify
+from tools.bootstrap.graph_evidence import CACHE, result_for, retain_baseline, verify
 from tools.bootstrap.projects import graph_command
 from governance_runner.routing.graph_policy import compile_pipeline, validate_step
 
@@ -120,10 +124,137 @@ def test_cross_repo_only_verifies_participants_of_the_selected_endpoint(monkeypa
     state = {"projects": {name: {} for name in ("frontend", "api", "unrelated")}, "catalog_key": "resolved",
              "catalog": {"integrations": [edge, edge | {"provider": {"project": "unrelated"}, "route": "/other"}]}}
     monkeypatch.setattr(__main__, "catalog_key", lambda *_: "resolved")
-    monkeypatch.setattr(graph_evidence, "published_snapshot", lambda root, name, roots: (revisions[name], None))
+    monkeypatch.setattr(graph_evidence, "snapshot_state", lambda root, name, roots: (revisions[name], None))
     facts, peers = graph_evidence.cross_repo(ROOT, "frontend", state, (), ["GET /orders"])
     assert [fact["id"] for fact in facts] == ["orders"]
     assert peers == {"frontend": "a", "api": "b"}
+
+
+def test_scope_normalization_preserves_target_and_expands_verified_impact():
+    templates = json.loads(TEMPLATES.read_text(encoding="utf-8"))
+    bug = compile_pipeline(templates, "WORKFLOW-BUG-FIX", "FAST", [],
+                           {"kind": "unknown", "project": "api"})["pipeline"]
+    assert bug["etapas"][0]["agent"] == "@codegraph-engine"
+    assert compile_for("BUG-FIX", "runtime", project="api")["etapas"][0]["agent"] == "@debugger"
+    for kind, workflow, file in [
+        ("documentary", "GOVERNANCE-MAINTENANCE", "README.md"),
+        ("cosmetic", "UI-LAYOUT", "button.component.scss"),
+    ]:
+        stages = compile_for(workflow, kind, project="api", target_files=[file])["etapas"]
+        assert not any(stage.get("graph_requirement") for stage in stages)
+    impacted = compile_pipeline(templates, "WORKFLOW-BUG-FIX", "FAST", ["HIGH_BLAST_RADIUS"],
+                                {"kind": "local", "project": "api"})["pipeline"]
+    assert any(stage.get("graph_requirement", {}).get("mode") == "structural_delta"
+               for stage in impacted["etapas"])
+
+
+def test_inconclusive_attempt_unlocks_only_readonly_rca():
+    pipeline = compile_for("BUG-FIX", "structural", project="api", symbols=["unresolved"])
+    first, debugger, planning = pipeline["etapas"][:3]
+    claim = {"status": "partial"}
+
+    def verify_attempt(root, evidence, requirement):
+        assert requirement["allow_inconclusive"]
+        return "graph_attempt_verified"
+
+    attempt = validate_step(ROOT, pipeline, {}, first["n"], first["agent"], {"graph_evidence": claim},
+                            verify=verify_attempt, completed={})
+    assert attempt == {"reasonCode": "allowed", "claim": claim, "inconclusive": True}
+    completed = {first["step_id"]: attempt}
+    receipts = {first["step_id"]: claim}
+    assert validate_step(ROOT, pipeline, receipts, debugger["n"], debugger["agent"], {},
+                         completed=completed)["reasonCode"] == "allowed"
+    completed[debugger["step_id"]] = {}
+    assert validate_step(ROOT, pipeline, receipts, planning["n"], planning["agent"], {},
+                         completed=completed)["reasonCode"] == "graph_evidence_inconclusive"
+
+
+def test_completed_grounding_is_historical_at_first_mutation_receipt():
+    pipeline = compile_for("BUG-FIX", "structural", project="api")
+    first = pipeline["etapas"][0]
+    mutation = next(item for item in pipeline["etapas"] if item.get("mutates"))
+    steps = [first, {**mutation, "n": 2}]
+    historical = {first["step_id"]: {"claim": "accepted before red test"}}
+    verdict = validate_step(
+        ROOT, {"etapas": steps}, {first["step_id"]: "accepted before red test"}, 2, mutation["agent"], {},
+        verify=lambda *_: "graph_evidence_stale", completed=historical,
+    )
+    assert verdict["reasonCode"] == "allowed"
+
+
+def test_verified_impact_cannot_disappear_after_workflow_lock():
+    templates = json.loads(TEMPLATES.read_text(encoding="utf-8"))
+    scope = {"kind": "local", "project": "api", "allowed_files": ["src/**"], "baseline": "a" * 40,
+             "plan_ref": "docs/plans/implementation/scope.md"}
+    started = compile_pipeline(templates, "WORKFLOW-BUG-FIX", "STANDARD", ["PUBLIC_CONTRACT_BREAK"], scope)
+    locked = compile_pipeline(templates, "WORKFLOW-BUG-FIX", "STANDARD", [], scope,
+                              previous_scope=started["normalized_scope"], previous_pipeline=started["pipeline"],
+                              locked=True, workflow_trace_id="locked-risk")
+    assert locked["pipeline"]["verified_impacts"] == ["PUBLIC_CONTRACT_BREAK"]
+    delta = next(item["graph_requirement"] for item in locked["pipeline"]["etapas"]
+                 if item.get("graph_requirement", {}).get("mode") == "structural_delta")
+    assert delta["plan_ref"] == scope["plan_ref"] and delta["workflow_trace_id"] == "locked-risk"
+
+
+def test_migration_interleaves_grounding_and_delta_for_each_named_batch():
+    stages = compile_for("FRAMEWORK-MIGRATION", "structural", project="api",
+                         migration_batches=[{"id": "base", "target_files": ["src/base.ts"]},
+                                            {"id": "api", "target_files": ["src/api.ts"]}])["etapas"]
+    ids = [item["step_id"] for item in stages]
+    ordered = ["blast_radius_lote.base", "reescrita_codemod.base", "validacao_incremental_lote.base",
+               "blast_radius_lote.api", "reescrita_codemod.api", "validacao_incremental_lote.api",
+               "structural_impact_gate", "auditoria_reversa"]
+    assert sorted(ordered, key=ids.index) == ordered
+    requirements = {item["step_id"]: item.get("graph_requirement", {}) for item in stages}
+    assert requirements["blast_radius_lote.api"]["target_files"] == ["src/api.ts"]
+    assert requirements["validacao_incremental_lote.api"]["mode"] == "migration_validation"
+
+
+def verify_native_receipt_via_mcp(root, published_evidence):
+    node = shutil.which("node")
+    if node is None:
+        return
+    # Start the real stdio server with the fixture's published project and the same files shipped in the bundle.
+    modules = [
+        "tools/headless-governance-runner/src/governance_runner/execution_profile.py",
+        "tools/headless-governance-runner/src/governance_runner/routing/graph_policy.py",
+        ".github/agents/workflows/pipeline-templates.json",
+        *[file.relative_to(ROOT).as_posix() for file in (ROOT / "tools/bootstrap").glob("*.py")],
+        *[f"deploy/local-chat-gateway/src/local_chat_gateway/{file}" for file in
+          ("__init__.py", "knowledge_refresh.py", "project_overlay.py", "projects_catalog.py")],
+    ]
+    for name in modules:
+        destination = root / name
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / name, destination)
+    trace = "native-mcp"
+    evidence = {"mutates": False, "scope_verified": True, "high_confidence": True, "impacts": []}
+    scope = {"kind": "local", "project": "api", "facts_only": True, "target_files": ["main.ts"]}
+    receipt = {
+        "receipt_id": "native", "n": 1, "agent": "@codegraph-engine", "banner_ref": "codegraph-engine",
+        "handoff_seq": 1, "artefato": "N/A", "plan_ref": "N/A", "gate_resolucao": "none",
+        "verdict_from_agent": "graph complete", "status": "done",
+        "step_delta": {"mode": "readonly_analysis", "graph_evidence": published_evidence,
+                       "notes_for_next_step": "Perfil: FAST | Risco: LOW | Status: CONFIRMED",
+                       "plan_conformance": {"within_allowed_files": True, "out_of_scope_files": []}},
+    }
+    text = 'Agente Ativo: codegraph-engine\n\n' + '```yaml\n' + "receipt: " + json.dumps(receipt) + '\n```'
+    calls = [
+        ("assess_execution_profile", {"trace": trace, "workflow": "WORKFLOW-TECHNICAL-ANALYSIS",
+                                      "evidence": evidence, "structural": scope}),
+        ("validate_step_receipt", {"trace": trace, "n": 1, "agent": "@codegraph-engine",
+                                   "handoff_seq": 1, "text": text}),
+    ]
+    requests = [{"jsonrpc": "2.0", "id": i, "method": "tools/call",
+                 "params": {"name": name, "arguments": arguments}}
+                for i, (name, arguments) in enumerate(calls, 1)]
+    process = subprocess.run([node, str(root / "tools/hooks/receipt_mcp.js")], cwd=root,
+                             input="\n".join(map(json.dumps, requests)) + "\n", text=True, encoding="utf-8",
+                             env=os.environ | {"DAC_PYTHON": sys.executable}, capture_output=True, timeout=65, check=True)
+    assessment, verdict = [json.loads(json.loads(line)["result"]["content"][0]["text"])
+                           for line in process.stdout.splitlines()]
+    assert assessment["pipeline"]["etapas"][0]["agent"] == "@codegraph-engine"
+    assert verdict["canAdvance"] is True, verdict
 
 
 @pytest.mark.skipif(not graph_command(), reason="native CodeGraph unavailable")
@@ -161,6 +292,7 @@ def test_native_evidence_tracks_baseline_consent_and_dirty_tree(tmp_path, capsys
     assert verify(root, warm, {**expect, "symbols": ["missing"]}) == "graph_evidence_scope_mismatch"
     missing = result_for(root, "api", "context_grounding", ["missing"], roots=roots)
     assert missing["status"] == "partial" and missing["facts"] is None
+    assert verify(root, missing, {**expect, "symbols": ["missing"], "allow_inconclusive": True}) == "graph_attempt_verified"
     for mode, symbols in (("call_chain", ["add"]), ("impact_analysis", ["add"]),
                           ("architecture_analysis", []), ("cross_repo", [])):
         other = result_for(root, "api", mode, symbols, roots=roots)
@@ -171,13 +303,31 @@ def test_native_evidence_tracks_baseline_consent_and_dirty_tree(tmp_path, capsys
     jsonschema.validate(targeted, schema)
     assert verify(root, targeted, {"project": "api", "mode": "architecture_analysis",
                                    "target_files": ["main.ts"], "replay": True}) == "allowed"
+    verify_native_receipt_via_mcp(root, targeted)
     flow = result_for(root, "api", "dataflow", ["add"], roots=roots)
     assert flow["status"] in {"complete", "partial"}, flow
 
+    baseline = first["snapshot"]["commit_sha"]
+    trace = "active-test-run"
+    plan_ref = "docs/plans/implementation/active-test.md"
+    plan = root / plan_ref
+    plan.parent.mkdir(parents=True)
+    plan.write_text(f"---\nstatus: APPROVED\napproved: true\nplan_ref: {plan_ref}\n---\n", encoding="utf-8")
+    assert retain_baseline(root, "api", baseline, trace, plan_ref, roots, consent=True)["pinned"]
     (project / "new.ts").write_text("export const dirty = true;\n", encoding="utf-8")
-    stale = result_for(root, "api", "index_health", (), roots=roots)
-    assert stale["status"] == "stale"
-    assert verify(root, warm, expect) in {"graph_evidence_unavailable", "graph_evidence_stale"}
+    dirty = result_for(root, "api", "index_health", (), roots=roots, persist=True)
+    assert dirty["status"] == "complete", dirty
+    assert dirty["snapshot"]["snapshot_kind"] == "working_tree"
+    assert verify(root, warm, expect) == "graph_evidence_stale"
+    assert result_for(root, "api", "index_health", (), roots=roots)["cache_hit"]
+    (project / "new.ts").write_text("export const dirty = null;\n", encoding="utf-8")
+    edited = result_for(root, "api", "index_health", (), roots=roots)
+    assert not edited["cache_hit"] and edited["snapshot"]["working_tree_hash"] != dirty["snapshot"]["working_tree_hash"]
+    assert verify(root, dirty, {"project": "api", "mode": "index_health"}) == "graph_evidence_stale"
+    working_delta = result_for(root, "api", "structural_delta", (), baseline, roots=roots,
+                               allowed_files=["new.ts"], workflow_trace_id=trace, plan_ref=plan_ref)
+    assert working_delta["status"] == "complete", working_delta
+    assert working_delta["facts"]["changed_files"] == ["new.ts"]
     (project / "new.ts").unlink()
     (project / "main.ts").write_text(files["main.ts"].replace("add(2)", "sub(2)") +
                                       "export function sub(a: number) { return a - 1; }\n", encoding="utf-8")
@@ -212,3 +362,20 @@ def test_native_evidence_tracks_baseline_consent_and_dirty_tree(tmp_path, capsys
     assert cycle["status"] == "complete", cycle
     assert cycle["facts"]["new_cycles"], cycle
     assert verify(root, cycle, {**verified, "baseline": before_cycle, "allowed_files": ["*.ts"]}) == "plan_drift_detected"
+    older = result_for(root, "api", "structural_delta", (), baseline, roots=roots,
+                       allowed_files=["*.ts"], workflow_trace_id=trace, plan_ref=plan_ref)
+    assert older["status"] == "complete", older
+    assert set(older["facts"]["changed_files"]) == {"a.ts", "b.ts", "main.ts"}
+    cycle_commit = cycle["snapshot"]["commit_sha"]
+    assert retain_baseline(root, "api", cycle_commit, "rename-trace", plan_ref, roots, consent=True)["pinned"]
+    git(project, "mv", "a.ts", "moved.ts")
+    (project / "b.ts").unlink()
+    renamed = result_for(root, "api", "structural_delta", (), cycle_commit, roots=roots,
+                         allowed_files=["*.ts"], workflow_trace_id="rename-trace", plan_ref=plan_ref)
+    assert renamed["status"] == "complete", renamed
+    assert renamed["snapshot"]["snapshot_kind"] == "working_tree"
+    assert set(renamed["facts"]["changed_files"]) == {"a.ts", "b.ts", "moved.ts"}
+    assert retain_baseline(root, "api", baseline, trace, plan_ref, roots, consent=True, release=True)["released"]
+    discarded = result_for(root, "api", "structural_delta", (), baseline, roots=roots,
+                           allowed_files=["*.ts"], workflow_trace_id=trace, plan_ref=plan_ref)
+    assert discarded["status"] == "partial"

@@ -678,6 +678,7 @@ class PermissionPolicyStub:
         catalogo: Catalogo,
         checkpoint_aberto: bool,
         caminho_destino: Path,
+        compiled_stage_approved: bool | None = None,
     ) -> WriteDecision:
         """Avalia se uma escrita em `caminho_destino` e autorizada.
 
@@ -706,11 +707,13 @@ class PermissionPolicyStub:
             return self._decidir(allowed=False, reason="propose_mode_diff_only")
 
         # Modo apply — 4 guardas, nesta ordem exata.
-        try:
-            # Aqui a transicao valida a fase; os guardas seguintes autorizam a escrita.
-            transicionar(sessao, evento, tabela, projection_only=True)
-        except TransicaoInvalidaError:
+        if compiled_stage_approved is False:
             return self._decidir(allowed=False, reason="phase_forbids_write")
+        if compiled_stage_approved is None:
+            try:
+                transicionar(sessao, evento, tabela, projection_only=True)
+            except TransicaoInvalidaError:
+                return self._decidir(allowed=False, reason="phase_forbids_write")
 
         deriva = detectar_deriva(sessao, evento.turno, catalogo)
         if deriva.houve:

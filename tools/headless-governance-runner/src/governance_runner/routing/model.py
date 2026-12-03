@@ -93,6 +93,7 @@ class GraphDispatch:
     scope: dict = field(default_factory=dict)
     profile: str = "STRICT"
     impacts: tuple[str, ...] = ()
+    trace: str | None = None
 
 
 @dataclass(frozen=True)
@@ -145,6 +146,7 @@ class Evento:
     graph_dispatch: GraphDispatch | None = None
     graph_completion: GraphCompletion | None = None
     workflow_root: Path | None = None
+    workflow_trace_id: str | None = None
     structural: dict | None = None
     execution_profile: str | None = None
     impacts: tuple[str, ...] | None = None

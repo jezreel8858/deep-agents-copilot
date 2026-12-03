@@ -186,6 +186,16 @@ def test_real_ecosystem(tmp_path, capsys):
     assert {(edge["consumer"]["project"], edge["provider"]["project"], edge["method"], edge["status"])
             for edge in links} == {("angular", "backend", "GET", "confirmed"), ("backend", "service", "GET", "confirmed")}
     assert all(edge["approval"] == "pending" for edge in links)
+    from tools.bootstrap.graph_evidence import result_for, verify
+
+    scoped = result_for(root, "angular", "cross_repo", (), roots=(repos,),
+                        selectors={"endpoints": ["GET /items"]})
+    assert scoped["status"] == "complete", scoped
+    peers = scoped["facts"]["participants"]
+    assert set(peers) == {"angular", "backend"}
+    assert all(detail["files"] and detail["coverage"] for detail in peers.values())
+    assert verify(root, scoped, {"mode": "cross_repo", "project": "angular",
+                                 "endpoints": ["GET /items"], "replay": True}) == "allowed"
     edge = next(edge for edge in links if edge["consumer"]["project"] == "angular")
     plan = ("connect", *scope, "--approve-integration", edge["id"])
     before = (root / ".context/bootstrap/state.json").read_bytes()

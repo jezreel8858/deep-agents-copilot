@@ -794,3 +794,33 @@ def test_preparar_turno_consumes_intencao_e_preserva_deriva_no_grafo_real():
     continued = governance_pipeline.preparar_turno(analysis, "continue", graph, table)
     assert continued.agente_escolhido == "arch-advisor"
     assert not continued.roteou_novamente
+
+
+def test_gateway_graph_dispatch_uses_canonical_next_stage_and_checks_receipt():
+    from pathlib import Path
+
+    root = next(parent for parent in Path(__file__).resolve().parents if (parent / ".github/agents/workflows").is_dir())
+    state, stage = governance_pipeline.gateway_graph_dispatch(
+        root, "WORKFLOW-BUG-FIX", "FAST", {"project": "api", "kind": "runtime"}, "gateway-trace",
+        dispatch_id="test-dispatch",
+    )
+    assert stage["step_id"] == "triagem_rca"
+    assert stage["agent"] == "@debugger"
+    receipt = """```yaml
+receipt:
+  n: 1
+  handoff_seq: 1
+  agent: "@debugger"
+  status: done
+  step_delta:
+    mode: readonly_analysis
+    plan_conformance: {within_allowed_files: true, out_of_scope_files: []}
+```"""
+    assert governance_pipeline.gateway_graph_receipt(root, state, stage, receipt.replace("@debugger", "@developer")) is None
+    accepted = governance_pipeline.gateway_graph_receipt(root, state, stage, receipt)
+    assert accepted["completed"]["triagem_rca"]["agent"] == "@debugger"
+    next_state, next_stage = governance_pipeline.gateway_graph_dispatch(
+        root, state["workflow"], "FAST", state["scope"], "other-trace", accepted, "next-dispatch",
+    )
+    assert next_state["trace"] == "gateway-trace"
+    assert next_stage["step_id"] == "plano_materializacao"

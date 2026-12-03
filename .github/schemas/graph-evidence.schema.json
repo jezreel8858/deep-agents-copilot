@@ -109,6 +109,14 @@
         },
         "comparison_scope": {
           "const": "release"
+        },
+        "workflow_trace_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9._-]{1,128}$"
+        },
+        "plan_ref": {
+          "type": "string",
+          "maxLength": 240
         }
       }
     },
@@ -138,6 +146,12 @@
         },
         "graph_revision": {
           "type": "string"
+        },
+        "snapshot_kind": {
+          "enum": [
+            "published",
+            "working_tree"
+          ]
         }
       }
     },

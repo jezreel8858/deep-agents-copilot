@@ -95,9 +95,26 @@ const structuralList = (pattern) => ({
 const structuralProperties = {
   kind: { type: 'string', enum: ['local', 'structural', 'cross_repo', 'runtime', 'documentary', 'cosmetic', 'conceptual', 'unknown'] },
   project: { type: 'string', maxLength: 100, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' },
+  plan_ref: { type: 'string', maxLength: 240, pattern: '^docs/plans/(?:implementation|governance)/[A-Za-z0-9._-]+[.]md$' },
   baseline: { type: ['string', 'null'], pattern: '^[a-f0-9]{40}(?:[a-f0-9]{24})?$' },
   source: { type: 'string', enum: ['declared', 'binding', 'step_verified', 'unknown'] },
   facts_only: { type: 'boolean', description: 'Technical Analysis restrita a fatos estruturais.' },
+  affected_projects: {
+    type: 'object', maxProperties: 8, additionalProperties: {
+      type: 'object', additionalProperties: false, required: ['baseline', 'allowed_files'],
+      properties: {
+        baseline: { type: 'string', pattern: '^[a-f0-9]{40}(?:[a-f0-9]{24})?$' },
+        allowed_files: structuralList('^[A-Za-z0-9_./?* -]{1,220}$'),
+      },
+    },
+  },
+  migration_batches: {
+    type: 'array', maxItems: 8, items: {
+      type: 'object', additionalProperties: false, required: ['id', 'target_files'],
+      properties: { id: { type: 'string', pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', maxLength: 48 },
+        target_files: structuralList('^[A-Za-z0-9_./ -]{1,220}$') },
+    },
+  },
   symbols: structuralList('^[A-Za-z0-9_$.:/@#<>-]{1,200}$'),
   target_files: structuralList('^[A-Za-z0-9_./ -]{1,220}$'),
   target_modules: structuralList('^[A-Za-z0-9_$.:/@#<>-]{1,200}$'),
@@ -204,12 +221,19 @@ function validEvidence(evidence) {
 
 function validStructural(scope) {
   if (!isRecord(scope) || Object.keys(scope).some((key) => !Object.hasOwn(structuralProperties, key))) return false;
-  const targets = ['symbols', 'target_files', 'target_modules', 'endpoints', 'target_hints'];
-  if (['documentary', 'cosmetic', 'conceptual'].includes(scope.kind) && targets.some((key) => scope[key]?.length)) {
-    return false;
-  }
   return Object.entries(scope).every(([key, value]) => {
     const property = structuralProperties[key];
+    if (key === 'affected_projects') return isRecord(value) && Object.keys(value).length <= 8
+      && (!Object.keys(value).length || [undefined, 'unknown', 'cross_repo'].includes(scope.kind))
+      && Object.entries(value).every(([project, bounds]) => isRecord(bounds)
+        && Object.keys(bounds).length === 2 && Boolean(bounds.baseline) && Boolean(bounds.allowed_files?.length)
+        && Object.keys(bounds).every((field) => ['baseline', 'allowed_files'].includes(field))
+        && validStructural({ project, ...bounds }));
+    if (key === 'migration_batches') return Array.isArray(value) && value.length <= 8
+      && value.every((batch) => isRecord(batch) && Object.keys(batch).length === 2
+        && matches(property.items.properties.id, batch.id) && batch.id.length <= 48
+        && Boolean(batch.target_files?.length) && validStructural({ target_files: batch.target_files }))
+      && new Set(value.map((batch) => batch.id)).size === value.length;
     if (property.enum) return property.enum.includes(value);
     if (property.type === 'boolean') return typeof value === 'boolean';
     if (key === 'baseline' && value === null) return true;
@@ -314,7 +338,7 @@ function pythonJson(args, payload, timeout = 10000) {
   try { return JSON.parse(result.stdout); } catch { return null; }
 }
 
-function buildPipeline(workflow, assessment, evidence, structural, prior, locking = false) {
+function buildPipeline(workflow, assessment, evidence, structural, prior, locking = false, trace = prior?.trace) {
   if (runtimeFingerprint() !== RUNTIME_FINGERPRINT) {
     return { pipeline: null, pipeline_error: 'graph_runtime_restart_required' };
   }
@@ -331,6 +355,7 @@ function buildPipeline(workflow, assessment, evidence, structural, prior, lockin
     templates: loaded, workflow, profile: assessment.execution_profile, impacts: evidence.impacts || [],
     scope: structural, previous_scope: prior?.structural, locked: prior?.locked,
     previous_pipeline: prior?.lastPipeline, completed: Object.fromEntries(prior?.completed || []), locking,
+    workflow_trace_id: trace,
   }) || { pipeline: null, pipeline_error: 'graph_policy_unavailable' };
 }
 
@@ -348,11 +373,11 @@ function assess({ trace = newTrace(), evidence, locked = false, workflow, struct
   const incompatibleWorkflow = workflow && effectiveWorkflow !== workflow;
   const { normalized_scope, completed, ...compiled } = incompatibleWorkflow
     ? { pipeline: null, pipeline_error: 'workflow_locked' }
-    : effectiveWorkflow ? buildPipeline(effectiveWorkflow, assessment, evidence, scope, prior, locked && !prior?.locked) : {};
+    : effectiveWorkflow ? buildPipeline(effectiveWorkflow, assessment, evidence, scope, prior, locked && !prior?.locked, trace) : {};
   const lockAccepted = Boolean(previous?.locked) || locked && (!effectiveWorkflow || Boolean(compiled.pipeline));
   assessments.delete(trace);
   assessments.set(trace, {
-    assessment, evidence, locked: lockAccepted, workflow: effectiveWorkflow,
+    assessment, evidence, trace, locked: lockAccepted, workflow: effectiveWorkflow,
     structural: normalized_scope ?? prior?.structural, pipeline: compiled.pipeline,
     lastPipeline: compiled.pipeline || prior?.lastPipeline,
     pendingScope: compiled.pipeline ? undefined : prior?.pendingScope,
@@ -429,14 +454,14 @@ function validateGraphReceipt(stored, expected, delta) {
   const verdict = pythonJson(['-I', '-B', GRAPH_POLICY], {
     action: 'validate_step', pipeline: stored.pipeline, receipts, completed,
     number: expected.n, agent: expected.agent, delta,
-  }, 35000);
+  }, 180000);
   if (verdict?.reasonCode !== 'allowed') return verdict?.reasonCode || 'graph_evidence_unavailable';
   const stage = stored.pipeline.etapas.find((item) => item.n === expected.n);
   const observation = delta.structural_observation;
   if (observation !== undefined) {
     if (!validStructural(observation) || !['@debugger', '@arch-advisor', '@agent-auditor', '@codegraph-engine',
       '@security-reviewer', '@test-engineer'].includes(expected.agent)
-      || ['baseline', 'allowed_files', 'source', 'facts_only'].some((field) => Object.hasOwn(observation, field))) {
+      || ['baseline', 'plan_ref', 'allowed_files', 'source', 'facts_only', 'affected_projects', 'migration_batches'].some((field) => Object.hasOwn(observation, field))) {
       return 'structural_observation_invalid';
     }
     const update = { kind: 'structural', ...observation, source: 'step_verified' };
@@ -449,6 +474,7 @@ function validateGraphReceipt(stored, expected, delta) {
   }
   stored.completed.set(stage.step_id, {
     agent: expected.agent, handoff_seq: expected.handoff_seq, claim: verdict.claim, skip: verdict.skip,
+    inconclusive: verdict.inconclusive,
   });
   return null;
 }
@@ -499,7 +525,9 @@ function checkStepReceipt({ text, ...expected }) {
   const graphError = validateGraphReceipt(stored, expected, delta);
   if (graphError) return fail(graphError);
   return { canAdvance: true, tracking_status: 'done', reasonCode: 'allowed',
-    ...(stored.pendingScope ? { replan_required: true } : {}) };
+    ...(stored.pendingScope ? { replan_required: true } : {}),
+    ...(stored.completed.get(stored.pipeline?.etapas?.[expected.n - 1]?.step_id)?.inconclusive
+      ? { structural_evidence: 'inconclusive' } : {}) };
 }
 
 function dispatch(request) {

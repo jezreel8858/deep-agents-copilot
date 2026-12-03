@@ -1328,7 +1328,8 @@ def test_mcp_graph_policy_enforces_receipt_and_prerequisite(tmp_path: Path) -> N
 def test_mcp_binds_approved_graph_baseline_on_first_lock(tmp_path: Path) -> None:
     scope = {"kind": "structural", "project": "api", "symbols": ["getOrder"]}
     assessment = {"trace": "wf-graph-plan", "evidence": LEITURA_VERIFICADA, "workflow": "WORKFLOW-BUG-FIX"}
-    approved = {**scope, "baseline": "a" * 40, "allowed_files": ["src/**"]}
+    approved = {**scope, "baseline": "a" * 40, "allowed_files": ["src/**"],
+                "plan_ref": "docs/plans/implementation/approved.md"}
     replies, _ = _mcp(tmp_path, [
         ("assess_execution_profile", assessment | {"structural": scope}),
         ("assess_execution_profile", assessment | {"structural": approved, "locked": True}),
