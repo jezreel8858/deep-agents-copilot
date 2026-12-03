@@ -236,3 +236,41 @@ def test_pnpm_workspace_uses_only_lockfile_importer_for_bound_module(tmp_path):
     context = resolve_stack_context(GITHUB, tmp_path, module, "developer", project="fixture", phase="autoria")
     assert context.versions["locked_version"] == "19.0.0"
     assert context.framework_version is None
+
+def test_required_phases_are_derived_from_operation_without_loading_every_phase():
+    from governance_runner.routing.graph_policy import technical_stage_requirement
+
+    scope = {"kind": "local", "project": "api", "target_files": ["a.py", "b.py"]}
+    developer = technical_stage_requirement({"mutates": True}, scope, "WORKFLOW-FEATURE-DEVELOPMENT", "@developer", "default")
+    assert developer["phases"] == ["seguranca", "autoria", "gate_plano", "lote", "resultado"]
+    technical = technical_stage_requirement({}, scope, "WORKFLOW-TECHNICAL-ANALYSIS", "@arch-advisor", "solution")
+    assert technical["phases"] == ["seguranca", "parecer", "resultado"]
+    validation = technical_stage_requirement({"step_id": "validacao_green"}, scope, "WORKFLOW-BUG-FIX", "@test-engineer", "default")
+    assert "terminal" in validation["phases"] and "gate_plano" not in validation["phases"]
+    assert technical_stage_requirement({}, {**scope, "kind": "documentary", "target_files": ["README.md"]}, "WORKFLOW-TECHNICAL-ANALYSIS", "@arch-advisor", "solution") is None
+    assert technical_stage_requirement({}, {**scope, "kind": "documentary"}, "WORKFLOW-TECHNICAL-ANALYSIS", "@arch-advisor", "solution") is not None
+
+
+def test_missing_skill_of_active_phase_blocks_delivery(tmp_path):
+    from shutil import copytree
+
+    github = tmp_path / "governance" / ".github"
+    for folder in ("agents", "instructions", "skills"):
+        copytree(GITHUB / folder, github / folder)
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "pyproject.toml").touch()
+    (github / "skills/terminal-governance/SKILL.md").unlink()
+    context = resolve_stack_context(github, project, project, "developer", project="api", phase="autoria")
+    assert context.delivery(github, project, trace="t", step_id="s", phases=("resultado",))
+    with pytest.raises(StackContextError, match="missing_context_reference"):
+        context.delivery(github, project, trace="t", step_id="s", phases=("terminal", "resultado"))
+
+def test_authorized_module_must_exist_instead_of_falling_back_to_project_root(tmp_path):
+    from governance_runner.routing.stack_context import scoped_dispatch_context
+
+    (tmp_path / "pyproject.toml").touch()
+    scope = {"source": "binding", "project": "api", "target_modules": ["missing"]}
+    dispatch = {"trace": "t", "step_id": "s", "agent_modes": {"@arch-advisor": "default"}}
+    with pytest.raises(StackContextError, match="technical_module_unbound"):
+        scoped_dispatch_context(GITHUB, tmp_path, scope, dispatch, "arch-advisor")

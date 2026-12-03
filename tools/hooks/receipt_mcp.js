@@ -508,12 +508,27 @@ const MOTIVOS_BLOCKED = ['artefato_nao_gravado', 'aguarda_confirmacao', 'alvo_di
 function resolveTechnicalContext(project, args) {
   const stored = args.trace === undefined ? undefined : assessments.get(args.trace);
   const dispatch = args.trace === undefined ? undefined : graphDispatch(stored).next_dispatch;
+  const rule = dispatch?.technical_context?.['@' + args.role];
   if (args.trace !== undefined && (!stored || !dispatch || dispatch.step_id !== args.step_id
     || ![dispatch.agent, ...dispatch.alternativas].includes('@' + args.role)
     || dispatch.agent_modes?.['@' + args.role] !== args.mode
-    || stored.structural?.project !== args.id
-    || args.phase !== (args.role === 'arch-advisor' ? 'parecer' : 'autoria'))) {
+    || (rule?.project ?? stored.structural?.project) !== args.id
+    || (rule
+      ? ![...rule.phases, 'entrada', 'contexto'].includes(args.phase)
+      : args.phase !== (args.role === 'arch-advisor' ? 'parecer' : 'autoria')))) {
     return { context_status: 'blocked', reason: 'technical_dispatch_mismatch' };
+  }
+  if (rule && !(rule.target_files.length || rule.target_modules.length)) {
+    return { context_status: 'blocked', reason: 'technical_module_unbound' };
+  }
+  const recorded = stored?.technicalDelivery;
+  const prior = recorded?.step === args.step_id && recorded?.role === '@' + args.role
+    && recorded?.module === args.module && recorded?.mode === args.mode ? recorded : null;
+  if (rule && args.phase === 'resultado' && rule.phases.some((phase) => phase !== 'resultado' && !prior?.phases[phase])) {
+    return { context_status: 'blocked', reason: 'technical_phase_prerequisite_missing' };
+  }
+  if (rule && [rule.phase, 'contexto'].includes(args.phase) && !prior?.phases.seguranca) {
+    return { context_status: 'blocked', reason: 'technical_phase_prerequisite_missing' };
   }
   if (!project.path_externo || !path.isAbsolute(project.path_externo)) {
     return { context_status: 'blocked', reason: 'registered_root_unavailable' };
@@ -529,6 +544,7 @@ function resolveTechnicalContext(project, args) {
   for (const skill of args.contextual_skills || []) command.push('--contextual-skill', skill);
   if (args.load_required) command.push('--load-required');
   if (dispatch) command.push('--trace', args.trace, '--step-id', args.step_id);
+  if (rule) command.push('--dispatch-scope', JSON.stringify(rule));
   const result = spawnSync(python, command, {
     encoding: 'utf8', timeout: CLASSIFIER_TIMEOUT_MS, shell: false, windowsHide: true, maxBuffer: 65536,
   });
@@ -548,7 +564,14 @@ function resolveTechnicalContext(project, args) {
         if (typeof value.technical_context_digest !== 'string') {
           return { context_status: 'blocked', reason: 'technical_delivery_unavailable' };
         }
-        stored.technicalDelivery = { step: args.step_id, role: '@' + args.role, digest: value.technical_context_digest };
+        if (rule && (value.module !== args.module || value.mode !== rule.mode || value.phase !== args.phase)) {
+          return { context_status: 'blocked', reason: 'technical_delivery_mismatch' };
+        }
+        stored.technicalDelivery = {
+          step: args.step_id, role: '@' + args.role, module: value.module, mode: value.mode,
+          project: args.id, phases: { ...prior?.phases, [args.phase]: value.technical_context_digest },
+          digest: args.phase === (rule?.phase ?? args.phase) ? value.technical_context_digest : prior?.digest,
+        };
         audit({ ts: new Date().toISOString(), tool: RESOLVE, trace: args.trace,
           step_id: args.step_id, agent: '@' + args.role, technical_context_digest: value.technical_context_digest,
           context_status: 'prepared' });
@@ -738,12 +761,21 @@ function checkStepReceipt({ text, ...expected }) {
     }
     return { canAdvance: false, tracking_status: receipt.status, reasonCode: 'receipt_not_done', motivo };
   }
+  const rule = stage?.technical_context?.[expected.agent];
   const technical = stored.technicalDelivery;
-  if (technical?.step === stage?.step_id && technical
-    && (technical.role !== expected.agent || technical.digest !== delta.technical_context_digest)) {
-    return fail('technical_delivery_mismatch');
-  }
-  if ((!technical || technical.step !== stage?.step_id) && delta.technical_context_digest !== undefined) {
+  const matchesStage = technical?.step === stage?.step_id && technical?.role === expected.agent;
+  if (rule) {
+    if (!matchesStage || technical.mode !== rule.mode || technical.project !== rule.project) {
+      return fail('technical_delivery_required');
+    }
+    if (typeof delta.technical_context_digest !== 'string' || technical.digest !== delta.technical_context_digest) {
+      return fail('technical_delivery_mismatch');
+    }
+    if (rule.phases.some((phase) => !technical.phases[phase])) {
+      return fail('technical_phase_required');
+    }
+  } else if (delta.technical_context_digest !== undefined
+    && (!matchesStage || technical.digest !== delta.technical_context_digest)) {
     return fail('technical_delivery_unobserved');
   }
   const conformance = delta.plan_conformance;
@@ -762,7 +794,7 @@ function checkStepReceipt({ text, ...expected }) {
     if (!completed) return fail('graph_policy_unavailable');
     completed.receipt_digest = digest;
     completed.agent_mode = receipt.agent_mode;
-    if (technical?.step === stage.step_id) completed.technical_context_digest = technical.digest;
+    if (matchesStage && technical.digest) completed.technical_context_digest = technical.digest;
   }
   const projected = graphDispatch(stored);
   return { canAdvance: true, tracking_status: 'done', reasonCode: 'allowed',

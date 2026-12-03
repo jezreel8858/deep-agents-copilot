@@ -167,7 +167,7 @@ def test_missing_sdk_delegation_is_reported_without_registering_a_tool(
     assert "task" in options["excluded_tools"]
 
 
-@pytest.mark.parametrize("case", ["read_only", "insufficient", "mutation", "technical", "technical-developer", "technical-test-engineer"])
+@pytest.mark.parametrize("case", ["read_only", "insufficient", "mutation", "technical", "technical-developer", "technical-test-engineer", "technical-unbound", "technical-wrong-root"])
 def test_sdk_transports_graph_facts_and_keeps_read_only_permissions(monkeypatch, tmp_path, case):
     import json
 
@@ -190,7 +190,17 @@ def test_sdk_transports_graph_facts_and_keeps_read_only_permissions(monkeypatch,
     if technical:
         (tmp_path / "pyproject.toml").write_text("[tool.pytest.ini_options]\n", encoding="utf-8")
     scope = {"source": "binding", "project": "api", "target_files": ["service.py"]} if technical else {}
-    governance_root = Path(__file__).resolve().parents[4] if technical else tmp_path
+    governance_root = tmp_path
+    if technical:
+        from shutil import copytree
+
+        source = Path(__file__).resolve().parents[4] / ".github"
+        governance_root = tmp_path / "governance"
+        for folder in ("agents", "instructions", "skills"):
+            copytree(source / folder, governance_root / ".github" / folder)
+        (governance_root / ".github/projects.local.yaml").write_text(
+            json.dumps({"projetos": [{"id": "api", "path_externo": str(tmp_path)}]}), encoding="utf-8",
+        )
     graph_dispatch = GraphDispatch(governance_root, Workflow.TECHNICAL_ANALYSIS,
                                    {"etapas": [producer, stage], "workflow_trace_id": trace}, scope=scope, trace=trace)
     graph_session = Sessao(Fase.EM_WORKFLOW, Workflow.TECHNICAL_ANALYSIS, 2, role,
@@ -235,10 +245,15 @@ def test_sdk_transports_graph_facts_and_keeps_read_only_permissions(monkeypatch,
                         SimpleNamespace(AssistantMessageData=type("AssistantMessage", (), {}), AssistantIdleData=Idle))
     request = SDKRequest("Analise servico", ("ler_arquivo",),
                          sdk_adapter.construir_permission_handler_read_only(("service.py",)),
-                         graph_session=graph_session, technical_project_root=tmp_path if technical else None)
+                         graph_session=graph_session, technical_project_root=(
+                             governance_root if case == "technical-wrong-root" else
+                             tmp_path if technical and case != "technical-unbound" else None
+                         ))
     client = sdk_adapter._ClienteSDKReal("test-token")
-    if case in {"insufficient", "mutation"}:
-        reason = "graph_context_facts_missing" if case == "insufficient" else "graph_headless_read_only"
+    if case in {"insufficient", "mutation", "technical-unbound", "technical-wrong-root"}:
+        reason = {"insufficient": "graph_context_facts_missing", "mutation": "graph_headless_read_only",
+                  "technical-unbound": "technical_project_binding_required",
+                  "technical-wrong-root": "technical_project_binding_required"}[case]
         with pytest.raises(sdk_adapter.SDKAdapterUnavailableError, match=reason):
             client.invoke(request)
         assert payloads == []
@@ -251,6 +266,8 @@ def test_sdk_transports_graph_facts_and_keeps_read_only_permissions(monkeypatch,
         delivered = json.loads(lines[-1])
         assert delivered["trace"] == trace and delivered["context"]["role"] == role
         assert delivered["context"]["test_runner"] == "pytest"
+        assert {"seguranca", "resultado"} <= set(delivered["context"]["operation_phases"])
+        assert any("verification-before-completion" in row["path"] for row in delivered["content"]["phase_resultado"])
         assert any("python-backend-patterns" in row["path"] for row in delivered["content"]["contextual_skill_artifacts"])
         assert any("python-backend.instructions.md" in row["path"] for row in delivered["content"]["adapter_artifacts"])
     assert payload["trace"] == trace and payload["agent"] == "@" + role and payload["handoff_seq"] == 2

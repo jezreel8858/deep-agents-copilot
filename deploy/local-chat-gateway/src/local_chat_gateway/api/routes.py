@@ -35,6 +35,7 @@ from governance_runner.routing.stack_context import (
     operation_phase,
     StackContextError,
     resolve_stack_context,
+    scoped_dispatch_context,
 )
 
 from local_chat_gateway import governance, governance_pipeline
@@ -1199,6 +1200,9 @@ async def _preparar_turno_de_governanca(
         stack_context = None
         technical_delivery = None
         knowledge = None
+        technical_rule = graph_stage.get("technical_context", {}).get("@" + role) if graph_stage else None
+        if technical_rule is not None and binding is None:
+            raise StackContextError("technical_project_binding_required")
         if binding is not None:
             projeto, modulo, stack = binding
             available_tools = {
@@ -1209,17 +1213,30 @@ async def _preparar_turno_de_governanca(
             }
             project_root = Path(projeto.path_container)
             stage_mode = graph_stage.get("agent_modes", {}).get("@" + role) if graph_stage else None
-            stack_context = resolve_stack_context(
-                settings.governance_github_dir, project_root, modulo, role,
-                project=projeto.id, declared_stack=stack, available_tools=available_tools,
-                phase=operation_phase(role), mode=stage_mode,
-            )
-            if stack_context is not None:
-                technical_delivery = stack_context.delivery(
-                    settings.governance_github_dir, project_root,
-                    trace=graph_state["trace"] if graph_state else None,
-                    step_id=graph_stage["step_id"] if graph_stage else None,
+            if technical_rule is not None:
+                if technical_rule["project"] != projeto.id:
+                    raise StackContextError("technical_project_binding_required")
+                technical_delivery = scoped_dispatch_context(
+                    settings.governance_github_dir, project_root.resolve(), {**technical_rule, "source": "binding"},
+                    {**graph_stage, "trace": graph_state["trace"]}, role, available_tools=available_tools,
+                    module=modulo if modulo.resolve() != project_root.resolve() else None, declared_stack=stack,
+                    budget=settings.governance_context_budget_bytes,
                 )
+                if technical_delivery is None:
+                    raise StackContextError("technical_delivery_required")
+            else:
+                stack_context = resolve_stack_context(
+                    settings.governance_github_dir, project_root, modulo, role,
+                    project=projeto.id, available_tools=available_tools,
+                    phase=operation_phase(role), mode=stage_mode,
+                )
+                if stack_context is not None:
+                    technical_delivery = stack_context.delivery(
+                        settings.governance_github_dir, project_root,
+                        trace=graph_state["trace"] if graph_state else None,
+                        step_id=graph_stage["step_id"] if graph_stage else None,
+                        phases=("seguranca", "resultado"),
+                    )
             knowledge = await asyncio.to_thread(
                 retrieve, Path(settings.gateway_db_path).resolve().parent / "knowledge",
                 projeto, mensagem_atual, use_codegraph=settings.mcp_codegraph_enabled,
@@ -1315,6 +1332,19 @@ async def _preparar_turno_de_governanca(
         enable_workflow_writes=settings.gateway_governance_permissions and compiled_write_ready,
         compiled_stage_approved=graph_state["locked"] if graph_stage is not None and graph_state is not None else None,
     )
+    if technical_rule is not None:
+        authorized_operation = permission_handler
+        phases = set(technical_delivery["context"]["operation_phases"])
+
+        def permission_handler(tool_name, params):
+            name = tool_name.lower()
+            if (name in {"shell", "terminal", "run_in_terminal"} and "terminal" not in phases
+                or ("ctx_batch" in name and len(params.get("commands") or ()) > 1
+                    and graph_stage.get("mutates") and "lote" not in phases)
+                or (name in {"write", "edit", "apply_patch"} and "gate_plano" not in phases)):
+                return False
+            return authorized_operation(tool_name, params)
+
     custom_agents = getattr(request.app.state, "custom_agents", None)
     write_authorizer = None
     if (

@@ -740,6 +740,25 @@ _DELIM_SYSTEM_INICIO = "<<<SYSTEM_PROMPT>>>"
 _DELIM_SYSTEM_FIM = "<<<END_SYSTEM_PROMPT>>>"
 
 
+def _require_registered_project(governance_root: Path, project: str | None, candidate: Path) -> Path:
+    import yaml
+
+    github = (governance_root / ".github").resolve()
+    registry = github / "projects.local.yaml"
+    if not project or registry.is_symlink() or not github.is_relative_to(governance_root.resolve()):
+        raise PermissionError("technical_project_binding_required")
+    try:
+        data = yaml.safe_load(registry.read_text(encoding="utf-8"))
+        entries = [row for row in data["projetos"] if isinstance(row, dict) and row.get("id") == project]
+        if len(entries) == 1:
+            registered = Path(entries[0]["path_externo"])
+            if registered.is_absolute() and registered.is_dir() and registered.resolve() == candidate.resolve():
+                return registered.resolve()
+    except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError) as exc:
+        raise PermissionError("technical_project_binding_required") from exc
+    raise PermissionError("technical_project_binding_required")
+
+
 def _compor_prompt(request: SDKRequest) -> str:
     """Compoe o prompt enviado a sessao.
 
@@ -749,7 +768,7 @@ def _compor_prompt(request: SDKRequest) -> str:
     """
     prompt = request.prompt
     if request.graph_session is not None:
-        from governance_runner.routing.graph_policy import format_graph_dispatch
+        from governance_runner.routing.graph_policy import format_graph_dispatch, technical_stage_requirement
 
         dispatch = request.graph_session.next_dispatch
         if not dispatch:
@@ -761,16 +780,26 @@ def _compor_prompt(request: SDKRequest) -> str:
         agent = "@" + request.graph_session.agente_ativo.lstrip("@")
         prompt += format_graph_dispatch(dispatch, agent)
         graph = request.graph_session.graph_dispatch
-        if graph is not None and request.technical_project_root is not None:
-            try:
-                technical = scoped_dispatch_context(
-                    graph.root / ".github", request.technical_project_root.resolve(),
-                    graph.scope, dispatch, agent.removeprefix("@"),
-                    available_tools=request.ferramentas_permitidas,
+        if graph is not None:
+            requirement = dispatch.get("technical_context", {}).get(agent)
+            if requirement is None:
+                requirement = technical_stage_requirement(
+                    dispatch, graph.scope, graph.workflow, agent, dispatch.get("agent_modes", {}).get(agent),
                 )
-            except StackContextError as exc:
-                raise PermissionError(str(exc)) from exc
-            if technical is not None:
+            if requirement is not None:
+                if request.technical_project_root is None:
+                    raise PermissionError("technical_project_binding_required")
+                root = _require_registered_project(graph.root, requirement.get("project"), request.technical_project_root)
+                dispatch = {**dispatch, "technical_context": {agent: requirement}}
+                try:
+                    technical = scoped_dispatch_context(
+                        graph.root / ".github", root, {**requirement, "source": "binding"}, dispatch, agent.removeprefix("@"),
+                        available_tools=request.ferramentas_permitidas,
+                    )
+                except StackContextError as exc:
+                    raise PermissionError(str(exc)) from exc
+                if technical is None:
+                    raise PermissionError("technical_delivery_required")
                 prompt += render_technical_delivery(technical)
     if not request.system_prompt or request.sessao_isolada:
         return prompt

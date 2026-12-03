@@ -113,6 +113,8 @@ allowed_files:
 - tools/headless-governance-runner/tests/routing_unit/test_stack_context.py
 - tools/headless-governance-runner/tests/runner_unit/test_sdk_adapter.py
 - tools/hooks/receipt_mcp.js
+- tests/operational_flow/test_stop_hook_receipt_validator.py
+- tools/headless-governance-runner/src/governance_runner/routing/graph_policy.py
 related-planning-doc: N/A — plano raiz (WORKFLOW-GOVERNANCE-MAINTENANCE)
 ---
 
@@ -485,3 +487,5 @@ Em ambiente isolado e autorizado, tornar indisponível somente o resolvedor/via 
 - [ ] Implementação, testes, auditoria e relatório comprovam todos os 31 aceites.
 
 A revisão técnica do PR #100 detalha o delta autorizado e a evidência por aceite no [plano executivo](../implementation/20261203-183219-governance-maintenance-capability-first-engineering-quality.md#revisão-técnica-do-pr-100).
+
+As correções residuais foram registradas na [matriz do plano executivo](../implementation/20261203-183219-governance-maintenance-capability-first-engineering-quality.md#correções-residuais-do-pr-100).

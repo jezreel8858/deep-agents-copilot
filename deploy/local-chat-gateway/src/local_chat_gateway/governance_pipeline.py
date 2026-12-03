@@ -520,6 +520,15 @@ def gateway_graph_receipt(root, state, stage, content, *, technical_delivery=Non
     if len(receipts) != 1:
         return None
     receipt = receipts[0]
+    requirement = stage.get("technical_context", {}).get(receipt.get("agent"))
+    if requirement is not None and technical_delivery is None:
+        return None
+    if requirement is not None:
+        context = technical_delivery["context"]
+        if (technical_delivery["step_id"] != stage["step_id"] or technical_delivery["trace"] != state["trace"]
+            or context["project"] != requirement["project"] or "@" + context["role"] != receipt["agent"]
+            or context["mode"] != requirement["mode"] or context["operation_phases"] != requirement["phases"]):
+            return None
     if technical_delivery is not None:
         delta = receipt.get("step_delta")
         if not isinstance(delta, dict) or delta.get("technical_context_digest") != technical_delivery["technical_context_digest"]:

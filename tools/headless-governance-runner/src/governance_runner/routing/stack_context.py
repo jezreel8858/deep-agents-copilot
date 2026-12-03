@@ -10,7 +10,7 @@ import re
 import runpy
 import sys
 from collections.abc import Collection
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -82,7 +82,7 @@ class StackContext:
             "adapter_artifacts": (self.adapters, github / "instructions"),
         }
         artifacts = {}
-        ceiling = MAX_MODE_BYTES if self.mode not in (None, "default") else MAX_REQUIRED_BYTES
+        ceiling = MAX_MODE_BYTES if self.mode not in (None, "default") or self.phase == "contexto" else MAX_REQUIRED_BYTES
         remaining = ceiling if budget is None else min(budget, ceiling)
         for key, (paths, root) in groups.items():
             entries = []
@@ -104,10 +104,27 @@ class StackContext:
             artifacts[key] = entries
         return artifacts
 
-    def delivery(self, github_dir: Path, project_root: Path, *, trace: str | None, step_id: str | None) -> dict:
+    def delivery(self, github_dir: Path, project_root: Path, *, trace: str | None, step_id: str | None,
+                 phases: Collection[str] = (), budget: int = MAX_MODE_BYTES) -> dict:
         """Prepare recipient input. This proves preparation, not consumption."""
-        artifacts = self.operation_artifacts(github_dir)
+        extras = {}
+        artifact_budget = budget
+        seen = set(self.required_skills)
+        for phase in phases:
+            if phase == self.phase:
+                continue
+            _, required = _operation_mode(github_dir, self.role, phase, self.mode)
+            distinct = tuple(path for path in required if path not in seen)
+            seen.update(distinct)
+            phase_context = replace(self, phase=phase, required_skills=distinct, skills=distinct, adapters=())
+            rows = phase_context.operation_artifacts(github_dir, budget=artifact_budget)["required_skill_artifacts"]
+            artifact_budget -= sum(len(row["content"].encode("utf-8")) for row in rows)
+            extras["phase_" + phase] = rows
+        artifacts = self.operation_artifacts(github_dir, budget=artifact_budget)
+        artifacts.update(extras)
         refs = self.handoff(github_dir, project_root)
+        if phases:
+            refs["operation_phases"] = list(phases)
         metadata = {key: [{k: v for k, v in row.items() if k != "content"} for row in rows]
                     for key, rows in artifacts.items()}
         identity = {"trace": trace, "step_id": step_id, "context": refs, "artifacts": metadata}
@@ -120,27 +137,37 @@ def operation_phase(role: str) -> str:
 
 
 def scoped_dispatch_context(github_dir: Path, project_root: Path, scope: dict,
-                            dispatch: dict, role: str, *, available_tools: Collection[str]) -> dict | None:
+                            dispatch: dict, role: str, *, available_tools: Collection[str] | None = None,
+                            phase: str | None = None, module: Path | None = None,
+                            declared_stack: str | None = None, contextual_skills: Collection[str] = (),
+                            bound_adapter: str | None = None, budget: int = MAX_MODE_BYTES) -> dict | None:
     """Resolve only the trusted session's bound project and concrete target files."""
     if role not in DELIVERY_ROLES or scope.get("source") not in {"binding", "step_verified"}:
         return None
     project = scope.get("project")
     if not isinstance(project, str):
         return None
-    targets = scope.get("target_files", ())
-    if not targets:
+    modules = set(scope.get("target_modules") or ())
+    targets = [*(scope.get("target_files") or ()), *sorted(modules)]
+    if not targets and module is None:
         return None
     mode = dispatch.get("agent_modes", {}).get("@" + role)
+    requirement = dispatch.get("technical_context", {}).get("@" + role, {})
+    if not targets:
+        targets = [module.relative_to(project_root).as_posix()]
     candidates = {}
     generic = None
     for path in targets:
         target = _contained(project_root / path, project_root)
-        module = target if target.is_dir() else target.parent
-        while not module.exists() and module != project_root:
-            module = module.parent
+        if path in modules and not target.is_dir():
+            raise StackContextError("technical_module_unbound")
+        bound_module = target if target.is_dir() else target.parent
+        while not bound_module.exists() and bound_module != project_root:
+            bound_module = bound_module.parent
         context = resolve_stack_context(
-            github_dir, project_root, module, role, project=project, phase=operation_phase(role),
-            mode=mode, available_tools=available_tools,
+            github_dir, project_root, bound_module, role, project=project, phase=phase or operation_phase(role),
+            mode=mode, available_tools=available_tools, declared_stack=declared_stack,
+            contextual_skills=contextual_skills, bound_adapter=bound_adapter,
         )
         if context is not None:
             if context.stack is None:
@@ -153,8 +180,12 @@ def scoped_dispatch_context(github_dir: Path, project_root: Path, scope: dict,
         return None
     if len(candidates) != 1:
         raise StackContextError("multiple_technical_modules_require_split_dispatch")
-    return next(iter(candidates.values())).delivery(
+    context = next(iter(candidates.values()))
+    if module is not None and _contained(module, project_root) != context.module:
+        raise StackContextError("technical_module_mismatch")
+    return context.delivery(
         github_dir, project_root, trace=dispatch["trace"], step_id=dispatch["step_id"],
+        phases=() if phase is not None else requirement.get("phases", ()), budget=budget,
     )
 
 
@@ -633,8 +664,23 @@ def main() -> int:
     parser.add_argument("--load-required", action="store_true")
     parser.add_argument("--trace")
     parser.add_argument("--step-id")
+    parser.add_argument("--dispatch-scope")
     args = parser.parse_args()
     try:
+        if args.dispatch_scope:
+            rule = json.loads(args.dispatch_scope)
+            scoped = scoped_dispatch_context(
+                args.github_dir, args.project_root.resolve(), {**rule, "source": "binding"},
+                {"trace": args.trace, "step_id": args.step_id, "agent_modes": {"@" + args.role: args.mode}},
+                args.role, phase=args.phase, module=args.module, declared_stack=args.declared_stack,
+                contextual_skills=args.contextual_skill, bound_adapter=args.bound_adapter,
+            )
+            if scoped is None:
+                raise StackContextError("technical_delivery_unavailable")
+            payload = {**scoped["context"], **scoped["content"],
+                       "technical_context_digest": scoped["technical_context_digest"]}
+            print(json.dumps(payload, ensure_ascii=False))
+            return 0
         context = resolve_stack_context(
             args.github_dir, args.project_root, args.module, args.role,
             project=args.project, declared_stack=args.declared_stack, phase=args.phase, mode=args.mode,
