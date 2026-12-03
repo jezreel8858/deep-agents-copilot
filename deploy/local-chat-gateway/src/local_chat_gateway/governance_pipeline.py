@@ -601,7 +601,7 @@ def gateway_graph_preflight(root, state, stage, roots=()):
     completed = state["completed"]
     claims = {step_id: value["claim"] for step_id, value in completed.items() if value.get("claim")}
     check = validate_step(root, state["pipeline"], claims, stage["n"], stage["agent"], {},
-                          completed=completed)
+                          completed=completed, preflight=True)
     return check["reasonCode"]
 
 
@@ -624,48 +624,47 @@ def gateway_graph_collect(root, requirement, roots):
     return {"graph_evidence": claims if len(claims) > 1 else claims[0]}
 
 
-def gateway_graph_context(root, state, budget):
-    import json
+def gateway_graph_storage(state, session_id, claims):
+    """Keep accepted claims in process memory and persist only receipt metadata."""
+    if state is None:
+        return None
+    completed = {}
+    for step_id, receipt in state["completed"].items():
+        claim = receipt.get("claim")
+        if not claim:
+            completed[step_id] = receipt
+            continue
+        parts = claim if isinstance(claim, list) else [claim]
+        ids = [item["evidence_id"] for item in parts]
+        key = (session_id, state["trace"], step_id, tuple(ids))
+        claims[key] = claim
+        claims.move_to_end(key)
+        if len(claims) > 256:
+            claims.popitem(last=False)
+        completed[step_id] = {**receipt, "claim": None, "inline_evidence_ids": ids}
+    return {**state, "completed": completed}
 
-    from governance_runner.routing.graph_policy import load_evidence_provider
 
-    entries = []
-    for step_id, receipt in reversed(tuple(state["completed"].items())):
-        claims = receipt.get("claim")
-        for claim in claims if isinstance(claims, list) else [claims]:
-            if isinstance(claim, str):
-                try:
-                    claim = load_evidence_provider(root).open_claim(root, claim)
-                except (ImportError, OSError, ValueError):
-                    continue
-            if not isinstance(claim, dict):
-                continue
-            scope = claim.get("scope", {})
-            if scope.get("workflow_trace_id") not in (None, state["trace"]):
-                continue
-            summary = {"step_id": step_id, "project": scope.get("project"), "mode": claim.get("mode"),
-                       "snapshot": (claim.get("snapshot") or {}).get("graph_revision"),
-                       "coverage": claim.get("coverage"), "ref": claim.get("evidence_ref"),
-                       "evidence_id": claim.get("evidence_id"),
-                       "facts": claim.get("facts")}
-            full = json.dumps(summary, ensure_ascii=True)
-            if len(full) > budget:
-                if isinstance(summary["facts"], dict):
-                    facts = summary["facts"]
-                    summary["facts"] = {key: value for key, value in facts.items()
-                                        if len(json.dumps(value, ensure_ascii=True)) <= max(0, budget // 3)}
-                else:
-                    summary["facts"] = (summary["facts"] or [])[:2]
-                summary["truncated"] = True
-                full = json.dumps(summary, ensure_ascii=True)
-                if len(full) + 1 > budget:
-                    summary.pop("coverage", None)
-                    summary.pop("facts", None)
-                    full = json.dumps(summary, ensure_ascii=True)
-            if len(full) + 1 <= budget:
-                budget -= len(full) + 1
-                entries.append(full)
-    return "\n".join(entries)
+def gateway_graph_restore(state, session_id, claims):
+    if state is None:
+        return None
+    completed = {}
+    for step_id, receipt in state["completed"].items():
+        ids = receipt.get("inline_evidence_ids")
+        if ids:
+            key = (session_id, state["trace"], step_id, tuple(ids))
+            if key not in claims:
+                raise PermissionError("graph_session_evidence_expired")
+            claims.move_to_end(key)
+            receipt = {**receipt, "claim": claims[key]}
+        completed[step_id] = receipt
+    return {**state, "completed": completed}
+
+
+def gateway_graph_context(state, stage):
+    from governance_runner.routing.graph_policy import graph_dispatch_context
+
+    return graph_dispatch_context(state["pipeline"], state["completed"], stage, state["trace"])
 
 
 def avaliar_transicao(

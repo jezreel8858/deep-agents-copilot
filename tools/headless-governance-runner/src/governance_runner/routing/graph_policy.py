@@ -226,9 +226,7 @@ def compile_pipeline(templates, workflow, profile, impacts, scope=None, *,
                 if graph.get("affected_projects"):
                     graph["affected_projects"] = {name: {**bounds, "allowed_files": graph["allowed_files"]}
                                                  for name, bounds in graph["affected_projects"].items()}
-        if graph and graph["mode"] in DELTA_MODES and workflow_trace_id and (
-            graph.get("plan_ref") or graph.get("comparison_scope") == "release"
-        ):
+        if graph and workflow_trace_id:
             graph["workflow_trace_id"] = workflow_trace_id
         if stage.get("graph_mode") and graph is None:
             omitted.append({"nome": stage["nome"], "reason": NON_CODE.get(kind, "graph_deferred"),
@@ -315,7 +313,8 @@ def compile_pipeline(templates, workflow, profile, impacts, scope=None, *,
     reason = NON_CODE.get(kind, "structural_grounding_required" if need == "required" else
                           "release_baseline_comparison" if need == "optional" else "structural_scope_unknown")
     pipeline = {"template_version": templates["version"], "ordem_execucao": list(range(1, len(selected) + 1)),
-                "etapas": selected, "operational_workflow": operational_workflow, "verified_impacts": sorted(set(impacts))}
+                "etapas": selected, "operational_workflow": operational_workflow, "verified_impacts": sorted(set(impacts)),
+                **({"workflow_trace_id": workflow_trace_id} if workflow_trace_id else {})}
     scope_changed = previous_scope is not None and declared != previous_scope
     pipeline_changed = previous_pipeline is not None and pipeline != previous_pipeline
     return {"pipeline": pipeline, "pipeline_version": templates["version"], "graph_skips": omitted,
@@ -394,7 +393,105 @@ def load_evidence_provider(root):
     return graph_evidence
 
 
-def validate_step(root, pipeline, receipts, number, agent, delta, verify=None, completed=None, *, trusted_collector=False):
+GRAPH_CONTEXT_BUDGET = 4800
+GRAPH_EVIDENCE_PAGE_SIZE = 2048
+GRAPH_CONSUMERS = {"@debugger", "@arch-advisor", "@agent-auditor", "@code-review"}
+
+
+def graph_dispatch_context(pipeline, completed, stage, trace, budget=GRAPH_CONTEXT_BUDGET):
+    """Project accepted data only. A later mutation makes earlier snapshots historical."""
+    identity = stage.get("step_id")
+    if not identity or identity in completed:
+        return None, {}
+    earlier = [item for item in pipeline["etapas"] if item["n"] < stage["n"]]
+    last_mutation = max((item["n"] for item in earlier
+                         if item.get("mutates") and completed.get(item.get("step_id"), {}).get("agent")), default=0)
+    consumers = {stage["agent"], *stage.get("alternativas", [])} & GRAPH_CONSUMERS
+    review = "@code-review" in consumers
+    entries = []
+    seen = set()
+    for item in reversed(earlier):
+        receipt = completed.get(item.get("step_id"), {})
+        value = receipt.get("claim")
+        policy = item.get("graph_requirement") or {}
+        for claim in value if isinstance(value, list) else [value]:
+            if not isinstance(claim, dict):
+                continue
+            eid, scope = claim.get("evidence_id"), claim.get("scope", {})
+            project, mode = scope.get("project"), claim.get("mode")
+            projects = policy.get("affected_projects") or {policy.get("project")}
+            if not eid or eid in seen or scope.get("workflow_trace_id") != trace or project not in projects:
+                continue
+            seen.add(eid)
+            historical = item.get("historical", False) or item["n"] < last_mutation
+            inconclusive = claim.get("status") == "partial" or (
+                receipt.get("inconclusive", False) and not claim.get("status"))
+            summary = {
+                "evidence_id": eid, "step_id": item["step_id"], "project": project, "mode": mode,
+                "historical": historical, "inconclusive": inconclusive,
+                "snapshot": claim.get("snapshot"), "coverage": claim.get("coverage"),
+                "provenance": claim.get("provenance"), "ref": claim.get("evidence_ref"),
+                "facts": claim.get("facts"),
+            }
+            entries.append((summary, claim, policy.get("level") == "required"))
+
+    entries.sort(key=lambda entry: (
+        entry[0]["inconclusive"], not entry[2], (entry[0]["mode"] in DELTA_MODES) != review,
+        entry[0]["historical"],
+    ))
+    context = {"required_evidence_ids": [], "evidence": []}
+    selected, groups = {}, set()
+    remaining = budget - len(json.dumps(context, ensure_ascii=True))
+    for summary, claim, required_source in entries:
+        eid = summary["evidence_id"]
+        group = (summary["project"], summary["mode"])
+        required = (consumers and required_source and not summary["inconclusive"]
+                    and group not in groups and (summary["mode"] not in DELTA_MODES or not summary["historical"]))
+        if required:
+            groups.add(group)
+            context["required_evidence_ids"].append(eid)
+        base = {key: summary[key] for key in ("evidence_id", "step_id", "project", "mode", "historical", "inconclusive")}
+        base["truncated"] = True
+        reserve = len(json.dumps(base, ensure_ascii=True)) + len(eid) + 8
+        if reserve > remaining:
+            if required:
+                return {"step_id": identity, "reasonCode": "graph_context_budget_exceeded"}, {}
+            continue
+        # Reserve capacity for the metadata of subsequent relevant entries.
+        limit = max(reserve, remaining // max(1, min(len(entries) - len(selected), 8)))
+        full_size = len(json.dumps(summary, ensure_ascii=True)) + len(eid) + 8
+        if full_size > limit:
+            for key in ("ref", "snapshot", "coverage", "provenance"):
+                candidate = {**base, key: summary[key]}
+                if len(json.dumps(candidate, ensure_ascii=True)) + len(eid) + 8 <= limit:
+                    base = candidate
+            facts = summary["facts"]
+            for key, value in facts.items() if isinstance(facts, dict) else []:
+                candidate = {**base, "facts": {**base.get("facts", {}), key: value}}
+                if len(json.dumps(candidate, ensure_ascii=True)) + len(eid) + 8 <= limit:
+                    base = candidate
+            summary = base
+        remaining -= len(json.dumps(summary, ensure_ascii=True)) + len(eid) + 8
+        context["evidence"].append(summary)
+        selected[eid] = claim
+    return {"step_id": identity, "n": stage["n"], "agent": stage["agent"],
+            "gate": stage.get("gate"), "alternativas": stage.get("alternativas", []), "structural_context": context}, selected
+
+
+def graph_evidence_page(selected, evidence_id, offset):
+    claim = selected.get(evidence_id)
+    if claim is None:
+        return {"reasonCode": "graph_evidence_not_dispatched"}
+    payload = json.dumps(claim, ensure_ascii=True, sort_keys=True, separators=(",", ":"))
+    if type(offset) is not int or not 0 <= offset < len(payload):
+        return {"reasonCode": "graph_evidence_offset_invalid"}
+    end = offset + GRAPH_EVIDENCE_PAGE_SIZE
+    return {"evidence_id": evidence_id, "offset": offset, "json_fragment": payload[offset:end],
+            "next_offset": end if end < len(payload) else None}
+
+
+def validate_step(root, pipeline, receipts, number, agent, delta, verify=None, completed=None, *,
+                  trusted_collector=False, preflight=False):
     from contextlib import nullcontext
 
     provider = None
@@ -405,10 +502,11 @@ def validate_step(root, pipeline, receipts, number, agent, delta, verify=None, c
             pass
     budget = provider.verification_budget() if provider is not None else nullcontext()
     with budget:
-        return _validate_step(root, pipeline, receipts, number, agent, delta, verify, completed, trusted_collector)
+        return _validate_step(root, pipeline, receipts, number, agent, delta, verify, completed,
+                              trusted_collector, preflight)
 
 
-def _validate_step(root, pipeline, receipts, number, agent, delta, verify, completed, trusted_collector):
+def _validate_step(root, pipeline, receipts, number, agent, delta, verify, completed, trusted_collector, preflight):
     """Evaluate the structural portion of the same IDE/headless receipt contract."""
     if not isinstance(pipeline, dict) or not isinstance(pipeline.get("etapas"), list):
         return {"reasonCode": "graph_policy_unavailable"}
@@ -428,6 +526,20 @@ def _validate_step(root, pipeline, receipts, number, agent, delta, verify, compl
                                             for item in stages if item["n"] < number)
     ):
         return {"reasonCode": "receipt_out_of_order"}
+
+    if not trusted_collector and completed is not None:
+        trace = pipeline.get("workflow_trace_id")
+        dispatch, _ = graph_dispatch_context(pipeline, completed, stage, trace)
+        if dispatch and dispatch.get("reasonCode"):
+            return {"reasonCode": dispatch["reasonCode"]}
+        required = (dispatch or {}).get("structural_context", {}).get("required_evidence_ids", [])
+        selected = {item["evidence_id"] for item in (dispatch or {}).get("structural_context", {}).get("evidence", [])}
+        ack = delta.get("consumed_graph_evidence_ids", [])
+        if (not isinstance(ack, list) or len(ack) > 64 or any(not isinstance(eid, str) or eid not in selected for eid in ack)
+                or len(set(ack)) != len(ack)):
+            return {"reasonCode": "graph_evidence_ack_invalid"}
+        if not preflight and not set(required).issubset(ack):
+            return {"reasonCode": "graph_evidence_ack_required"}
 
     snapshots = {}
 
@@ -504,6 +616,14 @@ def _validate_step(root, pipeline, receipts, number, agent, delta, verify, compl
         and not expected.get("allowed_files")
     ):
         return {"reasonCode": "graph_baseline_or_allowlist_missing"}
+    claims = claim if isinstance(claim, list) else [claim]
+    if verify is None and any(isinstance(item, str) for item in claims):
+        try:
+            provider = load_evidence_provider(root)
+            resolved = [provider.open_claim(root, item) if isinstance(item, str) else item for item in claims]
+            claim = resolved if isinstance(claim, list) else resolved[0]
+        except (ImportError, OSError, TypeError, ValueError):
+            return {"reasonCode": "graph_evidence_unavailable"}
     attempt = bool(expected.get("read_only_contingency"))
     verdict = check(claim, {**expected, "replay": not trusted_collector, "allow_inconclusive": attempt})
     if attempt and verdict == "graph_attempt_verified":
@@ -517,6 +637,14 @@ def main():
         if request.get("action") == "validate_step":
             result = validate_step(Path.cwd(), request["pipeline"], request["receipts"], request["number"],
                                    request["agent"], request["delta"], completed=request.get("completed"))
+        elif request.get("action") == "dispatch_context":
+            dispatch, selected = graph_dispatch_context(
+                request["pipeline"], request["completed"], request["stage"], request.get("trace"),
+            )
+            if "evidence_id" in request:
+                result = graph_evidence_page(selected, request["evidence_id"], request["offset"])
+            else:
+                result = {"next_dispatch": dispatch}
         else:
             result = compile_pipeline(request["templates"], request["workflow"], request["profile"],
                                       request["impacts"], request.get("scope"),

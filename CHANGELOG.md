@@ -5,6 +5,7 @@ Todas as mudanças significativas nesta base de governança são documentadas aq
 Formato: [Semantic Versioning](https://semver.org/) | [Conventional Commits](https://www.conventionalcommits.org/)
 
 ## [Unreleased]
+- Entrega evidências Graph-First no despacho da IDE, do headless e do Gateway. Vincula a confirmação ao recibo do especialista e permite consultar provas inline por página no escopo da etapa pendente.
 - Endurece a execução Graph-First com snapshots isolados da working tree, retenção de baseline por plano e prova estrutural por participante da federação.
 - Unifica a compilação Graph-First em Python para os dez workflows. Aplica grounding obrigatório conforme o escopo em qualquer perfil e preserva recibos ao replanejar. Publica a versão do pipeline e o fingerprint do MCP.
 - Evolui o `@agent-auditor` para auditoria Evidence-First: Evidence Gate E1–E9, status CONFIRMED/UNKNOWN/DISMISSED/OPPORTUNITY, `NO_FINDINGS`/`PARTIAL`, severidade canônica e descoberta dinâmica de smells; o sync de `<execution_protocol>` deixa de injetar a cláusula de mutação em perfis COMPUTE_READONLY; adiciona validador determinístico de relatórios, sensores T01–T21 e evals EVAL-01..18.

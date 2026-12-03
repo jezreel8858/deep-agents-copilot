@@ -91,3 +91,24 @@ O MCP limita a verificação nativa a 145 segundos dentro da janela de 180 segun
 Após atualizar o checkout ou o bundle, reinicie `governance-receipt` na configuração MCP da IDE. Confira `serverInfo.version` e `runtimeFingerprint` no `initialize`, o contrato em `tools/list` e `pipeline_version: 3` na primeira avaliação. Compare o fingerprint com o do checkout esperado. Templates e traces vivem em memória por processo. Reiniciar encerra o trace em curso.
 
 A falha original ocorria em `tools/hooks/receipt_mcp.js` nas linhas 280 e 292, na bifurcação de `buildPipeline`, e na linha 390, no retorno antecipado de `validateGraphReceipt`. Sem `structural`, o compilador JavaScript eliminava etapas marcadas `graph_new` e o validador ignorava os requisitos estruturais. Reproduza com `assess_execution_profile` para Refactoring ou Technical Analysis omitindo `structural`. O template v3 mantém as etapas obrigatórias nessas duas entradas.
+
+## Evidências no despacho do especialista
+
+A IDE recebe `next_dispatch.structural_context` do Governance Receipt, o
+headless expõe `Sessao.next_dispatch` e o Gateway injeta a mesma projeção no
+prompt. Os dados incluem ID, modo, projeto, etapa de origem, cobertura,
+proveniência e snapshot dentro do orçamento. Revisão prioriza o delta posterior
+à última mutação. O campo `historical` identifica snapshots de antes da mutação
+ou etapas preservadas como históricas em um replanejamento.
+
+A projeção usa até 4.800 bytes de JSON. As entradas truncadas continuam
+disponíveis em páginas de 2.048 caracteres, com `validate_step_receipt` e
+`evidence_page` no MCP, com `Sessao.read_graph_evidence_page` no headless ou com
+`/graph-evidence <step_id> <evidence_id> <offset>` na sessão Gateway.
+A recuperação usa a etapa pendente e a seleção atual do trace. A recuperação de provas inline depende da
+memória do processo. O banco de sessões do Gateway registra IDs, e provas
+evictadas ou perdidas após reinício exigem uma nova execução do workflow.
+
+O especialista declara os IDs obrigatórios em
+`step_delta.consumed_graph_evidence_ids`. A confirmação vincula a declaração ao
+despacho. Atualidade, escopo e aprovação permanecem sob seus próprios gates.

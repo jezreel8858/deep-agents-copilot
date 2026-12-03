@@ -86,6 +86,11 @@ Todo agent delegado DEVE encerrar sua entrega emitindo o bloco YAML `receipt` (i
 8. **Trace:** a 1ª avaliação omite `trace`; o MCP gera `wf-<AAAAMMDD-HHMMSS>-<hex6>` (relógio real + aleatório) e o devolve em `trace`, copiado sem edição para `workflow_trace_id`. O router nunca inventa trace; reavaliações reutilizam o devolvido.
 9. **Bloqueio e deriva:** `blocked`/`failed` param o pipeline. Com `alvo_divergente`, o raiz devolve ao `@agent-router` (`motivo: "deriva_de_intencao"`, R-042) sem formular perguntas nem opções próprias; o router repete o item 7 e emite nova avaliação e novo trace. Demais bloqueios: o raiz relata o motivo e para.
 
+**Continuidade Graph-First.** Inclua `next_dispatch.structural_context` no
+despacho da etapa pendente. O consumidor declara os IDs obrigatórios no
+recibo, conforme handoff-governance §4.1. O contexto preserva a proveniência
+das provas aceitas pelo trace e os gates continuam a verificar sua validade.
+
 ##### 4.4 Perfil de execução proporcional ao risco
 
 Fonte única da política: `tools/headless-governance-runner/src/governance_runner/execution_profile.py`, executada pela ferramenta MCP local `governance-receipt/assess_execution_profile` (registro por `workflow_trace_id`). Perfil ≠ Fast-Path ≠ rota ≠ tier de plano ≠ modelo ≠ autorização.

@@ -120,6 +120,34 @@ class Sessao:
     graph_ready_step: str | None = field(default=None, compare=False)
 
 
+    def _graph_context(self):
+        from .graph_policy import graph_dispatch_context
+
+        dispatch = self.graph_dispatch
+        if dispatch is None:
+            return None, {}
+        stages = dispatch.pipeline["etapas"]
+        completed = dict(self.graph_completed)
+        stage = next((item for item in stages if item["n"] > self.graph_progress
+                      and item.get("step_id") not in completed), None)
+        if stage is None:
+            return None, {}
+        return graph_dispatch_context(dispatch.pipeline, completed, stage, dispatch.trace)
+
+    @property
+    def next_dispatch(self) -> dict | None:
+        """Payload for the next specialist in this session."""
+        return self._graph_context()[0]
+
+    def read_graph_evidence_page(self, step_id, evidence_id, offset):
+        from .graph_policy import graph_evidence_page
+
+        dispatch, selected = self._graph_context()
+        if dispatch is None or dispatch["step_id"] != step_id:
+            selected = {}
+        return graph_evidence_page(selected, evidence_id, offset)
+
+
 @dataclass(frozen=True)
 class Turno:
     """Um turno de conversa (texto bruto do usuário) a ser classificado."""
