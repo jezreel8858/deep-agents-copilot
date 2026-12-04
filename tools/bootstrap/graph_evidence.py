@@ -1113,6 +1113,14 @@ def verification_budget():
             _deadline.reset(token)
 
 
+def has_exact_symbol(value, symbol):
+    if isinstance(value, dict):
+        return any(value.get(key) == symbol for key in ("name", "symbol", "qualified_name", "qualifiedName")) or any(
+            has_exact_symbol(item, symbol) for item in value.values() if isinstance(item, (dict, list))
+        )
+    return isinstance(value, list) and any(has_exact_symbol(item, symbol) for item in value)
+
+
 def verify(root, claim, expected, *, snapshots=None):
     with verification_budget():
         return _verify(root, claim, expected, snapshots=snapshots)
@@ -1189,6 +1197,12 @@ def _verify(root, claim, expected, *, snapshots=None):
                                   selectors=scope, read_cache=False, working_tree=from_worktree)
             if observed["status"] != "complete" or digest(observed["facts"]) != digest(evidence["facts"]):
                 return "graph_evidence_integrity_mismatch"
+        if expected.get("selector_status") == "pending_graph_confirmation" and evidence["mode"] != "cross_repo":
+            facts = evidence["facts"]
+            if not isinstance(facts, dict) or any(
+                not has_exact_symbol(facts.get(symbol), symbol) for symbol in expected.get("symbols", ())
+            ):
+                return "graph_observed_symbol_unconfirmed"
         if evidence["mode"] in DELTA_MODES:
             if expected.get("origin_project"):
                 initial = expected.get("federation_start")

@@ -480,11 +480,15 @@ class ResultadoTransicao:
 
 
 def gateway_graph_dispatch(root, workflow, profile, scope, trace, saved=None, dispatch_id=None, impacts=(),
-                           *, requested_capability=None):
+                           *, requested_capability=None, authorized_project=None, verified_non_code_basis=None):
     from governance_runner.routing.graph_policy import PROFILES, compile_for_root
 
     history = saved if saved and saved["workflow"] == workflow else None
     if history:
+        prior_authorization = history.get("authorized_project")
+        if prior_authorization and authorized_project not in (None, prior_authorization):
+            raise PermissionError("structural_project_changed")
+        authorized_project = authorized_project or prior_authorization
         bound_project = history["scope"].get("project")
         if bound_project and scope.get("project", bound_project) != bound_project:
             raise PermissionError("structural_project_changed")
@@ -502,12 +506,14 @@ def gateway_graph_dispatch(root, workflow, profile, scope, trace, saved=None, di
         previous_pipeline=history["pipeline"] if history else None,
         completed=history["completed"] if history else None,
         locked=history.get("locked", False) if history else False,
-        requested_capability=requested_capability,
+        requested_capability=requested_capability, authorized_project=authorized_project,
+        verified_non_code_basis=verified_non_code_basis,
     )
     completed = compiled["completed"]
     pending = next((item for item in compiled["pipeline"]["etapas"] if item["step_id"] not in completed), None)
     state = {"trace": trace, "workflow": workflow, "profile": profile, "scope": compiled["normalized_scope"],
              "pipeline": compiled["pipeline"], "completed": completed, "dispatch_id": dispatch_id,
+             "authorized_project": authorized_project, "structural_decision": compiled["structural_decision"],
              "locked": history.get("locked", False) if history else False,
              "candidate_plan_ref": history.get("candidate_plan_ref") if history else None}
     return state, pending
@@ -595,6 +601,7 @@ def gateway_graph_receipt(root, state, stage, content, *, technical_delivery=Non
                 root, state["workflow"], state["profile"], state["pipeline"].get("verified_impacts", ()), update,
                 previous_scope=state["scope"], previous_pipeline=state["pipeline"], completed=accepted["completed"],
                 workflow_trace_id=state["trace"], locked=state["locked"],
+                authorized_project=state.get("authorized_project"),
             )
             if checked["replan_required"]:
                 accepted["pending_scope"] = update

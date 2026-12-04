@@ -1116,17 +1116,19 @@ async def _preparar_turno_de_governanca(
         registered or estado_esperado.graph_workflow or scope_header or decisao.workflow.value == "WORKFLOW-BUG-FIX"
     ):
         try:
-            if not registered:
-                return "[GRAPH-FIRST] CodeGraph indisponível para o projeto vinculado (project_graph_unavailable)."
             project_id = binding[0].id
             saved = None if decisao.drift_detectado else restore_graph(estado_esperado.graph_workflow)
-            if Path(registered["path"]).resolve() != Path(binding[0].path_container).resolve():
+            if registered and Path(registered["path"]).resolve() != Path(binding[0].path_container).resolve():
                 raise ValueError("project binding changed")
-            scope = {"project": project_id, "baseline": registered["commit"], "source": "binding"}
+            baseline = registered["commit"] if registered else None
+            scope = {"project": project_id, "baseline": baseline, "source": "binding"}
             if saved:
                 if saved["scope"].get("project") != project_id:
                     raise ValueError("project binding changed")
                 scope = saved["scope"]
+                if saved["pipeline"].get("non_code_scope_confirmation") and scope.get("baseline") != baseline:
+                    session_store.reiniciar_workflow_por_projeto(estado_esperado, projeto_escopo)
+                    return "[GRAPH-FIRST] A revisão publicada mudou. Reenvie o objetivo."
             elif scope_header:
                 if len(scope_header) > 8192:
                     raise ValueError("invalid structural scope")
@@ -1143,11 +1145,44 @@ async def _preparar_turno_de_governanca(
                 if decisao.agent_mode and decisao.workflow.value == "WORKFLOW-TECHNICAL-ANALYSIS"
                 else None
             )
+            pending_confirmation = saved.get("pending_non_code_confirmation") if saved else None
+            verified_basis = None
+            profile = decisao.risk_assessment.execution_profile.value
+            if pending_confirmation:
+                if checkpoint_id_para_resolver != pending_confirmation or scope["baseline"] != baseline:
+                    session_store.reiniciar_workflow_por_projeto(estado_esperado, projeto_escopo)
+                    return "[GRAPH-FIRST] O escopo ou o checkpoint mudou. Reenvie o objetivo."
+                if res is not None and res.option == 1:
+                    verified_basis = scope["non_code_basis"]
+                profile = saved["profile"]
+                impacts = saved["pipeline"].get("verified_impacts", ())
             graph_state, graph_stage = governance_pipeline.gateway_graph_dispatch(
-                graph_root, decisao.workflow.value, decisao.risk_assessment.execution_profile.value,
-                scope, turno_trace_id, saved, graph_dispatch_id, impacts,
-                **({"requested_capability": selected_capability} if selected_capability else {}),
+                graph_root, decisao.workflow.value, profile, scope, turno_trace_id, saved, graph_dispatch_id, impacts,
+                authorized_project=project_id, requested_capability=selected_capability,
+                verified_non_code_basis=verified_basis,
             )
+            if (saved is None and checkpoint is None and scope.get("non_code_basis") and graph_stage
+                    and graph_state["structural_decision"].get("scope_reason") == "non_code_scope_unverified"):
+                basis = scope["non_code_basis"]
+                question = (
+                    f"Confirma que o problema em {project_id} está exclusivamente no escopo {basis}? "
+                    "Responda 1 para confirmar ou 2 para prosseguir com Graph-First."
+                )
+                exception_checkpoint = "cp-noncode-" + uuid.uuid4().hex
+                graph_state["pending_non_code_confirmation"] = exception_checkpoint
+                persisted = session_store.persistir_estado_turno(
+                    estado_esperado, checkpoint_id=None, fase=governance.Fase.EM_WORKFLOW.value,
+                    workflow=decisao.workflow.value, etapa=graph_stage["n"],
+                    agente_ativo=graph_stage["agent"].lstrip("@"), aprovacoes={}, projeto_escopo=projeto_escopo,
+                    graph_workflow=store_graph(graph_state), new_checkpoint=(exception_checkpoint, question),
+                )
+                if not persisted:
+                    return "[GOVERNANCA] A sessão ou o checkpoint mudou. Reenvie o objetivo do turno."
+                return f"[CHECKPOINT] [{exception_checkpoint}] {question}"
+            if not registered and not graph_state["pipeline"].get("non_code_scope_confirmation"):
+                if pending_confirmation:
+                    session_store.reiniciar_workflow_por_projeto(estado_esperado, projeto_escopo)
+                return "[GRAPH-FIRST] CodeGraph indisponível para o projeto vinculado (project_graph_unavailable)."
             if graph_stage is None:
                 return "[GRAPH-FIRST] Pipeline conclu?do. Envie um novo objetivo para iniciar outro workflow."
             gate = graph_stage["gate"] == "human_explicit"

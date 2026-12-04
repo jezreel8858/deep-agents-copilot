@@ -106,7 +106,7 @@ const structuralProperties = {
   project: { type: 'string', maxLength: 100, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' },
   plan_ref: { type: 'string', maxLength: 240, pattern: '^docs/plans/(?:implementation|governance)/[A-Za-z0-9._-]+[.]md$' },
   baseline: { type: ['string', 'null'], pattern: '^[a-f0-9]{40}(?:[a-f0-9]{24})?$' },
-  source: { type: 'string', enum: ['declared', 'binding', 'step_verified', 'unknown'] },
+  source: { type: 'string', enum: ['declared', 'binding', 'step_observed', 'step_verified', 'unknown'] },
   non_code_basis: { type: 'string', enum: ['environment_only', 'documentation_only', 'visual_only', 'conceptual_only'] },
   facts_only: { type: 'boolean', description: 'Technical Analysis restrita a fatos estruturais.' },
   affected_projects: {
@@ -155,7 +155,7 @@ const assessProperties = {
   structural: {
     type: 'object', additionalProperties: false, properties: structuralProperties,
     description: 'Escopo estrutural parcial. A omissao usa a politica do workflow. '
-      + 'Informe somente alvos declarados, binding ou fatos verificados por etapa.',
+      + 'Informe alvos declarados ou vinculados. Observacoes de etapa sao preliminares ate a validacao Graph-First.',
   },
   workflow: {
     type: 'string', pattern: '^WORKFLOW-[A-Z-]{1,60}$',
@@ -392,7 +392,7 @@ function pythonJson(args, payload, timeout = 10000) {
 }
 
 function buildPipeline(workflow, assessment, evidence, structural, prior, locking = false,
-  trace = prior?.trace, preflight = locking, requestedCapability) {
+  trace = prior?.trace, preflight = locking, requestedCapability, authorizedProject = prior?.projectBinding?.id) {
   if (runtimeFingerprint() !== RUNTIME_FINGERPRINT) {
     return { pipeline: null, pipeline_error: 'graph_runtime_restart_required' };
   }
@@ -409,7 +409,7 @@ function buildPipeline(workflow, assessment, evidence, structural, prior, lockin
     templates: loaded, workflow, profile: assessment.execution_profile, impacts: evidence.impacts || [],
     scope: structural, previous_scope: prior?.structural, locked: prior?.locked,
     previous_pipeline: prior?.lastPipeline, completed: Object.fromEntries(prior?.completed || []), locking,
-    workflow_trace_id: trace, preflight, requested_capability: requestedCapability,
+    workflow_trace_id: trace, preflight, requested_capability: requestedCapability, authorized_project: authorizedProject,
   }, preflight ? GRAPH_PREFLIGHT_TIMEOUT_MS : undefined) || { pipeline: null, pipeline_error: 'graph_policy_unavailable' };
 }
 
@@ -477,7 +477,7 @@ function assess({ trace: suppliedTrace, evidence, locked = false, workflow, stru
   const scope = binding || prior?.pendingScope ? { ...structural, ...prior?.pendingScope } : structural;
   if (binding) {
     scope.project = binding.id;
-    scope.source = prior?.pendingScope?.source || 'binding';
+    scope.source = prior?.pendingScope?.source || prior?.structural?.source || 'binding';
   }
   if (prior?.pendingScope?.kind && structural?.kind !== prior.pendingScope.kind) delete scope.non_code_basis;
   if (effectiveWorkflow === 'WORKFLOW-BUG-FIX' && !prior?.structural && !scope?.project && !scope?.kind) {
@@ -487,7 +487,7 @@ function assess({ trace: suppliedTrace, evidence, locked = false, workflow, stru
   const { normalized_scope, completed, ...compiled } = incompatibleWorkflow
     ? { pipeline: null, pipeline_error: 'workflow_locked' }
     : effectiveWorkflow ? buildPipeline(effectiveWorkflow, assessment, evidence, scope, prior,
-      locked && !prior?.locked, trace, locked || Boolean(prior?.locked), requestedCapability) : {};
+      locked && !prior?.locked, trace, locked || Boolean(prior?.locked), requestedCapability, binding?.id) : {};
   const versioned = compiled.pipeline?.agent_mode_contract !== undefined;
   if (versioned && !previous?.traceReserved && !reserveTrace(trace)) {
     return { trace, pipeline: null, pipeline_error: 'trace_authority_unavailable' };

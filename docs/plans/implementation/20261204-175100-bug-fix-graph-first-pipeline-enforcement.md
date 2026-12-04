@@ -1,6 +1,6 @@
 ---
 title: Enforcement Graph-First no pipeline compartilhado
-status: APPROVED
+status: REVIEW_PENDING
 approved: true
 plan_type: implementation
 tier: full
@@ -59,3 +59,5 @@ Aprovação humana registrada na conversa. O usuário autorizou a materializaç�
 O gate humano, a evidência, a baseline e as permissões de escrita continuam no pipeline autorizado.
 
 O Actions reproduziu uma incompatibilidade de inicialização no Gateway entre FastAPI 0.165.1 e OpenTelemetry API 1.46.0. A restrição de compatibilidade preserva a API 1.45.3 usada pelo último CI verde, até que a integração use a nova assinatura.
+
+A implementação inicial está em revisão pós-execução. O aditivo F06–F09 registra as pendências de proveniência, homologação e validação por host.

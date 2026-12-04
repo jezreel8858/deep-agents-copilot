@@ -352,6 +352,31 @@ def test_headless_compiles_and_replans_from_the_checkout(tabela_real):
         ), tabela_real)
 
 
+def test_headless_uses_host_project_and_verifies_non_code_basis(tabela_real):
+    from dataclasses import replace
+    from pathlib import Path
+
+    from governance_runner.routing.state_machine import TransicaoInvalidaError
+
+    root = next(parent for parent in Path(__file__).resolve().parents if (parent / ".github/agents/workflows").is_dir())
+    session = Sessao(fase=Fase.ROUTER, workflow=None, etapa=0, agente_ativo="agent-router")
+    request = Evento(origem="host", tipo=TipoEvento.DECISAO_ROTEAMENTO, workflow_solicitado=Workflow.BUG_FIX,
+                     workflow_root=root, execution_profile="STANDARD", authorized_project="api",
+                     structural={"kind": "unknown"})
+    known = transicionar(session, request, tabela_real)
+    assert known.agente_ativo == "codegraph-engine"
+    assert known.graph_dispatch.scope["project"] == "api"
+
+    declared = replace(request, structural={"kind": "runtime", "non_code_basis": "environment_only"})
+    scoped = transicionar(session, declared, tabela_real)
+    assert scoped.agente_ativo == "codegraph-engine"
+    confirmed = transicionar(session, replace(declared, verified_non_code_basis="environment_only"), tabela_real)
+    assert confirmed.agente_ativo == "debugger"
+    with pytest.raises(TransicaoInvalidaError, match="structural_project_changed"):
+        transicionar(confirmed, Evento(origem="host", tipo=TipoEvento.REPLANEJAMENTO_ESTRUTURAL,
+                                      authorized_project="other"), tabela_real)
+
+
 def test_capability_completion_is_bound_to_headless_dispatch(tmp_path, monkeypatch):
     from dataclasses import replace
 

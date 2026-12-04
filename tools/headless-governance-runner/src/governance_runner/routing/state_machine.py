@@ -145,9 +145,12 @@ def _transicionar_a_partir_do_router(
         profile, impacts = evento.execution_profile or "STRICT", evento.impacts or ()
         dispatch, _ = _compile_dispatch(evento.workflow_root, workflow_solicitado, profile, impacts, evento.structural,
                                         trace=evento.workflow_trace_id or uuid4().hex,
-                                        requested_capability=evento.requested_capability)
+                                        requested_capability=evento.requested_capability,
+                                        authorized_project=evento.authorized_project,
+                                        verified_non_code_basis=evento.verified_non_code_basis)
     elif any(value is not None for value in (
-        evento.structural, evento.execution_profile, evento.impacts, evento.requested_capability
+        evento.structural, evento.execution_profile, evento.impacts, evento.requested_capability,
+        evento.authorized_project, evento.verified_non_code_basis,
     )):
         raise TransicaoInvalidaError("graph_policy_unavailable")
     elif not projection_only:
@@ -185,14 +188,16 @@ def _compiled_agent(stage, requested=None):
     return requested.lstrip("@")
 
 
-def _compile_dispatch(root, workflow, profile, impacts, scope, *, trace=None, **history):
+def _compile_dispatch(root, workflow, profile, impacts, scope, *, trace=None, authorized_project=None, **history):
     try:
-        compiled = compile_for_root(root, workflow, profile, impacts, scope, workflow_trace_id=trace, **history)
+        compiled = compile_for_root(root, workflow, profile, impacts, scope, workflow_trace_id=trace,
+                                    authorized_project=authorized_project, **history)
     except PermissionError as error:
         raise TransicaoInvalidaError(str(error)) from error
     except (OSError, KeyError, TypeError, ValueError) as error:
         raise TransicaoInvalidaError("graph_policy_unavailable") from error
-    return GraphDispatch(root, workflow, compiled["pipeline"], compiled["normalized_scope"], profile, impacts, trace), compiled
+    return GraphDispatch(root, workflow, compiled["pipeline"], compiled["normalized_scope"],
+                         profile, impacts, trace, authorized_project), compiled
 
 
 def _replan(sessao, evento):
@@ -203,6 +208,8 @@ def _replan(sessao, evento):
         or evento.workflow_trace_id not in (None, dispatch.trace)
     ):
         raise TransicaoInvalidaError("graph_dispatch_locked")
+    if dispatch.authorized_project and evento.authorized_project not in (None, dispatch.authorized_project):
+        raise TransicaoInvalidaError("structural_project_changed")
     profile = evento.execution_profile or dispatch.profile
     if profile not in PROFILES or sessao.graph_locked and PROFILES.index(profile) < PROFILES.index(dispatch.profile):
         raise TransicaoInvalidaError("graph_profile_locked")
@@ -213,6 +220,8 @@ def _replan(sessao, evento):
         locking=evento.aprovacao_concedida and not sessao.graph_locked,
         completed=dict(sessao.graph_completed), previous_pipeline=dispatch.pipeline,
         requested_capability=evento.requested_capability,
+        authorized_project=dispatch.authorized_project or evento.authorized_project,
+        verified_non_code_basis=evento.verified_non_code_basis,
     )
     progress = len(compiled["completed"])
     remaining = updated.pipeline["etapas"][progress:]

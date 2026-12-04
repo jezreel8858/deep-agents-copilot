@@ -1,7 +1,7 @@
 """checkpoint_engine — parsing puro da resposta de checkpoint humano (R-027/R-064).
 
 Gramatica (BLUEPRINT_LOCAL_CHAT_GATEWAY.md Secao 5):
-    ^\\s*(cp-[0-9a-f]{4}\\s+)?([0-9]+)(\\s*:\\s*(.+))?\\s*$
+    ^\\s*(cp-(?:[0-9a-f]{4}|noncode-[0-9a-f]{32})\\s+)?([0-9]+)(\\s*:\\s*(.+))?\\s*$
 
 Invariante 11 (obrigatoria): respostas vagas ("prossiga", "continue", "ok",
 "sim", ...) ou fora da gramatica NAO resolvem o checkpoint — a pergunta e
@@ -16,7 +16,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-_CHECKPOINT_PATTERN = re.compile(r"^\s*(cp-[0-9a-f]{4}\s+)?([0-9]+)(\s*:\s*(.+))?\s*$")
+_CHECKPOINT_PATTERN = re.compile(r"^\s*(cp-(?:[0-9a-f]{4}|noncode-[0-9a-f]{32})\s+)?([0-9]+)(\s*:\s*(.+))?\s*$")
 
 # Invariante 11: respostas vagas conhecidas — comparadas apos strip+lower,
 # nunca resolvem o checkpoint (custo zero, resposta 100% local).
@@ -46,7 +46,7 @@ class CheckpointResolution:
         resolved: `True` somente quando a resposta casa a gramatica valida
             e (se `checkpoint_id_aberto` for informado) o ID do checkpoint
             bate com o aberto.
-        checkpoint_id: ID `cp-xxxx` extraido da resposta, se presente.
+        checkpoint_id: ID do checkpoint extraido da resposta, se presente.
         option: Numero da opcao escolhida (grupo 2 da gramatica).
         free_text: Texto livre apos ":" (opcao "0: <texto>"), se presente.
         reason: Motivo de nao-resolucao (`"vague_response"`,

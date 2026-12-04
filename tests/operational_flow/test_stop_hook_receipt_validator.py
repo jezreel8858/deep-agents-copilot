@@ -1414,6 +1414,9 @@ def test_mcp_replans_with_verified_debugger_observation_and_preserves_receipt(tm
         "triagem_rca.pre_grounding", "graph_grounding", "triagem_rca",
     ]
     assert replanned["pipeline"]["etapas"][2]["graph_inputs"] == ["graph_grounding"]
+    assert replanned["structural_decision"]["source"] == "step_observed"
+    assert replanned["structural_decision"]["selector_status"] == "pending_graph_confirmation"
+    assert replanned["pipeline"]["etapas"][1]["graph_requirement"]["selector_status"] == "pending_graph_confirmation"
     assert rejected["reasonCode"] == "graph_evidence_required"
 
 
@@ -1856,7 +1859,24 @@ def test_mcp_project_binding_survives_omitted_structural_scope_and_isolates_sess
             gov = call(first, "resolve_target_project", {"id": "gov"})["project_binding"]
             assess = "assess_execution_profile"
             assert call(first, assess, request)["pipeline_error"] == "structural_scope_required"
-            assert call(first, assess, request | {"trace": app["trace"]})["pipeline_error"] == "project_binding_invalid"
+            unidentified = call(first, assess, {
+                "workflow": "WORKFLOW-BUG-FIX", "evidence": LEITURA_VERIFICADA,
+                "structural": {"kind": "unknown"},
+            })
+            assert unidentified["structural_decision"]["project_authority"] == "unavailable"
+            assert unidentified["next_dispatch"]["step_id"] == "triagem_rca"
+            unknown_trace = unidentified["trace"]
+            raw = _recibo_etapa("done", NOTA_FAST).replace("docs-engineer", "debugger")
+            receipt = _with_capability(raw, unknown_trace, "triagem_rca", "triage")
+            assert call(first, "validate_step_receipt", {
+                "trace": unknown_trace, "n": 1, "agent": "@debugger", "handoff_seq": 1, "text": receipt,
+            })["canAdvance"]
+            assert call(first, "validate_step_receipt", {
+                "trace": unknown_trace, "dispatch_query": True,
+            })["reasonCode"] == "structural_reassessment_required"
+            assert call(first, assess, request | {
+                "trace": app["trace"], "structural": {"kind": "unknown"},
+            })["pipeline_error"] == "project_binding_invalid"
             assert call(second, assess, request | app)["pipeline_error"] == "project_binding_invalid"
             assert call(first, assess, request | app | {
                 "project_binding": gov["project_binding"],
@@ -1882,6 +1902,12 @@ def test_mcp_project_binding_survives_omitted_structural_scope_and_isolates_sess
                 assert stage["agent_mode"] == stage["graph_requirement"]["mode"] == mode
                 assert stage["graph_requirement"]["project"] == project
             assert call(first, assess, request | app)["pipeline_error"] == "project_binding_invalid"
+            runtime = call(first, assess, request | {"trace": app["trace"], "structural": {
+                "kind": "runtime", "non_code_basis": "environment_only",
+            }})
+            assert runtime["next_dispatch"]["step_id"] == "graph_grounding"
+            assert runtime["structural_decision"]["scope_reason"] == "non_code_scope_unverified"
+            assert runtime["structural_decision"]["project_authority"] == "host_binding"
             route = call(first, assess, request | {"trace": app["trace"]})
             assert route["target_project"] == "app-a"
             registry.write_text(PROJETOS_LOCAIS.replace("Front A", "Changed"), encoding="utf-8")

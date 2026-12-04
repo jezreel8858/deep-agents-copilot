@@ -94,6 +94,7 @@ class GraphDispatch:
     profile: str = "STRICT"
     impacts: tuple[str, ...] = ()
     trace: str | None = None
+    authorized_project: str | None = None
 
 
 @dataclass(frozen=True)
@@ -186,6 +187,9 @@ class Evento:
     execution_profile: str | None = None
     impacts: tuple[str, ...] | None = None
     requested_capability: dict[str, str] | None = None
+    # Set by the trusted caller after resolving the project or confirming the exception.
+    authorized_project: str | None = None
+    verified_non_code_basis: str | None = None
 
 
 @dataclass(frozen=True)
