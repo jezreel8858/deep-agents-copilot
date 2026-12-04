@@ -1,10 +1,7 @@
 ---
 title: Retirada de artefatos regeneráveis do índice
-status: COMPLETED
+status: REVIEW_PENDING
 approved: true
-post_exec_review_verdict: PASS
-post_exec_reviewer: '@agent-auditor'
-post_exec_reviewed_at: '2026-12-04'
 author: '@codex'
 plan_type: implementation
 tier: full
@@ -106,3 +103,7 @@ Retirados sete caminhos do índice, com regeneração comprovada em ambiente tem
 `PASS` para o SHA `70d56d43316a3f24c74b4d7967615f92a109d772`. Revisão read-only executada em 2026-12-04 por `@agent-auditor`, instância `/root/post_exec_auditor`, com autorização explícita do solicitante.
 
 N1 confirmou as 12 retiradas autorizadas. N2 comprovou sete em `9f553b9` e cinco em `0ecb772`, com evidência no índice, recibos de preservação dos bytes e diagnóstico de regeneração ou ausência de consumidores. N3 confirmou a aderência à disposição aprovada.
+
+### F23 — Natureza do parecer anterior
+
+O parecer real de `@agent-auditor` sobre `70d56d4` permanece no corpo como evidência complementar. Os campos canônicos aguardam execução de `@code-review`, conforme o contrato de frontmatter e a matriz `revisores-r064`.

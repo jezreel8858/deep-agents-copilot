@@ -11,6 +11,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import tomllib
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Callable, Sequence
@@ -466,6 +467,42 @@ INVENTORY_BEGIN = "<!-- governance-sync:begin repo-inventory -->"
 INVENTORY_END = "<!-- governance-sync:end repo-inventory -->"
 
 
+def _repo_entrypoints(repo_root: Path, files: Sequence[str]) -> list[tuple[str, str, str]]:
+    """Inventory runnable modules and launches explicitly declared in tracked manifests."""
+    entries = []
+    for file in sorted(files):
+        path = Path(file)
+        if path.name not in {"__main__.py", "pyproject.toml", "package.json", "Dockerfile"}:
+            continue
+        source = repo_root / path
+        if not source.is_file():
+            continue
+        if path.name == "__main__.py" and path.parent != Path("."):
+            module = ".".join(path.parent.parts)
+            entries.append((file, "Módulo Python", f"python -m {module}"))
+        elif path.name == "pyproject.toml":
+            project = tomllib.loads(source.read_text(encoding="utf-8")).get("project", {})
+            for key in ("scripts", "gui-scripts"):
+                for name, target in project.get(key, {}).items():
+                    entries.append((file, key, f"{name} → {target}"))
+        elif path.name == "package.json":
+            package = json.loads(source.read_text(encoding="utf-8"))
+            binaries = package.get("bin") or {}
+            if isinstance(binaries, str):
+                binaries = {package["name"]: binaries}
+            for name, target in binaries.items():
+                entries.append((file, "bin Node.js", f"{name} → {target}"))
+            start = package.get("scripts", {}).get("start")
+            if start:
+                entries.append((file, "script de início Node.js", start))
+        elif path.name == "Dockerfile":
+            for line in source.read_text(encoding="utf-8").splitlines():
+                instruction, _, command = line.strip().partition(" ")
+                if instruction.upper() in {"ENTRYPOINT", "CMD"}:
+                    entries.append((file, instruction.upper(), command))
+    return sorted(entries)
+
+
 def _repo_inventory(repo_root: Path, counts: SSOTCounts) -> list[str]:
     files = _git_report_paths(repo_root, "--cached")
     inventory = [
@@ -488,6 +525,12 @@ def _repo_inventory(repo_root: Path, counts: SSOTCounts) -> list[str]:
         "",
         "A lista cobre caminhos versionados. Configurações locais, saídas de runtime e caminhos",
         "opcionais devem ser identificados por sua documentação ou regras de ignore.",
+
+        "",
+        "| Fonte versionada | Tipo de entrypoint | Comando ou destino |",
+        "|---|---|---|",
+        *(f"| `{source}` | {kind} | `{target.replace('|', '&#124;')}` |"
+          for source, kind, target in _repo_entrypoints(repo_root, files)),
     ]
 
 

@@ -2,9 +2,6 @@
 title: Inventários gerados e Repo Map
 status: REVIEW_PENDING
 approved: true
-post_exec_review_verdict: FAIL
-post_exec_reviewer: '@agent-auditor'
-post_exec_reviewed_at: '2026-12-04'
 author: '@codex'
 plan_type: implementation
 tier: full
@@ -90,3 +87,7 @@ Inventário gerado no Repo Map. O bloco determinístico mantém a prosa externa.
 `FAIL` para o SHA `70d56d43316a3f24c74b4d7967615f92a109d772`. Revisão read-only executada em 2026-12-04 por `@agent-auditor`, instância `/root/post_exec_auditor`, com autorização explícita do solicitante.
 
 N1 territorial e verificações de N3 foram conferidos. N2 falhou em L06-01: `_repo_inventory` gera o inventário do Repo Map, mas a projeção não inclui o inventário de entrypoints exigido.
+
+### F23 — Natureza do parecer anterior
+
+O parecer real de `@agent-auditor` sobre `70d56d4` permanece no corpo como evidência complementar. Os campos canônicos aguardam execução de `@code-review`, conforme o contrato de frontmatter e a matriz `revisores-r064`.

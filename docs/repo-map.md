@@ -80,6 +80,21 @@ Diretórios de primeiro nível no índice Git: `.a2a/`, `.aiassistant/`, `.cline
 A lista cobre caminhos versionados. Configurações locais, saídas de runtime e caminhos
 opcionais devem ser identificados por sua documentação ou regras de ignore.
 
+| Fonte versionada | Tipo de entrypoint | Comando ou destino |
+|---|---|---|
+| `apps/web/Dockerfile` | CMD | `["node", "server.js"]` |
+| `apps/web/package.json` | script de início Node.js | `next start` |
+| `deploy/local-chat-gateway/Dockerfile` | CMD | `["local_chat_gateway.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8080"]` |
+| `deploy/local-chat-gateway/Dockerfile` | CMD | `python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3)" &#124;&#124; exit 1` |
+| `deploy/local-chat-gateway/Dockerfile` | ENTRYPOINT | `["python", "-m", "uvicorn"]` |
+| `tools/bootstrap/__main__.py` | Módulo Python | `python -m tools.bootstrap` |
+| `tools/governance_sync/__main__.py` | Módulo Python | `python -m tools.governance_sync` |
+| `tools/headless-governance-runner/pyproject.toml` | scripts | `governance-runner → governance_runner.cli:main` |
+| `tools/mcp-otel-proxy/package.json` | bin Node.js | `mcp-otel-proxy → ./bin/mcp-otel-proxy.js` |
+| `tools/model_allowlist/__main__.py` | Módulo Python | `python -m tools.model_allowlist` |
+| `tools/model_profiles/__main__.py` | Módulo Python | `python -m tools.model_profiles` |
+| `tools/plan_lineage_query/__main__.py` | Módulo Python | `python -m tools.plan_lineage_query` |
+
 <!-- governance-sync:end repo-inventory -->
 
 ## 4) Estrutura e responsabilidades

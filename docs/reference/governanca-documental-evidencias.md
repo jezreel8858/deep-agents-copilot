@@ -1,6 +1,6 @@
 # Evidências de governança documental
 
-Relatório de fechamento do [plano macro](../plans/governance/20261204-043801-governance-maintenance-documentation-governance-repository-hygiene.md). A revisão do PR #108 partiu de `9f553b93bcd9255e6187af29a4f68bba41d5b156`. As seções por rodada preservam o estado observado na data da revisão. A seção de encerramento reúne o estado atual e os SHAs que sustentam cada conclusão.
+Relatório consolidado F01–F23 do [plano macro](../plans/governance/20261204-043801-governance-maintenance-documentation-governance-repository-hygiene.md). A revisão do PR #108 partiu de `9f553b93bcd9255e6187af29a4f68bba41d5b156`. As seções por rodada preservam o estado observado na data da revisão. A seção de encerramento reúne o estado atual e os SHAs que sustentam cada conclusão.
 
 | Finding | Evidência inicial | Correção | Teste de regressão e evidência | Status |
 |---|---|---|---|---|
@@ -144,7 +144,7 @@ O CI do Runner em `4d69ff2` identificou cinco regressões no fallback e na trans
 
 O SHA técnico `70d56d43316a3f24c74b4d7967615f92a109d772` passou nos 15 checks remotos, incluindo Windows e Linux. Passaram 188 testes locais de governança, paridade e Auditor e 44 do Runner. O Governance Sync retornou zero drift, zero bloqueantes e snapshot `c8120c03c56789828cbbea74015303badc9309ae891069749babf0455fea03bd`, com 11 UNKNOWN preservados e zero CONFIRMED. A linhagem estrita validou 14 planos sem erros. [CI de roteamento](https://github.com/jezreel8858/deep-agents-copilot/actions/runs/47359288069) · [CI de subprojetos](https://github.com/jezreel8858/deep-agents-copilot/actions/runs/47359288084).
 
-### Conformidade independente e condições de merge
+### Pareceres complementares anteriores a F23
 
 Em 2026-12-04, o `@agent-auditor` (instância independente `/root/post_exec_auditor`) revisou `70d56d43316a3f24c74b4d7967615f92a109d772` sob R-064. O primeiro commit do PR agregou 22 alvos operacionais no diff `1513041..9f553b9`. O auditor confrontou hunks e recibos com os alvos literais de cada lote e verificou que a união das allowlists cobre os 22 alvos. Os pareceres existentes dos Lotes 1 e 9 permanecem vinculados às respectivas revisões.
 
@@ -160,7 +160,7 @@ Em 2026-12-04, o `@agent-auditor` (instância independente `/root/post_exec_audi
 | Lote 11 | `PASS` | N1 confirmou o guia como alvo. N2 comprovou mudanças de contexto e decisões de disposição. N3 confirmou que §5–§6.1 foram preservadas byte a byte entre `9f553b9` e `70d56d4`, com SHA-256 `2bdf0a9b00e648a2fbf08c4d8ff903cc1815be5954e49c26a315a29cbe990bb9`. |
 | Encerramento | `PASS_WITH_WARNINGS` | N1 confirmou os 38 alvos literais no diff `0d89226..70d56d4`. Os dois registros de plano formalizam a extensão autorizada. N2 confirmou FIN-01 a FIN-06. N3 verificou CI, zero drift e zero violações bloqueantes e registrou a limitação de homologação por host aceita pelo solicitante. |
 
-O Lote 10 permanece `IN_PROGRESS`. O CI comprovou o acionamento dos workflows e o gate sem tolerância. L10-02 continua aberta quanto ao registro individual do baseline e à sua ligação às regressões do CI. O Lote 12 permanece `DRAFT`, com aprovação e execução próprias pendentes. O PR permanece Draft enquanto essas lacunas e os requisitos obrigatórios sem evidência impedirem o fechamento.
+Na rodada anterior, o Lote 10 ficou `IN_PROGRESS`. O CI comprovou o acionamento dos workflows e o gate sem tolerância. L10-02 continua aberta quanto ao registro individual do baseline e à sua ligação às regressões do CI. Nessa rodada, o Lote 12 ficou `DRAFT`, com aprovação e execução próprias pendentes. O PR permanece Draft enquanto essas lacunas e os requisitos obrigatórios sem evidência impedirem o fechamento.
 
 ### Aceite explícito das limitações de recuperação
 
@@ -170,7 +170,7 @@ Em 2026-12-04, o solicitante declarou “Aceito explicitamente essas limitaçõe
 
 | Critério | Estado | Evidência ou lacuna |
 |---|---|---|
-| CA-01 | Parcial | Portal, guias e inventário entregues. A cobertura integral dos documentos vigentes por host ainda carece de evidência. |
+| CA-01 | Evidência consolidada no escopo documental | Portal, guias, inventário e matrizes do Lote 2 vinculam os workflows do guia às fontes canônicas. A matriz do Lote 8 registra cobertura, proprietários sem comprovação e limites dos hosts. |
 | CA-02 | Comprovado no recorte determinístico | Gate com zero violações bloqueantes em `70d56d4`. Onze UNKNOWN permanecem contextualizados. |
 | CA-03 | Comprovado | Repo Map e regiões geradas derivam das fontes canônicas. Regressões de drift e checks em Windows e Linux passaram em `70d56d4`. |
 | CA-04 | Comprovado | Check, dry-run e report preservaram o checkout. Apply idempotente e proteção de bytes fora das regiões confirmados em `70d56d4`. |
@@ -182,12 +182,29 @@ Em 2026-12-04, o solicitante declarou “Aceito explicitamente essas limitaçõe
 | CA-10 | Comprovado no contrato e na integração local | Paridade declarativa, estados e saída estruturada testados. O parecer do Lote 9 tem o recorte e as ressalvas próprios. |
 | CA-11 | Limitação aceita | Governance Sync e o quality gate comprovados. O solicitante aceitou explicitamente a falta de comprovação de enforcement de vigência na recuperação pelos demais hosts e consumidores citados. |
 | CA-12 | Comprovado no escopo executado | Responsabilidades, consumidores, escolhas e disposições documentados no [Repo Map](../repo-map.md) e nos aditivos. |
-| CA-13 | Parcial | Descoberta pelo Git e teste de documento novo comprovados. A cobertura integral de novas entidades e renomeações semânticas permanece sem demonstração. |
+| CA-13 | Evidência consolidada no recorte aprovado | Descoberta pelo índice Git, teste de documento novo, comparação por renomeação Git e inventário derivado de fontes físicas. Casos ambíguos de referência continuam candidatos. |
 | CA-14 | Comprovado | Testes de seleção por adição, alteração, exclusão, renomeação e mudança de categoria. A mudança em fonte e projeções disparou os dois workflows no recorte `70d56d4`. |
-| CA-15 | Parcial | Testes cobrem bypass por classificação, arquivo, exemplos e marcadores, e preservação de referências históricas legítimas. Cobertura global de bypass permanece sem comprovação. |
+| CA-15 | Evidência consolidada no recorte aprovado | Regressões existentes cobrem bypass por classificação, arquivo, exemplo e marcador, além de referências históricas legítimas. O gate permanece sem tolerância de baseline. |
 | CA-16 | Pendente | Preflight, aprovação territorial e linhagem demonstrados. O fechamento depende da conformidade dos planos aplicáveis e das tarefas abertas nos Lotes 10 e 12. |
 
 O [catálogo de contratos](contratos.md) identifica produtores e consumidores conhecidos. Campos de política de segurança que dependam de responsáveis, canais ou SLAs aprovados permanecem pendentes.
+
+## F23 e fechamento de conformidade
+
+A referência de frontmatter R-064 e a matriz `revisores-r064` reservam `@code-review` para o parecer de planos `implementation` e `@agent-auditor` para `governance`. O validador `validate_plan_v2_frontmatter` aceitou no baseline oito combinações incompatíveis. Os pareceres anteriores do Auditor foram preservados no corpo dos planos e no registro histórico. As promoções por parecer incompatível foram revertidas a `REVIEW_PENDING` até a revisão canônica.
+
+Proposta pontual para o validador existente: validar `post_exec_reviewer` quando declarado, usando o revisor pós-execução da matriz canônica para o `plan_type`. Vincular o erro a `plan_type` e ao campo de reviewer. A regressão deve cobrir `implementation` e `governance` válidos, troca indevida em ambos e DRAFT sem parecer. Preservar o tratamento dos tipos que a matriz não mapeia e a leitura de planos históricos. O validador não comprova a execução do parecer; o registro continua dependendo de revisão real. Nenhum validador paralelo foi introduzido.
+
+| Lote | Evidência de fechamento |
+|---|---|
+| 2 | Matrizes L2-CA-01 e L2-CA-03 registradas no plano, com destinos conferidos, conjuntos, etapas, modos, gates, handoff e limites por host. |
+| 4 | Reconstrução posterior reproduz 14 candidatos em `9f553b9`. O recibo contemporâneo registrou 21. O solicitante aceitou explicitamente a lacuna histórica e os atributos sem prova permanecem identificados. |
+| 6 | Governance Sync gera a projeção de entrypoints derivada de fontes versionadas no Repo Map. |
+| 8 | Matriz de organização nos contratos. Proprietários sem atribuição comprovada foram registrados como tal. |
+| 10 | Gate definitivo demonstrado no CI e nas regressões. A comparação de baseline continua informativa e a reconstrução posterior não introduz tolerância. |
+| 12 | O Plan Critic aprovou a segunda rodada sobre o SHA-256 `46e0c847b50d6e893007a18d7bd76b7af14905c3febc91d9290faab81e9c3ad2`. O solicitante aprovou o Gate 2 para o relatório. |
+
+O aceite de CA-11 foi preservado. Os onze candidatos contextualizados permaneceram na matriz. CA-16 depende da validação N1, N2 e N3 pelos revisores canônicos e dos recibos do HEAD final.
 
 ## Triagem reproduzível sobre o baseline `eeacd52`
 

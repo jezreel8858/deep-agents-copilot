@@ -879,3 +879,26 @@ def test_routing_graph_preserves_reviewers_and_business_rule_responsibilities():
     assert dual_verification["gate"].startswith("dual_verification_gate")
     assert "arch-advisor com contexto de origem (modo business_rules:analyze)" in dual_verification["co_agentes"]
     assert "code-review (modo business_rules:validate)" in dual_verification["co_agentes"]
+
+def test_repo_entrypoints_are_derived_from_tracked_launch_sources(tmp_path) -> None:
+    from tools.governance_sync.sync_docs_counts_and_mermaid import _repo_entrypoints
+
+    sources = {
+        "sample/__main__.py": "",
+        "pyproject.toml": '[project.scripts]\ncli = "sample.cli:main"\n',
+        "web/package.json": '{"bin":{"tool":"./cli.js"},"scripts":{"start":"node cli.js"}}',
+        "web/Dockerfile": 'FROM node\nCMD ["node", "cli.js"]\n',
+    }
+    for name, content in sources.items():
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+    (tmp_path / "Dockerfile").write_text("CMD ignored", encoding="utf-8")
+
+    assert _repo_entrypoints(tmp_path, [*reversed(sources), "missing/__main__.py"]) == [
+        ("pyproject.toml", "scripts", "cli → sample.cli:main"),
+        ("sample/__main__.py", "Módulo Python", "python -m sample"),
+        ("web/Dockerfile", "CMD", '["node", "cli.js"]'),
+        ("web/package.json", "bin Node.js", "tool → ./cli.js"),
+        ("web/package.json", "script de início Node.js", "node cli.js"),
+    ]

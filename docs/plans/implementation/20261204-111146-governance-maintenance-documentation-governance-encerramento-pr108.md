@@ -1,10 +1,7 @@
 ---
 title: Encerramento do PR 108 e aditivo documental
-status: COMPLETED
+status: REVIEW_PENDING
 approved: true
-post_exec_review_verdict: PASS_WITH_WARNINGS
-post_exec_reviewer: '@agent-auditor'
-post_exec_reviewed_at: '2026-12-04'
 author: '@codex'
 plan_type: implementation
 tier: full
@@ -112,3 +109,7 @@ As seis tarefas de implementação estão concluídas.
 `PASS_WITH_WARNINGS` para o SHA `70d56d43316a3f24c74b4d7967615f92a109d772`. Revisão read-only executada em 2026-12-04 por `@agent-auditor`, instância `/root/post_exec_auditor`, com autorização explícita do solicitante.
 
 N1 confirmou os 38 alvos literais no diff `0d89226..70d56d4`. Os dois registros de plano formalizam a extensão autorizada. N2 confirmou FIN-01 a FIN-06. N3 verificou CI, zero drift e zero violações bloqueantes e registrou a limitação de homologação por host aceita pelo solicitante.
+
+### F23 — Natureza do parecer anterior
+
+O parecer real de `@agent-auditor` sobre `70d56d4` permanece no corpo como evidência complementar. Os campos canônicos aguardam execução de `@code-review`, conforme o contrato de frontmatter e a matriz `revisores-r064`.

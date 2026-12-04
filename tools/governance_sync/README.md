@@ -66,3 +66,5 @@ A evidência de vigência informada por metadata não desativa o gate. Links exp
 O relatório lista as fontes efetivamente lidas em `evidence_sources`. O snapshot muda se a evidência ou a severidade mudar, mesmo com o mesmo `finding_id`. Quando uma identidade aparece mais de uma vez, a ocorrência confirmada com evidência completa prevalece sobre o candidato ambíguo.
 
 O catálogo de agentes, o grafo e o índice de skills são fontes obrigatórias do relatório. Ausência, corrupção, estrutura inválida e definição física indisponível aparecem em `discovery_errors`, com a categoria afetada e estado `UNKNOWN`. O relatório conserva `PARTIAL` e o gate bloqueia a descoberta incompleta dessas fontes. Para um overlay local, a evidência de exceção inclui a regra R-043, o template versionado no mesmo bloco de documentação e a regra de ignore correspondente.
+
+O inventário do Repo Map deriva entrypoints dos `__main__.py` versionados, das declarações de console e GUI em `pyproject.toml`, de `bin` e `scripts.start` em `package.json` e de `ENTRYPOINT` e `CMD` dos Dockerfiles versionados. A projeção registra a fonte do comando, inclusive quando o destino só é materializado no build.

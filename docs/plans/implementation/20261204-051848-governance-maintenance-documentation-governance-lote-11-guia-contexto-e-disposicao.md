@@ -1,10 +1,7 @@
 ---
 title: Contexto do guia e disposição de documentos temporários
-status: COMPLETED
+status: REVIEW_PENDING
 approved: true
-post_exec_review_verdict: PASS
-post_exec_reviewer: '@agent-auditor'
-post_exec_reviewed_at: '2026-12-04'
 author: '@codex'
 plan_type: implementation
 tier: full
@@ -91,3 +88,7 @@ Conformidade pós-execução pendente.
 `PASS` para o SHA `70d56d43316a3f24c74b4d7967615f92a109d772`. Revisão read-only executada em 2026-12-04 por `@agent-auditor`, instância `/root/post_exec_auditor`, com autorização explícita do solicitante.
 
 N1 confirmou o guia como alvo. N2 comprovou mudanças de contexto e decisões de disposição. N3 confirmou que §5–§6.1 foram preservadas byte a byte entre `9f553b9` e `70d56d4`, com SHA-256 `2bdf0a9b00e648a2fbf08c4d8ff903cc1815be5954e49c26a315a29cbe990bb9`.
+
+### F23 — Natureza do parecer anterior
+
+O parecer real de `@agent-auditor` sobre `70d56d4` permanece no corpo como evidência complementar. Os campos canônicos aguardam execução de `@code-review`, conforme o contrato de frontmatter e a matriz `revisores-r064`.

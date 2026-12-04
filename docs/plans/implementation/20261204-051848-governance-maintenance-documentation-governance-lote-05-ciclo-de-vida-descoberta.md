@@ -1,10 +1,7 @@
 ---
 title: Classificação documental, descoberta e proteção contra bypass
-status: COMPLETED
+status: REVIEW_PENDING
 approved: true
-post_exec_review_verdict: PASS_WITH_WARNINGS
-post_exec_reviewer: '@agent-auditor'
-post_exec_reviewed_at: '2026-12-04'
 author: '@codex'
 plan_type: implementation
 tier: full
@@ -90,3 +87,7 @@ Executado e verificado no Governance Sync. Índices de planos entram na validaç
 `PASS_WITH_WARNINGS` para o SHA `70d56d43316a3f24c74b4d7967615f92a109d772`. Revisão read-only executada em 2026-12-04 por `@agent-auditor`, instância `/root/post_exec_auditor`, com autorização explícita do solicitante.
 
 N1 confirmou o escopo. N2 comprovou classificação, descoberta e controles no consumidor homologado. N3 registrou a falta de homologação da recuperação nos demais consumidores e o aceite explícito do solicitante para esse limite.
+
+### F23 — Natureza do parecer anterior
+
+O parecer real de `@agent-auditor` sobre `70d56d4` permanece no corpo como evidência complementar. Os campos canônicos aguardam execução de `@code-review`, conforme o contrato de frontmatter e a matriz `revisores-r064`.
