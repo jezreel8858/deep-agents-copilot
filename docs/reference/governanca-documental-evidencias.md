@@ -185,7 +185,7 @@ Em 2026-12-04, o solicitante declarou “Aceito explicitamente essas limitaçõe
 | CA-13 | Evidência consolidada no recorte aprovado | Descoberta pelo índice Git, teste de documento novo, comparação por renomeação Git e inventário derivado de fontes físicas. Casos ambíguos de referência continuam candidatos. |
 | CA-14 | Comprovado | Testes de seleção por adição, alteração, exclusão, renomeação e mudança de categoria. A mudança em fonte e projeções disparou os dois workflows no recorte `70d56d4`. |
 | CA-15 | Evidência consolidada no recorte aprovado | Regressões existentes cobrem bypass por classificação, arquivo, exemplo e marcador, além de referências históricas legítimas. O gate permanece sem tolerância de baseline. |
-| CA-16 | Em revisão final | Preflight, aprovação territorial e linhagem demonstrados. Lote 10 tem parecer canônico favorável. Lote 12 recebeu parecer canônico `PASS_WITH_WARNINGS`. O plano macro aguarda seu parecer de encerramento. |
+| CA-16 | Comprovado com ressalvas registradas | Planos, preflight, aprovações, linhagem e pareceres N1/N2/N3 conferidos. Lote 12 recebeu `PASS_WITH_WARNINGS` de `@code-review` sobre `2d4cecb`; o macro recebeu `PASS_WITH_WARNINGS` de `@agent-auditor` sobre `5867e8d`. Os recibos técnicos permanecem vinculados a `b3d86b6`. |
 
 O [catálogo de contratos](contratos.md) identifica produtores e consumidores conhecidos. Campos de política de segurança que dependam de responsáveis, canais ou SLAs aprovados permanecem pendentes.
 
@@ -243,6 +243,10 @@ As contagens da árvore foram reproduzidas com `git ls-tree -t -r <SHA>`. Elas u
 O diff `1513041..b3d86b6` contém 19 adições, 53 modificações e 12 retiradas. As adições incluem os 14 planos vinculados, o índice de ADRs, os três documentos de referência e o portal de ferramentas. As retiradas incluem o artefato de cobertura e 11 metadados de packaging do Runner e Gateway, conforme recibos do Lote 7. O diff complementar `e5326fac..b3d86b6` contém 14 modificações. O registro dos lotes e a matriz de organização explicam as disposições e reversões.
 
 O relatório de `b3d86b6` manteve 301 documentos ativos verificados, 17 exemplos e 183 históricos, com 0 CONFIRMED e 11 UNKNOWN; o snapshot e CI correspondentes estão acima. A coleta inicial contemporânea com 306 documentos e 21 candidatos e a reconstrução posterior com 300 e 14 candidatos usam fontes ou versões diferentes. Os dois resultados ficam separados no Lote 4. Não há medição homogênea de duração ou taxa de falsos positivos na base anterior à entrega.
+
+### Parecer canônico final do macro
+
+`@agent-auditor` (instância independente `/root/post_exec_auditor`) emitiu `PASS_WITH_WARNINGS` sobre `5867e8d90ea7b629dbae514fb53c9cbb93b71953` em 2026-12-04. N1 conferiu Gate 1, linhagem, 71 caminhos autorizados e 13 registros vinculados. N2 confirmou a conclusão canônica dos Lotes 1–12 e do plano de encerramento por `@code-review`, a matriz de critérios e a comparação da árvore. N3 conferiu o CI do SHA técnico `b3d86b6` e reexecutou sensores no SHA documental, com zero drift, zero bloqueios, 11 UNKNOWN, 14 planos sem erros e snapshot `a13a907e6cdf75dc7dd89181d6bc5519a01d8a949085c93d5a240edbf624cc40`. CA-11 e a lacuna de L04-02 foram aceitas explicitamente, com vigência na recuperação sem homologação adicional e baseline reconstruído separado do contemporâneo. O gate mantém tolerância zero.
 
 ## Triagem reproduzível sobre o baseline `eeacd52`
 

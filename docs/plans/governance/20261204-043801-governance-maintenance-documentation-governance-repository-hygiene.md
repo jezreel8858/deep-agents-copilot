@@ -1,6 +1,6 @@
 ---
 title: Governança documental e higiene do repositório
-status: REVIEW_PENDING
+status: COMPLETED
 approved: true
 author: '@codex'
 plan_type: governance
@@ -19,9 +19,9 @@ review_verdict: PENDING
 review_tier1: PENDING
 review_rounds: 0
 reviewer: null
-post_exec_review_verdict: null
-post_exec_reviewer: null
-post_exec_reviewed_at: null
+post_exec_review_verdict: PASS_WITH_WARNINGS
+post_exec_reviewer: '@agent-auditor'
+post_exec_reviewed_at: '2026-12-04'
 critic_rubric_gaps: []
 critic_findings_summary:
   rounds: 0
@@ -279,7 +279,7 @@ O solicitante dispensou o `@plan-critic` nesta tramitação e aprovou formalment
 
 ## Parecer de Conformidade Pós-Execução (R-064 / § 10.9)
 
-A execução e a conformidade canônica dos lotes foram registradas. O macro aguarda parecer pós-execução independente de `@agent-auditor`.
+Em 2026-12-04, `@agent-auditor` (instância independente `/root/post_exec_auditor`) emitiu `PASS_WITH_WARNINGS` sobre `5867e8d90ea7b629dbae514fb53c9cbb93b71953`. N1 confirmou Gate 1, linhagem, 71 caminhos no escopo e 13 registros de planos vinculados. N2 confirmou os Lotes 1–12 e o encerramento com `@code-review`, checklist, matriz e árvore. N3 verificou os recibos técnicos de Windows/Linux em `b3d86b6`, zero drift e zero bloqueantes no SHA documental, 11 UNKNOWN e 14 planos sem erros. Permanecem registradas as limitações de CA-11 e a lacuna histórica de L04-02 aceitas pelo solicitante. Snapshot revisto `a13a907e6cdf75dc7dd89181d6bc5519a01d8a949085c93d5a240edbf624cc40`.
 
 ## Checklist
 
