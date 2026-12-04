@@ -17,7 +17,7 @@
 <!-- workflow-sync:begin workflow-refactoring-mermaid -->
 ```mermaid
 flowchart TD
-    StartRefactor(["⚡ Solicitação de Refactor (Fast-Path)"]) --> GroundTruth["<b>1. Mapeamento de Regras Vigentes</b><br/>Agente: @docs-engineer<br/>Ação: Extrai regras vigentes em markdown (Ground Truth)"]
+    StartRefactor(["⚡ Solicitação de Refactor (Fast-Path)"]) --> GroundTruth["<b>1. Mapeamento de Regras Vigentes</b><br/>Agente: @docs-engineer (business_rules:extract)<br/>Ação: Extrai regras vigentes em markdown (Ground Truth)"]
     GroundTruth --> BlastRadius["<b>2. Blast Radius & Dependências</b><br/>Agente: @codegraph-engine (R-045)<br/>Ação: Mapeia callers, callees, ciclos e acoplamento"]
     BlastRadius --> CheckContract{"Afeta APIs públicas<br/>ou Consumidores?"}
     CheckContract -- "Sim" --> ContractGate["<b>2a. Contract Testing (Pact-Style) & Deprecation Plan</b><br/>Agente: @arch-advisor (modo solution)<br/>Ação: Pact-style consumer-driven tests / Branch by Abstraction"]
@@ -31,12 +31,12 @@ flowchart TD
     CheckDBSchema -- "Não" --> CheckRiskGate{"Breaking change OU schema OU blast radius grande?"}
     ExpandContract --> CheckRiskGate
     CheckRiskGate -- "Sim" --> PlanGate["<b>3c. Checkpoint de Aprovação do Plano</b><br/>ask_questions: aprovar DAG Mikado antes de mutar"]
-    CheckRiskGate -- "Não (escopo local claro)" --> Execution["<b>4. Execução Incremental em Lote</b><br/>Agente: Domain Router / Specialist Developer<br/>Ação: Execução em micro-lotes com diffs cirúrgicos (R-046)"]
+    CheckRiskGate -- "Não (escopo local claro)" --> Execution["<b>4. Execução Incremental em Lote</b><br/>Agente: @developer<br/>Ação: Execução em micro-lotes com diffs cirúrgicos (R-046)"]
     PlanGate --> Execution
-    Execution --> Validation["<b>5. Validação de Ground Truth & Redundância Proporcional</b><br/>Agente: @docs-engineer (Validate) + @code-review<br/>Ação: Ground Truth 100% + Reverse Symbol Audit + Mini Mutation Gate + Differential Replay + revisão com convenções"]
+    Execution --> Validation["<b>5. Validação de Ground Truth & Redundância Proporcional</b><br/>Agente: @code-review (business_rules:validate) + @code-review (geral)<br/>Ação: Ground Truth 100% + Reverse Symbol Audit + Mini Mutation Gate + Differential Replay + revisão com convenções"]
     Validation --> CheckRefactor{"Regras, testes e<br/>redundância 100% aprovados?"}
     CheckRefactor -- "Sim" --> EndRefactor(["✅ Concluído com Sucesso"])
-    CheckRefactor -- "Não (Violação de Regra)" --> RefactorRollback["<b>5b. Rollback Decidido pelo Planner & Blast Radius Revertido</b><br/>Agente: @arch-advisor (decide escopo) → domain router/specialist (executa)<br/>Ação: Reversão dos nós DAG afetados + registro de blast_radius_revertido"]
+    CheckRefactor -- "Não (Violação de Regra)" --> RefactorRollback["<b>5b. Rollback Decidido pelo Planner & Blast Radius Revertido</b><br/>Agente: @arch-advisor (refactoring_planning, decide escopo) → @developer que aplicou o nó (executa)<br/>Ação: Reversão dos nós DAG afetados + registro de blast_radius_revertido"]
     RefactorRollback --> EndRefactorFail(["🛑 Refatoração Revertida com Segurança"])
     %% --- R-064 PARITY START ---
     RouterHub["<b>Hub Central: @agent-router</b><br/>Flat Delegation (R-037) & Orquestração de Gates"] --> Gate1Mat["<b>Gate 1 & Gate 2: Materialização DRAFT</b><br/>Agente: @docs-engineer (plano_materializacao_pendente)<br/>Plano de Domínio + Plano de Implementação (docs/plans/implementation/)"]
@@ -56,7 +56,7 @@ flowchart TD
 
 #### Cadeia Sequencial e Papéis:
 <!-- workflow-sync:begin workflow-refactoring-estado-1 -->
-1. **Estado 1 — Mapeamento de Regras Vigentes (`@docs-engineer`)**:
+1. **Estado 1 — Mapeamento de Regras Vigentes (`@docs-engineer` (modo `business_rules:extract`))**:
    <!-- workflow-sync:end workflow-refactoring-estado-1 -->
    Extrai regras de negócio do código atual em arquivos `.md` estruturados (modo Extract), servindo como baseline de verdade inegociável.
 <!-- workflow-sync:begin workflow-refactoring-estado-2 -->
@@ -77,11 +77,11 @@ flowchart TD
    - *Revisão Cética Pré-HITL Obrigatória (`@plan-critic` — Two-Tier Hybrid Gate, ref. `invariantes-e-protocolos.md § 10.7`)*: Antes de qualquer `CHECKPOINT DE APROVAÇÃO HUMANA` via `ask_questions` (no Gate 1 do plano Mikado em `docs/plans/refactor/` e no Gate 2 em `docs/plans/implementation/`), o plano `DRAFT` é submetido obrigatoriamente ao `@plan-critic` (máx. 2 rodadas).
    - *CHECKPOINT DE APROVAÇÃO HUMANA (R-034 / R-064)*: Após veredito `PASS` ou `PASS_WITH_WARNINGS` do `@plan-critic` (ou `ESCALATED_HITL`), `ask_questions` colhe a aprovação humana (`status: APPROVED`, `approved: true`) prévia à execução.
 <!-- workflow-sync:begin workflow-refactoring-estado-4 -->
-4. **Estado 4 — Execução Incremental em Lote (`domain router / specialists` — requires_plan: true)**:
+4. **Estado 4 — Execução Incremental em Lote (`@developer` — requires_plan: true)**:
    <!-- workflow-sync:end workflow-refactoring-estado-4 -->
    Aplica as alterações respeitando o protocolo R-046 (Single-Turn Batching / context-mode para 5+ arquivos) em micro-lotes. Cada nó do DAG tem seu próprio Gate Out (compilação limpa, testes 100% verdes, diff mínimo — conforme o template de saída do `@arch-advisor` (modo `refactoring_planning`)), validando incrementalmente contra a suíte de caracterização a cada micro-lote, não apenas ao final.
 <!-- workflow-sync:begin workflow-refactoring-estado-5 -->
-5. **Estado 5 (suporta Loop de Revisão de Qualidade (§ 1.5), máx. 3 iterações) — Estado 5 — Validação de Não-Regressão, Redundância Proporcional e Compliance (`@docs-engineer` + `@code-review`)**:
+5. **Estado 5 (suporta Loop de Revisão de Qualidade (§ 1.5), máx. 3 iterações) — Estado 5 — Validação de Não-Regressão, Redundância Proporcional e Compliance (`@code-review` (modo `business_rules:validate`) + `@code-review` (modo `geral`))**:
    <!-- workflow-sync:end workflow-refactoring-estado-5 -->
    - O `@code-review` (modo `business_rules:validate`) compara o código final com as regras extraídas no Estado 1 pelo `@docs-engineer` (modo `business_rules:extract`).
    - *Convenções*: O `@code-review` verifica lint, formatação e convenções idiomáticas documentadas no mesmo parecer, com sugestões para achados cosméticos.
@@ -90,7 +90,7 @@ flowchart TD
      2. **Mini Mutation Gate (`mini_mutation_gate`)**: Injeção controlada de mutantes sintéticos nas áreas refatoradas para comprovar que a suíte de caracterização / Golden Master é resiliente e acurada (eliminando falsos-verdes).
      3. **Differential Replay Leve (`differential_replay_leve`, quando aplicável)**: Para rotinas determinísticas de transformação de dados, parsers, cálculo ou regras de negócio, replay comparativo de fixtures de entrada e saída capturadas no Estado 1/2 antes da mutação, comprovando equivalência de comportamento com zero drift.
    - *Loop de Revisão de Qualidade & Guard de Severidade Arquitetural (R-065 / § 10.2)*: Se o Avaliador Cético reprovar por achados táticos não-bloqueantes (`LOW`/`MEDIUM`), aplica-se o Loop de Revisão de Qualidade (`quality_review_loop`, § 1.5), com teto de até 3 iterações (2 iterações táticas diretas com o implementador antes de escalonamento). Pelo **Guard de Severidade Arquitetural (R-065 / `invariantes-e-protocolos.md § 10.2`)**, achados `HIGH`/`CRITICAL` (violação de Contract Testing/API pública, quebra de regras de negócio ou violação arquitetural apontada por `arch-advisor`) NÃO entram no loop tático — invalidam o Gate 2 e retornam imediatamente ao `arch-advisor` (incl. modo `refactoring_planning`) ou acionam rollback (§ 8).
-   - *Estado 5b — Rollback Decidido pelo Planner, Executado pelo Especialista com `blast_radius_revertido` (contrato corrigido)*: Se qualquer regra de negócio for violada, o gate de contratos falhar ou os testes de caracterização quebrarem, o `@arch-advisor` (modo `refactoring_planning`) — **que não possui nenhuma ferramenta de edição ou terminal** — apenas DECIDE o escopo do rollback (quais nós do DAG revertem, com base na árvore de dependências do Estado 3; preferencialmente incremental, não o plano inteiro) e aciona via `run_subagent` o(s) domain router(s)/specialist(s) que executaram cada nó afetado para reverter fisicamente seus próprios arquivos. **Jamais o `@arch-advisor` (modo `refactoring_planning`) executa a reversão diretamente** (ver § 5, invariante 6). A reversão calcula e registra quantitativamente o **`blast_radius_revertido`** (inventário de nós revertidos, arquivos restaurados e callers preservados) no `workflow_state` e escala para decisão humana via `ask_questions`.
+   - *Estado 5b — Rollback Decidido pelo Planner, Executado pelo Desenvolvedor com `blast_radius_revertido` (contrato corrigido)*: Se qualquer regra de negócio for violada, o gate de contratos falhar ou os testes de caracterização quebrarem, o `@arch-advisor` (modo `refactoring_planning`) — **que não possui nenhuma ferramenta de edição ou terminal** — apenas DECIDE o escopo do rollback (quais nós do DAG revertem, com base na árvore de dependências do Estado 3; preferencialmente incremental, não o plano inteiro) e encaminha a decisão ao orquestrador, que despacha a reversão diretamente para o `@developer` responsável por cada nó afetado, limitada aos arquivos que ele alterou. **Jamais o `@arch-advisor` (modo `refactoring_planning`) executa a reversão diretamente** (ver § 5, invariante 6). A reversão calcula e registra quantitativamente o **`blast_radius_revertido`** (inventário de nós revertidos, arquivos restaurados e callers preservados) no `workflow_state` e escala para decisão humana via `ask_questions`.
 
 #### Typed State Bag (`workflow_state`):
 ```yaml
@@ -119,7 +119,7 @@ workflow_state:
     - etapa_idx: 1
       descricao: "<micro-passo mikado>"
       status: "pendente | concluido"
-      executor: "<domain-router-ou-specialist>"
+      executor: "developer"
   dag_total_nos: 6  # se > 15, fatiar em fases entregáveis independentes
   requer_checkpoint_aprovacao: false  # true -> breaking change | schema | blast radius grande
   status_aprovacao_plano: "aprovado | pendente | contextual_implicita"

@@ -99,23 +99,24 @@ No Lote 9, os 200 testes direcionados passaram, com um ignorado. O `--check`, `-
 
 O `@code-review` emitiu `PASS_WITH_WARNINGS` em 2026-12-04 para o diff `3d334d647e3ad0060727bd92abae30561f476abc..981b6ab5c61a72523cc4048ac7488f77e8d4587b`. N1 confirmou a allowlist dos quatro arquivos do lote, N2 confirmou as duas tarefas e os testes e N3 validou a evidência com snapshot `745b0719d5942afb381fd3ec8b8f9369bc18ffc0a3cb52090fe2634384c72339`. Os dois casos novos reexecutados pelo revisor passaram. O plano está `COMPLETED` com ressalva de cobertura comportamental no IDE e em projetos externos, sem encerrar os critérios macro pendentes.
 
-## Estado atualizado após o aditivo
+## Estado após o aditivo residual sobre `ef450ef`
 
 A autorização territorial e o preflight estão no [plano de encerramento](../plans/implementation/20261204-111146-governance-maintenance-documentation-governance-encerramento-pr108.md). As linhas da matriz histórica abaixo correspondem ao snapshot anterior à correção.
 
 | Finding | Correção e evidência atual | Estado |
 |---|---|---|
-| F19 | O Auditor executa apenas sensores comprovadamente read-only com as ferramentas existentes. Verificações com efeitos exigem receipt do executor no mesmo snapshot. O teste de paridade preserva a lista de ferramentas. | Contrato atualizado; parecer pós-execução pendente. |
+| F19 | A instrução geral do Auditor e o modo `repo_hygiene` permitem sensores comprovadamente read-only no checkout isolado. Verificações com efeitos exigem receipt do executor no mesmo snapshot. O teste de paridade preserva a lista de ferramentas. | Contrato atualizado; parecer pós-execução pendente. |
 | F20 | Agente, catálogo e skill preservam maturidade por categoria, documentação, licença, versionamento, segredos, lockfile e CI/CD. O Tier 2 pode descobrir defeitos fora da cobertura com evidência e contraprova; conserva IDs e evidências do Tier 1. | Contrato atualizado; comportamento por host não homologado. |
+| F21 | A fonte `revisores-r064` usa `developer` para implementação e `test-engineer` para estratégia de testes. O Governance Sync regenerou as projeções autorizadas. | Três referências obsoletas resolvidas. |
+| F22 | O Routing Graph e as projeções separam extração, análise e validação. O workflow de migração registra contextos e evidências dual-stack. O planejador decide o escopo da reversão e o executor responsável reverte cada nó. | Gates e condições de paridade preservados. |
 | Aditivo | Os 32 arquivos autorizados foram tratados e os oito links resolvem para destinos versionados. Extração permanece no docs-engineer, análise no arch-advisor e validação no code-review. | Executado no escopo autorizado. |
 
-O relatório passou de 64 para 14 candidatos, com zero violações bloqueantes no recorte e sem novas exceções. Os agrupamentos registram a contraprova e a decisão, preservando o estado bruto UNKNOWN.
+O aditivo anterior reduziu 64 candidatos a 14. O relatório residual registra 11 UNKNOWN e zero CONFIRMED, sem falhas de descoberta. A comparação por `finding_id` com `ef450ef` removeu apenas `java-developer`, `java-test-engineer` e `qa-automation`, todos derivados de `revisores-r064`. Os onze IDs e hashes de evidência remanescentes coincidem com o baseline. A tabela registra as decisões e contraprovas desses candidatos.
+
+Verificação reproduzível a partir da raiz: `python -m tools.governance_sync` com `--check`, `--dry-run`, `--report` e `--gate`. O primeiro `--apply` atualizou três projeções em `.github/agents/workflows/` (`invariantes-e-protocolos.md`, `workflow-framework-migration.md` e `workflow-refactoring.md`). A segunda execução não produziu alterações. O gate retornou 0, com cobertura `PARTIAL`. A suíte local de governança, roteamento, workflows e linhagem passou em 481 testes. Os dois testes focados no contrato do Auditor e nos papéis de R-064 também passaram. A consulta de linhagem em modo estrito validou 14 planos sem erros.
 
 | Evidência | Candidato | Decisão |
 |---|---|---|
-| [invariantes-e-protocolos.md:632](../../.github/agents/workflows/invariantes-e-protocolos.md#L632) | java-developer | Ocorrência gerada de Routing Graph em revisores-r064. Corrigir exige incluir .github/agents/routing-graph.yaml; a projeção atual foi preservada sem drift. |
-| [invariantes-e-protocolos.md:635](../../.github/agents/workflows/invariantes-e-protocolos.md#L635) | java-test-engineer | Ocorrência gerada de Routing Graph em revisores-r064. Corrigir exige incluir .github/agents/routing-graph.yaml; a projeção atual foi preservada sem drift. |
-| [invariantes-e-protocolos.md:635](../../.github/agents/workflows/invariantes-e-protocolos.md#L635) | qa-automation | Ocorrência gerada de Routing Graph em revisores-r064. Corrigir exige incluir .github/agents/routing-graph.yaml; a projeção atual foi preservada sem drift. |
 | [README.md:7](../../.github/instructions/README.md#L7) | .github/projects.local.yaml | Overlay local respaldado por R-043, ignore versionado e template. |
 | [smells-catalog-detailed.md:367](../../.github/skills/governance-audit-patterns/references/smells-catalog-detailed.md#L367) | nome-do-agent | Placeholder ilustrativo na tabela do smell. |
 | [CHECKPOINT_RUNNER_HEADLESS_COPILOT_SDK.md:100](../../docs/architecture/CHECKPOINT_RUNNER_HEADLESS_COPILOT_SDK.md#L100) | python-developer | Registro anterior do desenvolvimento do Runner. Preservado sem convertê-lo em instrução vigente. |
@@ -130,28 +131,30 @@ O relatório passou de 64 para 14 candidatos, com zero violações bloqueantes n
 
 ### Pareceres e condições de merge
 
-O PASS_WITH_WARNINGS do Lote 9 continua válido para seu diff. A verificação de linhagem não substitui os pareceres de conformidade dos demais lotes. O aditivo segue em REVIEW_PENDING. Os [limites de enforcement por host](hosts-e-enforcement.md) continuam aplicáveis. O merge depende da fonte geradora residual, dos pareceres cabíveis e da aceitação das limitações. Esta rodada preservou o Routing Graph e a política de segurança.
+O PASS_WITH_WARNINGS do Lote 9 permanece vinculado ao diff revisado. Os pareceres pós-execução dos demais planos e a aceitação das limitações por host seguem pendentes onde exigidos. O PR permanece Draft até resolução desses gates e comprovação dos critérios obrigatórios. O histórico do CI do PR vincula os resultados remotos ao commit que cada execução testou.
+
+A classificação foi comprovada no Governance Sync e no quality gate do GitHub Actions. Em Copilot IDE, Headless SDK e Local Chat Gateway, a adoção da classificação para recuperar fontes não foi demonstrada. Não há evidência de enforcement uniforme ao recuperar conteúdo via Context Mode, CodeGraph, MD Graph, bootstrap/adapters ou Agent Router. O impacto é que esses consumidores podem selecionar fontes sem aplicar a classificação. A decisão de aceite fica registrada como pendente. Consulte [hosts e enforcement](hosts-e-enforcement.md).
 
 ## Critérios de aceite
 
 | Critério | Evidência e estado |
 |---|---|
 | CA-01 | Portal, guias e inventário disponíveis. Cobertura completa de documentos e hosts pendente. |
-| CA-02 | Gate sem bloqueios no recorte determinístico atual. Candidatos de referência pendentes. |
+| CA-02 | Gate sem violações bloqueantes no recorte determinístico. Onze UNKNOWN permanecem com evidência, contraprova e justificativa. |
 | CA-03 | Repo Map obrigatório, derivado do checkout e com regressão contra drift. |
 | CA-04 | Check/dry-run em leitura, apply idempotente e bytes externos à região preservados. |
 | CA-05 | Sete artefatos retirados antes desta revisão. Cinco metadados legados do Gateway retirados do índice no aditivo; outras disposições no [Repo Map](../repo-map.md). |
-| CA-06 | Suítes locais e workflow configurado para Linux e Windows. Homologação remota precisa ser associada ao HEAD do PR. |
+| CA-06 | 481 testes locais aprovados, mais dois testes focados. Os checks em Linux e Windows são registrados no PR para o SHA testado. |
 | CA-07 | Contrato de findings preservado. Integração do Auditor executada e aprovada no Lote 9, com ressalva de cobertura comportamental por host. |
-| CA-08 | Este documento é um registro intermediário; relatório de encerramento ainda pendente. |
-| CA-09 | Lote 9 limitado à extensão formal aprovada. O aditivo de 32 caminhos foi aprovado e executado sem incluir a fonte externa à lista. |
+| CA-08 | Este relatório consolida F01–F22, triagem e CA-01–CA-16. Pareceres e CI mantêm vínculos com os respectivos commits. |
+| CA-09 | Aditivos autorizados nos planos, com allowlists literais. A extensão residual acrescentou o Routing Graph e regenerou três projeções já autorizadas. |
 | CA-10 | Paridade declarativa e integração de saída validadas. Parecer pós-execução PASS_WITH_WARNINGS no Lote 9. |
-| CA-11 | Governance Sync aplica classificação. Outros consumidores não demonstrados. |
+| CA-11 | Governance Sync e o quality gate aplicam classificação no escopo documentado. Enforcement na recuperação por outros consumidores permanece sem comprovação. |
 | CA-12 | Responsabilidades, consumidores e decisões de disposição no [Repo Map](../repo-map.md). |
 | CA-13 | Descoberta pelo Git e testes de documento novo. Cobertura integral de entidades e renomeações semânticas pendente. |
 | CA-14 | Seleção de jobs para caminhos derivados testada localmente. Verificação da execução remota pendente. |
 | CA-15 | Testes de bloqueio por classificação, arquivo, exemplo e marcadores. Cobertura global de bypass pendente. |
-| CA-16 | Preflight e linhagem verificáveis. Pareceres de conformidade, limites por host e evidência de encerramento pendentes. |
+| CA-16 | Preflight e linhagem verificáveis. Pareceres pendentes e aceite humano dos limites por host seguem como condições de encerramento. |
 
 O [catálogo de contratos](contratos.md) identifica produtores e consumidores conhecidos. Campos de política de segurança que dependam de responsáveis, canais ou SLAs aprovados permanecem pendentes. A missão segue aberta enquanto houver critérios sem comprovação.
 

@@ -32,6 +32,7 @@ critic_findings_summary:
   last_verdict: null
   author_ref: '@codex'
 allowed_files:
+  - '.github/agents/routing-graph.yaml'
   - '.github/agents/agent-router.agent.md'
   - '.github/agents/codegraph-engine.agent.md'
   - '.github/agents/docs-engineer.agent.md'
@@ -287,3 +288,7 @@ Pendente de execução.
 - [ ] Revisão pré-HITL e aprovação registradas.
 - [ ] Lotes executados com evidência e validação pós-execução.
 - [ ] Relatório final e aceite concluídos.
+
+## Aditivo residual do PR 108
+
+O solicitante autorizou em 2026-12-04, sobre `ef450ef80611d1ec3731330a1abdc5eaaf427d1b`, o caminho literal `.github/agents/routing-graph.yaml` para F21/F22 e as projeções efetivamente afetadas. A descoberta foi read-only. A auditoria F19 e os contratos de migração e refatoração usam os caminhos autorizados na lista acima. O diff do Governance Sync delimita as projeções antes de `--apply`. O preflight da extensão em DRAFT obteve PASS sobre SHA-256 `18f6ff1323fa0f56fe25db86d30b66e88ddf61e1ad47227d2fb71a9cde9571e6`. Os pareceres e gates anteriores continuam vinculados aos seus próprios snapshots.

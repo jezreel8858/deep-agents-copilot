@@ -837,6 +837,10 @@ def test_repo_hygiene_preserves_sensor_receipt_boundary_and_residual_findings():
         "context-mode/ctx_execute", "context-mode/ctx_batch", "context-mode/ctx_index",
         "context-mode/ctx_resume",
     }
+    general_tier1 = next(line for line in agent.splitlines() if "NÃO usar `ctx_execute`" in line)
+    assert "Sensores Tier 1 comprovadamente read-only" in general_tier1
+    assert "checkout isolado" in general_tier1
+    assert "recibo do executor autorizado para o mesmo snapshot" in general_tier1
     assert "Sensores comprovadamente read-only podem ser executados" in agent
     assert "consuma somente o receipt do executor autorizado no mesmo snapshot" in agent
     assert "Pode descobrir um problema novo fora da cobertura" in agent
@@ -846,3 +850,27 @@ def test_repo_hygiene_preserves_sensor_receipt_boundary_and_residual_findings():
     for term in ("licenciamento", "segurança de versionamento", "higiene de segredos",
                  "lockfiles", "qualidade de CI/CD", "maturidade por categoria"):
         assert term in skill
+
+
+def test_routing_graph_preserves_reviewers_and_business_rule_responsibilities():
+    graph = yaml.safe_load((REPO_ROOT / ".github/agents/routing-graph.yaml").read_text(encoding="utf-8"))
+    reviewers = next(block for block in graph["documentacao_workflows"]["blocos"] if block["id"] == "revisores-r064")
+    reviewer_rows = yaml.safe_dump(reviewers)
+    assert "@developer" in reviewer_rows
+    assert "@test-engineer" in reviewer_rows
+    assert all(slug not in reviewer_rows for slug in ("@java-developer", "@java-test-engineer", "@qa-automation"))
+
+    workflows = {workflow["id"]: workflow for workflow in graph["workflows"]}
+    refactor = {stage["nome"]: stage for stage in workflows["WORKFLOW-REFACTORING"]["estados"]}
+    extract = refactor["ground_truth_rules_extraction"]
+    validate = refactor["ground_truth_validation_and_review"]
+    assert (extract["agent"], extract["agent_mode"]) == ("docs-engineer", "business_rules:extract")
+    assert (validate["agent"], validate["agent_mode"]) == ("code-review", "business_rules:validate")
+    assert refactor["incremental_batch_execution"]["requires_plan"] is True
+    assert "decide_escopo_readonly) -> developer por nó" in validate["circuit_breaker"]
+
+    migration = workflows["WORKFLOW-FRAMEWORK-MIGRATION"]
+    dual_verification = migration["estados"][4]
+    assert dual_verification["gate"].startswith("dual_verification_gate")
+    assert "arch-advisor com contexto de origem (modo business_rules:analyze)" in dual_verification["co_agentes"]
+    assert "code-review (modo business_rules:validate)" in dual_verification["co_agentes"]

@@ -202,7 +202,8 @@ workflows:
       - etapa: 1
         nome: "ground_truth_rules_extraction"
         gate: none
-        agent: "docs-engineer | arch-advisor"
+        agent: "docs-engineer"
+        agent_mode: "business_rules:extract"
       - etapa: 2
         nome: "blast_radius_and_graph_mapping"
         gate: none
@@ -237,8 +238,9 @@ workflows:
       - etapa: 6
         nome: "ground_truth_validation_and_review"
         gate: none
-        agent: "docs-engineer"
-        co_agentes: ["code-review"]
+        agent: "code-review"
+        agent_mode: "business_rules:validate"
+        co_agentes: ["code-review (modo geral)"]
         redundancia_proporcional: "auditoria reversa de simbolos (codegraph-engine) + mini mutation gate (arch-advisor (modo test_strategy)) + differential replay leve proporcionais ao blast radius"
         circuit_breaker: "arch-advisor (modo refactoring_planning) (decide_escopo_readonly) -> developer por nó (executa_revert registrando blast_radius_revertido)"
 
@@ -505,7 +507,7 @@ workflows:
       - "executar upgrade estrutural de runtime"
     colaboracao_dual_stack:
       obrigatorio_quando: "stack_origem != stack_destino (migracao_cross_stack, ex: ejb->spring_boot, struts->spring_boot, angularjs->angular)"
-      papel_arch_advisor_origem: "co-agente consultivo obrigatorio em TODAS as etapas (nao apenas etapa 1) — oraculo de comportamento legado, extracao de regras de negocio via docs-engineer, validacao de paridade e corresponsavel pela Matriz De-Para"
+      papel_arch_advisor_origem: "co-agente consultivo obrigatorio em TODAS as etapas (nao apenas etapa 1) — oraculo de comportamento legado, analise de regras no modo business_rules:analyze a partir da extracao de docs-engineer (modo business_rules:extract), evidencias de paridade e corresponsavel pela Matriz De-Para"
       papel_developer_destino: "executor principal do codemod e paridade, consulta o parecer do arch-advisor com contexto de origem antes de fechar cada etapa e mantem a Matriz De-Para atualizada"
       violacao_bloqueante: "O blueprint de migração deve identificar os módulos de origem e destino e registrar as evidências de paridade no pipeline."
     matriz_de_para_obrigatoria:
@@ -515,13 +517,13 @@ workflows:
       criterio_fechamento: "zero itens PENDENTE ou DIVERGENTE no modulo; 100% dos elementos em MIGRADO com teste ou DESACOPLADO com justificativa"
     exclusividade_motor_grafo:
       regra: "R-045"
-      obrigatorio: "codegraph-engine e co-agente OBRIGATORIO (nao apenas sub-rotina) nas etapas 1, 3, 4 e 5 - migracao de framework e refatoracao estrutural em larga escala; blast radius/ciclos/dead-code NUNCA sao mapeados manualmente por arch-advisor (modo solution) ou agentes de entrega"
+      obrigatorio: "codegraph-engine e co-agente OBRIGATORIO (nao apenas sub-rotina) nas etapas 1, 3, 4, 5 e 6 - migracao de framework e refatoracao estrutural em larga escala; blast radius/ciclos/dead-code NUNCA sao mapeados manualmente por arch-advisor (modo solution) ou agentes de entrega"
     estados:
       - etapa: 1
         nome: "pre_flight_compatibility_assessment"
         gate: none
         agent: "arch-advisor"
-        co_agentes: ["codegraph-engine (obrigatorio, R-045 - inventario de dependencias/blast radius/ciclos do legado)", "arch-advisor com contexto de origem (obrigatorio se cross-stack, ex: módulo legado)", "docs-engineer"]
+        co_agentes: ["codegraph-engine (obrigatorio, R-045 - inventario de dependencias/blast radius/ciclos do legado)", "arch-advisor com contexto de origem (obrigatorio se cross-stack, ex: módulo legado)", "docs-engineer (modo business_rules:extract)"]
         sub_rotinas_permitidas: ["deep-search"]
         nota: "codegraph-engine mapeia dependencias, blast radius e ciclos do codigo legado ANTES do blueprint; arch-advisor com contexto de origem eh convocado via run_subagent para inventariar regras de negocio nas 5 dimensoes criticas (borda, regras, persistencia, downstream, saida); em cenario brownfield_in_flight, executa compulsoriamente o sub-estado 1b de Reconciliacao Delta e auditoria de gaps pre-existentes"
       - etapa: 2
@@ -550,7 +552,7 @@ workflows:
       - etapa: 5
         nome: "refinement_and_parity_testing"
         agent: "test-engineer"
-        co_agentes: ["arch-advisor com contexto de origem (dual_verification)", "docs-engineer (modo validate)", "codegraph-engine (obrigatorio, R-045 - find_cycles e dead-code pos-codemod)"]
+        co_agentes: ["arch-advisor com contexto de origem (modo business_rules:analyze)", "code-review (modo business_rules:validate)", "codegraph-engine (obrigatorio, R-045 - find_cycles e dead-code pos-codemod)"]
         gate: "dual_verification_gate (golden_master_100 + matriz_de_para_100_resolvida + regras_de_negocio_100_cobertas + zero_ciclos_dead_code_novos, ver .github/agents/workflows/workflow-framework-migration.md § 3.7.1)"
       - etapa: 6
         nome: "baseline_and_quality_gate"
@@ -1710,9 +1712,8 @@ documentacao_workflows:
           - ⚡ WORKFLOW-REFACTORING\nFast-Path direto para @
           - estado:
               workflow: WORKFLOW-REFACTORING
-              etapa: 1
+              etapa: 3
             campo: agent
-            opcao_agent: 1
       WF3:
         forma: processo
         rotulo: ⚡ WORKFLOW-TECHNICAL-ANALYSIS\nFast-Path direto para Especialista
@@ -2466,7 +2467,7 @@ documentacao_workflows:
           etapa: 1
         campo: agent
         prefixo: '<b>1. Pre-Flight Assessment, 5D & Symbol Exhaustion</b><br/>Agentes: @'
-        sufixo: ' + @codegraph-engine (obrigatório, R-045)<br/>Co-agentes: @arch-advisor com contexto de origem + @docs-engineer<br/>Ação:
+        sufixo: ' + @codegraph-engine (obrigatório, R-045)<br/>Co-agentes: @arch-advisor com contexto de origem + @docs-engineer (business_rules:extract)<br/>Ação:
           Decomposição 5D + inventário mecânico dos símbolos cobertos pelo índice'
       CheckBrownfield:
         forma: decisao
@@ -2518,7 +2519,7 @@ documentacao_workflows:
           etapa: 3
         campo: agent
         prefixo: '<b>4. Refinamento, Paridade Funcional & Resolução De-Para</b><br/>Agentes: @test-engineer<br/>Co-agentes: @'
-        sufixo: ' com contexto de origem + @docs-engineer + @codegraph-engine<br/>Ação: Dual-Verification Expandido
+        sufixo: ' com contexto de origem (business_rules:analyze) + @code-review (business_rules:validate) + @codegraph-engine<br/>Ação: Dual-Verification Expandido
           (Golden Master 100% + De-Para 100% resolvido na fase + verificação estrutural da fase)'
       CheckPhaseItems:
         forma: decisao
@@ -2955,10 +2956,10 @@ documentacao_workflows:
         forma: processo
         estado:
           workflow: WORKFLOW-REFACTORING
-          etapa: 6
+          etapa: 1
         campo: agent
         prefixo: '<b>1. Mapeamento de Regras Vigentes</b><br/>Agente: @'
-        sufixo: '<br/>Ação: Extrai regras vigentes em markdown (Ground Truth)'
+        sufixo: ' (business_rules:extract)<br/>Ação: Extrai regras vigentes em markdown (Ground Truth)'
       BlastRadius:
         forma: processo
         estado:
@@ -3003,7 +3004,7 @@ documentacao_workflows:
         rotulo: '<b>3c. Checkpoint de Aprovação do Plano</b><br/>ask_questions: aprovar DAG Mikado antes de mutar'
       Execution:
         forma: processo
-        rotulo: '<b>4. Execução Incremental em Lote</b><br/>Agente: Domain Router / Specialist Developer<br/>Ação: Execução em
+        rotulo: '<b>4. Execução Incremental em Lote</b><br/>Agente: @developer<br/>Ação: Execução em
           micro-lotes com diffs cirúrgicos (R-046)'
       Validation:
         forma: processo
@@ -3012,7 +3013,7 @@ documentacao_workflows:
           etapa: 6
         campo: agent
         prefixo: '<b>5. Validação de Ground Truth & Redundância Proporcional</b><br/>Agente: @'
-        sufixo: ' (Validate) + @code-review<br/>Ação: Ground Truth 100% + Reverse Symbol Audit + Mini Mutation Gate + Differential
+        sufixo: ' (business_rules:validate) + @code-review (geral)<br/>Ação: Ground Truth 100% + Reverse Symbol Audit + Mini Mutation Gate + Differential
           Replay + revisão com convenções'
       CheckRefactor:
         forma: decisao
@@ -3028,7 +3029,7 @@ documentacao_workflows:
           etapa: 3
         campo: agent
         prefixo: '<b>5b. Rollback Decidido pelo Planner & Blast Radius Revertido</b><br/>Agente: @'
-        sufixo: ' (decide escopo) → domain router/specialist (executa)<br/>Ação: Reversão dos nós DAG afetados + registro de blast_radius_revertido'
+        sufixo: ' (refactoring_planning, decide escopo) → @developer que aplicou o nó (executa)<br/>Ação: Reversão dos nós DAG afetados + registro de blast_radius_revertido'
       EndRefactorFail:
         forma: terminal
         rotulo: 🛑 Refatoração Revertida com Segurança
@@ -3537,7 +3538,7 @@ documentacao_workflows:
         etapa: 1
       campo: agent
       prefixo: 1. **Estado 1 (Etapa 1) — Pre-Flight Compatibility Assessment, 5D & Symbol Exhaustion (`@
-      sufixo: '` + `@codegraph-engine` + `@arch-advisor com contexto de origem` + `@docs-engineer`)**:'
+      sufixo: '` + `@codegraph-engine` + `@arch-advisor com contexto de origem` + `@docs-engineer` (modo `business_rules:extract`))**:'
   - id: workflow-framework-migration-estado-2
     arquivo: .github/agents/workflows/workflow-framework-migration.md
     tipo: linhas
@@ -3567,7 +3568,7 @@ documentacao_workflows:
         etapa: 5
       campo: agent
       prefixo: 4. **Estado 4 (Etapa 5) — Refinamento, Paridade Funcional & Resolução De-Para (`
-      sufixo: '`)**:'
+      sufixo: '` + `@arch-advisor` (modo `business_rules:analyze`, contexto de origem) + `@code-review` (modo `business_rules:validate`))**:'
   - id: workflow-framework-migration-estado-5
     arquivo: .github/agents/workflows/workflow-framework-migration.md
     tipo: linhas
@@ -3689,10 +3690,10 @@ documentacao_workflows:
     linhas:
     - estado:
         workflow: WORKFLOW-REFACTORING
-        etapa: 6
+        etapa: 1
       campo: agent
       prefixo: 1. **Estado 1 — Mapeamento de Regras Vigentes (`@
-      sufixo: '`)**:'
+      sufixo: '` (modo `business_rules:extract`))**:'
   - id: workflow-refactoring-estado-2
     arquivo: .github/agents/workflows/workflow-refactoring.md
     tipo: linhas
@@ -3717,7 +3718,7 @@ documentacao_workflows:
     arquivo: .github/agents/workflows/workflow-refactoring.md
     tipo: linhas
     linhas:
-    - '4. **Estado 4 — Execução Incremental em Lote (`domain router / specialists` — requires_plan: true)**:'
+    - '4. **Estado 4 — Execução Incremental em Lote (`@developer` — requires_plan: true)**:'
   - id: workflow-refactoring-estado-5
     arquivo: .github/agents/workflows/workflow-refactoring.md
     tipo: linhas
@@ -3728,7 +3729,7 @@ documentacao_workflows:
       campo: agent
       prefixo: 5. **Estado 5 (suporta Loop de Revisão de Qualidade (§ 1.5), máx. 3 iterações) — Estado 5 — Validação de Não-Regressão,
         Redundância Proporcional e Compliance (`@
-      sufixo: '` + `@code-review`)**:'
+      sufixo: '` (modo `business_rules:validate`) + `@code-review` (modo `geral`))**:'
   - id: workflow-release-readiness-estado-1
     arquivo: .github/agents/workflows/workflow-release-readiness.md
     tipo: linhas
@@ -3969,7 +3970,7 @@ documentacao_workflows:
       - '`@test-engineer` (Tier 1 determinístico `pytest` em 5a)'
     - - '`implementation`'
       - '`docs/plans/implementation/`'
-      - Developers de stack (`@developer`, `@java-developer`, `@developer`, etc.)
+      - Desenvolvimento (`@developer`, com contexto técnico da stack)
       - valor: revisor-pos-codigo
         prefixo: '`@'
         sufixo: '`'
@@ -3990,7 +3991,7 @@ documentacao_workflows:
       - '`@arch-advisor` (modo `requirements`) (rastreabilidade EARS `REQ-NN`)'
     - - '`test-strategy`'
       - '`docs/plans/test-strategy/`'
-      - Test Engineers (`@test-engineer`, `@java-test-engineer`, `@qa-automation`)
+      - Engenharia de testes (`@test-engineer`, com contexto técnico da stack)
       - valor: revisor-pos-codigo
         prefixo: '`@'
         sufixo: '`'
@@ -4093,10 +4094,10 @@ documentacao_workflows:
         responsaveis:
           estado:
             workflow: WORKFLOW-REFACTORING
-            etapa: 6
+            etapa: 1
           campo: agent
           prefixo: '`@'
-          sufixo: '`'
+          sufixo: '` (modo `business_rules:extract`)'
         status: ▶
         detalhe: 'Em Andamento: extração de ground truth em .md'
       - numero: 2
@@ -4123,7 +4124,7 @@ documentacao_workflows:
         detalhe: 'Pendente: árvore Mikado, threshold de caracterização e rollback planejado'
       - numero: 4
         titulo: Execução Incremental em Lote
-        responsaveis: '`Domain Router / Specialists`'
+        responsaveis: '`@developer`'
         status: ⏳
         detalhe: 'Pendente: micro-lotes com Gate Out por nó R-046'
       - numero: 5
@@ -4134,7 +4135,7 @@ documentacao_workflows:
             etapa: 6
           campo: agent
           prefixo: '`@'
-          sufixo: '` + `@code-review`'
+          sufixo: '` (modo `business_rules:validate`) + `@code-review` (modo `geral`)'
         status: ⏳
         detalhe: 'Pendente: ground truth 100% + auditoria reversa de símbolos + mini mutation gate + loop de qualidade até 3x +
           blast radius revertido se falha'
@@ -4337,7 +4338,7 @@ documentacao_workflows:
         - partes:
           - total_passos: WORKFLOW-FRAMEWORK-MIGRATION
           - ' passos'
-        - ' no Copilot com Gate R-064 — Cross-Stack exige Router Origem + Destino + Grafo)'
+        - ' no Copilot com Gate R-064 — Cross-Stack exige contextos de origem e destino + Grafo)'
       titulo_pipeline:
         partes:
         - '### 🗺️ Pipeline de Execução: WORKFLOW-FRAMEWORK-MIGRATION ('
@@ -4351,7 +4352,7 @@ documentacao_workflows:
             etapa: 1
           campo: agent
           prefixo: '`@'
-          sufixo: '` + `@codegraph-engine` (obrigatório) + `@arch-advisor com contexto de origem` + `@docs-engineer`'
+          sufixo: '` + `@codegraph-engine` (obrigatório) + `@arch-advisor com contexto de origem` + `@docs-engineer` (modo `business_rules:extract`)'
         status: ▶
         cabecalho: 'Etapa 1 (Estado 0/1/1b): Pre-Flight Assessment, 5D & Symbol Exhaustion'
         detalhe: 'Em Andamento: inventário de símbolos cobertos pelo índice + blast radius/ciclos do legado + extração 5D'
@@ -4398,7 +4399,7 @@ documentacao_workflows:
             etapa: 3
           campo: agent
           prefixo: '`@'
-          sufixo: ' com contexto de destino` + `@arch-advisor com contexto de origem` + `@docs-engineer` + `@codegraph-engine`
+          sufixo: ' com contexto de destino` + `@arch-advisor` (modo `business_rules:analyze`, contexto de origem) + `@code-review` (modo `business_rules:validate`) + `@codegraph-engine`
             (obrigatório, find_cycles/dead-code)'
         status: ⏳
         detalhe: 'Pendente: Golden Master + 100% regras de negócio cobertas + zero ciclos/dead-code novos'

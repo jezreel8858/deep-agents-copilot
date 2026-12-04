@@ -32,6 +32,7 @@ reversibility: T2
 progress: 100
 rollback_plan: Reverter os hunks aprovados preservando os commits e pareceres anteriores.
 allowed_files:
+  - '.github/agents/routing-graph.yaml'
   - '.github/agents/agent-router.agent.md'
   - '.github/agents/codegraph-engine.agent.md'
   - '.github/agents/docs-engineer.agent.md'
@@ -81,7 +82,7 @@ A aprovação territorial e de execução foi registrada pelo solicitante em 202
 
 ## Tarefas
 
-Progresso: 3/3 tarefas concluídas.
+Execução anterior ao aditivo residual: 3/3 tarefas concluídas.
 
 - [x] FIN-01 — Reconciliar sensores e receipts read-only e preservar o escopo original de repo_hygiene em agente, catálogo e skill, com regressão de paridade.
 - [x] FIN-02 — Corrigir os oito links relativos, modos e referências operacionais comprovadas nos alvos do aditivo; preservar registros históricos, aliases e exemplos.
@@ -91,4 +92,14 @@ Verificações: Governance Sync check, dry-run, report e gate, idempotência de 
 
 ## Parecer pós-execução
 
-Execução registrada no escopo do aditivo e F19/F20. A projeção da matriz R-064 permanece fiel à fonte geradora fora da allowlist. O relatório de evidências registra os 14 candidatos residuais, sem bloqueios mecânicos no recorte coberto. Parecer independente de conformidade pendente.
+Execução registrada no escopo do aditivo e F19/F20. Na execução anterior ao aditivo residual, a fonte geradora da matriz R-064 estava fora da allowlist e o relatório registrou 14 candidatos residuais. Parecer independente de conformidade pendente.
+
+## Aditivo residual do PR 108
+
+O solicitante autorizou em 2026-12-04, sobre `ef450ef80611d1ec3731330a1abdc5eaaf427d1b`, o caminho literal `.github/agents/routing-graph.yaml` para F21/F22 e as projeções efetivamente afetadas. A descoberta foi read-only. A auditoria F19 e os contratos de migração e refatoração usam os caminhos autorizados na lista acima. O diff do Governance Sync delimita as projeções antes de `--apply`. O preflight da extensão em DRAFT obteve PASS sobre SHA-256 `1b674fb99ac852dbb0a893fa4b408ec08ee0e06801add88a5b24aae94dbd816b`. Os pareceres e gates anteriores continuam vinculados aos seus próprios snapshots.
+
+- [x] FIN-04 — Alinhar a orientação geral do Auditor aos sensores read-only e aos receipts do executor, preservando ferramentas e capacidades.
+- [x] FIN-05 — Corrigir `revisores-r064` e reconciliar os contratos de migração, refatoração e rollback. O dry-run delimitou três projeções já autorizadas e o Governance Sync regenerou as três.
+- [x] FIN-06 — Comparar as identidades do relatório com `ef450ef`, comprovar a resolução de três ocorrências e preservar os onze candidatos contextualizados.
+
+As seis tarefas de implementação estão concluídas. O parecer de conformidade pós-execução deste aditivo permanece pendente.
