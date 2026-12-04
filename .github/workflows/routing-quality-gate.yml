@@ -87,7 +87,10 @@ jobs:
         run: |
           python tools/agent_router_return_sync/sync_router_return.py --check
           python tools/agentcard_exporter/export_agentcards.py --check
-          python -m tools.governance_sync --check
+      - name: Check generated documentation
+        run: python -m tools.governance_sync --check
+      - name: Gate mechanically proven document defects
+        run: python -m tools.governance_sync --gate
       - name: Test routing, governance and operational flows
         run: python -m pytest -n 2 tests/routing_gate/ tests/governance_audit/ tests/operational_flow/ -q -m "slow or not slow" --junitxml=routing-junit.xml
       - name: Upload test results

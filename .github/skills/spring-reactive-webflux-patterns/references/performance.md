@@ -4,7 +4,7 @@
 
 > **Relação com Padrões Universais**: Esta skill especializa as diretrizes arquiteturais e thresholds de performance definidos em [.github/skills/performance-engineering-patterns/SKILL.md](../../performance-engineering-patterns/SKILL.md) para o ecossistema Spring WebFlux / Project Reactor (Event-Loop, backpressure, Netty). Consulte a skill genérica para métricas globais (Core Web Vitals thresholds, SLA/SLO, pirâmide de diagnóstico).
 
-> Base de conhecimento especializada em **engenharia de performance reativa e não-bloqueante** para aplicações Spring WebFlux e Project Reactor. Utilizada pelo `@spring-reactive-engineer` em modo Advisory (auditoria de capacidade, backpressure, diagnóstico de saturação) e Implementação (aplicação direta de fluxos otimizados sem bloqueio).
+> Base de conhecimento especializada em **engenharia de performance reativa e não-bloqueante** para aplicações Spring WebFlux e Project Reactor. Usada por `@code-review` no modo `performance` para auditar capacidade e por `@developer` com contexto Spring Reactive para implementar mudanças autorizadas.
 
 ## Quando NÃO Usar
 

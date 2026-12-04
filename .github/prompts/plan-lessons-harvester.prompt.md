@@ -58,7 +58,7 @@ Invocação via comando slash `/plan-lessons-harvester` (argumento: `[tipo-de-pl
 ### Fase 2: Delegação ao `@governance-maintainer`, Validação Determinística e Selagem Idempotente
 
 1. **Delegação de Mutação em Lote (`run_subagent` -> `@governance-maintainer`)**:
-   - Após aprovação humana na Fase 1, delegar via `run_subagent` ao `@governance-maintainer` (respeitando fronteira de escopo Smell 2.12; se houver novos casos Python em `tests/**`, emitir handoff separado para `@python-router` conforme R-055 Q3).
+   - Após aprovação humana na Fase 1, delegar via `run_subagent` ao `@governance-maintainer` (respeitando fronteira de escopo Smell 2.12; se houver novos casos Python em `tests/**`, emitir handoff separado ao `@agent-router` para planejamento e execução de testes com contexto Python conforme R-055 Q3).
    - O `@governance-maintainer` aplica todas as mutações declarativas aprovadas nos agents/skills/references em **UMA chamada `ctx_execute` (`language: "javascript"`)** (all-or-nothing, limiar R-046/R-059).
 2. **Quality Gate Determinístico Pré-Selo**:
    - Executar `get_errors` agrupado nos artefatos alterados e rodar `python -m tools.toolsmith_verify --core` e `pytest tests/governance_audit/`.

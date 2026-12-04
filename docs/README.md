@@ -62,9 +62,9 @@ APRENDIZADO ────────────────────┼─�
   - [Instruções Copilot](../.github/copilot-instructions.md): Diretrizes operacionais e fast-paths do GitHub Copilot.
   - [Mapa do Repositório (Repo Map)](repo-map.md): Fonte de verdade para navegação determinística de arquivos (Zero Blind Searches).
 - **Catálogos Estruturados de Agentes e Skills**:
-  - [Catálogo Central de Agents](../.github/agents/catalog.yaml): Metadados, modelos, ferramentas e restrições dos 40 agents no catálogo raiz (64 totais).
+  - [Catálogo Central de Agents](../.github/agents/catalog.yaml): Definições, modelos, ferramentas, modos e restrições dos agentes disponíveis.
   - [Grafo de Roteamento Estrutural](../.github/agents/routing-graph.yaml): Grafo declarativo de nós, arestas e regras de transição (R-040).
-  - [Índice Geral de Skills](../.github/skills/.index.json): Mapeamento de 82 skills (15 Tier 1, 66 Tier 2, 1 Tier 3) por tier e categoria.
+  - [Índice Geral de Skills](../.github/skills/.index.json): Inventário vigente de skills por tier e categoria.
   - [Catálogo de Prompts Workflow](../.github/prompts/README.md): Prompts padronizados de orquestração.
 - **Schemas Canônicos de Validação (JSON Schema)**:
   - [`agentcard.schema.json`](schemas/agentcard.schema.json): Schema de especificação de identidade e capacidades de agentes (A2A Protocol / IETF Draft).
@@ -89,6 +89,13 @@ APRENDIZADO ────────────────────┼─�
   - [Taxonomia de Perfis de Agentes](plans/architecture/20260830-090000-agent-profiles-taxonomy.md): Categorização de agentes segundo benchmarks de mercado em `docs/plans/architecture/`.
 
 ---
+
+## Catálogos de governança
+
+- [Ferramentas e entrypoints](../tools/README.md)
+- [Contratos compartilhados](reference/contratos.md)
+- [Capacidades por host e enforcement](reference/hosts-e-enforcement.md)
+- [Decisões arquiteturais](adr/README.md)
 
 ## 📋 Diretrizes para Contribuição e Manutenção de Docs
 

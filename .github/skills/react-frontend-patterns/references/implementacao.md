@@ -33,7 +33,7 @@
 - [ ] Server state exclusivamente via TanStack Query; client state exclusivamente via Zustand.
 - [ ] Componentes reaproveitam contratos reais de `shared/`/design system (Canonical Sibling First).
 - [ ] `get_errors` limpo antes de reportar conclusão.
-- [ ] Handoff para `@react-test-engineer` ao final da fase green.
+- [ ] Handoff para `@test-engineer` com contexto React ao final da fase green.
 
 ## Referências
 

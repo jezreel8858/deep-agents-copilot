@@ -30,7 +30,7 @@ docs/plans/<tipo>/<AAAAMMDD-HHMMSS>-<identificador-curto>.md
 | Subpasta (`docs/plans/<tipo>/`) | `plan_type` | Propósito Canônico | Workflows Principais (R-050) |
 | :--- | :--- | :--- | :--- |
 | `docs/plans/feature/` | `feature` | Planos funcionais de feature, fatiamento vertical de épicos/histórias e escopo de entrega. | `WORKFLOW-FEATURE-DEVELOPMENT` |
-| `docs/plans/refactor/` | `refactor` | Planos de refatoração estrutural em ondas atômicas, extração de módulos e blast radius. | `WORKFLOW-CODE-REFACTORING` |
+| `docs/plans/refactor/` | `refactor` | Planos de refatoração estrutural em ondas atômicas, extração de módulos e blast radius. | `WORKFLOW-REFACTORING` |
 | `docs/plans/architecture/` | `architecture` | Blueprints de solução multi-stack, migração de frameworks e topologia arquitetural. | `WORKFLOW-FRAMEWORK-MIGRATION`, `WORKFLOW-TECHNICAL-ANALYSIS` |
 | `docs/plans/implementation/` | `implementation` | Planos técnicos de implementação por stack (Gate 2 R-064) com allowlist de arquivos e micro-tarefas TDD. | Todos os workflows com mutação de código |
 | `docs/plans/test-strategy/` | `test-strategy` | Planos de estratégia de testes, pirâmide de cobertura, contratos de integração e E2E. | `WORKFLOW-FEATURE-DEVELOPMENT`, `WORKFLOW-BUG-FIX` |
@@ -40,22 +40,11 @@ docs/plans/<tipo>/<AAAAMMDD-HHMMSS>-<identificador-curto>.md
 
 ---
 
-## 3. Matriz Agente Autor (100% Read-Only) → Skill → Template → Subpasta → Agente Escritor Físico
+## 3. Autoria e materialização
 
-Os agentes planejadores, consultores arquiteturais (`*-arch-advisor`), analistas de requisitos e agentes de triagem operam sob perfil estritamente **100% Read-Only** (R-025). Eles estruturam o plano conforme o template da skill correspondente e delegam a persistência física em disco ao `@docs-engineer` (ou `@governance-maintainer` em fluxos de governança) antes do checkpoint de aprovação humana via `ask_questions` (R-064).
+A [matriz R-064](../../.github/agents/workflows/invariantes-e-protocolos.md#102-matriz-de-responsabilidade-de-autoria-por-workflow) identifica o autor por workflow e gate. Os papéis e modos vigentes estão no [catálogo](../../.github/agents/catalog.yaml). Por exemplo, `arch-advisor` atua nos modos `requirements`, `solution`, `refactoring_planning` e `test_strategy`; `debugger` atua na triagem; `agent-auditor` faz auditoria de governança, inclusive no modo `repo_hygiene`. O contexto técnico especializa o trabalho conforme o projeto e a etapa.
 
-| Agente Autor (100% Read-Only) | Skill Dono do Template | `plan_type` / Template | Subpasta Canônica | Agente Escritor Físico |
-| :--- | :--- | :--- | :--- | :--- |
-| `@requirements-analyst` | `.github/skills/requirements-engineering/SKILL.md` | `requirements` (Template de Engenharia de Requisitos) | `docs/plans/requirements/` | `@docs-engineer` |
-| `@feature-planner` | `.github/skills/agile-Work-Item-Planning/SKILL.md` | `feature` (Template de Plano Funcional de Feature) | `docs/plans/feature/` | `@docs-engineer` |
-| `@refactor-planner` | `.github/skills/refactoring-patterns/SKILL.md` | `refactor` (Template de Plano de Refatoração em Ondas) | `docs/plans/refactor/` | `@docs-engineer` |
-| `@tech-solution-architect` | `.github/skills/architecture-patterns/SKILL.md` | `architecture` (Template de Blueprint Arquitetural) | `docs/plans/architecture/` | `@docs-engineer` |
-| `@bug-triage` | `.github/skills/debugging-strategies/SKILL.md` | `bug-triage` (Template de Triagem e RCA) | `docs/plans/bug-triage/` | `@docs-engineer` |
-| `@agent-auditor` / `@repo-hygiene-auditor` | `.github/skills/agent-governance-standards/SKILL.md` | `governance` (Template de Manutenção de Governança) | `docs/plans/governance/` | `@docs-engineer` / `@governance-maintainer` |
-| `@<stack>-arch-advisor` (Python, Spring Boot, WebFlux, EJB, Struts, React, Angular, Database) | `.github/skills/documentation-writing-patterns/SKILL.md` | `implementation` (Template de Plano de Implementação Técnica) | `docs/plans/implementation/` | `@docs-engineer` |
-| `@<stack>-arch-advisor` / `@tech-solution-architect` | `.github/skills/test-strategy-and-piramide/SKILL.md` | `test-strategy` (Template de Estratégia e Pirâmide de Testes) | `docs/plans/test-strategy/` | `@docs-engineer` |
-
----
+A autoria é somente leitura na fase de planejamento. O orquestrador encaminha a materialização do rascunho ao escritor autorizado pelo workflow, aplicando o [contrato de frontmatter e preflight](../../.github/skills/plan-conformance-patterns/references/plan-frontmatter-r064.md) antes da revisão e da aprovação humana.
 
 ## 4. Frontmatter YAML Comum Obrigatório (R-064)
 
@@ -63,7 +52,7 @@ Todo arquivo persistido sob `docs/plans/<tipo>/*.md` (exceto `README.md`) DEVE i
 
 ```yaml
 ---
-status: DRAFT | APPROVED | IN_PROGRESS | COMPLETED | REJECTED
+status: DRAFT | APPROVED | IN_PROGRESS | REVIEW_PENDING | COMPLETED | REJECTED
 approved: false | true
 author: "@<agent-autor-canonico>"
 plan_type: "feature" | "refactor" | "architecture" | "implementation" | "test-strategy" | "bug-triage" | "requirements" | "governance"
@@ -114,4 +103,8 @@ allowed_files:
 Planos emitidos a partir de `created_at >= "2026-11-15"` (ou com opt-in v2) incluem no frontmatter YAML comum R-064:
 - **Correlação OTel e Linhagem**: `session_id` (`gen_ai.conversation.id`), `workflow_id`, `workflow_trace_id` e `parent_plan_ref` (`"N/A — plano raiz"` ou caminho do plano pai).
 - **Telemetria do Revisor Cético (`@plan-critic`)**: `critic_rubric_gaps` (lista de códigos `T1-1..T1-8`, `T2-1..T2-7` / `T2-SCOPE..T2-SEC`) e `critic_findings_summary` (`{ rounds, blockers, majors, minors, nits, last_verdict, author_ref }`).
-- **Consulta CLI Canônica**: utilize `python -m tools.plan_lineage_query` para filtrar planos por `--session-id`, `--workflow-trace-id` ou `--author`, auditar estatísticas de rubrica (`--rubric-stats`) e validar conformidade determinística (`--validate-v2`).
+- **Consulta de linhagem**. Use `python -m tools.plan_lineage_query --strict`, com `--session-id`, `--workflow-trace-id` ou `--author` para filtrar. Use `python -m tools.plan_lineage_query.preflight <plan_path> --expect-rounds <N>` na submissão do rascunho. Consulte `--help` para as opções da versão instalada.
+
+### Vigência na auditoria documental
+
+Este índice e o índice de implementação são referências vigentes. Os arquivos de plano registram planejamento, aprovações e execução. A vigência de um plano como referência documental é distinta de seu status de execução. O relatório do Governance Sync inclui os índices nas checagens documentais e preserva os registros de plano no histórico.

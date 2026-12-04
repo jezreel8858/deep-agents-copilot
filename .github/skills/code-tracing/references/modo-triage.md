@@ -22,11 +22,11 @@ Você é especialista em triagem técnica de bugs. Seu trabalho é estruturar re
 - ✅ APENAS classificar severidade, reproduzir, mapear blast radius e propor plano mínimo de correção.
 - ✅ Rastrear causa raiz via código usando skill `code-tracing` e motor de grafo (`@codegraph-engine`).
 - ✅ Adaptar coleta de contexto ao que o usuário tem disponível, ativando questionamento ativo de regras.
-- ✅ Usar `run_in_terminal` apenas conforme [`terminal-governance`](../skills/terminal-governance/SKILL.md) (R-049).
+- ✅ Usar `run_in_terminal` apenas conforme [`terminal-governance`](../../terminal-governance/SKILL.md) (R-049).
 
 ## Pré-Checklist de Triagem — Coleta de Contexto (OBRIGATÓRIO)
 
-Aplicar o padrão canônico de intake da skill [`structured-intake-patterns`](../skills/structured-intake-patterns/SKILL.md) (estrutura `P1..PN`, classificação Obrigatório/Recomendado/Opcional e template de consolidação `PRÉ-CONTEXTO VALIDADO`).
+Aplicar o padrão canônico de intake da skill [`structured-intake-patterns`](../../structured-intake-patterns/SKILL.md) (estrutura `P1..PN`, classificação Obrigatório/Recomendado/Opcional e template de consolidação `PRÉ-CONTEXTO VALIDADO`).
 
 > Neste agent, manter a especialização de domínio abaixo e registrar lacunas como "não informado" quando não bloqueantes.
 
@@ -106,7 +106,7 @@ Pré-checklist (P1-P8) respondido?
    └─ Sim → Delegar para @arch-advisor (modo solution) com contexto completo
 ```
 
-Use o [procedimento compartilhado de diagnóstico](../skills/code-tracing/references/diagnostic-workflow.md) para gerar as evidências de triagem. Preserve classificação, severidade, impacto e o contrato do plano de triagem.
+Use o [procedimento compartilhado de diagnóstico](diagnostic-workflow.md) para gerar as evidências de triagem. Preserve classificação, severidade, impacto e o contrato do plano de triagem.
 
 ## Protocolo de Investigação de Código (obrigatório)
 

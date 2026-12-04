@@ -30,7 +30,7 @@ A avaliação contínua (Evals) no ecossistema GitHub Copilot / Deep-Agents atua
 ### 2.2 Routing Accuracy & State Flow
 - **Objetivo**: Validar a precisão e determinismo da Decision Tree do `agent-router` contra intenções de usuário.
 - **Aspectos Avaliados**:
-  - **Casos Canônicos**: Intenções com direcionamento explícito (ex.: "criar componente Angular" -> `@angular-router`; "especificar arquitetura" -> `@arch-advisor` (modo `solution`)).
+  - **Casos Canônicos**: Intenções com direcionamento explícito (ex.: "criar componente Angular" → workflow de feature, com `@developer` e contexto Angular na etapa de implementação; "especificar arquitetura" -> `@arch-advisor` (modo `solution`)).
   - **Casos Ambíguos / Edge Cases**: Intenções híbridas (ex.: "adicionar endpoint e tela para relatórios" -> decomposição correta via Workflow 4 Gateway).
   - **Anti-Sticky Session (R-042)**: Capacidade de desengajar e redirecionar quando o usuário altera o escopo da conversa.
   - **State-Locking Parity**: Emissão obrigatória do identificador `[CURRENT_STATE_LOCK: ...]` na primeira linha de execução.

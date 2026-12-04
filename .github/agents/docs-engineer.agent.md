@@ -138,7 +138,7 @@ Se o despacho incluir molde de recibo, consulte `.github/skills/agent-contracts/
 
 Se a solicitação pivotar para "implementar aplicação", retornar para `@agent-router` com handoff (`handoff-governance/SKILL.md` § 2.1, `motivo: "deriva_de_intencao"`).
 
-**Gatilho de deriva:** pedido de implementação de código; pedido de extração de regra de negócio (→ `@docs-engineer` (modo `business_rules`)); prévia de cards Jira (→ `@arch-advisor`, modo `feature_planning`); criação, atualização, comentário ou transição Jira (→ `@pr-gatekeeper`, modo `jira_write`).
+**Gatilho de deriva:** pedido de implementação de código; pedido de extração de regra de negócio (→ `@docs-engineer` (modo `business_rules:extract`)); prévia de cards Jira (→ `@arch-advisor`, modo `feature_planning`); criação, atualização, comentário ou transição Jira (→ `@pr-gatekeeper`, modo `jira_write`).
 
 ## 🔗 Combina Com
 

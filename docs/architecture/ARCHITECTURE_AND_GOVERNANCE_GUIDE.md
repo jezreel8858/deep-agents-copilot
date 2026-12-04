@@ -3,7 +3,8 @@ title: "Guia Canônico de Arquitetura e Governança — deep-agents-copilot"
 version: "1.1.0"
 date: "2026-11-20"
 standard: "arc42 v8.2 / IEEE 42010 / Diátaxis Framework (Explanation & Reference)"
-status: "Living Document / Production Standard"
+status: "Living Document"
+document_lifecycle: active
 ecosystem: "Multi-Agent AI Coding Governance"
 ---
 
@@ -19,15 +20,15 @@ ecosystem: "Multi-Agent AI Coding Governance"
 O `deep-agents-copilot` é uma infraestrutura de governança reutilizável, desacoplada e independente de plataforma, projetada para orquestrar agentes autônomos de IA (GitHub Copilot, Claude Code, Cursor) em tarefas complexas de engenharia de software corporativo.
 
 ### 1.1 Metas de Negócio e Engenharia
-1. **Orquestração Agent-First Determinística**: Substituir prompts genéricos e chatbots monolíticos por uma divisão de trabalho especializada (64 Agents totais / 40 no catálogo raiz), onde cada agente possui papéis, ferramentas e restrições estritamente delimitadas.
+1. **Orquestração por capacidades**: Dividir o trabalho entre planejamento, desenvolvimento, testes e capacidades transversais. O [catálogo de agentes](../../.github/agents/catalog.yaml) registra papéis, ferramentas e restrições.
 2. **Eficiência e Token Budget**: Eliminar context bloat e desperdício de créditos por meio do paradigma *Think-in-Code* (processamento em sandbox via `context-mode` MCP), *Progressive Disclosure* e *Artifact Offloading* (`overflow_ref`).
 3. **Resiliência e Contenção de Falhas**: Garantir que agentes nunca entrem em loops infinitos de tentativa e erro ou corrompam o workspace do desenvolvedor (Circuit Breakers com Retry Budget, *Plan Drift Detection* `R-064` e Rollback Atômico).
 4. **Segurança e Menor Privilégio**: Assegurar conformidade com a taxonomia OWASP Agentic AI 2026 e aplicar zoneamento estrito de permissões MCP (separação física entre agentes de consulta e agentes de mutação de código).
 5. **Interoperabilidade Aberta**: Disponibilizar capacidades e identidades via padrão aberto A2A (*Agent-to-Agent* v1.0.0 / Linux Foundation).
 
 ### 1.2 Árvore de Qualidade Arquitetural
-- **Confiabilidade (ISO 25010 / Reliability)**: 100% de previsibilidade nas rotas através de um Grafo de Roteamento formal (`routing-graph.yaml`), máquina de estados plana no `agent-root` (`R-068`) e suíte determinística no `pytest`.
-- **Segurança (ISO 25010 / Security)**: Zero vazamento de segredos, zero execução arbitrária fora do workflow e confinamento de privilégios.
+- **Confiabilidade (ISO 25010 / Reliability)**: O grafo descreve as rotas e a raiz aplica guardas de execução. A cobertura dos controles depende do host e é registrada na [matriz de enforcement](../reference/hosts-e-enforcement.md).
+- **Segurança (ISO 25010 / Security)**: Limitar privilégios por perfil e aplicar os controles de acesso e execução disponíveis para o workflow e o host.
 - **Manutenibilidade (ISO 25010 / Maintainability)**: Separação estrita de responsabilidades: Governança Global (`CLAUDE.md`), Instruções Operacionais enxutas (`copilot-instructions.md`), Adapters de Stack (`.instructions.md`) e Overlay Privado (`projects.local.yaml`).
 
 ---
@@ -57,10 +58,10 @@ flowchart TB
     subgraph DeepAgents["deep-agents-copilot (Governança Central)"]
         Root["agent-root\n(Orquestrador Plano — R-068)"]
         Router["@agent-router\n(Triagem & Health Check R-034)"]
-        Graph["Grafo de Roteamento\n(routing-graph.yaml — 15 nós)"]
-        Workflows["10 Workflows Canônicos\n(Máquinas de Estados)"]
-        Agents["64 Agents Totais\n(40 no catalog.yaml raiz + 8 Stacks)"]
-        Skills["82 Skills Especializadas\n(15 Tier 1, 66 Tier 2, 1 Tier 3)"]
+        Graph["Grafo de Roteamento\n(routing-graph.yaml)"]
+        Workflows["Workflows\n(Etapas e gates)"]
+        Agents["Capacidades de Agentes\n(catálogo de agentes)"]
+        Skills["Skills por capacidade e contexto\n(índice de skills)"]
     end
 
     subgraph External["Projetos & Ferramentas Externas"]
@@ -73,10 +74,10 @@ flowchart TB
     Copilot <-->|Turno Raiz| Root
     Root <-->|Triagem Inicial / Deriva| Router
     Router -->|Consulta Nós & Arestas| Graph
-    Router -->|Emite ordem_execucao| Workflows
+    Router -->|Consulta etapas e gates| Workflows
     Root -->|Delegação Plana + step_delta| Agents
     Agents -->|Retornam receipt + step_delta| Root
-    Agents -->|Consomem| Skills
+    Agents -->|Consomem conforme o contexto técnico| Skills
     Agents <-->|Inspeção & Edição Cirúrgica| LocalApps
     Agents <-->|Processamento em Sandbox & wf:state| MCP
     Agents -.->|Descoberta via AgentCards| A2A
@@ -91,8 +92,8 @@ A arquitetura do `deep-agents-copilot` apoia-se em seis pilares estratégicos va
 1. **Delegação Plana (*Flat Delegation* — R-068) vs. Aninhamento Profundo**:
    - O `@agent-router` atua como classificador e supervisor de alto nível, emitindo `ordem_execucao` para que o `agent-root` despache cada agente downstream em nível plano, transportando `step_delta` entre etapas consecutivas.
    - *Fundamentação*: Elimina os custos de token e o risco de cascading failures decorrentes do aninhamento recursivo (`router -> subagente -> subagente`).
-2. **Workflows Determinísticos Baseados em Máquinas de Estados**:
-   - Todo ciclo de desenvolvimento segue um dos 10 Workflows Canônicos (`WORKFLOW-BUG-FIX`, `WORKFLOW-REFACTORING`, `WORKFLOW-FEATURE-DEVELOPMENT`, etc.), com transições estritas, Gate Cético Pré-HITL (`@plan-critic` / R-064) e Quality Gates formais.
+2. **Workflows modelados como transições de estado**:
+   - Os [workflows canônicos](../../.github/agents/workflows.md) definem etapas, agentes, handoffs e gates. Os controles determinísticos são aplicados onde a implementação do host os suporta.
 3. **Paradigma *Think-in-Code* via Sandboxing (R-008 / R-059 / R-060)**:
    - Toda leitura volumosa, agregação ou mutação em lote acontece dentro do sandbox do `context-mode` MCP (`ctx_execute` JS `fs`/`path`, `ctx_batch`, `ctx_search`) sob teto rígido de 5 tool turns por ciclo. Apenas o sumário executivo entra na janela de conversação.
 4. **Isolamento Físico de Execução via Git Worktrees**:
@@ -106,89 +107,65 @@ A arquitetura do `deep-agents-copilot` apoia-se em seis pilares estratégicos va
 
 ## 5. Visão de Blocos de Construção — *Building Blocks* (arc42 §5)
 
+O Agent Router faz a triagem e resolve o pipeline com base no [grafo de roteamento](../../.github/agents/routing-graph.yaml) e nas [definições de workflows](../../.github/agents/workflows.md). O Agent Root executa a ordem recebida com delegação plana, uma etapa por vez. A resolução do contexto técnico fornece adapters e skills para o projeto, o módulo e a fase da etapa. As arestas de consumo de contexto representam dependência de dados.
+
 ```mermaid
-graph TD
-    subgraph Camada1["Camada 1: Orquestração Raiz, Entrada e Triagem"]
-        ROOT["agent-root (Orquestrador Plano R-068)"]
-        AR["@agent-router (Roteador Universal R-037/R-054)"]
-        PS["@arch-advisor (modo prompt_synthesis) (Loop de Refinamento R-041)"]
-        BI["@governance-maintainer (modo binding) (Health Check R-034)"]
-    end
+flowchart TD
+    Root["Agent Root"]
+    Router["Agent Router"]
+    Graph["Routing Graph e workflows"]
+    Context["Contexto técnico: adapters e skills"]
+    Planner["Arch Advisor"]
+    Implementation["Developer"]
+    Testing["Test Engineer"]
+    Transversal["Capacidades transversais"]
+    Gates["Quality gates e checkpoints humanos"]
 
-    subgraph Camada2["Camada 2: Supervisores de Domínio (Domain Routers)"]
-        FrontendR["@angular-router"]
-        ReactR["@react-router"]
-        SpringR["@spring-boot-router"]
-        ReactiveR["@spring-reactive-router"]
-        EjbR["@ejb-router"]
-        PythonR["@python-router"]
-        StrutsR["@struts-router"]
-        DbR["@database-router"]
-    end
-
-    subgraph Camada3["Camada 3: Especialistas de Execução (Advisors, Implementers, Fixers, Testers)"]
-        SpecAdvisors["Arch Advisors (Read-Only)"]
-        SpecDevs["Feature Developers (Mutating)"]
-        SpecFixers["Bug & Test Fixers"]
-        SpecTesters["Unit & Integration Writers"]
-    end
-
-    subgraph Camada4["Camada 4: Agentes Transversais de Governança & Qualidade"]
-        CKG["@codegraph-engine (Grafo de Código)"]
-        SR["@security-reviewer (OWASP/CVE)"]
-        PA["@code-review (modo performance) (CWV/N+1)"]
-        TSA["@arch-advisor (modo solution) (Blueprints)"]
-        PC["@plan-critic (Gate Pré-HITL R-064)"]
-        PRG["@pr-gatekeeper (Release & PR)"]
-        DOCS["@docs-engineer (Documentação .md)"]
-    end
-
-    ROOT <-->|Triagem & ordem_execucao| AR
-    AR -->|Ambíguo| PS
-    AR -->|Binding Ausente| BI
-    ROOT -->|Frontend Angular| FrontendR
-    ROOT -->|Frontend React| ReactR
-    ROOT -->|Backend Spring| SpringR
-    ROOT -->|Backend Reativo| ReactiveR
-    ROOT -->|Legado EJB| EjbR
-    ROOT -->|Python| PythonR
-    ROOT -->|Legado Struts| StrutsR
-    ROOT -->|Banco de Dados| DbR
-    ROOT -->|Transversal| Camada4
-
-    FrontendR & ReactR & SpringR & ReactiveR & EjbR & PythonR & StrutsR & DbR --> Camada3
+    Root -->|Solicita triagem| Router
+    Router -->|Consulta para resolver o pipeline| Graph
+    Router -->|Retorna ordem de execução| Root
+    Root -->|Despacha planejamento| Planner
+    Root -->|Despacha implementação| Implementation
+    Root -->|Despacha testes| Testing
+    Root -->|Despacha etapas transversais autorizadas| Transversal
+    Planner -->|Consome contexto| Context
+    Implementation -->|Consome contexto| Context
+    Testing -->|Consome contexto| Context
+    Root -->|Verifica antes de avançar| Gates
 ```
 
-### 5.1 Catálogo de Domínios e Papéis dos Agentes
+### 5.1 Catálogo de Capacidades e Papéis
 
-| Categoria | Componente / Router | Papéis Especialistas Contidos |
+| Componente | Responsabilidade e perfil | Fonte |
 |---|---|---|
-| **Orquestração & Roteamento Central** | `agent-root` / `@agent-router` | Orquestração plana (`R-068`), validação de `receipt` + `step_delta`, triagem universal, Health Check (`R-034`), Fast-Path (`R-041`/`R-050`) |
-| **Frontend Angular / React** | `@angular-router` / `@react-router` | angular-arch-advisor, angular-developer, angular-test-engineer, react-arch-advisor, react-developer, react-test-engineer |
-| **Backend Spring Boot** | `@spring-boot-router` | spring-boot-arch-advisor, spring-boot-developer, spring-boot-test-engineer |
-| **Backend Reativo** | `@spring-reactive-router` | spring-reactive-arch-advisor, spring-reactive-developer, spring-reactive-test-engineer |
-| **Backend Legado Java** | `@ejb-router` / `@struts-router` | Especialistas canônicos para EJB (2.x/3.x, CMT/JTA) e Struts (1.x/2.x, Actions, FormBeans) |
-| **Backend Python** | `@python-router` | python-arch-advisor, python-developer, python-test-engineer |
-| **Banco de Dados** | `@database-router` | developer (modo database), oracle-migration-dev, oracle-plsql-expert, oracle-query-tuner, informix-migration-dev, informix-spl-expert, informix-query-tuner |
-| **Qualidade, Planos & Segurança** | Transversais | `@plan-critic`, `@security-reviewer`, `@code-review` (incl. modo `performance`) (incl. modo `compliance`) |
-| **Arquitetura & Grafo** | Transversais | `@codegraph-engine`, `@arch-advisor` (modo `solution`), `@arch-advisor` (modo `ddd`), `@code-review` (modo `adr`) |
+| `@agent-root` | Despacha as etapas do pipeline em nível plano, valida o retorno e aplica as guardas de avanço. | [Definição do Agent Root](../../.github/agents/agent-root.agent.md) e [invariantes de execução](../../.github/agents/workflows/invariantes-e-protocolos.md) |
+| `@agent-router` | Classifica a intenção, consulta as rotas e retorna o pipeline à raiz. Seu papel termina no roteamento e no handoff autorizado. | [Definição do Agent Router](../../.github/agents/agent-router.agent.md) e [grafo de roteamento](../../.github/agents/routing-graph.yaml) |
+| `@arch-advisor` | Capacidade de análise e planejamento. Opera em leitura nos modos de planejamento. | [Definição do Arch Advisor](../../.github/agents/arch-advisor.agent.md) |
+| `@developer` | Capacidade de implementação. A mutação depende do perfil, do plano e da autorização aplicável. | [Definição do Developer](../../.github/agents/developer.agent.md) |
+| `@test-engineer` | Capacidade de testes. Pode escrever testes quando o modo e o escopo da etapa permitem. | [Definição do Test Engineer](../../.github/agents/test-engineer.agent.md) |
+| Contexto técnico | Configuração, adapters e skills selecionados conforme o projeto, o módulo, o papel e a fase. A forma de resolver esses dados depende das capacidades do host. | [Instruções de binding e adapters](../../.github/instructions/README.md) e [índice de skills](../../.github/skills/.index.json) |
+| Capacidades transversais | O pipeline pode chamar documentação, grafo, auditoria, conformidade e segurança. A definição de cada agente e modo delimita o perfil. | [Catálogo de agentes](../../.github/agents/catalog.yaml) e [workflows](../../.github/agents/workflows.md) |
+| Gates, checkpoints e handoffs | A raiz aplica as condições do workflow, valida o handoff e interrompe a progressão quando a etapa requer aprovação humana. | [Invariantes e protocolos](../../.github/agents/workflows/invariantes-e-protocolos.md) |
 
 ---
 
 ## 6. Visão de Execução e Dinâmica — *Runtime View* (arc42 §6)
 
-### 6.1 Os 10 Workflows Canônicos Determinísticos (R-050)
+### 6.1 Workflows Canônicos e Auxiliares (R-050)
 
-Todo desenvolvimento de software é executado através de uma máquina de estados finitos que proíbe desvios informais:
+O índice de [workflows canônicos](../../.github/agents/workflows.md) e o [grafo de roteamento](../../.github/agents/routing-graph.yaml) definem as etapas, agentes, modos, handoffs e gates. A sequência abaixo resume cada fluxo. Nos fluxos sujeitos a R-064, a [regra dos gates](../../.github/agents/workflows/invariantes-e-protocolos.md) define quando são exigidos preflight, revisão pré-HITL, aprovação humana e conformidade pós-execução. A implementação dos controles e ferramentas depende do host e da etapa.
 
-1. **`WORKFLOW-BUG-FIX`**: Triagem com RCA estruturado (5 Whys / Fishbone) e regra *evidence before hypothesis* (mínimo de 2 fontes independentes de evidência observável) + classificação determinística `flaky` vs `regressao_real` (`@debugger` (modo `triage`)) → Caracterização e Reprodução Automatizada via Red Test isolado ou spec de layout/VFL (`<stack>-test-engineer`/`<stack>-developer`) com pré-voo de baseline → Declaração antecipada de `blast_radius_estimado` e `rollback_plan` atômico + Correção Cirúrgica Mínima (`<stack>-developer`) → Green Test, Linter e **Mini Mutation-Check** proporcional ao risco (1 a 3 mutantes sintéticos eliminados pelo Red Test contra falsos-verdes) (`test-engineer`) → Quality Gate com **Loop de Revisão de Qualidade** (R-050.4, máx. 3 iterações), autorreflexão documental (R-033) e **Observação Pós-Fix / Canary Gate** para defeitos críticos (P0/P1, auth, integridade de dados) (`@code-review` / `@pr-gatekeeper`).
-2. **`WORKFLOW-REFACTORING`**: Mapeamento de Regras Vigentes / Ground Truth (`@docs-engineer` (modo `business_rules`)) → Blast Radius determinístico via grafo (`@codegraph-engine`, R-045) com **Contract Testing (Pact-style consumer-driven ou OpenAPI / JSON Schema Diff)** no gate de contratos (Estado 2a) e Golden Master Safety Net (Estado 2b) → Plano Macro Mikado com árvore de pré-requisitos e pontos de rollback (`@arch-advisor` (modo `refactoring_planning`) + `@arch-advisor` (modo `test_strategy`)) com checkpoint humano se alto risco → Execução Incremental em Lote cirúrgico (`domain router / specialists`, R-046) → Validação de Ground Truth (100% preservadas), **Loop de Revisão de Qualidade** (R-050.4) e **Camada de Redundância Proporcional ao Blast Radius** (Auditoria Reversa de Símbolos `reverse_symbol_audit` via grafo, Mini Mutation Gate `mini_mutation_gate` e Differential Replay Leve `differential_replay_leve`) (`@docs-engineer` (modo `business_rules`) + `@code-review`), com governança de Rollback no Estado 5b calculando e registrando formalmente o **`blast_radius_revertido`** (nós Mikado, arquivos e callers restaurados) no `workflow_state`.
-3. **`WORKFLOW-TECHNICAL-ANALYSIS`**: Despacho analítico Read-Only → Coleta determinística via AST/Grafo → Relatório com Propostas Acionáveis (`[PROPOSTA-1..N]`) → Fast-Chaining (R-050.1).
-4. **`WORKFLOW-FEATURE-DEVELOPMENT`**: Elicitação de Requisitos (`@arch-advisor` (modo `requirements`)) → Technical Blueprint (`@arch-advisor` (modo `solution`)) → Estratégia de Testes (`@arch-advisor` (modo `test_strategy`)) → Implementação Domain TDD (com desenvolvimento de UI via `@angular-developer`) → Duplo Quality Gate (Gate 1: Lógica/OWASP; Gate 2: Design System & Paridade UI) com **Loop de Revisão de Qualidade** (R-050.4, máx. 3 iterações).
-5. **`WORKFLOW-GOVERNANCE-MAINTENANCE`**: Auditoria estrutural de smells (`@agent-auditor`) → Aprovação humana → Execução atômica em lote (`@governance-maintainer`) → Quality Gate de Governança (Tier 1) com **Loop de Revisão de Qualidade** (R-050.4).
-6. **`WORKFLOW-DEPENDENCY-VULNERABILITY-REMEDIATION`**: Scan e triagem de severidade (`@security-reviewer`) → Blast Radius de breaking changes → Bump cirúrgico → Adaptação de código → Quality Gate SCA com **Loop de Revisão de Qualidade** (R-050.4).
-7. **`WORKFLOW-FRAMEWORK-MIGRATION`**: Pre-Flight Assessment com 5D e Symbol Exhaustion Gate (`@arch-advisor` (modo `solution`) + `@codegraph-engine` + router de origem) → Migration Phasing com Matriz De-Para → Codemod em Lote por Fase com Anti-Omission AST Validator → Paridade Funcional Dual-Verification → Baseline Quality Gate → Post-Migration Verification & Redundancy Gate (Estado 6: Tríplice Redundância com Reverse Orphan Audit, Mutation Parity e Differential Shadow Replay) com **Loop de Revisão de Qualidade** (R-050.4).
-8. **`WORKFLOW-RELEASE-READINESS`**: Verificação de contratos de API e integridade de schema → Auditoria de segurança e higiene de repositório (`@agent-auditor`, modo `repo_hygiene`) → Geração de CHANGELOG e PR (`@pr-gatekeeper`) → Veredito de Release.
+1. [`WORKFLOW-BUG-FIX`](../../.github/agents/workflows/workflow-bug-fix.md) — Triagem e causa raiz, reprodução por teste, plano técnico, correção cirúrgica, validação e gate de qualidade.
+2. [`WORKFLOW-REFACTORING`](../../.github/agents/workflows/workflow-refactoring.md) — Extrair regras vigentes, mapear impacto, definir rede de segurança e planos, executar em lotes e validar o comportamento contra a referência.
+3. [`WORKFLOW-TECHNICAL-ANALYSIS`](../../.github/agents/workflows/workflow-technical-analysis.md) — Selecionar a capacidade analítica, coletar evidências em modo somente leitura e sintetizar o encaminhamento.
+4. [`WORKFLOW-FEATURE-DEVELOPMENT`](../../.github/agents/workflows/workflow-feature-development.md) — Refinar a solicitação e os requisitos, aprovar o blueprint e os contratos, planejar testes e implementação, executar o ciclo de teste e implementação e validar a entrega.
+5. [`WORKFLOW-GOVERNANCE-MAINTENANCE`](../../.github/agents/workflows/workflow-governance-maintenance.md) — Auditar em leitura, materializar os planos, registrar a aprovação, executar o lote governado e validar os gates determinísticos.
+6. [`WORKFLOW-DEPENDENCY-VULNERABILITY-REMEDIATION`](../../.github/agents/workflows/workflow-dependency-vulnerability-remediation.md) — Triar advisories, mapear impacto, planejar a atualização, alinhar manifests e lockfiles, adaptar incompatibilidades e rodar os gates de regressão e SCA.
+7. [`WORKFLOW-FRAMEWORK-MIGRATION`](../../.github/agents/workflows/workflow-framework-migration.md) — Conferir compatibilidade, aprovar desenho e fases, planejar e aplicar a migração em lotes, validar paridade e revisar o baseline.
+8. [`WORKFLOW-RELEASE-READINESS`](../../.github/agents/workflows/workflow-release-readiness.md) — Auditar contratos, rollout, segurança e empacotamento antes do veredito de prontidão e da decisão humana.
+9. [`WORKFLOW-PROMPT-SYNTHESIS`](../../.github/agents/workflows/workflow-prompt-synthesis.md) — Elicitar o problema, fundamentar o contexto no código, mapear restrições, sintetizar o prompt e validar sua emissão.
+
+- [`WORKFLOW-UI-LAYOUT`](../../.github/agents/workflows/workflow-ui-layout.md) — Workflow auxiliar para planejar, reproduzir, implementar e validar mudanças de layout quando a rota o exige.
 
 ### 6.2 Ciclo de Vida do Handoff, Banner Universal & Contrato `receipt` + `step_delta` (R-042 / R-048 / R-068)
 
@@ -232,7 +209,7 @@ O ecossistema multi-agente estabelece **paridade horizontal de rigor determinís
 
 | Conceito-Chave | `WORKFLOW-BUG-FIX` | `WORKFLOW-REFACTORING` | `WORKFLOW-FRAMEWORK-MIGRATION` |
 |---|---|---|---|
-| **Investigação Baseada em Fatos** | **RCA Estruturado (5 Whys / Fishbone)** com regra estrita de *evidence before hypothesis* (mínimo de 2 fontes observáveis: stack trace, runtime log, payload HTTP, APM). | **Mapeamento de Regras Vigentes / Ground Truth** extraído formalmente via `@docs-engineer` (modo `business_rules`) antes de qualquer mutação. | **Symbol Exhaustion Gate**: inventário mecânico via AST/Grafo de 100% dos métodos públicos/privados, queries e nós. |
+| **Investigação Baseada em Fatos** | **RCA Estruturado (5 Whys / Fishbone)** com regra estrita de *evidence before hypothesis* (mínimo de 2 fontes observáveis: stack trace, runtime log, payload HTTP, APM). | **Mapeamento de Regras Vigentes / Ground Truth** extraído formalmente via `@docs-engineer` (modo `business_rules:extract`) antes de qualquer mutação. | **Symbol Exhaustion Gate**: inventário mecânico via AST/Grafo de 100% dos métodos públicos/privados, queries e nós. |
 | **Classificação & Pré-Voo** | **Classificação `flaky` vs `regressao_real`** no Estado 1; pré-voo limpo na suíte vizinha para isolar instabilidade de ambiente/concorrência. | **Análise de Blast Radius via Grafo** (`@codegraph-engine`, R-045) identificando callers, callees e acoplamento transitivo. | **5 Dimensões Críticas & Brownfield Delta**: reconciliação delta obrigatória antes do blueprint. |
 | **Blindagem de Contratos** | **Pré-declaração de `blast_radius_estimado` e `rollback_plan`** no `workflow_state` antes de autorizar qualquer diff cirúrgico. | **Contract Testing (Pact-style / consumer-driven ou OpenAPI / JSON Schema Diff)** no Estado 2a para APIs públicas e contratos compartilhados. | **Matriz De-Para Unívoca**: rastreabilidade 100% dos contratos e entidades mapeadas entre origem e destino. |
 | **Resiliência contra Falsos-Verdes** | **Mini Mutation-Check** proporcional ao risco no Estado 4 (1 a 3 mutantes sintéticos eliminados pelo Red Test). | **Mini Mutation Gate** no Estado 5 validando a sensibilidade e precisão da suíte Golden Master / caracterização. | **Mutation Parity Resilience**: injeção de mutantes sintéticos comprovando resiliência da suíte Golden Master. |

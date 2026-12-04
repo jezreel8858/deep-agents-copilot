@@ -26,7 +26,7 @@ Quando for estritamente necessário buscar por padrão:
 
 | Arquivo | Localização Canônica | Propósito Exclusivo | O que contém |
 |---|---|---|---|
-| **Catálogo de Agents** | `.github/agents/catalog.yaml` | Metadados dos 40 agents no catálogo raiz (64 totais) | Modelos recomendados (Gemini, Claude), prioridades, domínios, related_skills |
+| **Catálogo de Agents** | `.github/agents/catalog.yaml` | Metadados dos agentes e de seus modos | Modelos recomendados (Gemini, Claude), prioridades, domínios, related_skills |
 | **Manifest de Binding e Adapters** | `.github/instructions/README.md` | Carregamento hierárquico e stacks de tecnologia | Lista de adapters canônicos por stack, convenções e regras de binding |
 | **Overlay Local de Projetos** | `.github/projects.local.yaml` | Projetos locais conectados (gitignored, R-043) | Configurações locais privadas de repositórios do desenvolvedor |
 | **Template de Overlay Local** | `.github/projects.local.yaml.example` | Modelo rastreado para novos workspaces | Estrutura de exemplo para configuração local sem vazamento |
@@ -59,142 +59,69 @@ Quando for estritamente necessário buscar por padrão:
 
 ---
 
-## 4) Estrutura Física de Diretórios
+### Inventário gerado
 
-```
-deep-agents-copilot/
-├── CLAUDE.md                                    # Governança global (regras R-001..R-068)
-├── README.md                                    # Visão geral do repositório e estrutura física
-├── CHANGELOG.md                                 # Histórico SemVer de versões e mudanças
-├── .ignore / .rgignore                          # Whitelist para ripgrep indexar .github/
-│
-├── .github/
-│   ├── copilot-instructions.md                  # Instruções operacionais Copilot (enxuto)
-│   ├── projects.local.yaml                      # Overlay local de projetos (gitignored, R-043)
-│   ├── projects.local.yaml.example              # Template rastreado do overlay local (R-043)
-│   │
-│   ├── agents/                                  # 40 agents no catálogo raiz (64 totais)
-│   │   ├── catalog.yaml                         # ⭐ Catálogo com modelos e metadados dos agents (ÚNICO)
-│   │   ├── model-profiles.yaml                  # ⭐ Perfis de modelos e tier_map do catálogo
-│   │   ├── routing-graph.yaml                   # ⭐ Grafo estrutural de transições (R-040)
-│   │   ├── workflows.md                         # ⭐ Especificação dos 10 Workflows Canônicos e de Ciclo de Vida
-│   │   ├── agent-root.agent.md                  # Orquestrador plano de workflow (R-068)
-│   │   ├── agent-router.agent.md                # Entry point obrigatório (R-037/R-042)
-│   │   ├── arch-advisor.agent.md          # Refinamento de prompt (R-041)
-│   │   ├── debugger (modo triage).agent.md                  # Triagem e RCA de bugs
-│   │   ├── pr-gatekeeper.agent.md               # Preparação de PR e commit
-│   │   ├── governance-maintainer.agent.md      # Manutenção transversal e execuções em lote
-│   │   ├── ... (outros agents raiz)
-│   │   │
-│   │   ├── workflows/                           # Invariantes e especificações de estado de pipeline
-│   │   │   └── invariantes-e-protocolos.md      # ⭐ Contrato de workflow_tracking, receipt e gates
-│   │   │
-│   │   ├── evals/                               # Suíte de regressão de roteamento
-│   │   │   └── casos-roteamento.yaml            # Casos canônicos, ambíguos e regressões
-│   │   │
-│   │   ├── frontend/angular/                    # Domínio Frontend Angular (sub-catálogo + 8 especialistas)
-│   │   └── backend/                             # Domínios Backend (Spring Boot, Reactive, EJB, Python, DB)
-│   │
-│   ├── skills/                                  # 82 Skills Especializadas
-│   │   ├── .index.json                          # Índice estruturado JSON de skills
-│   │   ├── README.md                            # Catálogo descritivo de skills
-│   │   ├── agent-contracts/                     # Contratos de saída (references/receipt-step-delta-schema.yaml)
-│   │   ├── handoff-governance/                  # Protocolos de handoff, telemetria e overflow_ref
-│   │   └── ... (skills especializadas)
-│   │
-│   ├── prompts/                                 # Prompts Canônicos de Workflow (/init-context, /add-project-context...)
-│   │   └── README.md                            # Índice de prompts
-│   │
-│   ├── hooks/                                   # Hooks de continuidade de contexto
-│   │   ├── context-mode.json                    # Definições de hooks para MCP context-mode
-│   │   └── README.md                            # Documentação dos hooks
-│   │
-│   └── instructions/                            # Adapters de Stack de Código
-│       ├── README.md                            # ⭐ SSOT de Binding e Adapters
-│       ├── angular-v21-frontend.instructions.md # Convenções Angular
-│       ├── spring-boot-backend.instructions.md  # Convenções Spring Boot
-│       ├── python-backend.instructions.md       # Convenções Python
-│       ├── database.instructions.md             # Convenções Banco de Dados
-│       ├── devops.instructions.md               # Convenções DevOps
-│       └── local/                               # Adapters locais de projetos (gitignored, R-043)
-│
-├── docs/                                        # Documentação Técnica e Arquitetural (Diátaxis)
-│   ├── README.md                                # Portal unificado de documentação
-│   ├── repo-map.md                              # ⭐ Este Mapa do Repositório (Zero Blind Searches)
-│   │
-│   ├── plans/                                   # ⭐ Planos de Planejamento por workflow (R-064)
-│   │   └── README.md                            # Convenções de nomenclatura e template de plano
-│   │
-│   ├── implementation-plans/                    # ⭐ Planos de Implementação técnica (R-064)
-│   │   └── README.md                            # Convenções de nomenclatura e template técnico
-│   │
-│   ├── architecture/                            # Guias de Arquitetura e Governança
-│   │   ├── ARCHITECTURE_AND_GOVERNANCE_GUIDE.md # Guia Canônico arc42
-│   │   ├── AI_GOVERNANCE_DOCUMENTATION_GUIDE.md # Alinhamento NIST AI RMF e ISO 42001
-│   │   ├── APPLICATION_SECURITY_GUIDE.md        # Matriz AppSec e OWASP Top 10
-│   │   ├── BLUEPRINT_AGENT_OBSERVABILITY.md     # Arquitetura de observabilidade e tracing
-│   │   ├── BLUEPRINT_COPILOT_SDK_HEADLESS_RUNNER.md # Blueprint do runner headless de governança CI/CD
-│   │   └── EVALS_TEST_STRATEGY.md               # Estratégia de testes para evals de IA
-│   │
-│   ├── plan/                                    # Blueprints de Arquitetura e Pesquisas
-│   │   ├── 20260830-090000-agent-profiles-taxonomy.md           # Taxonomia consolidada de agents de mercado
-│   │   ├── 20260830-090300-plano-motor-migracao-agnostica.md    # Blueprint do motor de migração baseado em IR
-│   │
-│   ├── agent-context/                           # Guias operacionais de ferramentas
-│   │   ├── codegraph-guia-uso.md                # Guia de uso do CodeGraph
-│   │   ├── context-mode.md                      # Guia operacional do Context Mode MCP
-│   │   └── templates/                           # Templates de contexto de stack e codegraph
-│   │
-│   ├── context/                                 # Guias de configuração de ambiente e IDEs
-│   │   ├── setup-context-mode-intellij.md       # Setup de context-mode no JetBrains
-│   │   └── setup-telemetry-copilot.md           # Setup de telemetria OpenTelemetry / Langfuse
-│   │
-│   ├── ai-copilot/                              # Instruções auxiliares para IA
-│   │   └── global-git-commit-instructions.md    # Convenções de Conventional Commits
-│   │
-│   ├── requirements/                            # Requisitos formais do sistema (EARS / INVEST)
-│   │   ├── 20260830-090000-migration-engine.md              # Requisitos do motor de migração
-│   │
-│   └── schemas/                                 # Schemas JSON canônicos
-│       ├── agentcard.schema.json                # Schema A2A Agent Card
-│       ├── migration-ir.schema.json             # Schema da Representação Intermediária (IR)
-│
-├── tools/                                       # Ferramentas Utilitárias, Sync e Telemetria
-│   ├── codegraph-visualizer/                    # Visualizador de grafos de código
-│   ├── context-insight-visualizer/              # Visualizador de insights de contexto
-│   └── otel-langfuse/                           # Coletor OpenTelemetry proxy para Langfuse Cloud
-│
-└── tests/                                       # Suíte de Testes Automatizados (pytest)
-    ├── governance_audit/                        # Auditoria de regras, instruction budget (test_instruction_budget.py) e smells
-    ├── routing_gate/                            # Quality gate de roteamento
-    ├── operational_flow/                        # Testes de workflows operacionais
-    ├── evals/                                   # Evals de acurácia de roteamento e seleção de tools
-    ├── codegraph_visualizer/                    # Testes do visualizador de codegraph
-    ├── context_insight_visualizer/              # Testes do visualizador de context-insight
-    └── otel_langfuse/                           # Testes da suíte de telemetria Langfuse
-```
+A região `repo-inventory` é obrigatória. O Governance Sync valida seus limites e conteúdo.
 
----
+<!-- governance-sync:begin repo-inventory -->
 
-## 5) Mapeamento Detalhado da Pasta `docs/`
+| Inventário | Total |
+|---|---:|
+| Agentes | 15 |
+| Skills | 62 |
+| Workflows canônicos | 10 |
+| Instructions genéricas | 6 |
+| Prompts | 24 |
+| Schemas JSON | 10 |
+| Manifestos de componentes | 5 |
 
-A pasta `docs/` organiza o conhecimento técnico e os artefatos de governança e planejamento em subdiretórios especializados:
+Diretórios de primeiro nível no índice Git: `.a2a/`, `.aiassistant/`, `.clinerules/`, `.config/`, `.githooks/`, `.github/`, `apps/`, `deploy/`, `docs/`, `scripts/`, `templates/`, `tests/`, `tools/`.
 
-| Diretório / Arquivo | Finalidade e Descrição | Convenção / Regra |
+A lista cobre caminhos versionados. Configurações locais, saídas de runtime e caminhos
+opcionais devem ser identificados por sua documentação ou regras de ignore.
+
+| Fonte versionada | Tipo de entrypoint | Comando ou destino |
 |---|---|---|
-| **`docs/plans/`** | **Planos de Planejamento por workflow (R-064)**. Registra a análise funcional, objetivos, blast radius e estratégia do workflow. | Convenção: `<AAAAMMDD-HHMMSS>-<workflow>-<identificador-curto>.md` |
-| **`docs/plans/implementation/`** | **Planos de Implementação técnica por workflow (R-064)**. Autorados por `<stack>-arch-advisor` com contratos de métodos, diffs cirúrgicos e comandos de teste. | Convenção: `<AAAAMMDD-HHMMSS>-<workflow>-<identificador-curto>.md` |
-| **`docs/architecture/`** | Guias canônicos de arquitetura técnica (`ARCHITECTURE_AND_GOVERNANCE_GUIDE.md` em formato arc42, AppSec, observabilidade). | Governança Global arc42 / NIST |
-| **`docs/plans/`** | Blueprints arquiteturais, estudos de mercado (`20260830-090000-agent-profiles-taxonomy.md`) e planos de componentes centrais do sistema. | Blueprints / ADRs |
-| **`docs/agent-context/`** | Guias operacionais e manuais de ferramentas do ecossistema (`codegraph`, `context-mode`, templates de contexto). | Documentação Operacional |
-| **`docs/context/`** | Configurações de setup de ambiente, integração com IDEs JetBrains e telemetria OTLP/Langfuse. | Setup de Ambiente |
-| **`docs/ai-copilot/`** | Guias transversais para agentes de IA (ex.: instruções globais de Conventional Commits). | Diretrizes de IA |
-| **`docs/plans/requirements/`** | Especificações formais de requisitos de sistema baseadas em sintaxes EARS e critérios INVEST. | Requisitos Formais |
-| **`docs/schemas/`** | Schemas JSON canônicos de validação estrutural (`agentcard`, `migration-ir`). | Schemas de Validação |
-| **`docs/README.md`** | Portal central de documentação indexado conforme o framework internacional Diátaxis. | Portal Diátaxis |
-| **`docs/repo-map.md`** | Mapa do repositório para navegação determinística de arquivos (Zero Blind Searches). | SSOT de Localização |
+| `apps/web/Dockerfile` | CMD | `["node", "server.js"]` |
+| `apps/web/package.json` | script de início Node.js | `next start` |
+| `deploy/local-chat-gateway/Dockerfile` | CMD | `["local_chat_gateway.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8080"]` |
+| `deploy/local-chat-gateway/Dockerfile` | CMD | `python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3)" &#124;&#124; exit 1` |
+| `deploy/local-chat-gateway/Dockerfile` | ENTRYPOINT | `["python", "-m", "uvicorn"]` |
+| `tools/bootstrap/__main__.py` | Módulo Python | `python -m tools.bootstrap` |
+| `tools/governance_sync/__main__.py` | Módulo Python | `python -m tools.governance_sync` |
+| `tools/headless-governance-runner/pyproject.toml` | scripts | `governance-runner → governance_runner.cli:main` |
+| `tools/mcp-otel-proxy/package.json` | bin Node.js | `mcp-otel-proxy → ./bin/mcp-otel-proxy.js` |
+| `tools/model_allowlist/__main__.py` | Módulo Python | `python -m tools.model_allowlist` |
+| `tools/model_profiles/__main__.py` | Módulo Python | `python -m tools.model_profiles` |
+| `tools/plan_lineage_query/__main__.py` | Módulo Python | `python -m tools.plan_lineage_query` |
 
----
+<!-- governance-sync:end repo-inventory -->
+
+## 4) Estrutura e responsabilidades
+
+| Área | Responsabilidade |
+|---|---|
+| [Agentes e workflows](../.github/agents/) | Definições de agentes por capacidade, catálogo, grafo e execução. |
+| [Instruções](../.github/instructions/README.md) | Binding e adapters que fornecem o contexto de stack. |
+| [Skills](../.github/skills/README.md) e [prompts](../.github/prompts/README.md) | Capacidades reutilizáveis, índices e entradas documentadas. |
+| [Planos](plans/README.md) e [implementação](plans/implementation/README.md) | Planejamento, allowlist, gates e registros de execução. |
+| [Arquitetura](architecture/) e [ADRs](adr/README.md) | Visões do sistema e decisões com seus estados. |
+| [Contexto de agentes](agent-context/), [setup](context/) e [guias de IA](ai-copilot/) | Integração de ferramentas, templates e instruções de operação. |
+| [Referências](reference/) e [schemas](schemas/) | Contratos compartilhados e matrizes de capacidades e enforcement. |
+| [Ferramentas](../tools/README.md) e [testes](../tests/README.md) | Entrypoints, validadores, integração e suites. |
+| [Aplicação web](../apps/web/), [Gateway](../deploy/local-chat-gateway/) e [Runner](../tools/headless-governance-runner/) | Código, configuração e operação dos componentes. |
+
+## 5) Disposição de caminhos e artefatos
+
+| Caminho | Responsabilidade e consumidores | Decisão | Evidência e condição de mudança |
+|---|---|---|---|
+| `docs/agent-context/`, `docs/context/`, `docs/ai-copilot/` | Guias de ferramentas, setup e orientação de uso; portal e integrações de IDE. | Manter | Propósitos distintos. Validar links e consumidores antes de consolidar. |
+| `docs/guides/`, `docs/architecture/`, `docs/schemas/`, `docs/adr/` | Operação, arquitetura, contratos e decisões; pessoas, agentes e validadores. | Manter | Os índices e catálogos ligam as áreas. |
+| `templates/` e `tools/` | Templates e entrypoints; consumidores de autoria, auditoria e CI. | Manter | Uma mudança requer inventário de entrypoints e teste por consumidor. |
+| `apps/` e `deploy/` | Aplicações e implantação; Docker, Compose e GitHub Actions. | Manter | A migração do Gateway depende de benefício, paridade, impacto em consumidores e rollback comprovados. |
+| `consolidar-agents-14*.md` | Registros históricos da consolidação. A versão enxuta aponta para a versão integral. | Preservar como histórico | Qualquer arquivamento precisa preservar a referência entre os documentos e a evidência. |
+| `apps/web/codegraph-view.html` e `deploy/local-chat-gateway/codegraph-view.html` | Visualizações com conteúdo distinto; guia e template CodeGraph são consumidores observados. | Manter | Hashes diferentes. A remoção exige prova de que o consumidor não depende da variante. |
+| `deploy/local-chat-gateway/src/local_chat_gateway.egg-info/` | Metadados legados de packaging. O manifest atual gera `deep_agents_gateway.egg-info`. | Retirado do índice | Sem consumidor textual encontrado. O aditivo do Lote 7 registra a retirada e a reversão pelas entradas dos blobs anteriores. |
 
 ## 6) Histórico de Atualizações do Mapa
 
