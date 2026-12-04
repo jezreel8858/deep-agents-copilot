@@ -768,3 +768,60 @@ def test_document_gate_reports_unversioned_mandatory_sources(documentary_git_rep
     assert any(issue["source"] == path and issue["reason"] == "source_not_versioned"
                for issue in report["discovery_errors"])
     assert sync.main(["--gate"]) == 1
+
+
+def test_repo_hygiene_agent_contract_uses_validated_snapshot_and_residual_tier_two(
+    documentary_git_repo, capsys
+):
+    import json
+    import yaml
+
+    from tools.governance_audit_findings.validate_findings import validate_report
+
+    sync, root = documentary_git_repo
+    _track_document(root, "README.md", "[Invalid](file:///Z:/synthetic-fixture/missing.md)\n")
+    assert sync.main(["--report"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert validate_report(report, root) == []
+    assert report["audit_status"] == "PARTIAL"
+    assert report["findings"][0]["status"] == "CONFIRMED"
+    assert report["findings"][0]["snapshot_ref"] == report["snapshot_ref"]
+    sources = {source["path"]: source["sha256"] for source in report["evidence_sources"]}
+    assert sources["README.md"] == report["findings"][0]["evidence_sha256"]
+
+    mode = yaml.safe_load((REPO_ROOT / ".github/agents/catalog.yaml").read_text(encoding="utf-8")
+                          )["agents"]["agent-auditor"]["modes"]["repo_hygiene"]
+    agent = (REPO_ROOT / ".github/agents/agent-auditor.agent.md").read_text(encoding="utf-8")
+    section = agent.split("## Modo `repo_hygiene`", 1)[1].split("## Evidence-First", 1)[0]
+    skill = (REPO_ROOT / ".github/skills/repository-hygiene-patterns/SKILL.md").read_text(encoding="utf-8")
+    assert "repository-hygiene-patterns" in mode["skills"]
+    for term in ("Governance Sync --report", "validate_report", "Tier 2", "NO_FINDINGS", "PARTIAL"):
+        assert term in mode["saida"]
+    for term in ("governance_sync --report", "validate_report", "snapshot_ref", "evidence_sources",
+                 "discovery_errors", "Não repita verificações determinísticas", "projeto externo"):
+        assert term in section
+    for term in ("somente leitura", "contrato de findings", "Tier 1", "Tier 2", "NO_FINDINGS",
+                 "PARTIAL", "handoffs autorizados"):
+        assert term in skill
+
+    _track_document(root, "README.md", "# Source changed after collection\n")
+    assert any("evidência desatualizada" in error for error in validate_report(report, root))
+
+
+def test_repo_hygiene_does_not_treat_discovery_failures_as_clean(documentary_git_repo, capsys):
+    import json
+
+    from tools.governance_audit_findings.validate_findings import validate_report
+
+    sync, root = documentary_git_repo
+    (root / ".github/skills/.index.json").unlink()
+    assert sync.main(["--report"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert validate_report(report, root) == []
+    assert report["audit_status"] == "PARTIAL"
+    assert report["discovery_errors"][0]["status"] == "UNKNOWN"
+    assert "skill" in report["discovery_errors"][0]["coverage"]
+    assert report["findings"] == []
+    assert validate_report({**report, "audit_status": "NO_FINDINGS"}, root)
+    assert validate_report({"audit_status": "NO_FINDINGS", "scope": {"not_verified": []},
+                            "findings": []}, root) == []

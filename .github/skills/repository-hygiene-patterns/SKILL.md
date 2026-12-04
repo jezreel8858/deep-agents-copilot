@@ -59,6 +59,12 @@ Esta skill estabelece os critérios e a matriz de maturidade para avaliação de
    - Presença de workflows de automação (`.github/workflows/` ou equivalente).
    - Ausência de arquivos temporários, logs ou lixeiras no versionamento.
 
+## 4) Coleta determinística e análise residual
+
+Use somente leitura. No Tier 1, consuma o sensor determinístico autorizado para o checkout alvo, valide o contrato de findings indicado pelo modo e mantenha snapshot, posições, hashes, origem e classificação. Erros de execução, contrato ou descoberta reduzem cobertura. A ausência de achados no relatório não substitui a cobertura comprovada.
+
+No Tier 2, avalie somente a aplicabilidade e as questões semânticas que o sensor não resolve. Não repita seus checks nem invente achados. Preserve o Evidence Gate, `NO_FINDINGS` para cobertura completa e `PARTIAL` para lacunas. Use os handoffs autorizados sem aplicar correções. Use somente evidências coletadas no alvo, inclusive para projetos externos.
+
 ## Checklist de Conformidade
 
 - [ ] Diretrizes, contratos e restrições de escopo de `repository-hygiene-patterns` verificados e atendidos.

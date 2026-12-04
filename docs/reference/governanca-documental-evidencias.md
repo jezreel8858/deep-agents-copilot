@@ -22,7 +22,7 @@ Registro parcial do [plano macro](../plans/governance/20261204-043801-governance
 | F11 | Links e entidades verificáveis permaneciam candidatos, inclusive metadados legados rastreados. | Índices canônicos promovem defeitos comprovados de links, destinos locais, âncoras simples e entidades físicas. Foram testados os dois formatos de modo e schemas semanticamente inválidos. O reprocessamento confirmou um modo antigo no guia e cinco arquivos legados, todos corrigidos. Candidatos textuais ambíguos continuam UNKNOWN. | Zero bloqueantes no recorte; cobertura ampliada segue PARTIAL. |
 | F12 | Campo malformado ou sucessor inválido podia ser ignorado. | O scanner valida lista, entradas, caminhos, sucessores e destinos históricos quando declarados como fontes. Os testes verificam tipos errados, valores nulos, caminhos ausentes e preservação de consultas históricas. | Governance Sync verificado; efeito em outros consumidores não demonstrado. |
 | F13 | A comparação tinha cobertura apenas sintética para piora e renomeação. | Teste de integração gera relatórios reais, renomeia via Git, resolve um achado, cria outro e eleva severidade. A comparação permanece informativa e é recusada pelo modo gate. | Implementado. |
-| F14 | A integração atômica exige dois caminhos fora da allowlist aprovada. | A extensão literal foi submetida no plano macro e no Lote 9. O preflight do rascunho passou; a allowlist aprovada e os arquivos do Auditor foram preservados. | Aguardando aprovação territorial e execução. |
+| F14 | A integração atômica exige dois caminhos fora da allowlist aprovada. | A extensão literal foi submetida no plano macro e no Lote 9. O preflight do rascunho passou; a allowlist aprovada e os arquivos do Auditor foram preservados. | A extensão foi aprovada e a integração foi executada nesta rodada. A conformidade pós-execução segue pendente. |
 
 A suíte direcionada passou com 135 testes. O `--check` e o `--dry-run` ficaram sem drift, dois `--apply` foram idempotentes e `--report` preservou o checkout e o staging observados. Antes do saneamento foram confirmados seis bloqueios no recorte. A coleta posterior retornou zero confirmados e 66 candidatos em 301 documentos, com cobertura `PARTIAL`. Os cinco metadados legados foram retirados do índice e os bytes locais foram preservados no checkout isolado. Os critérios integrais seguem separados do resultado desse gate.
 
@@ -37,6 +37,64 @@ A suíte direcionada passou com 135 testes. O `--check` e o `--dry-run` ficaram 
 
 A integração do Auditor continua aguardando o aditivo territorial. A triagem abaixo identifica divergências cujo saneamento requer alterar fontes normativas, prompts ou skills fora das allowlists atuais. O registro não encerra a conformidade dos lotes ou comprova uso da classificação por outros hosts.
 
+## Execução do Lote 9 e aditivo territorial consolidado
+
+A integração do modo repo_hygiene foi autorizada no macro e no Lote 9. O Auditor usa o relatório governado sem alterar Governance Sync ou Evidence Gate. O Tier 1 valida a coleta em memória e conserva seu snapshot. O Tier 2 se limita ao residual semântico. A comprovação desta mudança cobre o contrato declarativo e a execução do produtor e validador, sem simular a execução de um agente no IDE.
+
+Da linha de base de 66 candidatos, dois foram corrigidos em documentação de arquitetura: as referências a roteadores de stack no blueprint e no guia de evals. O scanner ainda emite 64 candidatos UNKNOWN porque o recorte e o estado do produtor são conservados. As decisões de triagem abaixo são distintas do status bruto.
+
+- Dois candidatos DISMISSED na hipótese de violação: overlay local com template versionado e exceção R-043 comprovada e placeholder de agente na tabela de exemplo.
+- 4 referências de registros históricos preservadas. Os IDs de 5 cenários de eval continuam contextualizados como exemplos, sem promoção a defeito de roteamento em runtime.
+- 8 destinos relativos literalmente inexistentes foram confirmados em leitura. A prova reproduzível é a resolução a partir da pasta de origem e a existência do destino canônico indicado no aditivo, sob R-033. A correção está fora da allowlist atual. A coleta bruta mantém esses itens como candidatos por política de cobertura.
+- Os demais candidatos permanecem UNKNOWN até contextualizar aplicabilidade, contraprova e handoff. A ausência no índice não prova que um exemplo ou alias seja uma violação operacional.
+
+### Aditivo único, pendente de aprovação
+
+A tabela delimita caminhos exatos. Cada linha remete à evidência individual da triagem abaixo. A mudança proposta é documental, com possível efeito nos handoffs dos fluxos vigentes. Conferir referência e role com o catálogo e o grafo, testar paridade onde o texto for gerado e reverter apenas os hunks do arquivo aprovado. Este aditivo não altera a allowlist atual.
+
+| Arquivo e evidência | Impacto e justificativa do ajuste |
+|---|---|
+| [.github/agents/agent-router.agent.md](../../.github/agents/agent-router.agent.md#L92), linhas 92 | Leitura de regras de origem deve referir docs-engineer modo business_rules:extract; análise de consistência usa arch-advisor modo business_rules:analyze. |
+| [.github/agents/codegraph-engine.agent.md](../../.github/agents/codegraph-engine.agent.md#L241), linhas 241 | Análise semântica fora do grafo é arch-advisor modo business_rules:analyze; extração documental é outro handoff. |
+| [.github/agents/docs-engineer.agent.md](../../.github/agents/docs-engineer.agent.md#L141), linhas 141 | Gatilho de extração usa o próprio modo business_rules:extract. |
+| [.github/agents/workflows/invariantes-e-protocolos.md](../../.github/agents/workflows/invariantes-e-protocolos.md#L417), linhas 417, 632, 635 | Comparação pós-implementação exige code-review modo business_rules:validate. Atualizar também papéis legados na matriz de pós-execução, preservando sua precedência. |
+| [.github/agents/workflows/workflow-framework-migration.md](../../.github/agents/workflows/workflow-framework-migration.md#L68), linhas 68 | O mapeamento reverso da Dimensão 2 é extração no docs-engineer modo business_rules:extract. |
+| [.github/agents/workflows/workflow-refactoring.md](../../.github/agents/workflows/workflow-refactoring.md#L86), linhas 86 | A comparação do Estado 5 com regras do Estado 1 é code-review modo business_rules:validate; preservar o handoff de extração no Estado 1. |
+| [.github/prompts/eval-workflows.prompt.md](../../.github/prompts/eval-workflows.prompt.md#L34), linhas 34 | Reconciliar code-reviewer com catálogo ou grafo; confirmar se é menção operacional. Reconciliar security-auditor com catálogo ou grafo; confirmar se é menção operacional. |
+| [.github/prompts/plan-lessons-harvester.prompt.md](../../.github/prompts/plan-lessons-harvester.prompt.md#L61), linhas 61 | Reconciliar python-router com catálogo ou grafo; confirmar se é menção operacional. |
+| [.github/skills/angular-frontend-patterns/references/implementacao.md](../../.github/skills/angular-frontend-patterns/references/implementacao.md#L63), linhas 63, 64 | Reconciliar angular-developer com catálogo ou grafo; confirmar se é menção operacional. Reconciliar angular-test-engineer com catálogo ou grafo; confirmar se é menção operacional. |
+| [.github/skills/angular-frontend-patterns/references/performance.md](../../.github/skills/angular-frontend-patterns/references/performance.md#L7), linhas 7 | Reconciliar angular-engineer com catálogo ou grafo; confirmar se é menção operacional. |
+| [.github/skills/business-rules-governance/SKILL.md](../../.github/skills/business-rules-governance/SKILL.md#L25), linhas 25 | A aplicabilidade de extração é docs-engineer modo business_rules:extract; a análise de consistência é arch-advisor modo business_rules:analyze. |
+| [.github/skills/business-rules-governance/references/modo-business-rules.md](../../.github/skills/business-rules-governance/references/modo-business-rules.md#L68), linhas 68 | Corrigir destino ausente para .github/skills/structured-intake-patterns/SKILL.md; validar link a partir do Markdown de origem. |
+| [.github/skills/code-tracing/references/modo-triage.md](../../.github/skills/code-tracing/references/modo-triage.md#L25), linhas 25, 29, 109 | Corrigir destino ausente para .github/skills/code-tracing/references/diagnostic-workflow.md; validar link a partir do Markdown de origem. Corrigir destino ausente para .github/skills/structured-intake-patterns/SKILL.md; validar link a partir do Markdown de origem. Corrigir destino ausente para .github/skills/terminal-governance/SKILL.md; validar link a partir do Markdown de origem. |
+| [.github/skills/context-mode/references/compactacao.md](../../.github/skills/context-mode/references/compactacao.md#L93), linhas 93, 94 | Reconciliar context-mode com catálogo ou grafo; confirmar se é menção operacional. Reconciliar context-builder com catálogo ou grafo; confirmar se é menção operacional. |
+| [.github/skills/governance-factory-patterns/references/workflow-invariants.md](../../.github/skills/governance-factory-patterns/references/workflow-invariants.md#L17), linhas 17, 28, 50 | Reconciliar python-test-engineer com catálogo ou grafo; confirmar se é menção operacional. Reconciliar python-arch-advisor com catálogo ou grafo; confirmar se é menção operacional. Reconciliar WORKFLOW-REQUIREMENTS-TO-CODE com catálogo ou grafo; confirmar se é menção operacional. Reconciliar python-router com catálogo ou grafo; confirmar se é menção operacional. |
+| [.github/skills/handoff-governance/SKILL.md](../../.github/skills/handoff-governance/SKILL.md#L258), linhas 258 | Reconciliar spring-boot-engineer com catálogo ou grafo; confirmar se é menção operacional. Reconciliar spring-reactive-engineer com catálogo ou grafo; confirmar se é menção operacional. Reconciliar angular-engineer com catálogo ou grafo; confirmar se é menção operacional. |
+| [.github/skills/jira-mcp/SKILL.md](../../.github/skills/jira-mcp/SKILL.md#L77), linhas 77 | A lista de leitores deve referir docs-engineer modo business_rules:extract, mantendo o contrato de escrita do Jira. |
+| [.github/skills/plan-conformance-patterns/SKILL.md](../../.github/skills/plan-conformance-patterns/SKILL.md#L134), linhas 134, 137 | Reconciliar qa-automation com catálogo ou grafo; confirmar se é menção operacional. Reconciliar java-developer com catálogo ou grafo; confirmar se é menção operacional. Reconciliar java-test-engineer com catálogo ou grafo; confirmar se é menção operacional. Reconciliar python-test-engineer com catálogo ou grafo; confirmar se é menção operacional. Reconciliar python-developer com catálogo ou grafo; confirmar se é menção operacional. Reconciliar react-developer com catálogo ou grafo; confirmar se é menção operacional. |
+| [.github/skills/plan-conformance-patterns/references/planner-preflight-checklist.md](../../.github/skills/plan-conformance-patterns/references/planner-preflight-checklist.md#L11), linhas 11 | Reconciliar python-router com catálogo ou grafo; confirmar se é menção operacional. |
+| [.github/skills/project-scanner/references/modo-binding.md](../../.github/skills/project-scanner/references/modo-binding.md#L11), linhas 11 | Corrigir destino ausente para .github/skills/governance-factory-patterns/references/adapters-locais.md; validar link a partir do Markdown de origem. |
+| [.github/skills/react-frontend-patterns/references/implementacao.md](../../.github/skills/react-frontend-patterns/references/implementacao.md#L36), linhas 36 | Reconciliar react-test-engineer com catálogo ou grafo; confirmar se é menção operacional. |
+| [.github/skills/refactoring-planning-patterns/SKILL.md](../../.github/skills/refactoring-planning-patterns/SKILL.md#L145), linhas 145 | Reconciliar angular-engineer com catálogo ou grafo; confirmar se é menção operacional. Reconciliar spring-boot-engineer com catálogo ou grafo; confirmar se é menção operacional. |
+| [.github/skills/refactoring-planning-patterns/references/modo-ddd.md](../../.github/skills/refactoring-planning-patterns/references/modo-ddd.md#L11), linhas 11 | Corrigir destino ausente para .github/skills/refactoring-planning-patterns/references/bounded-contexts.md; validar link a partir do Markdown de origem. |
+| [.github/skills/requirements-engineering-patterns/references/modo-requirements.md](../../.github/skills/requirements-engineering-patterns/references/modo-requirements.md#L22), linhas 22 | O limite de extração reversa referencia docs-engineer modo business_rules:extract. |
+| [.github/skills/specialist-hybrid-advisory-implementation-patterns/references/modo-database.md](../../.github/skills/specialist-hybrid-advisory-implementation-patterns/references/modo-database.md#L21), linhas 21 | Corrigir destino ausente para .github/skills/terminal-governance/SKILL.md; validar link a partir do Markdown de origem. |
+| [.github/skills/spring-boot-backend-patterns/references/implementacao.md](../../.github/skills/spring-boot-backend-patterns/references/implementacao.md#L20), linhas 20 | Reconciliar spring-reactive-engineer com catálogo ou grafo; confirmar se é menção operacional. |
+| [.github/skills/spring-boot-backend-patterns/references/performance.md](../../.github/skills/spring-boot-backend-patterns/references/performance.md#L7), linhas 7 | Reconciliar spring-boot-engineer com catálogo ou grafo; confirmar se é menção operacional. |
+| [.github/skills/spring-reactive-webflux-patterns/references/implementacao.md](../../.github/skills/spring-reactive-webflux-patterns/references/implementacao.md#L26), linhas 26, 78 | Reconciliar spring-boot com catálogo ou grafo; confirmar se é menção operacional. Reconciliar spring-reactive-engineer com catálogo ou grafo; confirmar se é menção operacional. |
+| [.github/skills/spring-reactive-webflux-patterns/references/performance.md](../../.github/skills/spring-reactive-webflux-patterns/references/performance.md#L7), linhas 7 | Reconciliar spring-reactive-engineer com catálogo ou grafo; confirmar se é menção operacional. |
+| [.github/skills/task-decomposition-patterns/references/modo-solution.md](../../.github/skills/task-decomposition-patterns/references/modo-solution.md#L67), linhas 67 | Corrigir destino ausente para .github/skills/specialist-hybrid-advisory-implementation-patterns/references/shared-architecture-rubric.md; validar link a partir do Markdown de origem. |
+| [CLAUDE.md](../../CLAUDE.md#L68), linhas 68, 84 | A regra R-050 usa um identificador abreviado fora do grafo; R-065 aponta para a âncora truncada. Comparar com a definição vigente antes de editar a fonte normativa. |
+| [docs/ai-copilot/mapeamento-regras-owasp-agentic-top10.md](../../docs/ai-copilot/mapeamento-regras-owasp-agentic-top10.md#L39), linhas 39 | Reconciliar WORKFLOW-FEATURE com catálogo ou grafo; confirmar se é menção operacional. |
+
+Candidatos em documentos já autorizados que ainda exigem contexto: 0. Permanecem na matriz com evidência.
+
+### Evidência de consumidores nesta rodada
+
+A busca `git grep -l -E 'document_lifecycle|source_of_truth' -- tools apps deploy .github/agents` localizou a implementação de classificação no Governance Sync. Não foram identificadas chamadas nas aplicações, no Runner, no Gateway ou no router. O Agent Auditor passa a consumir a saída do Sync para governança interna, conforme seu contrato documental. Isso comprova a disponibilidade do produtor e do validador no checkout, mas não homologa a execução do agente em todos os hosts. As limitações permanecem na [matriz por host](hosts-e-enforcement.md).
+
+No Lote 9, os 200 testes direcionados passaram, com um ignorado. O `--check`, `--dry-run`, dois `--apply` idempotentes e o `--report` preservaram o patch observado. O gate passou com zero violações bloqueantes no recorte atual. O produtor retornou `PARTIAL`, zero erros de descoberta e 64 candidatos. O aditivo de triagem não amplia a allowlist aprovada. Sem os pareceres formais aplicáveis, o encerramento macro e a política de segurança seguem pendentes.
+
 ## Critérios de aceite
 
 | Critério | Evidência e estado |
@@ -47,10 +105,10 @@ A integração do Auditor continua aguardando o aditivo territorial. A triagem a
 | CA-04 | Check/dry-run em leitura, apply idempotente e bytes externos à região preservados. |
 | CA-05 | Sete artefatos retirados antes desta revisão. Cinco metadados legados do Gateway retirados do índice no aditivo; outras disposições no [Repo Map](../repo-map.md). |
 | CA-06 | Suítes locais e workflow configurado para Linux e Windows. Homologação remota precisa ser associada ao HEAD do PR. |
-| CA-07 | Contrato de findings preservado. Integração do Auditor depende do Lote 9. |
+| CA-07 | Contrato de findings preservado. Integração do Auditor executada no Lote 9; conformidade formal pendente. |
 | CA-08 | Este documento é um registro intermediário; relatório de encerramento ainda pendente. |
-| CA-09 | Lote 9 sem escrita fora da allowlist. Extensão registrada como proposta. |
-| CA-10 | Paridade atômica de agente, catálogo, skill e saída pendente. |
+| CA-09 | Lote 9 limitado à extensão formal aprovada. O aditivo consolidado adicional aguarda autorização. |
+| CA-10 | Paridade declarativa e integração de saída validadas; parecer pós-execução pendente. |
 | CA-11 | Governance Sync aplica classificação. Outros consumidores não demonstrados. |
 | CA-12 | Responsabilidades, consumidores e decisões de disposição no [Repo Map](../repo-map.md). |
 | CA-13 | Descoberta pelo Git e testes de documento novo. Cobertura integral de entidades e renomeações semânticas pendente. |

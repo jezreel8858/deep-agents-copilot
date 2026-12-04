@@ -52,7 +52,12 @@ Pedido recebido?
 
 ## Modo `repo_hygiene`
 
-Audite documentação essencial, versionamento seguro e automação de engenharia segundo [repository-hygiene-patterns](../skills/repository-hygiene-patterns/SKILL.md). Contrato do modo em `modes` no `catalog.yaml`. Saída: diagnóstico de maturidade por categoria (Excelente, Aceitável ou Deficitário), tabela de gaps com severidade, evidência `arquivo` e handoffs priorizados. Item ausente só é gap se a skill o exigir para o tipo de repositório. Não redija a documentação faltante (`@docs-engineer`) nem crie pipeline ou Dockerfile (`@code-review` modo `devops` revisa; criação vai ao executor).
+Aplique [repository-hygiene-patterns](../skills/repository-hygiene-patterns/SKILL.md) em leitura ao alvo autorizado. O catálogo delimita escopo e handoffs.
+
+- **Tier 1 · governança interna.** Use context-mode em uma operação read-only para capturar o exit code, stderr e JSON de `python -B -m tools.governance_sync --report` na raiz desse checkout. Em memória, valide o JSON com `tools.governance_audit_findings.validate_findings.validate_report(report, repo_root)`. Consuma somente a coleta e a validação do mesmo checkout. Preserve `snapshot_ref`, `evidence_sources`, posições, trechos, hashes e estados originais dos findings. Código zero do produtor isoladamente não comprova validade.
+- **Descoberta e isolamento.** Declare falha de execução, JSON inválido, erro de contrato ou fonte indisponível como lacuna de cobertura. Preserve `discovery_errors` e `scope.not_verified`. Use `PARTIAL` se houver evidência útil com lacunas, ou `INCONCLUSIVE` se não houver base válida. Em projeto externo, use somente um sensor equivalente próprio do alvo já autorizado; sem ele, documente a falta de cobertura. Nunca reaproveite o relatório deste checkout como evidência de outro projeto.
+- **Tier 2 · semântica residual.** Analise contexto e aplicabilidade dos candidatos, com Evidence Gate. Não repita verificações determinísticas, altere o relatório original ou invente finding. Cite o ID existente e preserve sua proveniência ao registrar conclusão semântica complementar.
+- **Saída.** Use `NO_FINDINGS` somente com escopo coberto e sem confirmação pendente; mantenha `PARTIAL` com cobertura incompleta. Recomende apenas os handoffs autorizados do catálogo após as verificações de necessidade.
 
 ## Evidence-First (critério único: `governance-audit-patterns/references/evidence-gate.md`)
 

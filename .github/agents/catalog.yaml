@@ -185,14 +185,14 @@ agents:
     estimated_time_minutes: 30
     modes:
       repo_hygiene:
-        objetivo: Auditar higiene do repositório (documentação essencial, versionamento seguro, automação de engenharia).
-        ativacao: Pedido de auditoria de README, LICENSE, CONTRIBUTING, .gitignore, lockfile, CI ou higiene de repo.
-        escopo: Arquivos de raiz, .gitignore, manifestos e pipelines do repositório.
-        nao_escopo: Redigir a documentação faltante; criar pipeline ou Dockerfile; governança de agents.
+        objetivo: Auditar higiene documental, estrutural, de versionamento e automação em leitura.
+        ativacao: Pedido de auditoria de documentação, referências, README, LICENSE, versionamento ou CI.
+        escopo: Documentação e estrutura do checkout alvo, .gitignore, manifestos, artefatos rastreados e pipelines.
+        nao_escopo: Escrever ou aplicar correções; criar pipeline ou Dockerfile; governança do catálogo de agents.
         skills: [repository-hygiene-patterns]
-        entrada: Repositório ou caminho alvo.
-        saida: Diagnóstico de maturidade por categoria, tabela de gaps com severidade e handoffs priorizados.
-        conclusao: Relatório emitido; remediação vai a docs-engineer ou code-review modo devops.
+        entrada: Repositório ou caminho alvo autorizado; sensor e evidências do mesmo checkout.
+        saida: Tier 1 consome Governance Sync --report e validate_report na governança interna. Tier 2 apenas semântico. Preservar snapshot, evidências, proveniência, NO_FINDINGS e PARTIAL.
+        conclusao: Lacunas de descoberta são explícitas; remediação segue a docs-engineer ou code-review modo devops pelos handoffs autorizados.
     aliases:
       repo-hygiene-auditor: repo_hygiene
   governance-maintainer:
