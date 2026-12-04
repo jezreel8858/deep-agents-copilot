@@ -1,7 +1,10 @@
 ---
 title: Verificação documental em modo de relatório
-status: REVIEW_PENDING
+status: COMPLETED
 approved: true
+post_exec_review_verdict: PASS_WITH_WARNINGS
+post_exec_reviewer: '@code-review'
+post_exec_reviewed_at: '2026-12-04'
 author: '@codex'
 plan_type: implementation
 tier: full
@@ -115,3 +118,7 @@ Reexecução em clone isolado no commit `9f553b93bcd9255e6187af29a4f68bba41d5b15
 | `fdecd3b47098bfb24617ba4109c21deddf9f75f4a2b66983c3927e82d460f5cd` | unresolved_relative_link em `.github/skills/task-decomposition-patterns/references/modo-solution.md:67` | `c3b663776f2d91f7deedc3f7b19818c0393b920ba9f7c016ea35f582aa25af61` | UNKNOWN |
 
 O solicitante declarou “Aceito a lacuna histórica documentada” em 2026-12-04, com os 14 registros reconstruídos separados do recibo contemporâneo de 21 candidatos. A reconstrução não é usada pelo gate definitivo como tolerância.
+
+### Parecer canônico F23 em 2026-12-04
+
+`@code-review`, instância independente `/root/canonical_code_review`, emitiu `PASS_WITH_WARNINGS` sobre `c4a42a46b882f8547bd9117e4c8bee9e5048c9aa`. N1: registro do próprio lote. N2: 14 achados reconstruídos, com recibo contemporâneo distinto de 21 candidatos. N3: aceite humano explícito da lacuna histórica, preservando o gate sem tolerância.

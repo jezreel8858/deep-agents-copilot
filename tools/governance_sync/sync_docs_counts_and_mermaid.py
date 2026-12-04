@@ -496,8 +496,16 @@ def _repo_entrypoints(repo_root: Path, files: Sequence[str]) -> list[tuple[str, 
             if start:
                 entries.append((file, "script de início Node.js", start))
         elif path.name == "Dockerfile":
-            for line in source.read_text(encoding="utf-8").splitlines():
-                instruction, _, command = line.strip().partition(" ")
+            continued = ""
+            for raw_line in source.read_text(encoding="utf-8").splitlines():
+                line = raw_line.strip()
+                if not line or line.startswith("#"):
+                    continue
+                if line.endswith("\\"):
+                    continued += line[:-1].rstrip() + " "
+                    continue
+                instruction, _, command = (continued + line).partition(" ")
+                continued = ""
                 if instruction.upper() in {"ENTRYPOINT", "CMD"}:
                     entries.append((file, instruction.upper(), command))
     return sorted(entries)

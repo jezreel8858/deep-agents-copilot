@@ -887,7 +887,11 @@ def test_repo_entrypoints_are_derived_from_tracked_launch_sources(tmp_path) -> N
         "sample/__main__.py": "",
         "pyproject.toml": '[project.scripts]\ncli = "sample.cli:main"\n',
         "web/package.json": '{"bin":{"tool":"./cli.js"},"scripts":{"start":"node cli.js"}}',
-        "web/Dockerfile": 'FROM node\nCMD ["node", "cli.js"]\n',
+        "web/Dockerfile": (
+            'FROM node\nHEALTHCHECK --interval=30s ' + '\\' + '\n'
+            '    CMD ["node", "health.js"]\nCMD ["node", ' + '\\' + '\n'
+            '    "cli.js"]\n'
+        ),
     }
     for name, content in sources.items():
         path = tmp_path / name

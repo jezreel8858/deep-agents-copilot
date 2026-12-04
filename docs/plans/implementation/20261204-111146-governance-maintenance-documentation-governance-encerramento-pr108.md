@@ -1,7 +1,10 @@
 ---
 title: Encerramento do PR 108 e aditivo documental
-status: REVIEW_PENDING
+status: COMPLETED
 approved: true
+post_exec_review_verdict: PASS_WITH_WARNINGS
+post_exec_reviewer: '@code-review'
+post_exec_reviewed_at: '2026-12-04'
 author: '@codex'
 plan_type: implementation
 tier: full
@@ -113,3 +116,7 @@ N1 confirmou os 38 alvos literais no diff `0d89226..70d56d4`. Os dois registros 
 ### F23 — Natureza do parecer anterior
 
 O parecer real de `@agent-auditor` sobre `70d56d4` permanece no corpo como evidência complementar. Os campos canônicos aguardam execução de `@code-review`, conforme o contrato de frontmatter e a matriz `revisores-r064`.
+
+### Parecer canônico F23 em 2026-12-04
+
+`@code-review`, instância independente `/root/canonical_code_review`, emitiu `PASS_WITH_WARNINGS` sobre `c4a42a46b882f8547bd9117e4c8bee9e5048c9aa`. N1: 38/38 alvos do diff 0d89226..70d56d4 e formalização em dois registros autorizados. N2: FIN-01 a FIN-06 comprovados. N3: limite comportamental por host aceito.

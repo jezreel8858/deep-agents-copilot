@@ -1,7 +1,10 @@
 ---
 title: Saneamento da entrada e das instruções de teste
-status: REVIEW_PENDING
+status: COMPLETED
 approved: true
+post_exec_review_verdict: PASS
+post_exec_reviewer: '@code-review'
+post_exec_reviewed_at: '2026-12-04'
 author: '@codex'
 plan_type: implementation
 tier: full
@@ -80,3 +83,7 @@ N1 confirmou `tests/README.md` como único alvo. N2 comprovou a coleta reproduz�
 ### F23 — Natureza do parecer anterior
 
 O parecer real de `@agent-auditor` sobre `70d56d4` permanece no corpo como evidência complementar. Os campos canônicos aguardam execução de `@code-review`, conforme o contrato de frontmatter e a matriz `revisores-r064`.
+
+### Parecer canônico F23 em 2026-12-04
+
+`@code-review`, instância independente `/root/canonical_code_review`, emitiu `PASS` sobre `c4a42a46b882f8547bd9117e4c8bee9e5048c9aa`. N1: alvo literal tests/README.md. N2: instrução collect-only e comando original preservado. N3: coleta e verificações aderentes ao plano.
