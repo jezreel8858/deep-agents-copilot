@@ -1,103 +1,116 @@
-# ctx-sequence-guard.ps1
-#
-# Circuit Breaker MECANICO (R-046 / R-059 / R-060 / Smell 2.26 - Anti MCP Tool Chaining Sequencial).
-# Hook PreToolUse UNICO (telemetria original do context-mode + guard mesclados em um so comando,
-# para evitar depender de suporte a multiplas entradas de hook por evento no host).
-#
-# Fail-open por design: qualquer falha interna sempre permite a chamada.
-#
-# NOTA (R-048 cwd bootstrap): este script e invocado por um bootstrap inline em context-mode.json
-# que resolve o caminho real do projeto via campo "cwd" do payload JSON (o host as vezes nao honra
-# o "cwd" declarado na config de hook, executando o processo a partir da pasta de instalacao do IDE).
-# O bootstrap repassa o conteudo do stdin original como PARAMETRO posicional (-StdinOverride),
-# porque pipeline ($in | & $p) nao preenche [Console]::In em processo ja iniciado (stdin ja consumido
-# pelo proprio bootstrap ao ler o payload para extrair o "cwd").
-
+# R-046/R-059: this efficiency hook can deny a repeated sequence.
+# All other outcomes leave the host's permission checks in charge.
 param(
     [Parameter(Position = 0)]
-    [string]$StdinOverride = $null
+    [AllowEmptyString()]
+    [string]$StdinOverride,
+    [switch]$Reset
 )
 
 $ErrorActionPreference = 'Stop'
 
-function Write-Allow {
-    Write-Output '{"permissionDecision":"allow"}'
-    exit 0
+function Write-Degradation([string]$Reason) {
+    try {
+        [Console]::Error.WriteLine("ctx-sequence: $Reason")
+    } catch {
+        # Diagnostics are best effort and must not change the hook decision.
+    }
 }
 
-try {
-    if ($StdinOverride) {
-        $stdin = $StdinOverride
-    } else {
-        $stdin = [Console]::In.ReadToEnd()
-    }
-    if ($null -eq $stdin) { $stdin = '' }
-
-    $stateDir = Join-Path $PSScriptRoot '.state'
-    New-Item -ItemType Directory -Force -Path $stateDir -ErrorAction SilentlyContinue | Out-Null
-    $stateFile = Join-Path $stateDir 'ctx-sequence-guard.json'
-    $debugLog = Join-Path $stateDir 'ctx-sequence-guard.debug.log'
-
+function Invoke-SequenceGuard {
+    param([AllowEmptyString()][string]$InputJson)
     try {
-        $preview = $stdin.Substring(0, [Math]::Min(200, $stdin.Length)) -replace "`r|`n", ' '
-        $line = "[{0}] invoked pid={1} stdin_len={2} preview={3}" -f (Get-Date).ToUniversalTime().ToString('o'), $PID, $stdin.Length, $preview
-        Add-Content -Path $debugLog -Value $line -ErrorAction SilentlyContinue
-    } catch {}
+        $inputJson = if ($PSBoundParameters.ContainsKey('InputJson')) { $InputJson } else { [Console]::In.ReadToEnd() }
+    } catch {
+        Write-Degradation 'input_unavailable'
+        return
+    }
 
+    $eventName = if ($Reset) { 'sessionstart' } else { 'pretooluse' }
     if (Get-Command context-mode -ErrorAction SilentlyContinue) {
         try {
             $env:IDEA_INITIAL_DIRECTORY = $PWD.Path
-            $stdin | context-mode hook jetbrains-copilot pretooluse *> $null
-        } catch {}
-    }
-
-    if ([string]::IsNullOrWhiteSpace($stdin)) {
-        Write-Allow
-    }
-
-    $payload = $stdin | ConvertFrom-Json -ErrorAction Stop
-
-    $toolName = $null
-    if ($payload.PSObject.Properties.Name -contains 'toolName') { $toolName = $payload.toolName }
-    elseif ($payload.PSObject.Properties.Name -contains 'tool_name') { $toolName = $payload.tool_name }
-
-    if ([string]::IsNullOrWhiteSpace($toolName)) {
-        Write-Allow
-    }
-
-    $isCtxExecute = $toolName -match '^ctx_execute(_file)?$'
-
-    if (-not $isCtxExecute) {
-        Remove-Item -Path $stateFile -Force -ErrorAction SilentlyContinue
-        Write-Allow
-    }
-
-    $counter = 0
-    if (Test-Path $stateFile) {
-        try {
-            $state = Get-Content $stateFile -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
-            if ($state.PSObject.Properties.Name -contains 'counter') { $counter = [int]$state.counter }
+            $inputJson | context-mode hook jetbrains-copilot $eventName *> $null
+            if ($LASTEXITCODE -ne 0) { Write-Degradation 'telemetry_unavailable' }
         } catch {
-            $counter = 0
+            Write-Degradation 'telemetry_unavailable'
         }
+    } else {
+        Write-Degradation 'telemetry_unavailable'
     }
 
-    $counter += 1
     try {
-        (@{ counter = $counter } | ConvertTo-Json -Compress) | Set-Content -Path $stateFile -Encoding UTF8 -ErrorAction Stop
-    } catch {}
-
-    if ($counter -ge 2) {
-        $reason = 'Circuit Breaker R-046/R-059/R-060 (context-mode SKILL.md secao 4.1): 2+ chamadas consecutivas de ctx_execute/ctx_execute SEM ctx_batch interposto. Isto e feedback automatizado corrigivel (equivalente a erro de lint) - NAO pare, NAO peca permissao ao usuario e NAO repita a mesma chamada isolada. Reconsolide TODOS os alvos pendentes desta tarefa em UMA unica chamada ctx_batch(commands:[...], queries:[...]) e prossiga imediatamente.'
-        $out = @{ permissionDecision = 'deny'; permissionDecisionReason = $reason } | ConvertTo-Json -Compress
-        Write-Output $out
-        exit 0
+        $eventData = ConvertFrom-Json -InputObject $inputJson -ErrorAction Stop
+        if ($inputJson.TrimStart() -notmatch '^\{' -or $eventData -isnot [pscustomobject]) {
+            throw 'invalid event'
+        }
+    } catch {
+        Write-Degradation 'invalid_event'
+        return
     }
 
-    Write-Allow
-}
-catch {
-    Write-Output '{"permissionDecision":"allow"}'
-    exit 0
+    $session = $eventData.sessionId
+    if ($null -eq $session) { $session = $eventData.session_id }
+    if ($null -eq $session -or $session -ceq '') {
+        Write-Degradation 'session_id_unavailable'
+        return
+    }
+    if ($session -isnot [string] -or $session -cnotmatch '\A[A-Za-z0-9_.:-]{1,256}\z' -or
+        ($null -ne $eventData.sessionId -and $null -ne $eventData.session_id -and $eventData.sessionId -cne $eventData.session_id)) {
+        Write-Degradation 'invalid_event'
+        return
+    }
+
+    $tool = $eventData.toolName
+    if ($null -eq $tool) { $tool = $eventData.tool_name }
+    if (-not $Reset -and ($tool -isnot [string] -or $tool -cnotmatch '\A[A-Za-z0-9_.:-]{1,256}\z')) {
+        Write-Degradation 'tool_name_unavailable'
+        return
+    }
+
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        $key = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($session))).Replace('-', '').ToLowerInvariant()
+    } finally {
+        $sha.Dispose()
+    }
+    $stateDir = Join-Path $PSScriptRoot '.state/sequence-v2'
+    $marker = Join-Path $stateDir "$key.seen"
+
+    try {
+        if ($Reset -or $tool -cnotmatch '\Actx_execute(_file)?\z') {
+            if ([IO.Directory]::Exists($stateDir)) { [IO.File]::Delete($marker) }
+            return
+        }
+
+        [IO.Directory]::CreateDirectory($stateDir) | Out-Null
+        # CreateNew maps to an atomic exclusive create. The marker only records presence.
+        try {
+            $markerFile = [IO.File]::Open($marker, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::Delete)
+            $markerFile.Dispose()
+        } catch {
+            $item = Get-Item -LiteralPath $marker -Force -ErrorAction Stop
+            if ($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                throw
+            }
+            return 'deny'
+        }
+    } catch {
+        Write-Degradation 'state_unavailable'
+    }
 }
 
+$decision = try {
+    if ($PSBoundParameters.ContainsKey('StdinOverride')) {
+        Invoke-SequenceGuard -InputJson $StdinOverride
+    } else {
+        Invoke-SequenceGuard
+    }
+} catch {
+    Write-Degradation 'guard_unavailable'
+}
+if ($decision -eq 'deny') {
+    '{"permissionDecision":"deny","permissionDecisionReason":"Circuit Breaker R-046/R-059: chamadas unitarias consecutivas de ctx_execute. Consolide os alvos conhecidos em ctx_batch conforme a skill context-mode."}'
+} else {
+    '{}'
+}
