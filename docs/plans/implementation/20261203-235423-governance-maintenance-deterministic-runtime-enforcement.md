@@ -5,6 +5,19 @@ approved: true
 author: '@codex'
 plan_type: implementation
 tier: light
+review_verdict: PENDING
+review_tier1: PENDING
+review_rounds: 0
+reviewer: null
+critic_rubric_gaps: []
+critic_findings_summary:
+  rounds: 0
+  blockers: 0
+  majors: 0
+  minors: 0
+  nits: 0
+  last_verdict: null
+  author_ref: '@codex'
 created_at: '2026-12-03'
 date: '2026-12-03'
 workflow: WORKFLOW-GOVERNANCE-MAINTENANCE

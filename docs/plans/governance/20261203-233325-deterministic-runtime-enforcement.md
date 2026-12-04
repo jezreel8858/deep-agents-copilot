@@ -8,14 +8,26 @@ created_at: '2026-12-03'
 date: '2026-12-03'
 workflow: WORKFLOW-GOVERNANCE-MAINTENANCE
 workflow_id: WORKFLOW-GOVERNANCE-MAINTENANCE
+session_id: sess-deterministic-runtime-enforcement
+workflow_trace_id: wf-20261203-235423-deterministic-runtime-enforcement
 plan_ref: docs/plans/governance/20261203-233325-deterministic-runtime-enforcement.md
-parent_plan_ref: docs/plans/governance/20261203-202236-governance-maintenance-runtime-execution-governance.md
-related-planning-doc: docs/plans/governance/20261203-202236-governance-maintenance-runtime-execution-governance.md
+parent_plan_ref: N/A — plano raiz
+related-planning-doc: N/A — evolução independente
 baseline_commit: 422ed95803e67f5f57b1c2f9effb52a3944b54c1
 intencao_plano: evolutivo
 review_verdict: PENDING
+review_tier1: PENDING
 review_rounds: 0
 reviewer: null
+critic_rubric_gaps: []
+critic_findings_summary:
+  rounds: 0
+  blockers: 0
+  majors: 0
+  minors: 0
+  nits: 0
+  last_verdict: null
+  author_ref: '@codex'
 ---
 
 # Deterministic Runtime Enforcement

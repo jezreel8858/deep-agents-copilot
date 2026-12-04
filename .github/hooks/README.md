@@ -102,7 +102,7 @@ reportar este achado como issue em `microsoft/copilot-intellij-feedback` referen
     evento no mesmo array).
   - **Estado de sequência** em `.github/hooks/.state/sequence-v2/`. O marcador tem escopo de
     workspace e de identidade de sessão recebida no evento. O nome do arquivo deriva de um hash.
-    Uma criação exclusiva registra a primeira chamada de `ctx_execute` ou `ctx_execute_file`.
+    Uma criação exclusiva registra a primeira chamada unitária reconhecida de `ctx_execute`.
     A próxima chamada consecutiva recebe `deny`. Outra ferramenta, inclusive `ctx_batch`, encerra
     a sequência da própria sessão. `SessionStart` encaminha a identidade ao reset, que remove
     somente seu marcador. O contador compartilhado do formato legado fica fora desse fluxo.
