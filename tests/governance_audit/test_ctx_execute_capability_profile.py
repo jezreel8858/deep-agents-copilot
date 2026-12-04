@@ -253,3 +253,12 @@ def test_gather_process_agents_inventory(all_agent_files):
         assert "context-mode/ctx_execute" in tools, (
             f"Agente '{expected}' em EXPECTED_CTX_EXECUTE_AGENTS DEVE declarar 'context-mode/ctx_execute'"
         )
+
+
+@pytest.mark.parametrize("name", ["eval-workflows", "deep-search", "review", "visualize-graph", "health"])
+def test_analytical_prompts_do_not_inherit_write_guidance(name):
+    text = (PROMPTS_DIR / f"{name}.prompt.md").read_text(encoding="utf-8")
+    assert "Quando a escrita estiver autorizada" not in text
+    assert ".github/skills/efficient-batch-code-modification/SKILL.md" not in text
+    if "context-mode/ctx_execute" in _extract_tools(text):
+        assert "apenas para leitura e agregação em memória" in text

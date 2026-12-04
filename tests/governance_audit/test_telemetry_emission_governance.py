@@ -6,7 +6,7 @@ obrigatoriedade de emissão de 'telemetry_entry' (tag [HANDOFF], session_id, seq
 
 Quality Gate Bloqueante (R-042 / R-046):
 Garante contrato de telemetria de handoff ('telemetry_entry', [HANDOFF], session_id, sequence_index)
-nas skills de governança e nas declarações de execution protocol/routers, impedindo deriva silenciosa.
+nas skills de governança e nas declarações dos pontos de despacho, impedindo deriva silenciosa.
 """
 
 from __future__ import annotations
@@ -64,3 +64,46 @@ def test_handoff_skill_and_router_preserve_telemetry_ownership():
         assert "AGENT RECEPTOR / DELEGADO" in router
     codegraph = REPO_ROOT / ".github" / "agents" / "codegraph-engine.agent.md"
     assert ".github/skills/handoff-governance/SKILL.md" in codegraph.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("rule", "replacement"),
+    [
+        ("A cada despacho real", "Quando conveniente"),
+        ("DEVE", "pode"),
+        ("uma única", "várias"),
+        ("session_id", "identifier"),
+        ("sequence_index", "timestamp"),
+        ("inalterada", "recalculada"),
+    ],
+)
+def test_handoff_obligation_detects_regression(rule, replacement):
+    section = HANDOFF_SKILL.read_text(encoding="utf-8").split("### 2.4) Indexação Semântica", 1)[1]
+    obligation = next(line for line in section.splitlines() if line.startswith("A cada despacho real"))
+    required = (
+        "A cada despacho real", "DEVE", "uma única", "telemetry_entry", "[HANDOFF]",
+        "session_id", "sequence_index", "workflow e plano inalterada",
+    )
+    def valid(text):
+        return all(fragment in text for fragment in required)
+    assert valid(obligation)
+    assert not valid(obligation.replace(rule, replacement))
+    assert "não duplicar" in section
+    assert "sem fabricar evento ou IDs" in section
+
+
+def test_native_prompt_handoff_declarations_follow_declared_capability():
+    import yaml
+
+    for path in sorted((REPO_ROOT / ".github/prompts").glob("*.prompt.md")):
+        text = path.read_text(encoding="utf-8")
+        _, frontmatter, body = text.split("---", 2)
+        tools = yaml.safe_load(frontmatter).get("tools", [])
+        if "run_subagent" not in tools:
+            continue
+        if "context-mode/ctx_index" in tools:
+            assert "Em despacho real, registre uma única" in body, path
+            assert all(key in body for key in ("[HANDOFF]", "session_id", "sequence_index")), path
+        else:
+            assert "receptor" in body and "correlation_context" in body, path
+            assert "Em despacho real, registre" not in body, path

@@ -272,7 +272,7 @@ flowchart LR
 
 ### 8.1 Context Engineering, Instruction Budget e Offloading de Artefatos
 - **Os 4 Pilares**:
-  1. *Write*: Instruções declarativas concisas sem prosa redundante, governadas por tetos rígidos (`tests/governance_audit/test_instruction_budget.py`) e sincronizadas a partir de `_execution-protocol-fragment.md`.
+  1. *Write*: Instruções declarativas concisas sem prosa redundante, governadas por tetos rígidos (`tests/governance_audit/test_instruction_budget.py`) com fontes próprias em skills, contratos e políticas de runtime.
   2. *Select*: Consulta de dados pontuais via busca indexada FTS5 (`ctx_search`) e carregamento sob demanda via `references/`.
   3. *Compress*: Compactação pós-leitura de evidências (`context-compact`) e limite de 10 itens inline no `step_delta` (`overflow_ref`).
   4. *Isolate*: Isolamento de contexto por subagente com transporte explícito de `step_delta`.

@@ -241,6 +241,6 @@ Copie o bloco de código abaixo e cole na mensagem inicial da sua nova sessão:
 
 > **Contrato de UX `ask_questions` (R-027 / CA-03..CA-05)**: 1–4 perguntas/chamada, `header` ≤ 25 chars, `allowFreeformInput: true`, 2–4 opções reais e mutuamente exclusivas (Anti-Strawman), `description` obrigatório (`[Consequência prática / O que faz] + [Trade-off principal ou quando escolher]`) e 1ª opção `(Recomendado)` quando houver melhor prática técnica (exceção: decisão puramente de negócio/produto).
 
-Ao usar Context Mode, consulte `.github/skills/context-mode/SKILL.md` antes do primeiro lote e aplique R-059/R-060 somente com as ferramentas declaradas. Quando a escrita estiver autorizada, siga a validação agrupada de `.github/skills/efficient-batch-code-modification/SKILL.md` dentro de `allowed_files`.
+Ao usar Context Mode, consulte `.github/skills/context-mode/SKILL.md` antes do primeiro lote e aplique R-059/R-060 somente com as ferramentas declaradas.
 
-Se o despacho incluir molde de recibo, consulte `.github/skills/agent-contracts/SKILL.md` para preencher o R-068. Em handoff ou retomada, aplique `.github/skills/handoff-governance/SKILL.md` conforme seu papel.
+Se o despacho incluir molde de recibo, consulte `.github/skills/agent-contracts/SKILL.md` para preencher o R-068. Em despacho real, registre uma única `telemetry_entry` `[HANDOFF]` com `session_id` e `sequence_index` observados, conforme `.github/skills/handoff-governance/SKILL.md`. Em retomada, recupere contexto apenas conforme o papel.

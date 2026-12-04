@@ -131,7 +131,7 @@ Ferramentas de automação e observabilidade (como Playwright, profilers de mem�
 - Em `ctx_batch`, preferir `query_scope: "batch"` quando o foco for apenas a coleta atual.
 - Não imprimir JSON bruto no stdout; imprimir resumo, contagem, IDs e evidência objetiva.
 - Persistir saída extensa em arquivo e retornar somente caminho + 1 linha de descrição.
-O limite do ciclo (R-060) é de **5 tool turns**, com coleta inicial silenciosa, execução em lote e validação consolidada. No **4º turno** sem conclusão, preservar evidência e finalizar ou esclarecer conforme R-027. Este limite usa turnos de ferramenta, não requisições premium. Nos hosts sem interceptação comprovada, seguir esta orientação comportamental; o hook descrito abaixo cobre somente as chamadas que observa.
+O limite do ciclo (R-060) é de **5 tool turns**, com coleta inicial silenciosa, execução em lote e validação consolidada. No **4º turno** sem conclusão, acionar o Circuit Breaker, preservar a evidência no `ctx_index` quando disponível e finalizar ou esclarecer conforme R-027. Este limite usa turnos de ferramenta, não requisições premium. Nos hosts sem interceptação comprovada, seguir esta orientação comportamental; o hook descrito abaixo cobre somente as chamadas que observa.
 
 ### 4.1) Circuit Breaker de Tool-Chaining Sequencial (Anti-Loop de `ctx_execute` no Chat)
 

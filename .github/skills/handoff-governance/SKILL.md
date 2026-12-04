@@ -130,11 +130,11 @@ Orquestrador Raiz despacha o downstream UMA ÚNICA VEZ:
 3. **Salvaguarda no Orquestrador**: Quando o orquestrador raiz recebe o retorno do `agent-router`, ele dispara o agente delegado exatamente uma vez. Se por qualquer anomalia a resposta já contiver o resultado final concluído pelo downstream (`Resultado do @<agent>:`), o orquestrador repassa diretamente ao usuário, sem re-invocar o mesmo agent.
 
 ### 2.4) Indexação Semântica de Telemetria (FTS5 / BM25) & Audit Log Append-Only (`JSONL` — P4)
-Para habilitar rastreabilidade sem poluição de contexto no chat, transições de handoff podem ser indexadas via `context-mode` MCP (`ctx_index`) para auditoria e recuperação semântica:
+A cada despacho real, o responsável **DEVE** registrar uma única `telemetry_entry` `[HANDOFF]` no mecanismo de telemetria existente, com `session_id` e `sequence_index` observados e a correlação de workflow e plano inalterada. Quando o caminho usa Context Mode, indexar via `ctx_index`.
 
 | Tag | Finalidade | Gatilho / Momento |
 |---|---|---|
-| `[HANDOFF]` | Registro padrão de transição de responsabilidade | Disparo de `run_subagent` com payload v1.1 |
+| `[HANDOFF]` | Registro obrigatório de despacho real | Disparo observado de `run_subagent`. Se o host já emitiu o evento, reutilizar. Em replay da mesma sessão e sequência, não duplicar. |
 | `[INTENT_DRIFT]` | Detecção de deriva de intenção do usuário (R-042) | Retorno ao `@agent-router` com `motivo: "deriva_de_intencao"` |
 | `[LOOP_LIMIT]` | Esgotamento do teto de iterações de auto-refinamento | Limite atingido em `@arch-advisor` (modo `prompt_synthesis`) (R-041, máx. 5 loops) |
 | `[SUCCESS]` | Conclusão bem-sucedida de sub-rotina ou entrega | Retorno conclusivo ao agent solicitante (`parent_agent`) ou usuário |
@@ -162,7 +162,7 @@ telemetry_entry:
 > - `sequence_index` (inteiro): ordenação sequencial determinística dos eventos emitidos dentro da sessão corrente, permitindo a reconstrução exata da timeline.
 > - `call_stack_depth` (inteiro): profundidade do handoff ou subagent na árvore hierárquica de chamadas, essencial para contenção de aninhamento excessivo e disparo de Circuit Breaker.
 > - `outcome_summary` (string curta): síntese do resultado da transição (ex.: `"sucesso"`, `"desvio_detectado"`, `"loop_excedido"`, `"rejeicao_guardrail"`).
-> - **Garantia de Retrocompatibilidade**: todos os 4 novos campos são estritamente aditivos e opcionais. A ausência de qualquer um deles em registros indexados anteriormente não quebra consultas via `ctx_search`, relatórios de auditoria nem parsers de mineração de evals.
+> - **Compatibilidade e responsabilidade**: campos ausentes em registros históricos permanecem legíveis. Sem `ctx_index`, o Router (R-054) apenas repassa a correlação. O receptor apto registra em seu lugar somente se o despacho real foi observado e ainda não registrado. Se não houver evidência da chamada ou identidade, registrar a lacuna no retorno sem fabricar evento ou IDs.
 >
 > **Consulta e Pruning**: consulte via `ctx_search(queries: ["[INTENT_DRIFT]"], source: "handoff-telemetry:<projeto>")`. O ciclo de vida desta telemetria segue a política de retenção episódica com segmentação por tag (conforme `agent-memory-policy`).
 

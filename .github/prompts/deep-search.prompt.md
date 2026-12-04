@@ -128,6 +128,6 @@ Apresente o resultado consolidado da execução de `/deep-search` conforme a est
 - **Escopo Processado**: `${file}` / `${workspaceFolder}`
 - **Status e Evidências**: Resumo objetivo das verificações/ações realizadas e próximo passo recomendado.
 
-Ao usar Context Mode, consulte `.github/skills/context-mode/SKILL.md` antes do primeiro lote e aplique R-059/R-060 somente com as ferramentas declaradas. Quando a escrita estiver autorizada, siga a validação agrupada de `.github/skills/efficient-batch-code-modification/SKILL.md` dentro de `allowed_files`.
+Ao usar Context Mode, consulte `.github/skills/context-mode/SKILL.md` antes do primeiro lote e aplique R-059/R-060 somente com as ferramentas declaradas. Use `ctx_execute` apenas para leitura e agregação em memória no escopo analítico.
 
-Se o despacho incluir molde de recibo, consulte `.github/skills/agent-contracts/SKILL.md` para preencher o R-068. Em handoff ou retomada, aplique `.github/skills/handoff-governance/SKILL.md` conforme seu papel.
+Se o despacho incluir molde de recibo, consulte `.github/skills/agent-contracts/SKILL.md` para preencher o R-068. Em despacho real, registre uma única `telemetry_entry` `[HANDOFF]` com `session_id` e `sequence_index` observados, conforme `.github/skills/handoff-governance/SKILL.md`. Em retomada, recupere contexto apenas conforme o papel.

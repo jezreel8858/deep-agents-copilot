@@ -59,11 +59,12 @@ def test_codegraph_skill_declares_warm_start_and_batch_querying():
     assert "batch_query" in text
 
 
-def test_efficient_batch_skill_declares_turn_budget_and_edge_truncation():
-    text = EFFICIENT_BATCH_SKILL.read_text(encoding="utf-8")
-    assert "Teto R" in text
-    assert "Circuit Breaker" in text
-    assert "Edge Truncation" in text
+def test_batch_skill_delegates_budget_without_dropping_grouped_validation():
+    batch = EFFICIENT_BATCH_SKILL.read_text(encoding="utf-8")
+    assert "context-mode/SKILL.md" in batch
+    assert "Edge Truncation" in batch and "validação agrupada" in batch
+    assert "uma única vez" in batch and "get_errors" in batch
+    assert "máximo 1 retry" not in batch
 
 
 def test_agent_template_uses_canonical_turn_budget():
@@ -138,3 +139,27 @@ def test_no_control_character_corruption_in_governance_files():
         f"Corrupcao de caracteres de controle detectada ({len(violations)}):\n"
         + "\n".join(violations)
     )
+
+
+def _missing_rules(text, rules):
+    return [name for name, expression in rules if not re.search(expression, text, re.I)]
+
+
+@pytest.mark.parametrize(
+    ("name", "expression", "original", "weakened"),
+    [
+        ("batching", r"Regra do Limiar >= 2", "Regra do Limiar >= 2", "Regra do Limiar >= 3"),
+        ("runtime", r'runtime obrigatório.{0,240}language: "javascript"', "Runtime Obrigatório", "Runtime sugerido"),
+        ("retry", r"máximo 1 retry", "máximo 1 retry", "máximo 2 retries"),
+        ("estratégia", r"troca obrigatória de estratégia", "troca obrigatória de estratégia", "troca opcional de estratégia"),
+        ("interrupção", r"2º timeout.{0,150}abortar novas tentativas de spawn", "abortar novas tentativas de spawn", "tentar novos spawns"),
+        ("turnos", r"5 tool turns", "5 tool turns", "6 tool turns"),
+        ("breaker", r"4º turno.{0,90}acionar o Circuit Breaker", "4º turno", "5º turno"),
+        ("checkpoint", r"preservar a evidência no .ctx_index.", "preservar a evidência no", "perder qualquer evidência no"),
+    ],
+)
+def test_context_mode_normative_limits_detect_regression(name, expression, original, weakened):
+    text = CONTEXT_MODE_SKILL.read_text(encoding="utf-8")
+    rules = [(name, expression)]
+    assert not _missing_rules(text, rules)
+    assert _missing_rules(text.replace(original, weakened), rules) == [name]

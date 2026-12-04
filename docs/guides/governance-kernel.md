@@ -174,7 +174,7 @@ A equivalência exige observar efeito permitido e bloqueado por host e caminho. 
 | R-027/R-020 | Intake e terminal | Formato canônico e diagnóstico compacto. Quando necessário, manter clarificação em separado da aprovação R-064. |
 | Warm Start/hidratação | CodeGraph e sessão/linhagem já existentes | Regras especializadas de build-if-missing, batch query e dados inertes permanecem nos destinos correspondentes. |
 
-A mesma coleção de 38 artefatos ativos passa de **5.937 para 5.422 linhas** e de **475.879 para 381.521 bytes UTF-8** com quebras normalizadas em LF. A diferença é de 515 linhas e 94.358 bytes. Foram retirados 38 blocos ativos, cinco projeções de template e os seis arquivos do sincronizador. Nenhum componente de runtime foi adicionado. A razão de referência de quatro bytes por token dá uma estimativa grosseira de cerca de 23,6 mil tokens a menos no corpus inteiro. Esses números são de tamanho estático. Latência, memória, requisições premium, tokens efetivamente consumidos e comportamento por host exigem medição real com o mesmo corpus.
+A mesma coleção de 38 artefatos ativos passa de **5.937 para 5.422 linhas** e de **475.879 para 382.194 bytes UTF-8** com quebras normalizadas em LF. A diferença é de 515 linhas e 93.685 bytes. Não foram adicionados componentes de runtime. Essa é uma métrica estática do corpus.
 
 ## Evidências de verificação
 
@@ -187,3 +187,183 @@ A mesma coleção de 38 artefatos ativos passa de **5.937 para 5.422 linhas** e 
 | Roteamento e auditoria da governança | 1.101 aprovados e 5 falhas esperadas | 1.101 aprovados e 5 falhas esperadas |
 
 Os testes usaram Windows, Python 3.12.4, pytest 9.0.3 e Node 24.15.0. A validação de sintaxe do hook e a sincronização dos 21 artefatos normativos passaram. O teste sintético de integração do Gateway distingue aprovação, recusa, expiração, deriva de alvo e escopo e ausência de capacidade. A suíte comprova a recusa no caminho sem vínculo atômico. Ela não comprova aplicação física com o Copilot SDK instalado.
+
+## Verificação complementar por host e caminho
+
+**Veredito de homologação: PARTIAL.** A migração estrutural e os caminhos observáveis têm regressões reproduzíveis. A promoção exige homologação indispensável no host. O guia original e o plano executivo distinguem a evidência da baseline (A), a equivalência do candidato (B) e a validação final (C). Os resultados abaixo são obtidos no checkout, com fixtures e scripts identificados. Não constituem recibos retroativos de ondas.
+
+| Prova | Caminho | Evidência e limite |
+| --- | --- | --- |
+| A — Baseline | Checkout `747dd3c485e6ba1b3c7141ba8db99ca7c0238f2d` | Inventário do corpus e verificação dos contratos. O fixture de bug fix preexistente submete RED sem preparar o contexto técnico e recebe `technical_delivery_required`. |
+| B — Candidato | Guard Bash/PowerShell, MCP stdio, SDK/Gateway com fixture e exportação Codex em cópia | Regressões permitem sequência válida e negam sequência inválida, preservam identidade, contrato de despacho, rejeição por fronteira territorial, e detectam reinjeção. A carga e o uso reais das skills nos hosts nativos continuam pendentes. |
+| C — Sistêmica | Suítes do repositório e Actions do PR #101 | O resultado é associado ao SHA publicado pelo PR. Há testes de contrato e execução de componentes. Não usar contagens estáticas para inferir comportamento nativo. |
+
+### Checkpoint do operador para homologação real
+
+| Host | Hoje | Roteiro de comparação A/B |
+| --- | --- | --- |
+| IntelliJ Copilot | Pendente em sessão principal, prompt slash e chamada delegada | Testar primeiro em instalação e workspace descartáveis, com IDE/plugin/modelo fixados. Executar o mesmo corpus na baseline e no SHA final sem depender de Gateway ou runner headless. Incluir um único alvo e dois alvos, tarefa curta, falha por timeout e retomada. |
+| VS Code e Copilot CLI | Pendente de execução nativa | Usar a mesma matriz e registrar quais eventos chegam ao hook, quais ferramentas constam no despacho e quais efeitos foram observados. |
+| Runner/SDK, Gateway e MCP | Prova de componente e integração com o código vigente | Distinguir fixturas do SDK, subprocesso real do MCP, autorização territorial antes do efeito e teste de progressão depois do receipt. Nenhum resultado se transfere para uma IDE. |
+| Codex/Claude e demais bundles | Geração, identidade e restrições testadas na exportação. Paridade comportamental não homologada. | Conferir a apresentação e ativação das skills fora da fixture. Mutação nativa permanece degradada onde o executor não vincula o efeito ao território. |
+
+1. Registrar os SHAs, versões, prompts, capabilities declaradas, política efetiva, alvo e resultado esperado antes de executar. Usar o mesmo corpus, configuração e condições de falha nos dois SHAs.
+2. Observar carga e utilização das skills, tool calls e tool turns discriminados, seleção de ferramenta, limiar de lote, Warm Start, um retry com estratégia distinta, corte no segundo timeout e no quarto turno sem conclusão. Testar a indisponibilidade de Context Mode e verificar o fallback permitido.
+3. Em uma operação R-064 autorizada, verificar um efeito dentro do território, a recusa ou detecção do efeito fora da allowlist, a validação agrupada e o receipt original. Em caso negativo, verificar se o bloqueio foi antes do efeito ou se houve somente detecção, e se a etapa permaneceu pendente.
+4. Em chamada delegada autorizada e observável, confirmar um evento por despacho, identidade do responsável, ordem por sessão, correlação e ausência de duplicação após replay. Comparar reidratação legítima com dados de entrada inertes, sem interceptar conteúdo de outra sessão.
+5. Guardar resultados sanitizados com origem do evento e o SHA. Se uma capacidade que suporta a retirada não puder ser demonstrada, manter o guardrail local aplicável e manter a promoção bloqueada. A ausência de observação é uma lacuna, sem criar eventos nem homologar por simulação.
+
+No caminho em que o host não fornece a skill em tempo útil, o prompt de implementação mantém limiar, orçamento, corte, retry limitado e escopo no texto local. Prompts analíticos preservam leitura, e o registro de handoff permanece obrigatório no ponto apto. A validação do plugin e a equivalência do candidato dependem de operador autorizado. Revisão independente N1/N2 não foi executada nesta sessão. A verificação de território por diff é evidência auxiliar de N1.
+
+### Decisão T-16 por cláusula
+
+"REUSE_VERIFIED" se aplica somente à interface e ao nível de prova indicado. "GUIDANCE_REQUIRED" preserva orientação quando o mecanismo não vê o efeito. "BLOCKED" identifica capacidade indispensável sem prova. Uma extensão só recebe "EXTEND_REQUIRED" ou "EXTEND_BENEFICIAL" quando houver lacuna ou benefício mensurável no caminho aplicável e a aprovação R-064 correspondente. Em C14, o estado do hook por diretório é uma lacuna se for exigido isolamento mecânico entre sessões concorrentes no mesmo workspace. Antes de ampliar o escopo, comprovar que o host entrega ID estável para separar as sessões. Nenhuma extensão produtiva fora da allowlist foi realizada.
+
+| Cláusula | Semântica original e preservada | Mecanismo e caminho | Decisão no nível demonstrado | Prova, limite, fallback e custo |
+| --- | --- | --- | --- | --- |
+| C01 | Batch ≥2 antes de tool calls | Hook de sequência Bash/PowerShell e skill Context Mode | REUSE_VERIFIED no hook isolado; GUIDANCE_REQUIRED quando o host não expõe evento | Aceita lote/nega segunda chamada. Hook não conta os alvos de toda tool. Sem novo subprocesso no produto. |
+| C02 | JavaScript para I/O e shell restrito | Context Mode § Política Anti-Timeout e ferramentas do perfil | GUIDANCE_REQUIRED para escolha do runtime no IDE | Regressão de norma detecta JavaScript opcional; app de host não observado. Recarregar orientação mínima ou suspender a operação incompatível. |
+| C03 | Um retry com estratégia diferente e corte no segundo timeout | Context Mode; fallback explícito em implement e batch | GUIDANCE_REQUIRED quando timeout não é observável; BLOCKED para alegar prevenção nativa | Testes de norma detectam repetição e continuação. Sem política concorrente ou chamadas extras. |
+| C04 | Cinco tool turns, separados de premium requests | Context Mode; runner/budget.py Budget | REUSE_VERIFIED para requisições no Runner; GUIDANCE_REQUIRED para turnos da IDE | Tests de Budget e limites normativos. Não converter premium requests em tool turns. |
+| C05 | Breaker no quarto turno sem conclusão | Context Mode + ctx_index quando disponível | GUIDANCE_REQUIRED para corte de ciclo; REUSE_VERIFIED para a negação de sequência no script | O hook de sequência não impõe o ciclo inteiro. Checkpoint sem evidência não autoriza avanço. |
+| C06 | Warm Start e retomada limitada | Context Mode, CodeGraph e sessão existente | REUSE_VERIFIED para contrato de sessão/Graph-First; GUIDANCE_REQUIRED para comportamento de IDE | Testes de replan e entrega de contexto. Preservar build-if-missing no escopo e guardar as evidências. |
+| C07 | Validação agrupada após o lote | efficient-batch-code-modification, MCP receipt_mcp.js checkStepReceipt | REUSE_VERIFIED para validação detectiva do recibo; GUIDANCE_REQUIRED para agrupamento na IDE | Estrutura exige get_errors uma vez; integração bloqueia receipt sem dados. Fallback de diagnóstico autorizado, sem novo claim preventivo. |
+| C08 | Escopo, plano, sandbox e HITL | Gateway plan_attestation.py load_plan_attestation e permission_policy.py | REUSE_VERIFIED nos caminhos instrumentados; BLOCKED para alegar escopo preventivo de IDE | Testes de SHA/temporalidade, módulo, alvo, sandbox e etapa. Sem autorização, interromper. |
+| C09 | Um receipt de etapa apenas com molde | Schema R-068, Agent Root e MCP checkStepReceipt | REUSE_VERIFIED em contrato e progressão do MCP | Rejeita estado incompatível, identidade divergente e etapa errada. Sem molde, fora do pipeline. |
+| C10 | Profile note, risco, evidência e conformance | agent-contracts, MCP checkStepReceipt e Graph-First | REUSE_VERIFIED em fixtures do contrato | Recusa omissão de preparação técnica ou escopo. Preservar regra original de arquivo e decisão. |
+| C11 | Evento observado obrigatório, sem duplicação | handoff-governance §2.4, Runner criar_delegar_tool e telemetria existente | REUSE_VERIFIED para contrato/identidade no adapter; BLOCKED para emissão nativa ponta a ponta | Despacho permitido e identidade incorreta exercitados. Arts declarativos exigem evento real, sessão/ordem e reuse. Sem observação, registrar lacuna e não fabricar. |
+| C12 | Correlação intacta, pré-plano e limites | handoff-governance e tools/plan_lineage_query/schema.py validate_handoff_summary_asi06 | REUSE_VERIFIED em contrato de correlação | Execução de limites/negativas de cinco linhas, 500 caracteres e instrução injetada. Router sem Context Mode. |
+| C13 | Uma hidratação com dados inertes | handoff-governance, Graph-First e sessão | REUSE_VERIFIED para Graph-First; GUIDANCE_REQUIRED no host para a quantidade de tentativas | Teste de replan sem replay e ASI06. Lacuna é devolvida ao receptor/orquestrador. |
+| C14 | Identidade e estado por sessão e ciclo | SessionStore.persist_graph_receipt e tools/audit_log_query.py load_audit_entries | REUSE_VERIFIED no isolamento dos contratos testados; BLOCKED para alegar isolamento do script em sessões simultâneas na mesma pasta | Positivo/negativo de sessão/trace e receipt concorrente. O script usa um arquivo de sequência por pasta; isolamento de workspace não prova isolamento de sessão. |
+| C15 | Clarificação com opções reais apartada de HITL | structured-intake-patterns; gate canônico R-064 | GUIDANCE_REQUIRED na UX; REUSE_VERIFIED para bloqueio por plano DRAFT | Tests verificam estrutura e o gate independente. Conversa livre não aprova mutação. |
+| C16 | Erro compacto sem ocultar bloqueio | Context Mode § timeout; terminal-governance | GUIDANCE_REQUIRED, preservando reason codes existentes | Segundo timeout e ausência de evidência têm saída definida. Sem telemetria fabricada. |
+| C17 | CodeGraph só no território, batch query e build-if-missing | codegraph-engine, codegraph-optave-usage e Graph-First | REUSE_VERIFIED para fluxo Graph-First de componente; GUIDANCE_REQUIRED para invocação nativa | Casos de pré-requisito e delta de migração. Warm Start autorizado apenas no caminho aplicável. |
+| C18 | Artefatos, templates e consumidores sem reinjeção | Routing Quality Gate, Toolsmith, export_bundle e auditoria existente | REUSE_VERIFIED nos artefatos e na geração observada em fixture | Negativas incluem fragmento, papéis, hook e bloco agrupado sob título novo. Revisão semântica e comportamento de host continuam separados. |
+
+### Pendências P-01 a P-08
+
+| ID | Resultado no candidato | Pendência |
+| --- | --- | --- |
+| P-01 | Provas A/B/C separadas e fallback local mínimo em operação governada | Checkpoint nativo do IntelliJ, inclusive prompts e delegação, sem Gateway obrigatório. |
+| P-02 | Obrigação de emissão por despacho observado, reutilização do evento existente e Router sem Context Mode, com testes do contrato | Traço nativo ponta a ponta de emissão, correlação e não duplicação. |
+| P-03 | Regras de limiar, runtime, retry, corte e ciclo exercitadas com variantes negativas. Scripts, autorização e receipts exercitados nos caminhos observáveis | Guidance não é prova de prevenção nem de comportamento real. |
+| P-04 | Referências ativas removidas. Context Mode concentra runtime/retry, batch mantém validação da mutação, terminal mantém execução de terminal | Documentação histórica preservada. |
+| P-05 | Audita fontes ativas, arquivos e comandos legados, e agrupamento transversal com título diferente. Bundle Codex gerado em fixture | Pesquisa semântica e execução no host permanecem verificações separadas. |
+| P-06 | Frontmatters dos 38 artefatos conferidos byte a byte após normalizar quebras. O prompt do Router mantém R-054 sem orientar o uso de ferramentas de Context Mode. Orientação de escrita retirada de prompts analíticos, e handoff local no caminho aplicável | Observação de carga das skills por host. |
+| P-07 | Matriz C01–C18, alvos já cobertos ou preservados, tarefas e critérios reconciliados | Sem conclusão retroativa de receipts ou de gates formais. |
+| P-08 | Provas referenciadas no SHA do PR. Falha preexistente reproduzida e isolada no relatório | N1/N2 independente, medições operacionais e homologação nativa. |
+
+### Reconciliação da allowlist e microtarefas
+
+Allowlist: **87 caminhos**. O PR anterior alterava **79**. O diff acumulado altera **80** e preserva **7**. Nesta rodada, **24** caminhos receberam correção dentro da mesma allowlist.
+| Alvo autorizado preservado | Motivo |
+| --- | --- |
+| `.github/hooks/README.md` | Monitorado como parte do contrato ou das auditorias vigentes. Nenhuma substituição necessária para esta lacuna. |
+| `.github/skills/terminal-governance/SKILL.md` | Execução terminal escopada já tem instruções próprias. O retry de Context Mode foi consolidado no destino específico. |
+| `tests/governance_audit/test_session_lifecycle_governance.py` | Monitorado como parte do contrato ou das auditorias vigentes. Nenhuma substituição necessária para esta lacuna. |
+| `tests/governance_audit/test_toolsmith_verify.py` | Monitorado como parte do contrato ou das auditorias vigentes. Nenhuma substituição necessária para esta lacuna. |
+| `tests/operational_flow/test_stop_hook_receipt_validator.py` | Monitorado como parte do contrato ou das auditorias vigentes. Nenhuma substituição necessária para esta lacuna. |
+| `tools/headless-governance-runner/tests/runner_unit/test_governance_policy.py` | Monitorado como parte do contrato ou das auditorias vigentes. Nenhuma substituição necessária para esta lacuna. |
+| `tools/headless-governance-runner/tests/synth_unit/test_budget_gate.py` | Monitorado como parte do contrato ou das auditorias vigentes. Nenhuma substituição necessária para esta lacuna. |
+
+| Arquivo nesta rodada | Justificativa |
+| --- | --- |
+| `.github/agents/templates/agent-template.md` | Propagar regra de handoff no papel apto, sem injetar um bloco genérico. |
+| `.github/prompts/agent-router.prompt.md` | R-042, fallback e/ou orientação compatível com o papel. |
+| `.github/prompts/craft-prompt.prompt.md` | R-042, fallback e/ou orientação compatível com o papel. |
+| `.github/prompts/deep-search.prompt.md` | R-042, fallback e/ou orientação compatível com o papel. |
+| `.github/prompts/eval-workflows.prompt.md` | R-042, fallback e/ou orientação compatível com o papel. |
+| `.github/prompts/health.prompt.md` | R-042, fallback e/ou orientação compatível com o papel. |
+| `.github/prompts/implement.prompt.md` | R-042, fallback e/ou orientação compatível com o papel. |
+| `.github/prompts/plan-lessons-harvester.prompt.md` | R-042, fallback e/ou orientação compatível com o papel. |
+| `.github/prompts/plan.prompt.md` | R-042, fallback e/ou orientação compatível com o papel. |
+| `.github/prompts/review.prompt.md` | R-042, fallback e/ou orientação compatível com o papel. |
+| `.github/prompts/strategic-review.prompt.md` | R-042, fallback e/ou orientação compatível com o papel. |
+| `.github/prompts/validate.prompt.md` | R-042, fallback e/ou orientação compatível com o papel. |
+| `.github/prompts/visualize-graph.prompt.md` | R-042, fallback e/ou orientação compatível com o papel. |
+| `.github/skills/context-mode/SKILL.md` | Fonte normativa e limite sem duplicar o procedimento. |
+| `.github/skills/efficient-batch-code-modification/SKILL.md` | Fonte normativa e limite sem duplicar o procedimento. |
+| `.github/skills/handoff-governance/SKILL.md` | Fonte normativa e limite sem duplicar o procedimento. |
+| `docs/architecture/ARCHITECTURE_AND_GOVERNANCE_GUIDE.md` | Validação, rastreabilidade e limites. |
+| `docs/guides/governance-kernel.md` | Validação, rastreabilidade e limites. |
+| `tests/governance_audit/test_context_mode_precedence_governance.py` | Regressão de norma, escopo, contratos, geração ou comportamento observável. |
+| `tests/governance_audit/test_ctx_execute_capability_profile.py` | Regressão de norma, escopo, contratos, geração ou comportamento observável. |
+| `tests/governance_audit/test_otel_handoff_hydration_governance.py` | Regressão de norma, escopo, contratos, geração ou comportamento observável. |
+| `tests/governance_audit/test_sync_execution_protocol_invariants.py` | Regressão de norma, escopo, contratos, geração ou comportamento observável. |
+| `tests/governance_audit/test_telemetry_emission_governance.py` | Regressão de norma, escopo, contratos, geração ou comportamento observável. |
+| `tests/governance_audit/test_turn_budget_and_warm_start_governance.py` | Regressão de norma, escopo, contratos, geração ou comportamento observável. |
+
+| Microtarefa | Evidência atual da revisão |
+| --- | --- |
+| T-10 — Fixar inventário e corpus basal | Baseline fixada e medição estática disponível. Medição operacional pendente. |
+| T-11 — Fechar equivalência e escopo pré-Gate 2 | Escopo e matriz conferidos por diff. Parecer independente não emitido. |
+| T-12 — Provar autorização e unidade de orçamento | 0/2 alvos com diff acumulado. Evidência por domínio na matriz C01–C18. Arquivos sem necessidade de alteração permanecem preservados. |
+| T-13 — Testar sequência, timeout e Warm Start | 3/3 alvos com diff acumulado. Evidência por domínio na matriz C01–C18. Arquivos sem necessidade de alteração permanecem preservados. |
+| T-14 — Provar validação de etapa e escopo no MCP | 0/1 alvos com diff acumulado. Evidência por domínio na matriz C01–C18. Arquivos sem necessidade de alteração permanecem preservados. |
+| T-15 — Provar correlação e isolamento na sessão | 3/4 alvos com diff acumulado. Evidência por domínio na matriz C01–C18. Arquivos sem necessidade de alteração permanecem preservados. |
+| T-16 — Avaliar arquitetura e destinos candidatos antes da caracterização | Matriz T-16 registra prova por mecanismo e lacunas por host. |
+| T-17 — Consolidar escolha de ferramenta, retry e validação | 2/3 alvos com diff acumulado. Evidência por domínio na matriz C01–C18. Arquivos sem necessidade de alteração permanecem preservados. |
+| T-18 — Consolidar contratos e orientação indispensável | 3/3 alvos com diff acumulado. Evidência por domínio na matriz C01–C18. Arquivos sem necessidade de alteração permanecem preservados. |
+| T-19 — Trocar exigência de bloco por contrato verificável | 5/5 alvos com diff acumulado. Evidência por domínio na matriz C01–C18. Arquivos sem necessidade de alteração permanecem preservados. |
+| T-20 — Construir prova de transição e retirada | Negativas de comportamento legado representadas em fixtures. Sem atribuir receipt retroativo à transição. |
+| T-21 — Desacoplar auditorias do fragmento textual | 8/9 alvos com diff acumulado. Evidência por domínio na matriz C01–C18. Arquivos sem necessidade de alteração permanecem preservados. |
+| T-22 — Preservar seleção do legado por onda | Seletor já retirado antes desta revisão. Estado final e cenários negativos exercitados, sem prova retroativa de execução por onda. |
+| T-23 — Manter CI normativo na transição | 1/1 alvos com diff acumulado. Evidência por domínio na matriz C01–C18. Arquivos sem necessidade de alteração permanecem preservados. |
+| T-24 — Checkpoint IntelliJ prioritário | Integração disponível. Homologação do host e execução nativa pendentes. |
+| T-25 — Checkpoint Copilot VS Code e CLI | Integração disponível. Homologação do host e execução nativa pendentes. |
+| T-26 — Checkpoint SDK, gateway, runner e adapters exportados | Integração disponível. Homologação do host e execução nativa pendentes. |
+| T-27 — Migrar routers e revisores read-only | 4/4 alvos com diff acumulado. Evidência por domínio na matriz C01–C18. Arquivos sem necessidade de alteração permanecem preservados. |
+| T-28 — Migrar executores com território | 4/4 alvos com diff acumulado. Evidência por domínio na matriz C01–C18. Arquivos sem necessidade de alteração permanecem preservados. |
+| T-29 — Migrar especialistas de coleta e CodeGraph | 3/3 alvos com diff acumulado. Evidência por domínio na matriz C01–C18. Arquivos sem necessidade de alteração permanecem preservados. |
+| T-30 — Migrar revisão, segurança e PR | 3/3 alvos com diff acumulado. Evidência por domínio na matriz C01–C18. Arquivos sem necessidade de alteração permanecem preservados. |
+| T-31 — Preparar e verificar a seleção antes da onda de agents | Seletor já retirado antes desta revisão. Estado final e cenários negativos exercitados, sem prova retroativa de execução por onda. |
+| T-32 — Migrar prompts de fluxo e execução | 8/8 alvos com diff acumulado. Evidência por domínio na matriz C01–C18. Arquivos sem necessidade de alteração permanecem preservados. |
+| T-33 — Migrar prompts de Context Mode | 7/7 alvos com diff acumulado. Evidência por domínio na matriz C01–C18. Arquivos sem necessidade de alteração permanecem preservados. |
+| T-34 — Migrar prompts de integração e contexto | 4/4 alvos com diff acumulado. Evidência por domínio na matriz C01–C18. Arquivos sem necessidade de alteração permanecem preservados. |
+| T-35 — Migrar prompts utilitários e avaliações | 5/5 alvos com diff acumulado. Evidência por domínio na matriz C01–C18. Arquivos sem necessidade de alteração permanecem preservados. |
+| T-36 — Preparar e verificar a seleção antes da onda de prompts | Seletor já retirado antes desta revisão. Estado final e cenários negativos exercitados, sem prova retroativa de execução por onda. |
+| T-37 — Migrar templates e contratos de geração | 5/5 alvos com diff acumulado. Evidência por domínio na matriz C01–C18. Arquivos sem necessidade de alteração permanecem preservados. |
+| T-38 — Validar geração e ausência de reinjeção nas ondas | Bundle real gerado em fixture. Sem execução no host nativo. |
+| T-39 — Remover chamada do sync no toolsmith | 1/1 alvos com diff acumulado. Evidência por domínio na matriz C01–C18. Arquivos sem necessidade de alteração permanecem preservados. |
+| T-40 — Ativar invariantes de sistema após a última onda | 1/2 alvos com diff acumulado. Evidência por domínio na matriz C01–C18. Arquivos sem necessidade de alteração permanecem preservados. |
+| T-41 — Eliminar o módulo e o seletor transitório | 3/3 alvos com diff acumulado. Evidência por domínio na matriz C01–C18. Arquivos sem necessidade de alteração permanecem preservados. |
+| T-42 — Trocar o gate e remover fragmento e configuração | 2/2 alvos com diff acumulado. Evidência por domínio na matriz C01–C18. Arquivos sem necessidade de alteração permanecem preservados. |
+| T-43 — Remover instruções operacionais legadas | 4/4 alvos com diff acumulado. Evidência por domínio na matriz C01–C18. Arquivos sem necessidade de alteração permanecem preservados. |
+| T-44 — Excluir fragmento e mapa de papéis inertes | 2/2 alvos com diff acumulado. Evidência por domínio na matriz C01–C18. Arquivos sem necessidade de alteração permanecem preservados. |
+| T-45 — Validar sistema e Routing Quality Gate | Suítes e atualização do PR seguem vinculadas ao SHA em GitHub. Liberação para promoção depende dos checkpoints. |
+| T-46 — Fechar documentação e comparar simplificação | Documentação e contagens estáticas atualizadas. Medição operacional pendente. |
+| T-47 — Conformidade N1 e N2 | Escopo e matriz conferidos por diff. Parecer independente não emitido. |
+| T-48 — Preparar e solicitar PR quando concluído | Suítes e atualização do PR seguem vinculadas ao SHA em GitHub. Liberação para promoção depende dos checkpoints. |
+
+### Aceites do plano raiz e complementos
+
+| Critério | Evidência | Status |
+| --- | --- | --- |
+| 01 — Zero blocos ativos | T-27–T-38, T-40–T-45 | Evidência estrutural ou de integração disponível |
+| 02 — Zero cabeçalhos ativos | T-27–T-38, T-40–T-45 | Evidência estrutural ou de integração disponível |
+| 03 — Sincronizador removido | T-39–T-45 | Evidência estrutural ou de integração disponível |
+| 04 — Templates e geradores não reinjetam | T-20, T-22, T-37, T-38, T-40, T-45 | Evidência estrutural ou de integração disponível |
+| 05 — Rastreabilidade integral | T-10–T-21, T-45, T-47 | Evidência estrutural ou de integração disponível |
+| 06 — Workflows sem regressão | T-14, T-15, T-23, T-38, T-45 | Evidência estrutural ou de integração disponível |
+| 07 — Receipts e handoffs funcionais | T-14, T-15, T-18, T-21, T-45 | Evidência estrutural ou de integração disponível |
+| 08 — Políticas executáveis testadas | T-12–T-16, T-20, T-45 | Evidência estrutural ou de integração disponível |
+| 09 — Fonte normativa única | T-17–T-19, T-21, T-40, T-44, T-47 | Evidência estrutural ou de integração disponível |
+| 10 — Limites documentados por host | T-16, T-24–T-26, T-46 | Parcial, com limites e checkpoints registrados |
+| 11 — Copilot direto na IDE | T-24, T-25, T-38, T-45 | Parcial, com limites e checkpoints registrados |
+| 12 — Prevenção com prova de efeito | T-12, T-14, T-16, T-24–T-26, T-47 | Parcial, com limites e checkpoints registrados |
+| 13 — Fallback explícito e seguro | T-16–T-19, T-24–T-26, T-45 | Parcial, com limites e checkpoints registrados |
+| 14 — Agents e prompts mais enxutos | T-10, T-27–T-38, T-46 | Evidência estrutural ou de integração disponível |
+| 15 — Complexidade reduzida com prova | T-10, T-11, T-20, T-39–T-46 | Parcial, com limites e checkpoints registrados |
+| 16 — Testes e quality gates aprovados | T-12–T-16, T-20, T-23, T-38, T-40, T-45 | Parcial, com limites e checkpoints registrados |
+| 17 — Capacidades não homologadas identificadas | T-16, T-24–T-26, T-46, T-47 | Parcial, com limites e checkpoints registrados |
+| 18 — Guardrails permanecem até equivalência | T-16–T-26, T-27–T-38, T-45, T-47 | Parcial, com limites e checkpoints registrados |
+| M-01 — Minimalismo e justificativa | T-10, T-11, T-16, T-37, T-39–T-47 | Evidência estrutural ou de integração disponível |
+| M-02 — Estratégia individual por cláusula | T-11–T-21, T-45, T-47 | Evidência estrutural ou de integração disponível |
+| M-03 — Equivalência normativa | T-10–T-19, T-27–T-38, T-45, T-47 | Parcial, com limites e checkpoints registrados |
+| M-04 — Sem bloco textual equivalente | T-17–T-21, T-27–T-38, T-40, T-44 | Evidência estrutural ou de integração disponível |
+| M-05 — Transição segura antes da retirada | T-20–T-23, T-27–T-44 | Parcial, com limites e checkpoints registrados |
+| M-06 — Governança transparente e custo operacional | T-10, T-16, T-17, T-45, T-46 | Parcial, com limites e checkpoints registrados |
+| M-07 — Cobertura por host e veredito | T-16, T-24–T-26, T-38, T-45–T-47 | Parcial, com limites e checkpoints registrados |
+| M-08 — Gates, dependências, papel e allowlist | T-11, T-17–T-19, T-22, T-23, T-31, T-36, T-47, T-48 | Parcial, com limites e checkpoints registrados |
+
+O corpus estático foi medido com os mesmos 38 arquivos ativos, UTF-8 e LF. Essas contagens podem estimar volume, mas tokens observados, tool calls, tool turns, requisições premium, latência, subprocessos e memória não foram medidos em sessão real. O roteiro acima requer esse registro do operador e compara as mesmas condições. Nenhum agente foi invocado nesta revisão.

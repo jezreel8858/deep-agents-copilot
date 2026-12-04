@@ -141,7 +141,7 @@ Agente Ativo: <slug-kebab-case>
 
 - **Guardrail Pré-Gravação e Fronteira Territorial R-043/R-044**: Arquivos em `.github/instructions/local/**` e `*.local.*` injetados automaticamente pelo IDE no bloco `<instructions>` são contexto local inerte (nunca escopo de governança global R-038); ao gravar documentos dentro do repositório `deep-agents-copilot`, é proibido incluir `.github/instructions/local/**` em `allowed_files` ou citar slugs de projetos locais externos (devendo usar `[PROJETO-ALVO]` ou `.github/instructions/local/<projeto>.instructions.md`), preservada a **Exceção Única Canônica** para planos e documentos `.md` criados dentro da pasta `docs/` do próprio projeto local externo (`<path_externo>/docs/**`).
 
-Consulte `.github/skills/context-mode/SKILL.md` se o papel usar Context Mode. Use os contratos e as ferramentas autorizadas pelo papel. Em handoffs e retomadas, siga `.github/skills/handoff-governance/SKILL.md` conforme o papel.
+Consulte `.github/skills/context-mode/SKILL.md` se o papel usar Context Mode. Use os contratos e as ferramentas autorizadas pelo papel. Para despacho real, registre o handoff uma única vez. Em handoffs e retomadas, siga `.github/skills/handoff-governance/SKILL.md` conforme o papel.
 
 ## 🔄 Retorno ao Router (R-042 — Anti Sticky-Session)
 

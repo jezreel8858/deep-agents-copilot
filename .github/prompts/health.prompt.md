@@ -235,4 +235,4 @@ Apresente o resultado consolidado da execução de `/health` conforme a estrutur
 - **Escopo Processado**: `${file}` / `${workspaceFolder}`
 - **Status e Evidências**: Resumo objetivo das verificações/ações realizadas e próximo passo recomendado.
 
-Ao usar Context Mode, consulte `.github/skills/context-mode/SKILL.md` antes do primeiro lote e aplique R-059/R-060 somente com as ferramentas declaradas. Quando a escrita estiver autorizada, siga a validação agrupada de `.github/skills/efficient-batch-code-modification/SKILL.md` dentro de `allowed_files`.
+Ao usar Context Mode, consulte `.github/skills/context-mode/SKILL.md` antes do primeiro lote e aplique R-059/R-060 somente com as ferramentas declaradas. Use `ctx_execute` apenas para leitura e agregação em memória no escopo analítico.

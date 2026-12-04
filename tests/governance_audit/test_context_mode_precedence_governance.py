@@ -640,7 +640,13 @@ def test_all_non_router_agents_declare_all_ctx_tools():
 def test_active_prompts_link_to_context_mode_guidance():
     prompts = REPO_ROOT / ".github" / "prompts"
     for path in sorted(prompts.glob("*.prompt.md")):
-        assert ".github/skills/context-mode/SKILL.md" in path.read_text(encoding="utf-8"), path.name
+        body = path.read_text(encoding="utf-8").split("---", 2)[2]
+        if path.name == "agent-router.prompt.md":
+            assert "R-054" in body and "O Router não usa Context Mode" in body
+            assert "correlation_context" in body and "receptor" in body
+            assert ".github/skills/context-mode/SKILL.md" not in body
+        else:
+            assert ".github/skills/context-mode/SKILL.md" in body, path.name
 
 
 def test_codegraph_engine_specific_plan_then_batch_safeguard():
@@ -777,7 +783,6 @@ def test_javascript_preferential_runtime_and_timeout_circuit_breaker_in_governan
     target_docs = [
         REPO_ROOT / ".github" / "skills" / "context-mode" / "SKILL.md",
         REPO_ROOT / ".github" / "skills" / "context-mode" / "examples" / "hierarquia-ferramentas.md",
-        REPO_ROOT / ".github" / "skills" / "efficient-batch-code-modification" / "SKILL.md",
         REPO_ROOT / "docs" / "agent-context" / "context-mode.md",
         REPO_ROOT / "CLAUDE.md",
         REPO_ROOT / ".github" / "copilot-instructions.md",
@@ -790,6 +795,9 @@ def test_javascript_preferential_runtime_and_timeout_circuit_breaker_in_governan
         assert "python -c" in text, f"Falta proibicao de python -c para I/O em {doc_path}"
         assert "Circuit Breaker Fail-Fast" in text, f"Falta Circuit Breaker Fail-Fast em {doc_path}"
         assert "1 retry" in text, f"Falta limite de 1 retry com troca de estrategia em {doc_path}"
+
+    batch = (REPO_ROOT / ".github/skills/efficient-batch-code-modification/SKILL.md").read_text(encoding="utf-8")
+    assert "context-mode/SKILL.md" in batch and "verifique seu efeito" in batch
 
 
 def _parse_frontmatter_dict(md_path: Path) -> dict:

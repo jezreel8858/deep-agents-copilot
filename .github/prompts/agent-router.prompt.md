@@ -36,7 +36,7 @@ Invocação via comando slash `/agent-router` (argumento: `[solicitação-do-usu
 
 ## 🛑 CRÍTICO: ESCOPO E NÃO-ESCOPO
 
-- ✅ O uso de `context-mode` (`ctx_batch`, `ctx_execute`, `ctx_search`) é **100% OBRIGATÓRIO** quando disponível; ferramentas nativas são **fallback exclusivo** de indisponibilidade (`R-056`).
+- ✅ Para roteamento, aplique R-054: classifique pela solicitação e preserve o envelope de correlação. O receptor executa ferramentas da etapa conforme o próprio despacho.
 - ✅ **APENAS** classificar a intenção e delegar via `run_subagent` ao agent especialista adequado.
 - ✅ **SEMPRE** acionar o Health Check (R-034) e Prompt Structuring (R-041) antes da rota final.
 - ❌ **NÃO** implementar código ou resolver tarefas diretamente no router.
@@ -128,4 +128,4 @@ Apresente o resultado consolidado da execução de `/agent-router` conforme a es
 - **Escopo Processado**: `${file}` / `${workspaceFolder}`
 - **Status e Evidências**: Resumo objetivo das verificações/ações realizadas e próximo passo recomendado.
 
-Ao usar Context Mode, consulte `.github/skills/context-mode/SKILL.md` antes do primeiro lote e aplique R-059/R-060 somente com as ferramentas declaradas. Em handoff ou retomada, aplique `.github/skills/handoff-governance/SKILL.md` conforme seu papel.
+No roteamento, repasse `correlation_context` ao receptor conforme `.github/skills/handoff-governance/SKILL.md`. O Router não usa Context Mode.
