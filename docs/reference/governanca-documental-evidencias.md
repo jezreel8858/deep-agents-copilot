@@ -185,7 +185,7 @@ Em 2026-12-04, o solicitante declarou “Aceito explicitamente essas limitaçõe
 | CA-13 | Evidência consolidada no recorte aprovado | Descoberta pelo índice Git, teste de documento novo, comparação por renomeação Git e inventário derivado de fontes físicas. Casos ambíguos de referência continuam candidatos. |
 | CA-14 | Comprovado | Testes de seleção por adição, alteração, exclusão, renomeação e mudança de categoria. A mudança em fonte e projeções disparou os dois workflows no recorte `70d56d4`. |
 | CA-15 | Evidência consolidada no recorte aprovado | Regressões existentes cobrem bypass por classificação, arquivo, exemplo e marcador, além de referências históricas legítimas. O gate permanece sem tolerância de baseline. |
-| CA-16 | Pendente | Preflight, aprovação territorial e linhagem demonstrados. O fechamento depende da conformidade dos planos aplicáveis e das tarefas abertas nos Lotes 10 e 12. |
+| CA-16 | Em revisão final | Preflight, aprovação territorial e linhagem demonstrados. Lote 10 tem parecer canônico favorável. Lote 12 e macro aguardam os respectivos pareceres de encerramento. |
 
 O [catálogo de contratos](contratos.md) identifica produtores e consumidores conhecidos. Campos de política de segurança que dependam de responsáveis, canais ou SLAs aprovados permanecem pendentes.
 
@@ -229,6 +229,20 @@ O CI do SHA técnico `c4a42a46b882f8547bd9117e4c8bee9e5048c9aa` concluiu 15 chec
 O GitHub registrou a integração de `c4a42a4` no merge `e5326fac35ed343c162f24cdb011b0fb176a06bb`. A correção da interpretação de instruções Docker e os pareceres canônicos ficaram fora desse merge. O solicitante autorizou um PR complementar em Draft para `develop`.
 
 O parecer canônico da rodada 2 do Lote 6 foi `PASS` no SHA `45a549b98c69383a55d622fe4a5a1d40be24d377`. O teste passou a distinguir o comando da sonda continuada do comando de inicialização real. No SHA corrigido, passaram 197 testes locais; os cinco modos do Governance Sync preservaram os onze IDs e hashes de evidência, com zero drift, zero violações bloqueantes e snapshot `6bd03af3a323513ad5c06b82f51fffe646ecb8e5fe3757ce1f40c75995b36e81`. A linhagem estrita validou 14 planos. O CI aplicável do PR 109 passou em Windows e Linux no SHA `b3d86b64207edf7d07fed2043568abf72aab0ac8`. Cinco jobs foram dispensados pela seleção de escopo. O Governance Sync confirmou zero drift, zero bloqueios, os onze UNKNOWN preservados e snapshot `4fb9e82a7493e1848c5dfd8c9a9e3a3a416e624c44516d6116420a3843a94e3a`. O Lote 12 aguarda parecer canônico final. [CI de roteamento](https://github.com/jezreel8858/deep-agents-copilot/actions/runs/47365975663) · [CI de subprojetos](https://github.com/jezreel8858/deep-agents-copilot/actions/runs/47365975729).
+
+### Árvore e métricas comparáveis
+
+As contagens da árvore foram reproduzidas com `git ls-tree -t -r <SHA>`. Elas usam arquivos e diretórios versionados do recorte completo, independentemente da classificação do Governance Sync.
+
+| SHA do checkout | Blobs | Diretórios versionados | Caminhos Markdown |
+|---|---:|---:|---:|
+| `1513041` | 1144 | 261 | 482 |
+| `9f553b9` | 1154 | 261 | 499 |
+| `b3d86b6` | 1151 | 260 | 501 |
+
+O diff `1513041..b3d86b6` contém 19 adições, 53 modificações e 12 retiradas. O diff complementar `e5326fac..b3d86b6` contém 14 modificações. O registro dos lotes e a matriz de organização explicam as disposições e reversões.
+
+O relatório de `b3d86b6` manteve 301 documentos ativos verificados, 17 exemplos e 183 históricos, com 0 CONFIRMED e 11 UNKNOWN; o snapshot e CI correspondentes estão acima. A coleta inicial contemporânea com 306 documentos e 21 candidatos e a reconstrução posterior com 300 e 14 candidatos usam fontes ou versões diferentes. Os dois resultados ficam separados no Lote 4. Não há medição homogênea de duração ou taxa de falsos positivos na base anterior à entrega.
 
 ## Triagem reproduzível sobre o baseline `eeacd52`
 
