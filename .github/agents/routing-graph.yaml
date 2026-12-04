@@ -202,8 +202,7 @@ workflows:
       - etapa: 1
         nome: "ground_truth_rules_extraction"
         gate: none
-        agent: "docs-engineer"
-        agent_mode: "business_rules:extract"
+        agent: "docs-engineer | arch-advisor"
       - etapa: 2
         nome: "blast_radius_and_graph_mapping"
         gate: none
@@ -238,9 +237,9 @@ workflows:
       - etapa: 6
         nome: "ground_truth_validation_and_review"
         gate: none
-        agent: "code-review"
-        agent_mode: "business_rules:validate"
-        co_agentes: ["code-review (modo geral)"]
+        agent: "docs-engineer"
+        co_agentes: ["code-review"]
+        descricao: "A transicao legada preserva docs-engineer; no pipeline operacional, code-review (business_rules:validate) valida o ground truth e code-review (geral) revisa o codigo."
         redundancia_proporcional: "auditoria reversa de simbolos (codegraph-engine) + mini mutation gate (arch-advisor (modo test_strategy)) + differential replay leve proporcionais ao blast radius"
         circuit_breaker: "arch-advisor (modo refactoring_planning) (decide_escopo_readonly) -> developer por nó (executa_revert registrando blast_radius_revertido)"
 
@@ -1712,8 +1711,9 @@ documentacao_workflows:
           - ⚡ WORKFLOW-REFACTORING\nFast-Path direto para @
           - estado:
               workflow: WORKFLOW-REFACTORING
-              etapa: 3
+              etapa: 1
             campo: agent
+            opcao_agent: 1
       WF3:
         forma: processo
         rotulo: ⚡ WORKFLOW-TECHNICAL-ANALYSIS\nFast-Path direto para Especialista
@@ -2958,6 +2958,7 @@ documentacao_workflows:
           workflow: WORKFLOW-REFACTORING
           etapa: 1
         campo: agent
+        opcao_agent: 0
         prefixo: '<b>1. Mapeamento de Regras Vigentes</b><br/>Agente: @'
         sufixo: ' (business_rules:extract)<br/>Ação: Extrai regras vigentes em markdown (Ground Truth)'
       BlastRadius:
@@ -3008,13 +3009,8 @@ documentacao_workflows:
           micro-lotes com diffs cirúrgicos (R-046)'
       Validation:
         forma: processo
-        estado:
-          workflow: WORKFLOW-REFACTORING
-          etapa: 6
-        campo: agent
-        prefixo: '<b>5. Validação de Ground Truth & Redundância Proporcional</b><br/>Agente: @'
-        sufixo: ' (business_rules:validate) + @code-review (geral)<br/>Ação: Ground Truth 100% + Reverse Symbol Audit + Mini Mutation Gate + Differential
-          Replay + revisão com convenções'
+        rotulo: '<b>5. Validação de Ground Truth & Redundância Proporcional</b><br/>Agente: @code-review (business_rules:validate)
+          + @code-review (geral)<br/>Ação: Ground Truth 100% + Reverse Symbol Audit + Mini Mutation Gate + Differential Replay + revisão com convenções'
       CheckRefactor:
         forma: decisao
         rotulo: Regras, testes e<br/>redundância 100% aprovados?
@@ -3692,6 +3688,7 @@ documentacao_workflows:
         workflow: WORKFLOW-REFACTORING
         etapa: 1
       campo: agent
+      opcao_agent: 0
       prefixo: 1. **Estado 1 — Mapeamento de Regras Vigentes (`@
       sufixo: '` (modo `business_rules:extract`))**:'
   - id: workflow-refactoring-estado-2
@@ -3723,13 +3720,8 @@ documentacao_workflows:
     arquivo: .github/agents/workflows/workflow-refactoring.md
     tipo: linhas
     linhas:
-    - estado:
-        workflow: WORKFLOW-REFACTORING
-        etapa: 6
-      campo: agent
-      prefixo: 5. **Estado 5 (suporta Loop de Revisão de Qualidade (§ 1.5), máx. 3 iterações) — Estado 5 — Validação de Não-Regressão,
-        Redundância Proporcional e Compliance (`@
-      sufixo: '` (modo `business_rules:validate`) + `@code-review` (modo `geral`))**:'
+    - '5. **Estado 5 (suporta Loop de Revisão de Qualidade (§ 1.5), máx. 3 iterações) — Estado 5 — Validação de Não-Regressão,
+      Redundância Proporcional e Compliance (`@code-review` (modo `business_rules:validate`) + `@code-review` (modo `geral`))**:'
   - id: workflow-release-readiness-estado-1
     arquivo: .github/agents/workflows/workflow-release-readiness.md
     tipo: linhas
@@ -4096,6 +4088,7 @@ documentacao_workflows:
             workflow: WORKFLOW-REFACTORING
             etapa: 1
           campo: agent
+          opcao_agent: 0
           prefixo: '`@'
           sufixo: '` (modo `business_rules:extract`)'
         status: ▶
@@ -4129,13 +4122,7 @@ documentacao_workflows:
         detalhe: 'Pendente: micro-lotes com Gate Out por nó R-046'
       - numero: 5
         titulo: Validação de Regras, Redundância Proporcional & Quality Review Loop (§ 1.5)
-        responsaveis:
-          estado:
-            workflow: WORKFLOW-REFACTORING
-            etapa: 6
-          campo: agent
-          prefixo: '`@'
-          sufixo: '` (modo `business_rules:validate`) + `@code-review` (modo `geral`)'
+        responsaveis: '`@code-review` (modo `business_rules:validate`) + `@code-review` (modo `geral`)'
         status: ⏳
         detalhe: 'Pendente: ground truth 100% + auditoria reversa de símbolos + mini mutation gate + loop de qualidade até 3x +
           blast radius revertido se falha'

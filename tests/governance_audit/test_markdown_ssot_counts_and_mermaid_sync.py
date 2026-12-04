@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 from tests.governance_audit._helpers import catalog_agent_ids
@@ -862,10 +863,14 @@ def test_routing_graph_preserves_reviewers_and_business_rule_responsibilities():
 
     workflows = {workflow["id"]: workflow for workflow in graph["workflows"]}
     refactor = {stage["nome"]: stage for stage in workflows["WORKFLOW-REFACTORING"]["estados"]}
-    extract = refactor["ground_truth_rules_extraction"]
+    assert refactor["ground_truth_rules_extraction"]["agent"] == "docs-engineer | arch-advisor"
     validate = refactor["ground_truth_validation_and_review"]
-    assert (extract["agent"], extract["agent_mode"]) == ("docs-engineer", "business_rules:extract")
-    assert (validate["agent"], validate["agent_mode"]) == ("code-review", "business_rules:validate")
+    assert validate["agent"] == "docs-engineer"
+    assert validate["co_agentes"] == ["code-review"]
+    templates = json.loads((REPO_ROOT / ".github/agents/workflows/pipeline-templates.json").read_text(encoding="utf-8"))
+    stages = templates["workflows"]["WORKFLOW-REFACTORING"]["stages"]
+    assert ("@docs-engineer", "business_rules:extract") in {(stage["agent"], stage["agent_mode"]) for stage in stages}
+    assert ("@code-review", "business_rules:validate") in {(stage["agent"], stage["agent_mode"]) for stage in stages}
     assert refactor["incremental_batch_execution"]["requires_plan"] is True
     assert "decide_escopo_readonly) -> developer por nó" in validate["circuit_breaker"]
 
