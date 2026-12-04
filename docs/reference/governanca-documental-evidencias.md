@@ -22,7 +22,7 @@ Registro parcial do [plano macro](../plans/governance/20261204-043801-governance
 | F11 | Links e entidades verificáveis permaneciam candidatos, inclusive metadados legados rastreados. | Índices canônicos promovem defeitos comprovados de links, destinos locais, âncoras simples e entidades físicas. Foram testados os dois formatos de modo e schemas semanticamente inválidos. O reprocessamento confirmou um modo antigo no guia e cinco arquivos legados, todos corrigidos. Candidatos textuais ambíguos continuam UNKNOWN. | Zero bloqueantes no recorte; cobertura ampliada segue PARTIAL. |
 | F12 | Campo malformado ou sucessor inválido podia ser ignorado. | O scanner valida lista, entradas, caminhos, sucessores e destinos históricos quando declarados como fontes. Os testes verificam tipos errados, valores nulos, caminhos ausentes e preservação de consultas históricas. | Governance Sync verificado; efeito em outros consumidores não demonstrado. |
 | F13 | A comparação tinha cobertura apenas sintética para piora e renomeação. | Teste de integração gera relatórios reais, renomeia via Git, resolve um achado, cria outro e eleva severidade. A comparação permanece informativa e é recusada pelo modo gate. | Implementado. |
-| F14 | A integração atômica exige dois caminhos fora da allowlist aprovada. | A extensão literal foi submetida no plano macro e no Lote 9. O preflight do rascunho passou; a allowlist aprovada e os arquivos do Auditor foram preservados. | A extensão foi aprovada e a integração foi executada nesta rodada. A conformidade pós-execução segue pendente. |
+| F14 | A integração atômica exige dois caminhos fora da allowlist aprovada. | A extensão literal foi submetida no plano macro e no Lote 9. O preflight do rascunho passou; a allowlist aprovada e os arquivos do Auditor foram preservados. | A extensão foi aprovada e a integração foi executada. O Lote 9 recebeu conformidade pós-execução PASS_WITH_WARNINGS. |
 
 A suíte direcionada passou com 135 testes. O `--check` e o `--dry-run` ficaram sem drift, dois `--apply` foram idempotentes e `--report` preservou o checkout e o staging observados. Antes do saneamento foram confirmados seis bloqueios no recorte. A coleta posterior retornou zero confirmados e 66 candidatos em 301 documentos, com cobertura `PARTIAL`. Os cinco metadados legados foram retirados do índice e os bytes locais foram preservados no checkout isolado. Os critérios integrais seguem separados do resultado desse gate.
 
@@ -95,6 +95,10 @@ A busca `git grep -l -E 'document_lifecycle|source_of_truth' -- tools apps deplo
 
 No Lote 9, os 200 testes direcionados passaram, com um ignorado. O `--check`, `--dry-run`, dois `--apply` idempotentes e o `--report` preservaram o patch observado. O gate passou com zero violações bloqueantes no recorte atual. O produtor retornou `PARTIAL`, zero erros de descoberta e 64 candidatos. O aditivo de triagem não amplia a allowlist aprovada. Sem os pareceres formais aplicáveis, o encerramento macro e a política de segurança seguem pendentes.
 
+### Conformidade pós-execução do Lote 9
+
+O `@code-review` emitiu `PASS_WITH_WARNINGS` em 2026-12-04 para o diff `3d334d647e3ad0060727bd92abae30561f476abc..981b6ab5c61a72523cc4048ac7488f77e8d4587b`. N1 confirmou a allowlist dos quatro arquivos do lote, N2 confirmou as duas tarefas e os testes e N3 validou a evidência com snapshot `745b0719d5942afb381fd3ec8b8f9369bc18ffc0a3cb52090fe2634384c72339`. Os dois casos novos reexecutados pelo revisor passaram. O plano está `COMPLETED` com ressalva de cobertura comportamental no IDE e em projetos externos, sem encerrar os critérios macro pendentes.
+
 ## Critérios de aceite
 
 | Critério | Evidência e estado |
@@ -105,10 +109,10 @@ No Lote 9, os 200 testes direcionados passaram, com um ignorado. O `--check`, `-
 | CA-04 | Check/dry-run em leitura, apply idempotente e bytes externos à região preservados. |
 | CA-05 | Sete artefatos retirados antes desta revisão. Cinco metadados legados do Gateway retirados do índice no aditivo; outras disposições no [Repo Map](../repo-map.md). |
 | CA-06 | Suítes locais e workflow configurado para Linux e Windows. Homologação remota precisa ser associada ao HEAD do PR. |
-| CA-07 | Contrato de findings preservado. Integração do Auditor executada no Lote 9; conformidade formal pendente. |
+| CA-07 | Contrato de findings preservado. Integração do Auditor executada e aprovada no Lote 9, com ressalva de cobertura comportamental por host. |
 | CA-08 | Este documento é um registro intermediário; relatório de encerramento ainda pendente. |
 | CA-09 | Lote 9 limitado à extensão formal aprovada. O aditivo consolidado adicional aguarda autorização. |
-| CA-10 | Paridade declarativa e integração de saída validadas; parecer pós-execução pendente. |
+| CA-10 | Paridade declarativa e integração de saída validadas. Parecer pós-execução PASS_WITH_WARNINGS no Lote 9. |
 | CA-11 | Governance Sync aplica classificação. Outros consumidores não demonstrados. |
 | CA-12 | Responsabilidades, consumidores e decisões de disposição no [Repo Map](../repo-map.md). |
 | CA-13 | Descoberta pelo Git e testes de documento novo. Cobertura integral de entidades e renomeações semânticas pendente. |

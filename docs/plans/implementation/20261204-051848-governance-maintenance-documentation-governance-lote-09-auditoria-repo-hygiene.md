@@ -1,6 +1,6 @@
 ---
 title: Paridade contratual do Agent Auditor
-status: REVIEW_PENDING
+status: COMPLETED
 approved: true
 author: '@codex'
 plan_type: implementation
@@ -19,6 +19,9 @@ review_verdict: PENDING
 review_tier1: PENDING
 review_rounds: 0
 reviewer: null
+post_exec_review_verdict: PASS_WITH_WARNINGS
+post_exec_reviewer: '@code-review'
+post_exec_reviewed_at: '2026-12-04'
 critic_rubric_gaps: []
 critic_findings_summary:
   rounds: 0
@@ -84,4 +87,10 @@ O solicitante aprovou expressamente em 2026-12-04 `.github/agents/catalog.yaml` 
 
 ## Parecer de Conformidade Pós-Execução (R-064)
 
-Execução registrada sobre o baseline `3d334d6`. A integração atômica alterou somente agente, catálogo, skill e teste da allowlist. O produtor Governance Sync e o validador Evidence Gate existentes permaneceram intactos. A validação direcionada registrou 200 testes aprovados e um ignorado. O gate passou sem bloqueios no recorte, com cobertura PARTIAL. O parecer de conformidade pós-execução segue pendente; a aprovação humana da execução não equivale a esse parecer.
+Execução registrada sobre o baseline `3d334d6`. A integração atômica alterou somente agente, catálogo, skill e teste da allowlist. O produtor Governance Sync e o validador Evidence Gate existentes permaneceram intactos. A validação direcionada registrou 200 testes aprovados e um ignorado. O gate passou sem bloqueios no recorte, com cobertura PARTIAL. Parecer independente de `@code-review` em 2026-12-04: **PASS_WITH_WARNINGS**. A revisão foi realizada em modo somente leitura, por autorização do solicitante.
+
+- N1 — Os quatro arquivos do pacote de implementação coincidem com a allowlist do lote e estão cobertos pelo plano macro. Os registros de planos e evidências e os dois guias de triagem no mesmo commit foram examinados separadamente. Diff revisado: `3d334d647e3ad0060727bd92abae30561f476abc..981b6ab5c61a72523cc4048ac7488f77e8d4587b`.
+- N2 — As duas tarefas foram concluídas. Os testes de integração exercitam snapshot, proveniência, rejeição de evidência obsoleta, `PARTIAL` e recusa de `NO_FINDINGS` com lacunas. O revisor reexecutou os dois casos focados de `repo_hygiene`; ambos passaram.
+- N3 — A coleta real do Governance Sync, snapshot `745b0719d5942afb381fd3ec8b8f9369bc18ffc0a3cb52090fe2634384c72339`, passou no validador de findings. O relatório foi `PARTIAL`, com 64 candidatos e zero erros de descoberta. O gate passou sem bloqueios no recorte e o `--check` verificou 21 artefatos com zero drift. O `git diff --check` passou. CI no HEAD revisado: [Routing em Linux e Windows](https://github.com/jezreel8858/deep-agents-copilot/actions/runs/47346056114) e [Subprojetos](https://github.com/jezreel8858/deep-agents-copilot/actions/runs/47346055900). Windows passou no retry após timeout de bootstrap.
+
+Ressalva não bloqueante: a separação do Tier 2, os handoffs e o isolamento de projeto externo têm evidência declarativa. Esta revisão não homologou o comportamento do agente no IDE ou em um projeto externo. A ressalva permanece na cobertura macro.
