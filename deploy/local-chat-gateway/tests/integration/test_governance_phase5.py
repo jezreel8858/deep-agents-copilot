@@ -844,9 +844,18 @@ def test_bound_gateway_dispatches_graph_then_rca_and_keeps_trace(tmp_path, fake_
             row["step_delta"]["graph_delivery_digest"] = delivery["graph_delivery_digest"]
             assert delivery["structural_context"]["evidence"][0]["facts"] == {"map": {"symbols": ["approvedTarget"]}}
             previous = store.get_session("bound-graph").graph_workflow["completed"].copy()
-            row["step_delta"]["plan_conformance"] = {"within_allowed_files": True}
-            await callback("```yaml\nreceipt: " + json.dumps(row) + "\n```")
-            assert store.get_session("bound-graph").graph_workflow["completed"] == previous
+            corpus_path = Path(__file__).resolve().parents[4] / "tests/operational_flow/governance_kernel_cases.json"
+            corpus = json.loads(corpus_path.read_text(encoding="utf-8"))
+            for case in corpus["receipt_plan_conformance"] + corpus["receipt_dispatch_mode"]:
+                if case["expected"] == "allowed":
+                    continue
+                delta = {**row["step_delta"], "mode": case.get("mode", "readonly_analysis")}
+                if "input" in case:
+                    delta["plan_conformance"] = case["input"]
+                if case.get("omit"):
+                    delta.pop("plan_conformance")
+                await callback("```yaml\nreceipt: " + json.dumps({**row, "step_delta": delta}) + "\n```")
+                assert store.get_session("bound-graph").graph_workflow["completed"] == previous, case["id"]
             row["step_delta"]["plan_conformance"]["out_of_scope_files"] = []
             await callback("```yaml\nreceipt: " + json.dumps(row) + "\n```")
             return _stub_completion()

@@ -927,7 +927,7 @@ def test_stop_receipt_conformance_matches_canonical_cases(case, tmp_path):
     (repo / SCOPED_FILE).write_text("class Updated {}\n", encoding="utf-8")
     note = _receipt().replace(
         "plan_conformance:\n      within_allowed_files: true\n      out_of_scope_files: []",
-        "plan_conformance: " + json.dumps(case["input"]),
+        "plan_conformance: " + json.dumps(case["input"]) if not case.get("omit") else "",
     )
     _, result = _run_hook(repo, {"cwd": str(repo), "hook_event_name": "Stop", "last_assistant_message": note})
     assert result["reason_code"] == case["expected"]
@@ -1440,9 +1440,17 @@ def test_capability_receipt_rejects_downgrade_and_conflicting_replay(tmp_path):
 
     legacy = {k: v for k, v in valid.items() if k not in {"agent_mode_contract", "agent_mode"}}
     conformance_cases = [case for case in _receipt_conformance_cases() if case["expected"] != "allowed"]
-    invalid_conformance = [
-        send({**valid, "step_delta": {**valid["step_delta"], "plan_conformance": case["input"]}})
-        for case in conformance_cases
+    invalid_conformance = []
+    for case in conformance_cases:
+        delta = dict(valid["step_delta"])
+        if case.get("omit"):
+            delta.pop("plan_conformance")
+        else:
+            delta["plan_conformance"] = case["input"]
+        invalid_conformance.append(send({**valid, "step_delta": delta}))
+    mode_cases = json.loads(KERNEL_FIXTURES.read_text(encoding="utf-8"))["receipt_dispatch_mode"]
+    invalid_modes = [
+        send({**valid, "step_delta": {**valid["step_delta"], "mode": case["mode"]}}) for case in mode_cases
     ]
     replies, _ = _mcp(tmp_path, [
         ("assess_execution_profile", {"trace": trace, "workflow": "WORKFLOW-PROMPT-SYNTHESIS",
@@ -1450,11 +1458,11 @@ def test_capability_receipt_rejects_downgrade_and_conflicting_replay(tmp_path):
                                      "structural": {"kind": "conceptual"}}),
         send(legacy), send({**valid, "agent_mode_contract": 0}), send({**valid, "agent_mode_contract": 99}),
         send({**valid, "agent_mode": "solution"}), send({**valid, "workflow_trace_id": "other"}),
-        *invalid_conformance, send(valid), send(valid), send({**valid, "verdict_from_agent": "different"}),
+        *invalid_conformance, *invalid_modes, send(valid), send(valid), send({**valid, "verdict_from_agent": "different"}),
     ])
     assessment, omitted, downgraded, unknown, wrong, foreign, *tail = map(_tool_result, replies)
     *invalid, accepted, replayed, conflict = tail
-    assert [verdict["reasonCode"] for verdict in invalid] == [case["expected"] for case in conformance_cases]
+    assert [verdict["reasonCode"] for verdict in invalid] == [case["expected"] for case in conformance_cases + mode_cases]
     assert all(verdict["canAdvance"] is False for verdict in invalid)
     assert assessment["next_dispatch"]["agent_mode"] == "requirements"
     assert "requirements-engineering-patterns" in assessment["next_dispatch"]["agent_skills"]["@arch-advisor"]
@@ -1536,7 +1544,11 @@ def test_mcp_requires_prepared_technical_context_for_the_bound_dispatch(tmp_path
                         "module": "api", "load_required": True}
                 return call("resolve_target_project", args | changes)["technical_context"]
 
-            assert receipt()["reasonCode"] == "technical_delivery_required"
+            dependencies = {
+                case["id"]: case["expected"] for case in
+                json.loads(KERNEL_FIXTURES.read_text(encoding="utf-8"))["receipt_dependencies"]
+            }
+            assert receipt()["reasonCode"] == dependencies["technical_context_unobserved"]
             assert prepare(rule["phase"])["reason"] == "technical_phase_prerequisite_missing"
             assert prepare("seguranca", step_id="another-step")["reason"] == "technical_dispatch_mismatch"
             assert prepare("seguranca", role="developer")["reason"] == "technical_dispatch_mismatch"
@@ -1552,8 +1564,8 @@ def test_mcp_requires_prepared_technical_context_for_the_bound_dispatch(tmp_path
             primary = prepare(rule["phase"])
             assert primary["context_status"] == "resolved"
             digest = primary["technical_context_digest"]
-            assert receipt()["reasonCode"] == "technical_delivery_mismatch"
-            assert receipt("1" * 64)["reasonCode"] == "technical_delivery_mismatch"
+            assert receipt()["reasonCode"] == dependencies["technical_context_digest_missing"]
+            assert receipt("1" * 64)["reasonCode"] == dependencies["technical_context_digest_divergent"]
             assert receipt(digest)["reasonCode"] == "technical_phase_required"
             assert prepare("resultado")["context_status"] == "resolved"
             assert receipt(digest)["canAdvance"] is True

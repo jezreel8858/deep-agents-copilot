@@ -102,7 +102,57 @@ def test_receipt_schema_requires_canonical_plan_conformance_fields():
 def test_shared_receipt_conformance_matches_canonical_cases(case):
     from governance_runner.routing.graph_policy import receipt_plan_conformance_reason
 
-    assert receipt_plan_conformance_reason(case["input"]) == case["expected"]
+    assert receipt_plan_conformance_reason(case.get("input")) == case["expected"]
+
+
+def _receipt_transition_cases():
+    corpus = json.loads(FIXTURES.read_text(encoding="utf-8"))
+    return corpus["receipt_plan_conformance"] + corpus["receipt_dispatch_mode"]
+
+
+@pytest.mark.parametrize("case", _receipt_transition_cases(), ids=lambda case: case["id"])
+def test_headless_completion_applies_receipt_policy_before_progress(case, tmp_path):
+    from governance_runner.routing.model import GraphCompletion, GraphDispatch
+    from governance_runner.routing.state_machine import _advance_compiled
+
+    workflow = Workflow.TECHNICAL_ANALYSIS
+    trace = "receipt-conformance"
+    agent = "@arch-advisor"
+    stage = {
+        "n": 1, "step_id": "analysis", "agent": agent, "gate": "none", "agent_mode_contract": 1,
+        "agent_mode": "solution", "agent_modes": {agent: "solution"}, "agent_skills": {agent: []},
+        "mutates": case.get("mutates", False),
+    }
+    dispatch = GraphDispatch(
+        root=tmp_path, workflow=workflow, trace=trace,
+        pipeline={"etapas": [stage], "workflow_trace_id": trace},
+    )
+    state = Sessao(Fase.EM_WORKFLOW, workflow, 1, "arch-advisor", graph_dispatch=dispatch)
+
+    def event(delta):
+        completion = GraphCompletion(
+            1, agent, delta, handoff_seq=1, agent_mode="solution", agent_mode_contract=1,
+            step_id="analysis", workflow_trace_id=trace,
+        )
+        return Evento(origem="fixture", agente_solicitado="arch-advisor", graph_completion=completion)
+
+    valid = {"mode": "readonly_analysis",
+             "plan_conformance": {"within_allowed_files": True, "out_of_scope_files": []}}
+    delta = {**valid, "mode": case.get("mode", valid["mode"])}
+    if "input" in case:
+        delta["plan_conformance"] = case["input"]
+    if case.get("omit"):
+        delta.pop("plan_conformance")
+
+    if case["expected"] != "allowed":
+        with pytest.raises(TransicaoInvalidaError, match=f'^{case["expected"]}$'):
+            _advance_compiled(state, event(delta))
+        assert state.graph_progress == 0
+        assert state.graph_completed == ()
+        assert state.graph_receipts == ()
+    advanced = _advance_compiled(state, event(valid))
+    assert advanced.graph_progress == 1
+    assert dict(advanced.graph_completed)["analysis"]["agent"] == agent
 
 
 def test_approval_without_time_evidence_is_denied() -> None:

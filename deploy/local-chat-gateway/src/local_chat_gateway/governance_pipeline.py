@@ -534,7 +534,9 @@ def gateway_graph_receipt(root, state, stage, content, *, technical_delivery=Non
         if not isinstance(delta, dict) or delta.get("technical_context_digest") != technical_delivery["technical_context_digest"]:
             return None
     from hashlib import sha256
-    from governance_runner.routing.graph_policy import graph_json, receipt_matches_dispatch, receipt_plan_conformance_reason
+    from governance_runner.routing.graph_policy import (
+        graph_json, receipt_dispatch_mode_reason, receipt_matches_dispatch, receipt_plan_conformance_reason,
+    )
 
     recorded_stage = next((item for item in state["pipeline"]["etapas"]
                            if item["step_id"] == stage["step_id"]), None)
@@ -563,9 +565,7 @@ def gateway_graph_receipt(root, state, stage, content, *, technical_delivery=Non
     delta = receipt.get("step_delta")
     if not isinstance(delta, dict):
         return None
-    if delta.get("mode") not in {"readonly_analysis", "mutation"} or (
-        delta["mode"] == "mutation" and not stage.get("mutates")
-    ):
+    if receipt_dispatch_mode_reason(delta.get("mode"), mutates=stage.get("mutates")) != "allowed":
         return None
     if receipt_plan_conformance_reason(delta.get("plan_conformance")) != "allowed":
         return None

@@ -503,6 +503,12 @@ const isRecord = (value) => value !== null && typeof value === 'object' && !Arra
 const isText = (value) => typeof value === 'string' && value.trim().length > 0;
 const isTextList = (value) => Array.isArray(value) && value.every(isText);
 
+function receiptDispatchModeReason(mode, mutates) {
+  if (!VALID_MODES.has(mode)) return 'receipt_invalid';
+  if (mode === 'mutation' && mutates === false) return 'read_only';
+  return 'allowed';
+}
+
 function receiptPlanConformanceReason(conformance) {
   if (!isRecord(conformance)
       || typeof conformance.within_allowed_files !== 'boolean'
@@ -748,6 +754,11 @@ function validateDispatchReceipt({
       return { canAdvance: false, reasonCode: 'receipt_not_advisory' };
     }
   }
+  // A dispatcher can attest the stage. The standalone Stop event does not supply this fact.
+  if (receipt?.status === 'done' && typeof expected.mutates === 'boolean') {
+    const reasonCode = receiptDispatchModeReason(receipt.step_delta?.mode, expected.mutates);
+    if (reasonCode !== 'allowed') return { canAdvance: false, reasonCode };
+  }
   const result = validateReceiptPayload({ receipt, cwd, gitChangedFiles });
   if (!result.valid) return { canAdvance: false, reasonCode: result.reasonCode };
   if (!['n', 'agent', 'handoff_seq'].every((key) => receipt[key] === expected[key])) {
@@ -962,6 +973,7 @@ module.exports = {
   getTurnChangedFiles,
   checkAllowedFiles,
   validateReceiptPayload,
+  receiptDispatchModeReason,
   receiptPlanConformanceReason,
   validateDispatchReceipt,
   matchesCapabilityReceipt,

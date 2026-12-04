@@ -17,7 +17,8 @@ const readline = require('node:readline');
 const { spawnSync } = require('node:child_process');
 const { createHash, randomBytes } = require('node:crypto');
 const {
-  validateDispatchReceipt, extractReceiptFromText, matchesCapabilityReceipt, receiptPlanConformanceReason,
+  validateDispatchReceipt, extractReceiptFromText, matchesCapabilityReceipt,
+  receiptDispatchModeReason, receiptPlanConformanceReason,
 } = require('./validate_step_receipt');
 
 const VALIDATE = 'validate_advisory_receipt';
@@ -780,9 +781,11 @@ function checkStepReceipt({ text, ...expected }) {
     && (!matchesStage || technical.digest !== delta.technical_context_digest)) {
     return fail('technical_delivery_unobserved');
   }
+  const modeReason = receiptDispatchModeReason(delta.mode, stage ? stage.mutates === true : undefined);
+  if (modeReason !== 'allowed') return fail(modeReason, { invalid_fields: ['step_delta.mode'] });
   const conformance = receiptPlanConformanceReason(delta.plan_conformance);
-  if (!['mutation', 'readonly_analysis'].includes(delta.mode) || conformance === 'receipt_invalid') {
-    return fail('receipt_invalid', { invalid_fields: ['step_delta'] });
+  if (conformance === 'receipt_invalid') {
+    return fail(conformance, { invalid_fields: ['step_delta.plan_conformance'] });
   }
   if (conformance === 'plan_drift_detected') {
     return { canAdvance: false, tracking_status: 'blocked', reasonCode: conformance,

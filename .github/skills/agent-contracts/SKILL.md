@@ -192,7 +192,9 @@ Ao concluir qualquer etapa despachada pelo `agent-root` em nível plano (`R-068`
 
 - **Agentes *Read-Only* / *Advisory* (Score 0):** Usam `mode: readonly_analysis` com `files_modified: []` e `files_created: []`, registrando relatórios em `artefato` e contratos ou IDs de regras em `exports_and_signatures`.
 - **Teto de Payload (`overflow_ref`):** Cada lista comporta até **10 itens** inline; entregas maiores persistem o inventário completo via `ctx_index` (`wf:<trace>:delta:step-<n>`).
-- **Conformidade de Plano (`R-064`):** `within_allowed_files: false` ou `out_of_scope_files` não vazio dispara *Plan Drift Detection* imediato no `agent-root`.
+- **Conformidade de Plano (R-064).** O schema v1.1.0 define `plan_conformance` como objeto com booleano e lista de caminhos não vazios. Os validadores JS e Python usam o corpus de conformidade com expectativas independentes para verificar as regras comuns. Estrutura inválida é rejeitada antes de interpretar drift. Com estrutura válida, `within_allowed_files: false` ou caminhos fora do escopo bloqueiam o avanço. Exigir os dois campos corrige a aceitação permissiva do contrato existente. Recibos incompletos antes aceitos por alguns adapters devem ser corrigidos pelo produtor; a versão não muda.
+- **Modo da etapa.** `agent_mode` identifica a capacidade selecionada no despacho. `step_delta.mode` descreve a natureza do efeito relatado. A etapa registrada limita o modo permitido; declarar `mutation` não autoriza escrita em etapa read-only. O Stop hook sem despacho atestado trata seus fatos como detectivos e valida os efeitos que observa. Contratos de saída, Graph-First e contexto técnico permanecem sujeitos às provas da etapa.
+- **Limite do Runner.** O entrypoint estrutural também recebe preflight, coleta confiável e resultados internos. A transição valida campos de recibo identificáveis no delta. Ausência de todos esses campos permanece ambígua no contrato atual e não comprova aceitação de um recibo de especialista. A seleção de versão de outcome exige vínculo próprio da etapa e continua fora deste ajuste.
 
 ---
 
