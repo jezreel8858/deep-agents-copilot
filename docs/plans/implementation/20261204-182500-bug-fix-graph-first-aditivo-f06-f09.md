@@ -10,7 +10,7 @@ workflow: WORKFLOW-BUG-FIX
 workflow_id: WORKFLOW-BUG-FIX
 baseline_commit: 33e549633461603cbf3ecd3d23454014106016af
 session_id: sess-01a24228-4658-7130-80e2-102fb061209a
-workflow_trace_id: wf-20261204-182500-graph-first-aditivo
+workflow_trace_id: wf-20261204-175100-graph-first-enforcement
 review_verdict: PENDING
 review_rounds: 0
 reviewer: null

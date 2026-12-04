@@ -1137,3 +1137,26 @@ def test_provisional_symbol_requires_exact_graph_fact(monkeypatch):
         claim["evidence_id"] = graph_evidence.result_id(claim)
         monkeypatch.setattr(graph_evidence, "result_for", lambda *args, **kwargs: claim)
         assert verify(ROOT, claim, expected) == verdict
+
+
+def test_codegraph_dependency_path_does_not_prove_file_exists(tmp_path, monkeypatch):
+    project = repo(tmp_path / "api", {"main.ts": "export const answer = 42;\n"})
+    commit = graph_evidence.git(project, "rev-parse", "HEAD").decode().strip()
+    snapshot = {"snapshot_kind": "published", "commit_sha": commit}
+    context = ({}, project, tmp_path / "graph.db", None, [])
+    monkeypatch.setattr(graph_evidence, "graph_call",
+                        lambda root, command, db, operation, targets: {"file": targets[0]})
+
+    (project / "main.ts").unlink()
+    facts = graph_evidence.architecture(ROOT, context, snapshot, {"target_files": ["main.ts"]}, [])
+    assert facts["main.ts"]["file"] == "main.ts"
+    with pytest.raises(graph_evidence.EvidenceUnavailable, match="FILE_TARGET_UNRESOLVED"):
+        graph_evidence.architecture(ROOT, context, snapshot, {"target_files": ["absent.ts"]}, [])
+
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "added.ts").write_text("export const added = true;\n", encoding="utf-8")
+    tree = {**snapshot, "snapshot_kind": "working_tree"}
+    assert "added.ts" in graph_evidence.architecture(ROOT, context, tree, {"target_files": ["added.ts"]}, [])
+    with pytest.raises(graph_evidence.EvidenceUnavailable, match="FILE_TARGET_UNRESOLVED"):
+        graph_evidence.architecture(ROOT, context, tree, {"target_files": ["main.ts"]}, [])

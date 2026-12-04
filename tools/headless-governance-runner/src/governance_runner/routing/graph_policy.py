@@ -446,7 +446,8 @@ def resolve_scope(workflow, incoming, previous, locked, impacts, *, authorized_p
         if scope.get("project", authorized_project) != authorized_project:
             raise PermissionError("structural_project_changed")
         scope["project"] = authorized_project
-        scope.setdefault("source", "binding")
+        if scope.get("source") not in {"step_observed", "step_verified"}:
+            scope["source"] = "binding"
     if scope.get("source") == "step_verified" or (previous or {}).get("source") in {"step_verified", "step_observed"}:
         scope["source"] = "step_observed"
     if incoming and "kind" in incoming and incoming["kind"] != (previous or {}).get("kind"):
@@ -682,7 +683,7 @@ def _frontend_implementation_scope(files, scope, workflow):
     return (
         bool(scope.get("target_modules"))
         or any(Path(file).name in {"angular.json", "package.json"} for file in files)
-        or (scope.get("source") in {"binding", "step_verified"} and any(
+        or (scope.get("source") in {"binding", "step_observed", "step_verified"} and any(
             _FRONTEND_SOURCE_DIRS.intersection(file.parts[:-1]) and "docs" not in file.parts[:-1]
             for file in candidates
         ))
@@ -699,7 +700,7 @@ def technical_stage_requirement(stage, scope, workflow, agent, mode, *, tools=()
     is_code = any(Path(file).suffix.lower() in _CODE_TARGET_SUFFIXES
                   or Path(file).name in _CODE_MANIFESTS for file in files)
     if not (is_code or modules or mode == "database" or _frontend_implementation_scope(files, scope, workflow) or (
-        scope.get("source") in {"binding", "step_verified"} and (scope.get("symbols") or scope.get("endpoints"))
+        scope.get("source") in {"binding", "step_observed", "step_verified"} and (scope.get("symbols") or scope.get("endpoints"))
         and scope.get("kind") in STRUCTURAL | {"runtime"}
     )):
         return None

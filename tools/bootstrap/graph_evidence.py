@@ -535,7 +535,7 @@ def safe_fact(value, depth=0):
     return value if type(value) in (int, bool) else None
 
 
-def read_committed_source(repo, commit, path):
+def committed_blob(repo, commit, path):
     if not SHA.fullmatch(commit) or not permitted_path(path):
         return None
     record = git(repo, "ls-tree", "-z", commit, "--", path)
@@ -544,8 +544,12 @@ def read_committed_source(repo, commit, path):
     object_id, _, entry = record.partition(b"\t")
     if entry != path.encode("utf-8") + b"\0":
         return None
-    blob = object_id.split()[-1].decode("ascii")
-    if int(git(repo, "cat-file", "-s", blob)) > 512 * 1024:
+    return object_id.split()[-1].decode("ascii")
+
+
+def read_committed_source(repo, commit, path):
+    blob = committed_blob(repo, commit, path)
+    if blob is None or int(git(repo, "cat-file", "-s", blob)) > 512 * 1024:
         return None
     raw = git(repo, "cat-file", "blob", blob)
     if b"\0" in raw:
@@ -848,7 +852,7 @@ def federated_grounding(root, origin, roots, links, revisions, stack):
         if len(files) + len(symbols) > 12:
             raise EvidenceUnavailable("FEDERATION_EXCEEDS_TARGET_BUDGET", "partial")
         commands = []
-        structural = architecture(root, context, {"project": project, "target_files": files}, commands)
+        structural = architecture(root, context, snapshot, {"project": project, "target_files": files}, commands)
         impacts = {}
         for symbol in symbols:
             raw = graph_call(root, context[4], context[2], "query", [symbol])
@@ -879,7 +883,7 @@ def fact_paths(value):
             yield from fact_paths(child)
 
 
-def architecture(root, context, scope, queries):
+def architecture(root, context, snapshot, scope, queries):
     from .integrations import parser_stamp
 
     state, repo, db, publication, command = context
@@ -918,6 +922,12 @@ def architecture(root, context, scope, queries):
     for target in sorted(targets):
         if not permitted_path(target):
             raise EvidenceUnavailable("FILE_TARGET_INVALID")
+        if snapshot["snapshot_kind"] == "published":
+            present = committed_blob(repo, snapshot["commit_sha"], target) is not None
+        else:
+            present = (db.parent / "source" / target).is_file()
+        if not present:
+            raise EvidenceUnavailable("FILE_TARGET_UNRESOLVED", "partial")
         queries.append("deps")
         dependencies = graph_call(root, command, db, "deps", [target])
         # CodeGraph can return an empty result for an unknown path.
@@ -1005,7 +1015,7 @@ def result_for(root, project, mode, targets, baseline=None, persist=False, roots
                 "no_claim_about_unobserved_or_undeclared_links", "blast_radius_only_for_resolved_symbols",
             ]
         elif mode == "architecture_analysis":
-            facts = architecture(root, context, scope, queries)
+            facts = architecture(root, context, snapshot, scope, queries)
             capabilities = [mode]
         elif mode in SYMBOL_MODES:
             if not targets:
