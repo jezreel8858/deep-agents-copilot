@@ -1,6 +1,10 @@
 ---
 title: Enforcement Graph-First no pipeline compartilhado
-status: REVIEW_PENDING
+status: COMPLETED
+progress: 100
+post_exec_review_verdict: PASS_WITH_WARNINGS
+post_exec_reviewer: '@code-review'
+post_exec_reviewed_at: '2026-12-04'
 approved: true
 plan_type: implementation
 tier: full
@@ -60,4 +64,9 @@ O gate humano, a evidência, a baseline e as permissões de escrita continuam no
 
 O Actions reproduziu uma incompatibilidade de inicialização no Gateway entre FastAPI 0.165.1 e OpenTelemetry API 1.46.0. A restrição de compatibilidade preserva a API 1.45.3 usada pelo último CI verde, até que a integração use a nova assinatura.
 
-A implementação inicial está em revisão pós-execução. O aditivo F06–F09 registra as pendências de proveniência, homologação e validação por host.
+
+## Parecer pós-execução R-064
+
+`@code-review` emitiu `PASS_WITH_WARNINGS` em 2026-12-04, sem findings bloqueantes, sobre o HEAD técnico `597de23476b904e42cc29c8f1585865855c66a12` do PR #113. O revisor conferiu os 15 arquivos do intervalo `9f852f3..33e5496` contra a allowlist aprovada. Confirmou o vínculo de projeto, a precedência do grounding, o modo de despacho, os recibos e os gates. O MCP stdio nativo continua sem identificar a sessão quando a chamada omite integralmente o vínculo. A homologação manual no Copilot IntelliJ segue pendente.
+
+A revisão independente executou 23 testes focados em MCP, headless e Gateway e conferiu o Governance Sync sem divergências e os checks do HEAD em Linux e Windows. [Routing Quality Gate](https://github.com/jezreel8858/deep-agents-copilot/actions/runs/47403670507) · [CI de subprojetos](https://github.com/jezreel8858/deep-agents-copilot/actions/runs/47403669954)

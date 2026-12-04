@@ -1,6 +1,10 @@
 ---
 title: Aditivo Graph-First F06 a F09
-status: REVIEW_PENDING
+status: COMPLETED
+progress: 100
+post_exec_review_verdict: PASS_WITH_WARNINGS
+post_exec_reviewer: '@code-review'
+post_exec_reviewed_at: '2026-12-04'
 approved: true
 plan_type: implementation
 tier: full
@@ -56,6 +60,11 @@ Aprovado pelo usuário na conversa para execução solo. A revisão preparatóri
 - F08. Tratar a observação como hipótese de replanejamento e requerer os fatos verificáveis no provedor existente.
 - F09. Cobrir regressões nas três integrações, validar os dez workflows e o bundle e documentar o roteiro manual do Copilot IntelliJ.
 
-A implementação está disponível no PR para a revisão pós-execução segregada. O PR #113 registra as evidências de contrato e os checks. A homologação manual do IntelliJ permanece indicada no roteiro.
 
 A revisão de encerramento de F08 identificou F10 no mesmo escopo aprovado. A regressão cobre coleta inconclusiva quando há apenas resultados aproximados, contingência de leitura e replanejamento com seletor corrigido.
+
+## Parecer pós-execução R-064
+
+`@code-review` emitiu `PASS_WITH_WARNINGS` em 2026-12-04, sem findings bloqueantes, sobre o HEAD técnico `597de23476b904e42cc29c8f1585865855c66a12` do PR #113. O revisor conferiu os 20 arquivos do intervalo `33e5496..597de23` contra a allowlist aprovada. Confirmou a autoridade por host, a confirmação de exceções, a proveniência das observações e a recuperação F10. Reproduziu no CodeGraph real a tentativa inconclusiva, a contingência somente leitura, o bloqueio do planejamento e o replanejamento no mesmo trace com evidência exata. A homologação manual no Copilot IntelliJ continua pendente. O teste local mais amplo do provedor atingiu o limite de tempo. A reprodução dirigida e o Actions passaram.
+
+A revisão independente executou 23 testes focados em MCP, headless e Gateway e conferiu o Governance Sync sem divergências e os checks do HEAD em Linux e Windows. [Routing Quality Gate](https://github.com/jezreel8858/deep-agents-copilot/actions/runs/47403670507) · [CI de subprojetos](https://github.com/jezreel8858/deep-agents-copilot/actions/runs/47403669954)
