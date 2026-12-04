@@ -441,7 +441,7 @@ def test_homologation_gate_blocks_unhomologated_injections(tmp_path: Path):
 # 7. ONDA 5 (CA-06) — Contratos Estritos de Prompts (24), Skills (81) e Blindagem @governance-maintainer
 # ─────────────────────────────────────────────────────────────
 
-def test_ca06_all_prompts_have_6_canonical_sections_and_native_variables():
+def test_ca06_all_prompts_have_canonical_sections_and_native_variables():
     """
     Valida que todos os 24 prompts (.github/prompts/*.prompt.md) possuem:
     - '🎯 Invocação e Variáveis Nativas' com '${file}', '${selection}', '${workspaceFolder}'
@@ -449,7 +449,6 @@ def test_ca06_all_prompts_have_6_canonical_sections_and_native_variables():
     - '📋 Fluxo de Execução Passo a Passo'
     - '✅ Checklist Antes de Apresentar'
     - '📊 Formato de Saída'
-    - '⚙️ Protocolo de Execução Obrigatório' e bloco '<execution_protocol>'
     """
     prompt_files = sorted(p for p in PROMPTS_DIR.glob("*.prompt.md") if "templates" not in p.parts)
     assert len(prompt_files) == 24, f"Esperado 24 prompts em {PROMPTS_DIR}, encontrado {len(prompt_files)}"
@@ -463,9 +462,6 @@ def test_ca06_all_prompts_have_6_canonical_sections_and_native_variables():
         "📋 Fluxo de Execução Passo a Passo",
         "✅ Checklist Antes de Apresentar",
         "📊 Formato de Saída",
-        "⚙️ Protocolo de Execução Obrigatório",
-        "<execution_protocol>",
-        "</execution_protocol>",
     ]
 
     violations = []

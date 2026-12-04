@@ -52,7 +52,6 @@ Quando for estritamente necessário buscar por padrão:
 | **Índice Estruturado de Skills** | `.github/skills/.index.json` |
 | **Catálogo Textual de Skills** | `.github/skills/README.md` |
 | **Índice Completo de Prompts** | `.github/prompts/README.md` |
-| **Fragmento & Sync do `<execution_protocol>`** | `tools/agent_protocol_sync/_execution-protocol-fragment.md` |
 | **Planos de Planejamento por Workflow (R-064)** | `docs/plans/` |
 | **Planos de Implementação Técnica (R-064)** | `docs/plans/implementation/` |
 | **Portal Unificado de Documentação (Diátaxis)** | `docs/README.md` |
@@ -161,7 +160,6 @@ deep-agents-copilot/
 │       ├── migration-ir.schema.json             # Schema da Representação Intermediária (IR)
 │
 ├── tools/                                       # Ferramentas Utilitárias, Sync e Telemetria
-│   ├── agent_protocol_sync/                     # Sincronizador SSOT do <execution_protocol> (R-059/R-060/R-068)
 │   ├── codegraph-visualizer/                    # Visualizador de grafos de código
 │   ├── context-insight-visualizer/              # Visualizador de insights de contexto
 │   └── otel-langfuse/                           # Coletor OpenTelemetry proxy para Langfuse Cloud

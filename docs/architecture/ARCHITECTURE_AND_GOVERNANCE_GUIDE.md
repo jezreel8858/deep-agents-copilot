@@ -41,7 +41,7 @@ O `deep-agents-copilot` é uma infraestrutura de governança reutilizável, desa
 - **R-043 / R-044 — Isolamento Local e Anonimização**: Dados específicos de projetos corporativos reais vivem exclusivamente em arquivos gitignored (`projects.local.yaml`), vedando commit de caminhos reais no repositório de governança.
 - **R-049 — Governança Compulsória de Terminal**: Vedada a execução de terminal sem vinculação à skill `terminal-governance` e sem o uso obrigatório de comandos não-interativos (`--no-pager`).
 - **R-064 / R-068 — Orquestração Plana, Recibo Estruturado & Plan Drift**: O `agent-root` despacha 1 etapa por vez via `run_subagent`, exige `receipt` + `step_delta` aderente ao `receipt-step-delta-schema.yaml` e bloqueia imediatamente desvios de escopo (`plan_drift_detected`).
-- **Orçamento de Instruções (Instruction Budget)**: Prompts sempre carregados (`copilot-instructions.md`, `<execution_protocol>`, `agent-root.agent.md`) permanecem telegráficos, delegando detalhes extensos a `references/` (leitura sob demanda) sob guarda determinística (`test_instruction_budget.py`).
+- **Orçamento de Instruções (Instruction Budget)**: Prompts sempre carregados (`copilot-instructions.md`, `agent-root.agent.md`) permanecem telegráficos, delegando detalhes extensos a `references/` (leitura sob demanda) sob guarda determinística (`test_instruction_budget.py`).
 
 ---
 
@@ -98,7 +98,7 @@ A arquitetura do `deep-agents-copilot` apoia-se em seis pilares estratégicos va
 4. **Isolamento Físico de Execução via Git Worktrees**:
    - Para execuções concorrentes ou explorações paralelas, cada agente mutante opera em um worktree isolado (`.worktrees/<task>`), protegendo lockfiles e compilações contra concorrência destrutiva.
 5. **Context Engineering, Instruction Budget e Claim-Check (`overflow_ref`)**:
-   - Adoção dos 4 pilares (*Write, Select, Compress, Isolate*), sincronização centralizada do `<execution_protocol>` (`tools/agent_protocol_sync/`), limite de **10 itens inline** por lista no `step_delta` (com transbordo via `ctx_index` `wf:<trace>:delta:step-<n>`) e referências tipadas por ponteiro/hash (`tipo: "pointer"`) para artefatos superiores a 2 KB / 50 linhas.
+   - Adoção dos 4 pilares (*Write, Select, Compress, Isolate*), políticas executáveis do kernel, validação de receipts e guidance nas skills, limite de **10 itens inline** por lista no `step_delta` (com transbordo via `ctx_index` `wf:<trace>:delta:step-<n>`) e referências tipadas por ponteiro/hash (`tipo: "pointer"`) para artefatos superiores a 2 KB / 50 linhas.
 6. **Alinhamento Normativo Aberto**:
    - Implementação das taxonomias internacionais de segurança (OWASP ASI01..ASI10:2026), MCP Security da NSA e especificação A2A AgentCard da Linux Foundation.
 
@@ -272,7 +272,7 @@ flowchart LR
 
 ### 8.1 Context Engineering, Instruction Budget e Offloading de Artefatos
 - **Os 4 Pilares**:
-  1. *Write*: Instruções declarativas concisas sem prosa redundante, governadas por tetos rígidos (`tests/governance_audit/test_instruction_budget.py`) e sincronizadas a partir de `_execution-protocol-fragment.md`.
+  1. *Write*: Instruções declarativas concisas sem prosa redundante, governadas por tetos rígidos (`tests/governance_audit/test_instruction_budget.py`) com fontes próprias em skills, contratos e políticas de runtime.
   2. *Select*: Consulta de dados pontuais via busca indexada FTS5 (`ctx_search`) e carregamento sob demanda via `references/`.
   3. *Compress*: Compactação pós-leitura de evidências (`context-compact`) e limite de 10 itens inline no `step_delta` (`overflow_ref`).
   4. *Isolate*: Isolamento de contexto por subagente com transporte explícito de `step_delta`.

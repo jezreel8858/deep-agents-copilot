@@ -44,7 +44,7 @@ Padroniza a auditoria estática e semântica do ecossistema de governança (`.gi
 Instruções técnicas repetidas em múltiplos agents sem extração para `SKILL.md` compartilhada (`R-003`).
 
 ### 2.2 — Gap de Perfil (Agent Incompleto)
-Ausência de seções obrigatórias do template SSOT (`ESCOPO E NÃO-ESCOPO`, `Formato de Saída`, `Checklist`, `Retorno ao Router`, `Combina Com`, `<execution_protocol>`).
+Ausência de seções obrigatórias do template SSOT (`ESCOPO E NÃO-ESCOPO`, `Formato de Saída`, `Checklist`, `Retorno ao Router`, `Combina Com`).
 
 ### 2.3 — Gap de Diretriz (Regra Não Referenciada ou Sem Enforcement)
 Regra normativa declarada em `CLAUDE.md` sem enforcement correspondente em template, skill ou teste em `tests/governance_audit/`.
@@ -75,7 +75,7 @@ Edições sequenciais arquivo a arquivo no chat em vez de consolidação em lote
 Desvio das seções de `.github/agents/templates/{agent-template,operational-agent,research-agent,router-agent}.md` ou fixação indevida de modelo tier máximo (`Claude Opus`) sem `model_exception_reason:` (`R-021`).
 
 ### 2.10 — Desvio de Sintaxe e Variáveis em Prompts (`.prompt.md`)
-Ausência de variáveis nativas (`${file}`, `${selection}`, `${workspaceFolder}`), seções obrigatórias de `.github/prompts/templates/prompt-template.md` ou `<execution_protocol>` (`R-059`/`R-060`).
+Ausência de variáveis nativas (`${file}`, `${selection}`, `${workspaceFolder}`), seções obrigatórias de `.github/prompts/templates/prompt-template.md` ou de referências aplicáveis a R-059/R-060.
 
 ### 2.11 — Não Conformidade com a Spec de Skills (Progressive Disclosure)
 `SKILL.md` sem frontmatter em 3ª pessoa (`Fornece/Define... Use quando... Não use para...`) ou sem seções canônicas de `.github/skills/templates/skill-template.md`.

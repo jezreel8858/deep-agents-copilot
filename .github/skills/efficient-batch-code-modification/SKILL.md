@@ -45,7 +45,7 @@ O uso de `context-mode` (`ctx_execute`, `ctx_batch`, `ctx_index`, `ctx_search`) 
 
 | Nível de Precedência | Escopo / Cenário | Ferramenta Obrigatória | Mecanismo de Execução | Custo de Créditos |
 |---|---|---|---|:---:|
-| **Nível 1 (Primário / 100% Compulsório)** | **Qualquer leitura, busca, inspeção, modificação ou criação de arquivos** sempre que a ferramenta context-mode estiver disponível no ambiente | `ctx_execute`, `ctx_batch`, `ctx_index` ou `ctx_search` (Context-Mode) | Script inline (Node.js/Python) que lê, valida unicidade em memória e salva em processo único all-or-nothing no sandbox (R-051 / R-056) | **Mínimo (~1 única tool call, zero overhead de chat)** |
+| **Nível 1 (Primário / 100% Compulsório)** | **Qualquer leitura, busca, inspeção, modificação ou criação de arquivos** sempre que a ferramenta context-mode estiver disponível no ambiente | `ctx_execute`, `ctx_batch`, `ctx_index` ou `ctx_search` (Context-Mode) | I/O em sandbox segue JavaScript conforme [Context Mode](../context-mode/SKILL.md). Ferramentas CLI do ecossistema só podem ser invocadas quando autorizadas, sem substituir o runtime de I/O (R-051 / R-056) | **Mínimo (~1 única tool call, zero overhead de chat)** |
 | **Nível 2 (Fallback Exclusivo quando Context-Mode Indisponível)** | **Estritamente proibidas quando context-mode estiver disponível**. Permitidas única e exclusivamente como fallback quando o servidor MCP context-mode estiver comprovadamente indisponível ou desconectado | `read_file`, `replace_string_in_file`, `insert_edit_into_file`, `create_file` (Editor) | Single-Turn Batching cirúrgico com 2-3 linhas de contexto exclusivo. **Proibido encadear múltiplas chamadas em série no chat.** | Baixo (~1 tool call) |
 
 > ⚠️ **REGRA NORMATIVA INEGOCIÁVEL (R-008 / R-056)**: Ferramentas nativas de editor (`read_file`, `replace_string_in_file`, `insert_edit_into_file`, `create_file`) e terminal são **estritamente proibidas quando o context-mode estiver disponível no ambiente**, sendo rebaixadas a **fallback exclusivo** para quando o servidor MCP context-mode estiver comprovadamente indisponível ou desconectado. Executar chamadas manuais de editor reenvia histórico massivo e arrisca corrupção por truncamento/fuzzy match.
@@ -87,7 +87,7 @@ Antes de qualquer dry-run ou inspeção para batch edit, o agente NÃO DEVE ler 
    - ✅ **Padrão Canônico (Batch):** Emitir `replace_string_in_file(arquivo1)` E `replace_string_in_file(arquivo2)` E `replace_string_in_file(arquivo3)` na mesma mensagem.
 2. **Validação Agrupada (`get_errors` em lote):**
    - ❌ **Anti-padrão:** Chamar `get_errors(arquivo1)`, depois `get_errors(arquivo2)`, depois `get_errors(arquivo3)` em turnos separados.
-   - ✅ **Padrão Canônico:** Chamar `get_errors(filePaths: [arquivo1, arquivo2, arquivo3, ...])` **uma única vez** ao final de todo o lote.
+   - ✅ **Padrão Canônico:** Chamar `get_errors(filePaths: [arquivo1, arquivo2, arquivo3, ...])` **uma única vez** ao final de todo o lote autorizado. Se indisponível, usar o diagnóstico autorizado pelo plano e registrar a limitação.
 3. **Zero Releitura Redundante:**
    - Nunca use `read_file` imediatamente após um `replace_string_in_file` com o único intuito de "ver se ficou bom". O retorno da ferramenta de replace já confirma o sucesso ou falha da operação.
 
@@ -168,33 +168,9 @@ Regras inegociáveis para edição segura:
 - [ ] Contei ocorrências da âncora em memória e confirmei que `count === 1` antes de substituir?
 - [ ] Após escrever, reli o arquivo (ou rodei validação de sintaxe/integridade de seções) para confirmar o resultado real?
 
-## 6. Teto Rígido de Tool Turns (≤ 5) e Prevenção de Dívida de Tokens O(N^2) (R-060)
+## 6. Orçamento do lote e Edge Truncation (R-060)
 
-### 6.1. A Dinâmica do Custo Quadrático de Contexto
-
-Em arquiteturas agentic baseadas em tool-calling, o LLM reenvia todo o histórico cumulativo a cada novo turno:
-
-Total Tokens approx Sum(k=1..N) [Prompt Base + Sum(i=1..k) Tool Output_i]
-
-Uma sessão ingênua com 20 tool turns pode inflar o volume de tokens processados de 10.000 para mais de 350.000 tokens de entrada, elevando os custos de créditos em até 10x-50x.
-
-### 6.2. Estratégia de Warm Start e Destilação na Borda (Edge Truncation)
-
-1. **Warm Start Compulsório**: Recursos locais (caches, grafos, compilações) nunca devem falhar no primeiro turno exigindo auto-recuperação reativa. Devem ser inicializados silenciosamente em lote (*build-if-missing*).
-2. **Batch Querying**: Agrupar todas as interrogações em uma única chamada agregada (ctx_batch, batch_query ou script iterativo em sandbox).
-3. **Edge Truncation (Destilação Semântica)**: Truncar e filtrar dados volumosos *dentro da ferramenta/sandbox*. O chat recebe apenas métricas, anomalias e achados conclusivos.
-
-### 6.3. Protocolo de Circuit Breaker no 4º Turno
-
-- **Turno 1**: Levantamento consolidado (Batch Gather) + Warm Start.
-- **Turno 2**: Execução/processamento unificado em lote (All-or-Nothing / Batch Processing).
-- **Turno 3**: Validação consolidada (Quality Gate).
-- **Turno 4 (Threshold)**: Se a tarefa não convergir, acionar compulsoriamente o **Circuit Breaker**:
-  - Salvar evidências parciais em ctx_index;
-  - Emitir parecer técnico com o estado alcançado;
-  - Delegar ao próximo agente via handoff ou acionar intervenção humana via ask_questions.
-
----
+O teto de turnos, Warm Start e Circuit Breaker seguem `.github/skills/context-mode/SKILL.md`. Agrupar as consultas em uma chamada e aproveitar recursos locais autorizados na coleta inicial. Na borda do lote, retornar diagnósticos, contagens e referências de evidências. Preservar o diff e a validação agrupada para retomada.
 
 ## 7. Quando Preferir Script Python Determinístico vs. ctx_batch
 
@@ -208,14 +184,7 @@ Enquanto o `ctx_batch` ou scripts iterativos em `ctx_execute` são ideais para m
 | **Gate em CI** | Inviável rodar raciocínio de chat em pre-commit/PR | Execução instantânea em CI via flag `--check` (fail-hard) |
 | **Auditoria e Reversão** | Diffs dispersos em histórico de conversação | Arquitetura `--dry-run` e `--apply` com controle de versão |
 
-### 7.2. O Padrão Canônico da Governança (`tools/agent_protocol_sync/`)
-O repositório adota como referência arquitetural o utilitário `tools/agent_protocol_sync/sync_execution_protocol.py` (e analogamente `tools/agentcard_exporter/export_agentcards.py`):
-1. **Fonte Canônica Isolada:** Fragmento centralizado em arquivo Markdown (`_execution-protocol-fragment.md`).
-2. **Contrato de CLI Unificado:**
-   - `--check` (default/CI): Retorna exit code `1` se houver drift, `0` se em conformidade. Não escreve em disco.
-   - `--dry-run`: Exibe o diff cirúrgico no console sem gravar em disco.
-   - `--apply`: Aplica a substituição atômica nos $N$ arquivos alvo.
-3. **Invariantes em Testes:** Acompanhado de testes pytest que validam idempotência e ausência de falso-positivo.
+Quando uma edição exigir um utilitário próprio, testar idempotência, preflight sem escrita e diff territorial no fluxo aplicável.
 
 ---
 
@@ -223,16 +192,6 @@ O repositório adota como referência arquitetural o utilitário `tools/agent_pr
 
 - Ver exemplo few-shot Anti-Padrão vs Padrão Correto de batching em `.github/skills/context-mode/SKILL.md § 4.3`.
 
-### Política Anti-Timeout, Runtime Preferencial JavaScript (`fs` nativo) e Circuit Breaker Fail-Fast (`ctx_execute` / `ctx_batch`)
+### Timeout em operações de escrita
 
-1. **Runtime Obrigatório `language: "javascript"` no `ctx_execute` (Anti-Defender/AMSI Hang)**:
-   - No Windows, a invocação de `python.exe` (`language: "python"` ou `python -c`) ou cadeias pesadas de subshells a partir do processo Node.js do servidor MCP `context-mode` sofre interceptação síncrona pelo Windows Defender (`MsMpEng.exe` / Behavior Monitoring / AMSI), causando bloqueios severos de I/O e timeouts (`ETIMEDOUT` / `taskkill /F /T`).
-   - Portanto, `language: "javascript"` (com módulos nativos `fs` e `path` do Node.js) é o **runtime obrigatório** no `ctx_execute` para leitura, inspeção, busca, parsing JSON/texto e modificação em lote de arquivos.
-   - É **terminantemente proibido** invocar `language: "python"`, `python -c` ou subshells aninhados para I/O de arquivos. (A execução de binários Python via `child_process` é restrita exclusivamente a ferramentas CLI do ecossistema, como `pytest` ou scripts de sincronização canônicos, nunca para ler/editar arquivos).
-2. **Higiene de Comandos em `ctx_batch`**:
-   - Os comandos shell em `ctx_batch` devem ser leves, atômicos e com escopo de diretório estritamente restrito.
-   - É **proibido** disparar `python -c` inline em lote ou varreduras recursivas irrestritas na raiz do workspace sem filtro de pasta/extensão (evitando estourar o orçamento de tempo do batch).
-3. **Política Fail-Fast & Circuit Breaker de Timeout (Máx. 1 Retry com Troca de Estratégia)**:
-   - Em caso de erro de timeout (`ETIMEDOUT`, `timed out`, `taskkill`) em `ctx_execute` ou `ctx_batch`, o agente tem **tolerância zero para repetir a mesma chamada/runtime**.
-   - É permitido no **máximo 1 retry**, contanto que haja **troca obrigatória de estratégia** (migrar de `python`/`shell` para `language: "javascript"` puro com `fs` nativo, ou dividir o lote em comandos menores/escopo restrito).
-   - Se ocorrer um **2º timeout**, o **Circuit Breaker Fail-Fast** abre imediatamente: o agente deve abortar novas tentativas de spawn, registrar a evidência e acionar o fallback canônico ou reportar o bloqueio em formato Compact Error Reporting (R-020).
+Siga a política de runtime, mudança de estratégia e interrupção da skill `.github/skills/context-mode/SKILL.md`. Antes de repetir uma mutação após timeout, verifique seu efeito no escopo autorizado. Se o efeito estiver incerto, reconcilie ou interrompa.

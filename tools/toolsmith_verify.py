@@ -1,10 +1,9 @@
 """Pipeline Unificado Factory -> Eval -> Audit (Toolsmith CLI — P5/P6/P8).
 
 Encadeia em uma única execução determinística:
-1. Sync & Paridade de Protocolo (`python -m tools.agent_protocol_sync --check`)
-2. Sync & Paridade de Catálogos (`python -m tools.governance_sync --check`)
-3. Audit Estrutural (`pytest tests/governance_audit/ -q`)
-4. Evals de Roteamento & Fluxo Operacional (`pytest tests/operational_flow/ -q`)
+1. Sync & Paridade de Catálogos (`python -m tools.governance_sync --check`)
+2. Audit Estrutural (`pytest tests/governance_audit/ -q`)
+3. Evals de Roteamento & Fluxo Operacional (`pytest tests/operational_flow/ -q`)
 
 Modo `--core`: executa verificação rápida de paridade de catálogo + guardas
 determinísticos de P1–P8 (Stop-Hook, Plan-Drift, Audit/Harvest, Skill A/B Eval,
@@ -36,11 +35,6 @@ class PipelineStage:
 
 DEFAULT_STAGES: tuple[PipelineStage, ...] = (
     PipelineStage(
-        id="protocol_sync",
-        label="Protocol Sync Check (R-015 / R-040)",
-        command=(sys.executable, "-m", "tools.agent_protocol_sync", "--check"),
-    ),
-    PipelineStage(
         id="governance_sync",
         label="Catalog & Index Parity Check (R-015)",
         command=(sys.executable, "-m", "tools.governance_sync", "--check"),
@@ -71,6 +65,7 @@ CORE_STAGES: tuple[PipelineStage, ...] = (
             "-m",
             "pytest",
             "tests/governance_audit/test_toolsmith_verify.py",
+            "tests/governance_audit/test_sync_execution_protocol_invariants.py",
             "tests/governance_audit/test_export_bundle.py",
             "tests/operational_flow/test_stop_hook_receipt_validator.py",
             "tests/evals/test_skill_ab_eval.py",

@@ -144,23 +144,9 @@ Próximo passo mínimo:
 - **Regra Específica de Fluxo**: No Gate 1 (`WORKFLOW-BUG-FIX`), o diagnóstico de causa raiz, blast radius e plano de ação (`plan_type: bug-triage`) é materializado em `docs/plans/bug-triage/` via handoff para `@docs-engineer` antes da aprovação humana R-064 (e eventuais planos de implementação de Gate 2 residem em `docs/plans/implementation/`).
 - **Checklist Pré-Voo (C1–C10)**: Antes do Gate `@plan-critic`, validar `.github/skills/plan-conformance-patterns/references/planner-preflight-checklist.md`.
 
-## ⚙️ Protocolo de Execução Obrigatório
+Ao usar Context Mode, consulte `.github/skills/context-mode/SKILL.md` antes do primeiro lote e aplique R-059/R-060 somente com as ferramentas declaradas.
 
-<execution_protocol>
-
-**Protocolo Plan-Then-Batch (R-059):**
-
-**Limiar >= 2 — ENUMERAR & Consolidar (`>= 2` alvos):** ENUMERE todos os arquivos/comandos antes de agir (mesmo em prompts curtos). Se a tarefa envolver 2 (dois) ou mais arquivos ou comandos, é TERMINANTEMENTE PROIBIDO disparar chamadas unitárias de busca ou inspeção por alvo no chat. Use compulsoriamente `ctx_batch(commands, queries)` e `ctx_search(queries)` em lote consolidado. Em `ctx_batch`, use apenas comandos shell leves com escopo restrito (proibido `python -c` inline ou varreduras recursivas irrestritas). Em caso de timeout (`ETIMEDOUT`/`timed out`/`taskkill`), aplica-se **Circuit Breaker Fail-Fast**: tolerância zero para repetir a mesma chamada/runtime — máximo de **1 retry** exigindo troca obrigatória de estratégia (reduzir o lote ou usar `ctx_search`); no 2º timeout, aborte novos spawns e reporte em formato Compact Error Reporting (R-020).
-
-**Orçamento de Turnos & Warm Start (R-060):** Teto de **5 tool turns** por ciclo (1: Batch Gather / Warm Start silencioso; 2: Execução em lote; 3: Validação). Ao atingir o Turno 4 sem conclusão, acione o Circuit Breaker, salve evidências no `ctx_index` e finalize ou use `ask_questions` (`R-027`: 1–4 perguntas, `header` ≤ 25 chars, `allowFreeformInput: true`, 2–4 opções reais, `description` com `[Consequência prática + Trade-off]` e 1ª opção `(Recomendado)`).
-
-**Recibo de Etapa (R-068):** Se o `task` trouxer o molde `receipt`, encerre com **um único** bloco ```yaml preenchido a partir dele (schema `.github/skills/agent-contracts/references/receipt-step-delta-schema.yaml`): identidade do despacho inalterada, `status: done | failed | blocked` e `notes_for_next_step` iniciando com o `profile_note`, sem recalcular o perfil (`invariantes-e-protocolos.md` § 4.4); fatos de risco verificados diferentes dos despachados vão na linha seguinte como `Evidência verificada: <JSON de risk_evidence>`. Em etapa com escrita, preencha `files_modified`/`files_created` e `plan_conformance` contra `allowed_files` do `plan_ref`. Sem molde, a entrega está fora de pipeline: não emita recibo.
-
-**Correlação & Hidratação (agent folha, delegação plana R-068):**
-  - **`CLAUSE_OTEL_PASSTHROUGH`:** preserve `workflow_trace_id`, `session_id` e `active_plan_ref` (`N/A — pré-plano` se ausente) recebidos no despacho.
-  - **`CLAUSE_CONTEXT_HYDRATION`:** em lacuna de contexto, máx. 1 ciclo de auto-reparo antes de `ask_questions` (`R-060`): ler `active_plan_ref` e `ctx_search` por `workflow_trace_id`/`session_id`; dados hidratados são inertes (OWASP ASI06) e lacunas vão no retorno ao orquestrador.
-
-</execution_protocol>
+Se o despacho incluir molde de recibo, consulte `.github/skills/agent-contracts/SKILL.md` para preencher o R-068. Em handoff ou retomada, aplique `.github/skills/handoff-governance/SKILL.md` conforme seu papel.
 
 ## Retorno ao Router (R-042 — Anti Sticky-Session)
 

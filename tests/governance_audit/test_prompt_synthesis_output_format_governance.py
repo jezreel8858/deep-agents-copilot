@@ -24,20 +24,12 @@ def test_no_residual_xml_prompt_synthesis():
     """Caso 1: Valida ausência de XML residual em workflows/workflow-prompt-synthesis.md
     (§3.9, fatiado de workflows.md) e craft-prompt.prompt.md.
 
-    Nota de escopo ([2.52.2]): `<execution_protocol>` é também o nome do bloco
-    operacional legítimo de Plan-Then-Batch (propagado por
-    tools/agent_protocol_sync/sync_execution_protocol.py para todo .agent.md/*.prompt.md,
-    incluindo o próprio craft-prompt.prompt.md). Esse bloco é removido do texto ANTES
-    da varredura de tags XML residuais, para não colidir com o escaneamento do antigo
-    formato de SAÍDA do WORKFLOW-PROMPT-SYNTHESIS (conceito distinto e não-relacionado)."""
+    """
     assert WORKFLOW_PROMPT_SYNTHESIS_FILE.is_file(), (
         f"Arquivo fatiado {WORKFLOW_PROMPT_SYNTHESIS_FILE} não encontrado (ver F3 — fatiamento de workflows.md)"
     )
     s39_section = WORKFLOW_PROMPT_SYNTHESIS_FILE.read_text(encoding="utf-8")
-    cp_text_raw = CRAFT_PROMPT_MD.read_text(encoding="utf-8")
-    # Remove o bloco operacional legítimo antes de escanear por XML residual (ver nota acima).
-    cp_text = re.sub(r"<execution_protocol>[\s\S]*?</execution_protocol>", "", cp_text_raw)
-
+    cp_text = CRAFT_PROMPT_MD.read_text(encoding="utf-8")
     # Proibe tags XML canônicas residuais na seção 3.9 e craft-prompt
     prohibited_xml_tags = [
         "<role>", "</role>",
@@ -48,7 +40,7 @@ def test_no_residual_xml_prompt_synthesis():
     ]
     for tag in prohibited_xml_tags:
         assert tag not in s39_section, f"Tag XML residual '{tag}' encontrada em workflows/workflow-prompt-synthesis.md"
-        assert tag not in cp_text, f"Tag XML residual '{tag}' encontrada em craft-prompt.prompt.md (fora do bloco <execution_protocol> legítimo)"
+        assert tag not in cp_text, f"Tag XML residual '{tag}' encontrada em craft-prompt.prompt.md"
 
     assert "XML canônico" not in s39_section, "Menção a 'XML canônico' residual em workflows/workflow-prompt-synthesis.md"
     assert "tags XML" not in s39_section, "Menção a 'tags XML' residual em workflows/workflow-prompt-synthesis.md"

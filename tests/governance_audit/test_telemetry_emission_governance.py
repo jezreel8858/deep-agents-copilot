@@ -6,7 +6,7 @@ obrigatoriedade de emissão de 'telemetry_entry' (tag [HANDOFF], session_id, seq
 
 Quality Gate Bloqueante (R-042 / R-046):
 Garante contrato de telemetria de handoff ('telemetry_entry', [HANDOFF], session_id, sequence_index)
-nas skills de governança e nas declarações de execution protocol/routers, impedindo deriva silenciosa.
+nas skills de governança e nas declarações dos pontos de despacho, impedindo deriva silenciosa.
 """
 
 from __future__ import annotations
@@ -55,41 +55,70 @@ def test_telemetry_schema_and_contracts_declared_in_governance_skills():
     assert "call_stack_depth" in evals_text
 
 
-def test_execution_protocol_and_router_declarations_for_telemetry_emission():
-    """
-    Quality Gate R-042 / R-054 / R-059:
-    Garante que a emissão obrigatória de telemetria de handoff está embutida diretamente:
-    1. No fragmento canônico do execution_protocol (STANDARD - item 7).
-    2. No template canônico de novos agents executores (agent-template.md).
-    3. No agent CUSTOM pinado com run_subagent (codegraph-engine.agent.md).
-    4. Nos routers (router-agent.md template e agent-router.agent.md), formalizando
-       a decisão arquitetural de baseline R-054 (Least Privilege: router sem ctx_index;
-       emissão física a cargo do agent receptor/delegado).
-    """
-    frag_path = REPO_ROOT / "tools" / "agent_protocol_sync" / "_execution-protocol-fragment.md"
-    frag_text = frag_path.read_text(encoding="utf-8")
-    assert "Emissão Obrigatória de Telemetria de Handoff (R-042" in frag_text
-    assert "telemetry_entry" in frag_text
-    assert "[HANDOFF]" in frag_text
-    assert "session_id" in frag_text
-    assert "sequence_index" in frag_text
+def test_handoff_skill_and_router_preserve_telemetry_ownership():
+    skill = HANDOFF_SKILL.read_text(encoding="utf-8")
+    assert "correlation_context" in skill and "sequence_index" in skill
+    for artifact in ("templates/router-agent.md", "agent-router.agent.md"):
+        router = (REPO_ROOT / ".github" / "agents" / artifact).read_text(encoding="utf-8")
+        assert "Telemetria de Handoff (Decisão de Baseline R-054" in router
+        assert "AGENT RECEPTOR / DELEGADO" in router
+    codegraph = REPO_ROOT / ".github" / "agents" / "codegraph-engine.agent.md"
+    assert ".github/skills/handoff-governance/SKILL.md" in codegraph.read_text(encoding="utf-8")
 
-    tpl_path = REPO_ROOT / ".github" / "agents" / "templates" / "agent-template.md"
-    tpl_text = tpl_path.read_text(encoding="utf-8")
-    assert "Emissão Obrigatória de Telemetria de Handoff (R-042" in tpl_text
-    assert "[HANDOFF]" in tpl_text
 
-    ckg_path = REPO_ROOT / ".github" / "agents" / "codegraph-engine.agent.md"
-    ckg_text = ckg_path.read_text(encoding="utf-8")
-    assert "Emissão Obrigatória de Telemetria de Handoff (R-042" in ckg_text
-    assert "[HANDOFF]" in ckg_text
+@pytest.mark.parametrize(
+    ("rule", "replacement"),
+    [
+        ("A cada despacho real", "Quando conveniente"),
+        ("DEVE", "pode"),
+        ("uma única", "várias"),
+        ("session_id", "identifier"),
+        ("sequence_index", "timestamp"),
+        ("inalterada", "recalculada"),
+    ],
+)
+def test_handoff_obligation_detects_regression(rule, replacement):
+    section = HANDOFF_SKILL.read_text(encoding="utf-8").split("### 2.4) Indexação Semântica", 1)[1]
+    obligation = next(line for line in section.splitlines() if line.startswith("A cada despacho real"))
+    required = (
+        "A cada despacho real", "DEVE", "uma única", "telemetry_entry", "[HANDOFF]",
+        "session_id", "sequence_index", "workflow e plano inalterada",
+    )
+    def valid(text):
+        return all(fragment in text for fragment in required)
+    assert valid(obligation)
+    assert not valid(obligation.replace(rule, replacement))
+    assert "não duplicar" in section
+    assert "sem fabricar evento ou IDs" in section
 
-    router_tpl_path = REPO_ROOT / ".github" / "agents" / "templates" / "router-agent.md"
-    router_tpl_text = router_tpl_path.read_text(encoding="utf-8")
-    assert "Telemetria de Handoff (Decisão de Baseline R-054" in router_tpl_text
-    assert "AGENT RECEPTOR / DELEGADO" in router_tpl_text
 
-    ar_path = REPO_ROOT / ".github" / "agents" / "agent-router.agent.md"
-    ar_text = ar_path.read_text(encoding="utf-8")
-    assert "Telemetria de Handoff (Decisão de Baseline R-054" in ar_text
-    assert "AGENT RECEPTOR / DELEGADO" in ar_text
+def test_native_prompt_handoff_declarations_follow_declared_capability():
+    import yaml
+
+    for path in sorted((REPO_ROOT / ".github/prompts").glob("*.prompt.md")):
+        text = path.read_text(encoding="utf-8")
+        _, frontmatter, body = text.split("---", 2)
+        tools = yaml.safe_load(frontmatter).get("tools", [])
+        if "run_subagent" not in tools:
+            continue
+        if "context-mode/ctx_index" in tools:
+            assert "Em despacho real, registre uma única" in body, path
+            assert all(key in body for key in ("[HANDOFF]", "session_id", "sequence_index")), path
+        else:
+            assert "receptor" in body and "correlation_context" in body, path
+            assert "Em despacho real, registre" not in body, path
+
+
+def test_agent_contract_does_not_give_specialists_delegation_or_duplicate_handoffs():
+    contracts = CONTRACTS_SKILL.read_text(encoding="utf-8")
+    duty = next(line for line in contracts.splitlines() if line.startswith("Em cada despacho real observado"))
+    assert all(word in duty for word in ("uma única", "session_id", "sequence_index", "correlação intacta",
+                                         "handoff-governance § 2.4", "R-054", "reutiliza o evento existente",
+                                         "sem fabricar IDs ou evidências"))
+    assert "próprio dos papéis orquestradores autorizados" in contracts
+    assert "sem nova delegação" in contracts
+    assert "Se faltar uma capability obrigatória, interromper" in contracts
+    profiles = contracts.split("### Capacidades por perfil", 1)[1].split("\n##", 1)[0]
+    dispatch_profiles = [line for line in profiles.splitlines() if "`run_subagent`" in line]
+    assert len(dispatch_profiles) == 1
+    assert dispatch_profiles[0].startswith("| Orquestração autorizada |")
