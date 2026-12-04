@@ -51,7 +51,7 @@ Fixar no início da execução o HEAD, hashes, estado preexistente de worktree e
 
 ## 3. Sequência de execução e evidências
 
-Progresso: 0/2 tarefas concluídas.
+Progresso: 2/2 tarefas executadas. Parecer canônico pós-execução em exame.
 
 - [x] L12-01 — Medir novamente com os mesmos comandos e escopo da linha de base. Reunir registros dos runs Windows/Linux, prova de acionamento do CI, testes de classificação e anti-bypass, conformidade por lote e evidências de preservação do runtime. Vincular CA-01 a CA-16 a entradas, saídas, commit e limitações. {paralelizavel: false, responsavel: "@codex"}
   - Responsabilidade: Governança; finding ou justificativa registrados na seção 2.
@@ -90,3 +90,8 @@ Pendente de execução autorizada.
 ### Rodada pré-HITL 2 e Gate 2 em 2026-12-04
 
 `@plan-critic` (instância `/root/lote12_critic`) emitiu Tier 1 `PASS` e Tier 2 `PASS` sobre SHA-256 `46e0c847b50d6e893007a18d7bd76b7af14905c3febc91d9290faab81e9c3ad2`. A rodada resolveu T2-6 e T2-3. O solicitante declarou “Aprovo o Gate 2 do Lote 12” para esse snapshot e limitou a escrita ao relatório e ao registro dos critérios pendentes.
+### Recibos L12-01 e L12-02 do PR complementar
+
+O CI aplicável do PR 109 passou no SHA `b3d86b64207edf7d07fed2043568abf72aab0ac8`: roteamento e governança em Windows e Linux, dois detectores de escopo e os dois checks agregadores. Cinco jobs foram dispensados pela seleção de escopo. As suítes completas de Windows/Linux haviam passado em `c4a42a4`, HEAD integrado no PR 108. [Roteamento complementar](https://github.com/jezreel8858/deep-agents-copilot/actions/runs/47365975663) · [Subprojetos complementar](https://github.com/jezreel8858/deep-agents-copilot/actions/runs/47365975729).
+
+No SHA complementar, check, dry-run, apply, report e gate ficaram sem drift e zero violações bloqueantes. O apply foi idempotente; o relatório confirmou 11 UNKNOWN com os IDs e hashes de evidência preservados e snapshot `4fb9e82a7493e1848c5dfd8c9a9e3a3a416e624c44516d6116420a3843a94e3a`. A linhagem estrita validou 14 planos. O relatório consolidado reúne as revisões, decisões e limitações aprovadas.
