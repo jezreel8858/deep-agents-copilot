@@ -873,7 +873,7 @@ function checkStepReceipt({ text, ...expected }) {
     completed.agent_mode = receipt.agent_mode;
     if (matchesStage && technical.digest) completed.technical_context_digest = technical.digest;
   }
-  const projected = graphDispatch(stored);
+  const projected = stored.workflow ? graphDispatch(stored) : {};
   return { canAdvance: true, tracking_status: 'done', reasonCode: 'allowed',
     ...(strict ? { reported_agent_mode: receipt.agent_mode, agent_mode_contract: stage.agent_mode_contract,
       mode_provenance: 'contract_validated' } : {}),
