@@ -1660,20 +1660,62 @@ def test_capability_receipt_rejects_downgrade_and_conflicting_replay(tmp_path):
 
 
 
-def test_capability_trace_cannot_be_reopened_after_mcp_restart(tmp_path):
+def test_capability_trace_has_one_local_projection_and_is_not_reopened(tmp_path: Path):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
     args = {"trace": "capability-restart", "workflow": "WORKFLOW-TECHNICAL-ANALYSIS",
             "evidence": LEITURA_VERIFICADA, "structural": {"kind": "conceptual"},
             "requested_capability": {"agent": "@code-review", "mode": "performance"}}
-    first, _ = _mcp(tmp_path, [("assess_execution_profile", args)])
-    restarted, _ = _mcp(tmp_path, [
-        ("assess_execution_profile", args),
-        ("assess_execution_profile", {"trace": args["trace"], "evidence": args["evidence"]}),
-    ])
-    dispatch = _tool_result(first[0])["next_dispatch"]
+    query = {"trace": args["trace"], "dispatch_query": True}
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    ready = Barrier(2, timeout=15)
+
+    def assess_then_query():
+        ready.wait()
+        replies, _ = _mcp(shared, [
+            ("assess_execution_profile", args),
+            ("validate_step_receipt", query),
+        ])
+        return tuple(map(_tool_result, replies))
+
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        contenders = [workers.submit(assess_then_query) for _ in range(2)]
+        outcomes = [contender.result() for contender in contenders]
+
+    winners = [(assessment, projection) for assessment, projection in outcomes if assessment.get("next_dispatch")]
+    losers = [(assessment, projection) for assessment, projection in outcomes if not assessment.get("next_dispatch")]
+    assert len(winners) == len(losers) == 1
+    dispatch = winners[0][0]["next_dispatch"]
     assert (dispatch["agent"], dispatch["agent_mode"], dispatch["alternativas"]) == (
         "@code-review", "performance", []
     )
-    assert {_tool_result(reply)["pipeline_error"] for reply in restarted} == {"trace_authority_unavailable"}
+    assert winners[0][1]["status"] == "candidate"
+    assert winners[0][1]["can_invoke"] is False
+    blocked = {"trace": args["trace"], "can_invoke": False, "status": "blocked",
+               "reasonCode": "trace_authority_unavailable"}
+    assert losers[0][0]["pipeline_error"] == "trace_authority_unavailable"
+    assert losers[0][1] == blocked
+
+    restarted, _ = _mcp(shared, [
+        ("assess_execution_profile", args),
+        ("assess_execution_profile", {"trace": args["trace"], "evidence": args["evidence"]}),
+        ("validate_step_receipt", query),
+    ])
+    assert {_tool_result(reply)["pipeline_error"] for reply in restarted[:2]} == {"trace_authority_unavailable"}
+    assert _tool_result(restarted[2]) == blocked
+
+    copied = tmp_path / "copied"
+    copied.mkdir()
+    shutil.copytree(tmp_path / "shared-audit" / "trace-starts", tmp_path / "copied-audit" / "trace-starts")
+    restored, _ = _mcp(copied, [
+        ("assess_execution_profile", args),
+        ("validate_step_receipt", query),
+    ])
+    assert _tool_result(restored[0])["pipeline_error"] == "trace_authority_unavailable"
+    assert _tool_result(restored[1]) == blocked
+
 
 @pytest.mark.skipif(not NODE_AVAILABLE, reason="Node unavailable")
 def test_mcp_requires_prepared_technical_context_for_the_bound_dispatch(tmp_path):
