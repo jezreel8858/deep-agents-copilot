@@ -1,7 +1,10 @@
 ---
 title: Portal, catálogos e decisões de estrutura
-status: REVIEW_PENDING
+status: COMPLETED
 approved: true
+post_exec_review_verdict: PASS_WITH_WARNINGS
+post_exec_reviewer: '@code-review'
+post_exec_reviewed_at: '2026-12-04'
 author: '@codex'
 plan_type: implementation
 tier: full
@@ -93,3 +96,7 @@ N1 territorial e verificações de N3 foram conferidos. N2 falhou em L08-01: por
 ### F23 — Natureza do parecer anterior
 
 O parecer real de `@agent-auditor` sobre `70d56d4` permanece no corpo como evidência complementar. Os campos canônicos aguardam execução de `@code-review`, conforme o contrato de frontmatter e a matriz `revisores-r064`.
+
+### Parecer canônico F23 em 2026-12-04
+
+`@code-review`, instância independente `/root/canonical_code_review`, emitiu `PASS_WITH_WARNINGS` sobre `c4a42a46b882f8547bd9117e4c8bee9e5048c9aa`. N1: contratos.md autorizado. N2: oito unidades e campos da matriz, sem deslocamentos. N3: proprietário nominal sem comprovação explicitado.

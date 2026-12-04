@@ -1,7 +1,10 @@
 ---
 title: CI por dependências e retirada da tolerância transitória
-status: REVIEW_PENDING
+status: COMPLETED
 approved: true
+post_exec_review_verdict: PASS_WITH_WARNINGS
+post_exec_reviewer: '@code-review'
+post_exec_reviewed_at: '2026-12-04'
 author: '@codex'
 plan_type: implementation
 tier: full
@@ -92,3 +95,7 @@ Pendente de execução autorizada.
 O workflow `.github/workflows/routing-quality-gate.yml` executa `python -m tools.governance_sync --gate` em Windows e Linux. A regressão cobre sucesso quando a coleta tem apenas UNKNOWN e reprovação quando há violação confirmada; o gate rejeita argumentos de comparação de baseline. A comparação é informativa e reproduzível com `--report --compare-baseline`.
 
 O [CI de roteamento do baseline](https://github.com/jezreel8858/deep-agents-copilot/actions/runs/47361543355) comprova a execução no commit `4040e6b`. O baseline contemporâneo tem contagens e snapshot. A reconstrução posterior está no Lote 4. O comportamento sem tolerância foi comprovado, e a condição documental do baseline inicial depende do tratamento de L04-02 e de parecer canônico.
+
+### Parecer canônico F23 em 2026-12-04
+
+`@code-review`, instância independente `/root/canonical_code_review`, emitiu `PASS_WITH_WARNINGS` sobre `c4a42a46b882f8547bd9117e4c8bee9e5048c9aa`. N1: workflow preservado. N2: gate estrito em Windows/Linux e comparação informativa comprovados. N3: fase transitória não demonstrada, lacuna histórica aceita sem tolerância atual.

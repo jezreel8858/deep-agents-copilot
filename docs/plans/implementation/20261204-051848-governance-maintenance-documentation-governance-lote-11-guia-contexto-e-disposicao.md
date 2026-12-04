@@ -1,7 +1,10 @@
 ---
 title: Contexto do guia e disposição de documentos temporários
-status: REVIEW_PENDING
+status: COMPLETED
 approved: true
+post_exec_review_verdict: PASS
+post_exec_reviewer: '@code-review'
+post_exec_reviewed_at: '2026-12-04'
 author: '@codex'
 plan_type: implementation
 tier: full
@@ -92,3 +95,7 @@ N1 confirmou o guia como alvo. N2 comprovou mudanças de contexto e decisões de
 ### F23 — Natureza do parecer anterior
 
 O parecer real de `@agent-auditor` sobre `70d56d4` permanece no corpo como evidência complementar. Os campos canônicos aguardam execução de `@code-review`, conforme o contrato de frontmatter e a matriz `revisores-r064`.
+
+### Parecer canônico F23 em 2026-12-04
+
+`@code-review`, instância independente `/root/canonical_code_review`, emitiu `PASS` sobre `c4a42a46b882f8547bd9117e4c8bee9e5048c9aa`. N1: guia como único alvo. N2: disposição sustentada. N3: seções §5–§6.1 idênticas entre 9f553b9 e c4a42a4, SHA-256 2bdf0a9b00e648a2fbf08c4d8ff903cc1815be5954e49c26a315a29cbe990bb9.

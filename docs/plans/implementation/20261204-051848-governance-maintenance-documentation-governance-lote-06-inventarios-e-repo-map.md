@@ -91,3 +91,7 @@ N1 territorial e verificações de N3 foram conferidos. N2 falhou em L06-01: `_r
 ### F23 — Natureza do parecer anterior
 
 O parecer real de `@agent-auditor` sobre `70d56d4` permanece no corpo como evidência complementar. Os campos canônicos aguardam execução de `@code-review`, conforme o contrato de frontmatter e a matriz `revisores-r064`.
+
+### Parecer canônico F23, rodada 1
+
+`@code-review` emitiu `FAIL` sobre `c4a42a46b882f8547bd9117e4c8bee9e5048c9aa` em N2/N3. O inventário confundia o `CMD` de continuação de `HEALTHCHECK` com o comando de inicialização. A correção interpreta a instrução completa e o caso entrou na fixture Docker do Sync. O parecer final depende de nova revisão.

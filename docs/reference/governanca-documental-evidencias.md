@@ -206,6 +206,24 @@ Proposta pontual para o validador existente: validar `post_exec_reviewer` quando
 
 O aceite de CA-11 foi preservado. Os onze candidatos contextualizados permaneceram na matriz. CA-16 depende da validação N1, N2 e N3 pelos revisores canônicos e dos recibos do HEAD final.
 
+### Pareceres canônicos sobre `c4a42a4`
+
+| Plano | Veredito | Evidência |
+|---|---|---|
+| Lote 2 | `PASS_WITH_WARNINGS` | N1: guia como único alvo operacional e matrizes no registro do plano. N2: 41 destinos relativos válidos, 27 referências e dez workflows conferidos, nove canônicos e um auxiliar. N3: vínculo documental de Copilot IDE e Headless, sem paridade do Gateway demonstrada. |
+| Lote 3 | `PASS` | N1: alvo literal tests/README.md. N2: instrução collect-only e comando original preservado. N3: coleta e verificações aderentes ao plano. |
+| Lote 4 | `PASS_WITH_WARNINGS` | N1: registro do próprio lote. N2: 14 achados reconstruídos, com recibo contemporâneo distinto de 21 candidatos. N3: aceite humano explícito da lacuna histórica, preservando o gate sem tolerância. |
+| Lote 5 | `PASS_WITH_WARNINGS` | N1: escopo preservado. N2: vigência, descoberta e anti-bypass comprovados no Sync. N3: recortes sem homologação de recuperação aceitos em CA-11. |
+| Lote 7 | `PASS` | N1/N2: 12 retiradas literais confirmadas, zero no índice e 12 matches de ignore, com recibos 7+5. N3: disposição autorizada e reversível. |
+| Lote 8 | `PASS_WITH_WARNINGS` | N1: contratos.md autorizado. N2: oito unidades e campos da matriz, sem deslocamentos. N3: proprietário nominal sem comprovação explicitado. |
+| Lote 10 | `PASS_WITH_WARNINGS` | N1: workflow preservado. N2: gate estrito em Windows/Linux e comparação informativa comprovados. N3: fase transitória não demonstrada, lacuna histórica aceita sem tolerância atual. |
+| Lote 11 | `PASS` | N1: guia como único alvo. N2: disposição sustentada. N3: seções §5–§6.1 idênticas entre 9f553b9 e c4a42a4, SHA-256 2bdf0a9b00e648a2fbf08c4d8ff903cc1815be5954e49c26a315a29cbe990bb9. |
+| Encerramento | `PASS_WITH_WARNINGS` | N1: 38/38 alvos do diff 0d89226..70d56d4 e formalização em dois registros autorizados. N2: FIN-01 a FIN-06 comprovados. N3: limite comportamental por host aceito. |
+| Lote 6 | `FAIL` na rodada 1 | A revisão detectou que a continuação de HEALTHCHECK era registrada como entrypoint. A correção e a regressão seguem para a revisão da rodada 2. |
+| Lote 12 | Pendente na rodada 1 | Parecer depende da conformidade dos lotes e da verificação do SHA corrigido. |
+
+O CI do SHA técnico `c4a42a46b882f8547bd9117e4c8bee9e5048c9aa` concluiu 15 checks com sucesso. A revisão read-only confirmou 14 planos válidos, zero drift, zero violações bloqueantes e 11 UNKNOWN, com snapshot `3ee226ff1022dd6a35171dc9cc1dfdd7a2e23b40a2ec5c9a346084cdf78cd7b8`. [Roteamento](https://github.com/jezreel8858/deep-agents-copilot/actions/runs/47364127824) · [Subprojetos](https://github.com/jezreel8858/deep-agents-copilot/actions/runs/47364127831).
+
 ## Triagem reproduzível sobre o baseline `eeacd52`
 
 Os 66 candidatos estão listados abaixo. A triagem separa evidência lexical e contextual do status formal do Evidence Gate. O status emitido permanece `UNKNOWN` para estes candidatos. Reproduza a coleta em `python -m tools.governance_sync --report` e compare arquivo, linha e candidato. A identidade antiga do overlay usava o tipo opcional. Na versão atual, a prova de opcionalidade fica na evidência da mesma identidade lógica que permite promoção de uma ocorrência requerida.

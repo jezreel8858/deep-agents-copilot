@@ -1,7 +1,10 @@
 ---
 title: Governança documental — Onda 1, Lote 2
-status: REVIEW_PENDING
+status: COMPLETED
 approved: true
+post_exec_review_verdict: PASS_WITH_WARNINGS
+post_exec_reviewer: '@code-review'
+post_exec_reviewed_at: '2026-12-04'
 author: '@codex'
 plan_type: implementation
 tier: full
@@ -342,3 +345,7 @@ Reconstituição documental no baseline `4040e6b`. O recibo deste plano comprova
 | [WORKFLOW-UI-LAYOUT](../../../.github/agents/workflows/workflow-ui-layout.md) | 1.graph_grounding (@codegraph-engine/architecture_analysis); 2.plano_ui (@arch-advisor/solution); 3.plano_materializacao (@docs-engineer/author); 4.revisao_plano (@plan-critic/default); 5.setup_auth (@test-engineer/default); 6.loop_vfl (@developer/default); 7.structural_impact_gate (@codegraph-engine/structural_delta); 8.revisao_codigo (@code-review/geral) | Auxiliar de UI, fora do conjunto canônico. | Copilot IDE: definição vinculada e handoff R-064 quando aplicável. Headless: despacho e receipt conforme template. Gateway: paridade não demonstrada. Vínculo documental conferido. |
 
 Fontes comuns: [Routing Graph](../../../.github/agents/routing-graph.yaml), [templates Headless](../../../.github/agents/workflows/pipeline-templates.json), [gates e handoffs](../../../.github/agents/workflows/invariantes-e-protocolos.md) e [matriz de hosts](../../reference/hosts-e-enforcement.md). A revisão pré-HITL, o preflight, a aprovação humana e a conformidade pós-execução aplicam-se conforme o contrato de cada fluxo; a presença no Markdown não comprova execução por host.
+
+### Parecer canônico F23 em 2026-12-04
+
+`@code-review`, instância independente `/root/canonical_code_review`, emitiu `PASS_WITH_WARNINGS` sobre `c4a42a46b882f8547bd9117e4c8bee9e5048c9aa`. N1: guia como único alvo operacional e matrizes no registro do plano. N2: 41 destinos relativos válidos, 27 referências e dez workflows conferidos, nove canônicos e um auxiliar. N3: vínculo documental de Copilot IDE e Headless, sem paridade do Gateway demonstrada.
