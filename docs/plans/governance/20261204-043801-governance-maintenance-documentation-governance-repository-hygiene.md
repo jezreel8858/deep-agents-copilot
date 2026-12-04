@@ -1,6 +1,6 @@
 ---
 title: Governança documental e higiene do repositório
-status: APPROVED
+status: REVIEW_PENDING
 approved: true
 author: '@codex'
 plan_type: governance
@@ -279,15 +279,15 @@ O solicitante dispensou o `@plan-critic` nesta tramitação e aprovou formalment
 
 ## Parecer de Conformidade Pós-Execução (R-064 / § 10.9)
 
-Pendente de execução.
+A execução e a conformidade canônica dos lotes foram registradas. O macro aguarda parecer pós-execução independente de `@agent-auditor`.
 
 ## Checklist
 
 - [x] Discovery preliminar e plano materializados.
-- [ ] Linha de base e matriz de findings consolidadas.
-- [ ] Revisão pré-HITL e aprovação registradas.
-- [ ] Lotes executados com evidência e validação pós-execução.
-- [ ] Relatório final e aceite concluídos.
+- [x] Linha de base e matriz de findings consolidadas, com a lacuna histórica de L04-02 explicitamente aceita.
+- [x] Gate 1 aprovado e dispensa do parecer pré-HITL registrada pelo solicitante.
+- [x] Lotes executados com evidência e validação pós-execução canônica.
+- [x] Relatório consolidado e aceites de CA-11 e L04-02 registrados.
 
 ## Aditivo residual do PR 108
 
