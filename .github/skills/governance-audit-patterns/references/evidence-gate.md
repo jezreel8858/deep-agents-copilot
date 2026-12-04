@@ -77,7 +77,7 @@ Confirmação (buscar contraprova) · Negatividade (auditoria não implica defei
 
 | Nível | Mecanismo atual |
 |---|---|
-| Determinístico | Frontmatter sem tools de edição; sync de `<execution_protocol>` por perfil; testes de `tests/governance_audit/` |
+| Determinístico | Frontmatter sem tools de edição; validação de ferramentas, escopo e contratos por perfil; testes de `tests/governance_audit/` |
 | Restrição técnica | Ferramentas expostas pelo host; o sandbox de `ctx_execute` não é tecnicamente read-only |
 | Guardrail instrucional | Corpo do agent e esta referência |
 | Validação comportamental | `.github/agents/evals/auditor-evidence-cases.yaml` (protocolo manual na IDE) |

@@ -705,11 +705,9 @@ def test_agent_tools_cover_body_context_mode_invocations():
             continue
         body = parts[2]
 
-        # Limpa o bloco padrão de execution_protocol
-        body_clean = body.split("<execution_protocol>")[0]
         # Limpa linhas canônicas de proibição/regras transversais R-056 / Smell 2.26 / auditoria passiva
         cleaned_lines = []
-        for line in body_clean.splitlines():
+        for line in body.splitlines():
             if any(k in line for k in ["R-008", "R-056", "Smell 2.24", "Smell 2.26", "Regra de Ouro", "Single-Turn MCP", "NÃO realizar discovery", "Validar enforcement"]):
                 continue
             cleaned_lines.append(line)

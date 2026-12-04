@@ -55,41 +55,12 @@ def test_telemetry_schema_and_contracts_declared_in_governance_skills():
     assert "call_stack_depth" in evals_text
 
 
-def test_execution_protocol_and_router_declarations_for_telemetry_emission():
-    """
-    Quality Gate R-042 / R-054 / R-059:
-    Garante que a emissão obrigatória de telemetria de handoff está embutida diretamente:
-    1. No fragmento canônico do execution_protocol (STANDARD - item 7).
-    2. No template canônico de novos agents executores (agent-template.md).
-    3. No agent CUSTOM pinado com run_subagent (codegraph-engine.agent.md).
-    4. Nos routers (router-agent.md template e agent-router.agent.md), formalizando
-       a decisão arquitetural de baseline R-054 (Least Privilege: router sem ctx_index;
-       emissão física a cargo do agent receptor/delegado).
-    """
-    frag_path = REPO_ROOT / "tools" / "agent_protocol_sync" / "_execution-protocol-fragment.md"
-    frag_text = frag_path.read_text(encoding="utf-8")
-    assert "Emissão Obrigatória de Telemetria de Handoff (R-042" in frag_text
-    assert "telemetry_entry" in frag_text
-    assert "[HANDOFF]" in frag_text
-    assert "session_id" in frag_text
-    assert "sequence_index" in frag_text
-
-    tpl_path = REPO_ROOT / ".github" / "agents" / "templates" / "agent-template.md"
-    tpl_text = tpl_path.read_text(encoding="utf-8")
-    assert "Emissão Obrigatória de Telemetria de Handoff (R-042" in tpl_text
-    assert "[HANDOFF]" in tpl_text
-
-    ckg_path = REPO_ROOT / ".github" / "agents" / "codegraph-engine.agent.md"
-    ckg_text = ckg_path.read_text(encoding="utf-8")
-    assert "Emissão Obrigatória de Telemetria de Handoff (R-042" in ckg_text
-    assert "[HANDOFF]" in ckg_text
-
-    router_tpl_path = REPO_ROOT / ".github" / "agents" / "templates" / "router-agent.md"
-    router_tpl_text = router_tpl_path.read_text(encoding="utf-8")
-    assert "Telemetria de Handoff (Decisão de Baseline R-054" in router_tpl_text
-    assert "AGENT RECEPTOR / DELEGADO" in router_tpl_text
-
-    ar_path = REPO_ROOT / ".github" / "agents" / "agent-router.agent.md"
-    ar_text = ar_path.read_text(encoding="utf-8")
-    assert "Telemetria de Handoff (Decisão de Baseline R-054" in ar_text
-    assert "AGENT RECEPTOR / DELEGADO" in ar_text
+def test_handoff_skill_and_router_preserve_telemetry_ownership():
+    skill = HANDOFF_SKILL.read_text(encoding="utf-8")
+    assert "correlation_context" in skill and "sequence_index" in skill
+    for artifact in ("templates/router-agent.md", "agent-router.agent.md"):
+        router = (REPO_ROOT / ".github" / "agents" / artifact).read_text(encoding="utf-8")
+        assert "Telemetria de Handoff (Decisão de Baseline R-054" in router
+        assert "AGENT RECEPTOR / DELEGADO" in router
+    codegraph = REPO_ROOT / ".github" / "agents" / "codegraph-engine.agent.md"
+    assert ".github/skills/handoff-governance/SKILL.md" in codegraph.read_text(encoding="utf-8")

@@ -208,8 +208,6 @@ Enquanto o `ctx_batch` ou scripts iterativos em `ctx_execute` são ideais para m
 | **Gate em CI** | Inviável rodar raciocínio de chat em pre-commit/PR | Execução instantânea em CI via flag `--check` (fail-hard) |
 | **Auditoria e Reversão** | Diffs dispersos em histórico de conversação | Arquitetura `--dry-run` e `--apply` com controle de versão |
 
-### 7.2. O Padrão Canônico da Governança (`tools/agent_protocol_sync/`)
-O repositório adota como referência arquitetural o utilitário `tools/agent_protocol_sync/sync_execution_protocol.py` (e analogamente `tools/agentcard_exporter/export_agentcards.py`):
 1. **Fonte Canônica Isolada:** Fragmento centralizado em arquivo Markdown (`_execution-protocol-fragment.md`).
 2. **Contrato de CLI Unificado:**
    - `--check` (default/CI): Retorna exit code `1` se houver drift, `0` se em conformidade. Não escreve em disco.

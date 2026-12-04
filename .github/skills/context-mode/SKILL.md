@@ -131,6 +131,7 @@ Ferramentas de automação e observabilidade (como Playwright, profilers de mem�
 - Em `ctx_batch`, preferir `query_scope: "batch"` quando o foco for apenas a coleta atual.
 - Não imprimir JSON bruto no stdout; imprimir resumo, contagem, IDs e evidência objetiva.
 - Persistir saída extensa em arquivo e retornar somente caminho + 1 linha de descrição.
+O limite do ciclo (R-060) é de **5 tool turns**, com coleta inicial silenciosa, execução em lote e validação consolidada. No **4º turno** sem conclusão, preservar evidência e finalizar ou esclarecer conforme R-027. Este limite usa turnos de ferramenta, não requisições premium. Nos hosts sem interceptação comprovada, seguir esta orientação comportamental; o hook descrito abaixo cobre somente as chamadas que observa.
 
 ### 4.1) Circuit Breaker de Tool-Chaining Sequencial (Anti-Loop de `ctx_execute` no Chat)
 
@@ -287,12 +288,12 @@ A transição de chamadas diretas de ferramentas (tool-calling declarativo) para
 
 ### Matriz Canônica dos 4 Perfis de Distribuição (`context-mode`)
 
-| Perfil Canônico | Escopo / Artefatos | Tools `context-mode` Autorizadas | Cláusula `<execution_protocol>` e Guardrails |
+| Perfil Canônico | Escopo / Artefatos | Tools `context-mode` Autorizadas | Procedimento e limites do perfil |
 | :--- | :--- | :--- | :--- |
-| **`COMPUTE_MUTATE`** | Agents executores e especialistas híbridos (incluindo `developer` (modo `database`), `oracle-database-specialist`, `informix-database-specialist`) | `ctx_execute`, `ctx_batch`, `ctx_search`, `ctx_index`, `ctx_resume` | `CLAUSE_BATCH_OR_EXEC` / `CLAUSE_EXEC_ONLY` — mutação e I/O em lote via Node.js (`language: "javascript"`) |
-| **`COMPUTE_READONLY`** | 3 agents Read-Only Score 0 (`agent-auditor`, `docs-engineer` (modo `business_rules`), `codegraph-engine`) + prompts analíticos (`validate.prompt.md`, `strategic-review.prompt.md`) | `ctx_execute`, `ctx_batch`, `ctx_search`, `ctx_index`, `ctx_resume` | `CLAUSE_BATCH_OR_EXEC_READONLY` — `ctx_execute` JS estritamente Read-Only para agregação/parsing em memória; proibido `fs.writeFileSync`, `fs.appendFileSync`, `fs.unlinkSync`, `fs.rmSync` |
-| **`GATHER_ONLY`** | 18 agents consultivos, revisores, planejadores e auditores sem computação pesada | `ctx_batch`, `ctx_search`, `ctx_index`, `ctx_resume` (sem `ctx_execute`) | `CLAUSE_BATCH_ONLY` — coleta e busca em lote via `ctx_batch` e `ctx_search`; proibido instruir `ctx_execute` no corpo |
-| **`ROUTER_EXEMPT`** | 6 roteadores puros (`agent-router` e domain routers, R-054) | Nenhuma (isentos de `context-mode`) | Sem `<execution_protocol>` de `context-mode` (passthrough OTEL puro) |
+| **`COMPUTE_MUTATE`** | Agents com escrita expressamente autorizada no modo ativo | `ctx_execute`, `ctx_batch`, `ctx_search`, `ctx_index`, `ctx_resume` | mutação e I/O em lote via Node.js (`language: "javascript"`) |
+| **`COMPUTE_READONLY`** | 3 agents Read-Only Score 0 (`agent-auditor`, `docs-engineer` (modo `business_rules`), `codegraph-engine`) + prompts analíticos (`validate.prompt.md`, `strategic-review.prompt.md`) | `ctx_execute`, `ctx_batch`, `ctx_search`, `ctx_index`, `ctx_resume` | `ctx_execute` JS estritamente Read-Only para agregação/parsing em memória; proibido `fs.writeFileSync`, `fs.appendFileSync`, `fs.unlinkSync`, `fs.rmSync` |
+| **`GATHER_ONLY`** | Agents consultivos, revisores, planejadores e auditores sem computação pesada | `ctx_batch`, `ctx_search`, `ctx_index`, `ctx_resume` (sem `ctx_execute`) | coleta e busca em lote via `ctx_batch` e `ctx_search`; proibido instruir `ctx_execute` no corpo |
+| **`ROUTER_EXEMPT`** | Roteamento sem acesso (R-054) | Nenhuma (isentos de `context-mode`) | Sem acesso ao Context Mode. Usar passthrough OTEL pelo despacho. |
 
 ## Procedimentos sob demanda
 

@@ -4,15 +4,15 @@ test_ctx_execute_capability_profile.py — Validação determinística do perfil
 Verifica:
 1. Os 7 agentes classificados como "Gather-only" NÃO possuem 'context-mode/ctx_execute'
    em seu frontmatter 'tools:', mantêm compulsoriamente 'context-mode/ctx_batch',
-   usam CLAUSE_BATCH_ONLY e NÃO contêm instrução contraditória de 'ctx_execute (com file)'
+   referenciam a skill Context Mode e NÃO contêm instrução contraditória de 'ctx_execute (com file)'
    na seção '## CRÍTICO: ESCOPO E NÃO-ESCOPO' nem na cláusula CONSOLIDAR.
 2. Os 7 agentes classificados como COMPUTE_READONLY_AGENTS possuem 'context-mode/ctx_execute'
-   em seu frontmatter 'tools:' e contêm o guardrail anti-mutação (CLAUSE_BATCH_OR_EXEC_READONLY /
+   em seu frontmatter 'tools:' e contêm o guardrail anti-mutação (leitura em memória ou
    vedação de fs.writeFileSync).
 3. O agente 'developer' possui 'context-mode/ctx_execute' no frontmatter
-   (integrando EXPECTED_CTX_EXECUTE_AGENTS) e usa CLAUSE_BATCH_OR_EXEC.
+   (integrando EXPECTED_CTX_EXECUTE_AGENTS) e referencia a skill Context Mode.
 4. Os prompts '.github/prompts/validate.prompt.md' e '.github/prompts/strategic-review.prompt.md'
-   possuem 'context-mode/ctx_execute' no frontmatter e a cláusula Read-Only (CLAUSE_BATCH_OR_EXEC_READONLY).
+   possuem 'context-mode/ctx_execute' no frontmatter e preservam a restrição Read-Only.
 
 Referência:
 - docs/plans/governance/20261003-090000-governance-maintenance-ctx-execute-profile-classification.md
@@ -22,12 +22,6 @@ Referência:
 from pathlib import Path
 import re
 import pytest
-
-from tools.agent_protocol_sync.sync_execution_protocol import (
-    CLAUSE_BATCH_ONLY,
-    CLAUSE_BATCH_OR_EXEC,
-    CLAUSE_BATCH_OR_EXEC_READONLY,
-)
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 AGENTS_DIR = BASE_DIR / ".github" / "agents"
@@ -99,7 +93,7 @@ def test_gather_only_agents_do_not_have_ctx_execute(all_agent_files):
     - possuem 'context-mode/ctx_batch' no frontmatter;
     - NÃO contêm instrução contraditória de 'ctx_execute (com file)' na seção
       '## CRÍTICO: ESCOPO E NÃO-ESCOPO' nem na cláusula CONSOLIDAR;
-    - usam CLAUSE_BATCH_ONLY no bloco <execution_protocol>.
+    - referenciam a skill canônica com as ferramentas do próprio papel.
     """
     assert len(GATHER_ONLY_AGENTS) == 7, (
         f"Esperados 7 agentes em GATHER_ONLY_AGENTS, encontrados {len(GATHER_ONLY_AGENTS)}"
@@ -131,10 +125,8 @@ def test_gather_only_agents_do_not_have_ctx_execute(all_agent_files):
                 f"{name} ({file_path.name}) contém instrução contraditória 'ctx_execute (com file)' na seção CRÍTICO"
             )
 
-        if CLAUSE_BATCH_ONLY not in content:
-            clause_violations.append(
-                f"{name} ({file_path.name}) NÃO contém CLAUSE_BATCH_ONLY em <execution_protocol>"
-            )
+        if ".github/skills/context-mode/SKILL.md" not in content:
+            clause_violations.append(name)
         if re.search(r"2\.\s+\*\*CONSOLIDAR[^\n]*ctx_execute", content):
             contradiction_violations.append(
                 f"{name} ({file_path.name}) menciona 'ctx_execute' na cláusula CONSOLIDAR"
@@ -153,7 +145,7 @@ def test_gather_only_agents_do_not_have_ctx_execute(all_agent_files):
         + "\n".join(contradiction_violations)
     )
     assert not clause_violations, (
-        f"Agentes Gather-only sem CLAUSE_BATCH_ONLY:\n"
+        f"Agentes Gather-only sem referência à skill Context Mode:\n"
         + "\n".join(clause_violations)
     )
 
@@ -161,7 +153,7 @@ def test_gather_only_agents_do_not_have_ctx_execute(all_agent_files):
 def test_compute_readonly_agents_have_ctx_execute_and_readonly_guardrail(all_agent_files):
     """
     Garante que os 7 COMPUTE_READONLY_AGENTS possuem 'context-mode/ctx_execute' no frontmatter
-    e contêm o guardrail anti-mutação (CLAUSE_BATCH_OR_EXEC_READONLY / vedação de fs.writeFileSync).
+    e contêm o guardrail anti-mutação (leitura em memória ou vedação de fs.writeFileSync).
     """
     assert len(COMPUTE_READONLY_AGENTS) == 3, (
         f"Esperados 3 agentes em COMPUTE_READONLY_AGENTS, encontrados {len(COMPUTE_READONLY_AGENTS)}"
@@ -180,13 +172,13 @@ def test_compute_readonly_agents_have_ctx_execute_and_readonly_guardrail(all_age
         if "context-mode/ctx_execute" not in tools:
             missing_tool.append(f"{name} ({file_path.name}) NÃO possui 'context-mode/ctx_execute'")
 
-        has_readonly_clause = CLAUSE_BATCH_OR_EXEC_READONLY in content
+        has_readonly_clause = "exclusivamente para leitura e agregação em memória" in content
         has_write_prohibition = "fs.writeFileSync" in content and (
             "Read-Only" in content or "PROIBIDO" in content
         )
         if not (has_readonly_clause or has_write_prohibition):
             missing_guardrail.append(
-                f"{name} ({file_path.name}) NÃO contém guardrail anti-mutação (CLAUSE_BATCH_OR_EXEC_READONLY / vedação de fs.writeFileSync)"
+                f"{name} ({file_path.name}) NÃO contém guardrail anti-mutação (leitura em memória ou vedação de fs.writeFileSync)"
             )
 
     assert not missing_tool, (
@@ -202,7 +194,7 @@ def test_compute_readonly_agents_have_ctx_execute_and_readonly_guardrail(all_age
 def test_database_specialist_has_ctx_execute_and_batch_or_exec_clause(all_agent_files):
     """
     Garante que 'developer' pertence a EXPECTED_CTX_EXECUTE_AGENTS,
-    possui 'context-mode/ctx_execute' no frontmatter e usa CLAUSE_BATCH_OR_EXEC.
+    possui 'context-mode/ctx_execute' no frontmatter e referencia a skill Context Mode.
     """
     assert "developer" in EXPECTED_CTX_EXECUTE_AGENTS
     db_file = all_agent_files.get("developer")
@@ -217,15 +209,15 @@ def test_database_specialist_has_ctx_execute_and_batch_or_exec_clause(all_agent_
     assert "context-mode/ctx_batch" in tools, (
         "developer.agent.md DEVE declarar 'context-mode/ctx_batch' em tools:"
     )
-    assert CLAUSE_BATCH_OR_EXEC in content, (
-        "developer.agent.md DEVE usar CLAUSE_BATCH_OR_EXEC no <execution_protocol>"
+    assert ".github/skills/context-mode/SKILL.md" in content, (
+        "developer.agent.md DEVE referenciar a skill Context Mode"
     )
 
 
 def test_validate_and_strategic_review_prompts_have_ctx_execute_and_readonly_clause():
     """
     Garante que '.github/prompts/validate.prompt.md' e '.github/prompts/strategic-review.prompt.md'
-    possuem 'context-mode/ctx_execute' no frontmatter e a cláusula Read-Only (CLAUSE_BATCH_OR_EXEC_READONLY).
+    possuem 'context-mode/ctx_execute' no frontmatter e preservam a restrição Read-Only.
     """
     target_prompts = ["validate.prompt.md", "strategic-review.prompt.md"]
 
@@ -239,11 +231,11 @@ def test_validate_and_strategic_review_prompts_have_ctx_execute_and_readonly_cla
         assert "context-mode/ctx_execute" in tools, (
             f"{prompt_name} DEVE declarar 'context-mode/ctx_execute' no frontmatter tools:"
         )
-        assert CLAUSE_BATCH_OR_EXEC_READONLY in content, (
-            f"{prompt_name} DEVE conter CLAUSE_BATCH_OR_EXEC_READONLY em <execution_protocol>"
+        assert "exclusivamente para leitura e agregação em memória" in content, (
+            f"{prompt_name} DEVE restringir ctx_execute a leitura"
         )
-        assert "fs.writeFileSync" in content, (
-            f"{prompt_name} DEVE explicitar a vedação de fs.writeFileSync (modo Read-Only)"
+        assert ".github/skills/context-mode/SKILL.md" in content, (
+            f"{prompt_name} DEVE referenciar a orientação read-only"
         )
 
 

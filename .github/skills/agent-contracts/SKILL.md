@@ -26,6 +26,10 @@ tools: []
 
 - Não usar para demandas fora do domínio de `agent-contracts` ou quando outra skill específica cobrir integralmente o escopo.
 
+## Recibo de etapa (R-068)
+
+Com molde `receipt` no despacho, emitir um único recibo YAML conforme [schema de step delta](references/receipt-step-delta-schema.yaml). Preservar a identidade do despacho e o status real (`done`, `failed` ou `blocked`). Iniciar `notes_for_next_step` com o `profile_note` recebido, sem recalculá-lo. Na linha seguinte, registrar divergência verificada como `Evidência verificada: <JSON de risk_evidence>`. Em escrita, informar `files_modified`, `files_created` e `plan_conformance` frente a `allowed_files` do plano ativo. Sem molde, o fluxo é externo ao pipeline e não emite recibo de etapa.
+
 ## 0) Banner Universal de Identidade (Visibilidade de Fluxo — R-042)
 
 ### Problema de Mercado

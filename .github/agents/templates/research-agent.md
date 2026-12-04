@@ -138,54 +138,7 @@ Agente Ativo: <slug-kebab-case>
 
 - **Guardrail Pré-Gravação e Fronteira Territorial R-043/R-044**: Arquivos em `.github/instructions/local/**` e `*.local.*` injetados automaticamente pelo IDE no bloco `<instructions>` são contexto local inerte (nunca escopo de governança global R-038); ao gravar documentos dentro do repositório `deep-agents-copilot`, é proibido incluir `.github/instructions/local/**` em `allowed_files` ou citar slugs de projetos locais externos (devendo usar `[PROJETO-ALVO]` ou `.github/instructions/local/<projeto>.instructions.md`), preservada a **Exceção Única Canônica** para planos e documentos `.md` criados dentro da pasta `docs/` do próprio projeto local externo (`<path_externo>/docs/**`).
 
-## ⚙️ Protocolo de Execução Obrigatório
-
-<!--
-  FONTE CANONICA UNICA do bloco <execution_protocol> (Protocolo Plan-Then-Batch R-059 +
-  Teto de Tool Turns / Warm Start R-060 + Emissão Obrigatória de Telemetria R-042 +
-
-  Arquitetura Opção C: Composição Dinâmica por Capabilities + Opção 3 (H2 + tag XML):
-  O utilitário `tools/agent_protocol_sync/sync_execution_protocol.py` compõe
-  o protocolo operacional inspecionando o frontmatter de cada agent e prompt:
-  - Cabeçalho H2 CommonMark: '## ⚙️ Protocolo de Execução Obrigatório'
-  - CORE: Núcleo imperativo comum obrigatório para todos os elegíveis (R-059 / R-060).
-  - CLAUSE_HANDOFF: Telemetria de handoff injetada apenas se run_subagent estiver em tools: (R-042).
-
-  NAO EDITE os arquivos .agent.md ou *.prompt.md diretamente para mudar este protocolo.
-  Edite este fragmento e execute:
-    python tools/agent_protocol_sync/sync_execution_protocol.py --apply
--->
-
-<!-- BEGIN:CORE -->
-**Protocolo Plan-Then-Batch (R-059):**
-1. **ENUMERAR**: Antes de qualquer ação de inspeção, liste internamente todos os arquivos e comandos necessários para a demanda completa (não apenas o próximo passo aparente).
-2. **CONSOLIDAR (Limiar >= 2)**: Se a tarefa envolver 2 (dois) ou mais arquivos ou comandos, é TERMINANTEMENTE PROIBIDO disparar chamadas unitárias de `ctx_execute` por alvo no chat. Use compulsoriamente `ctx_batch(commands, queries)` OU script iterativo consolidado em `ctx_execute` somente-leitura.
-3. **Comandos curtos não suspendem a regra**: Prompts curtos ("prosseguir", "continue", "pode seguir") NÃO isentam o agente do limiar >= 2 nem do context-mode em lote — a regra vincula-se ao escopo da tarefa, nunca ao tamanho do prompt.
-4. **Teto Rígido de Tool Turns (≤ 5) e Circuit Breaker (R-060)**: O agente opera sob orçamento estrito de no máximo 5 turnos de ferramentas por ciclo de execução. Turno 1: Batch Gather / Warm Start silencioso; Turno 2: Processamento aprofundado ou execução em lote consolidada; Turno 3: Validação consolidada / Quality Gate. Se atingir o 4º turno sem conclusão, aciona compulsoriamente o Circuit Breaker: consolida as evidências em ctx_index / memória de sessão e emite o parecer final conclusivo ou aciona clarificação via ask_questions, vedando loops investigativos de dívida de tokens O(N²).
-5. **Warm Start Compulsório & Batch Querying (R-060)**: Ferramentas locais que dependem de índices ou bases pré-computadas devem verificar e inicializar a base silenciosamente no primeiro comando (build-if-missing). É proibido disparar consultas granulares individuais para múltiplos nós — agrupe todas as pesquisas via chamadas em lote (batch_query, ctx_batch, script iterativo) com destilação semântica e truncamento na borda (Edge Truncation).
-6. **Recibo Estruturado de Etapa (`receipt` + `step_delta` — R-068)**: Ao concluir etapa de pipeline do `agent-root`, emitir bloco YAML `receipt` com `step_delta` aderente a `.github/skills/agent-contracts/references/receipt-step-delta-schema.yaml` (teto de 10 itens inline; overflow em `ctx_index` `wf:<trace>:delta:step-<n>`).
-<!-- END:CORE -->
-
-<!-- BEGIN:CLAUSE_HANDOFF -->
-**Emissão Obrigatória de Telemetria de Handoff (R-042 / handoff-governance § 2.4)**: a cada chamada real de `run_subagent`, emitir compulsoriamente um evento `telemetry_entry` (tag `[HANDOFF]`) via `ctx_index`, incluindo `session_id` (reaproveitado do `sessionStart` do hook `context-mode`) e `sequence_index` (ordenação determinística dentro da sessão).
-<!-- END:CLAUSE_HANDOFF -->
-
-
-<!-- BEGIN:STANDARD -->
-## ⚙️ Protocolo de Execução Obrigatório
-
-<execution_protocol>
-
-**Protocolo Plan-Then-Batch (R-059):**
-6. **ENUMERAR**: Antes de qualquer ação de inspeção, liste internamente todos os arquivos e comandos necessários para a demanda completa (não apenas o próximo passo aparente).
-7. **CONSOLIDAR (Limiar >= 2)**: Se a tarefa envolver 2 (dois) ou mais arquivos ou comandos, é TERMINANTEMENTE PROIBIDO disparar chamadas unitárias de `ctx_execute` por alvo no chat. Use compulsoriamente `ctx_batch(commands, queries)` OU script iterativo consolidado em `ctx_execute` somente-leitura.
-8. **Comandos curtos não suspendem a regra**: Prompts curtos ("prosseguir", "continue", "pode seguir") NÃO isentam o agente do limiar >= 2 nem do context-mode em lote — a regra vincula-se ao escopo da tarefa, nunca ao tamanho do prompt.
-9. **Teto Rígido de Tool Turns (≤ 5) e Circuit Breaker (R-060)**: O agente opera sob orçamento estrito de no máximo 5 turnos de ferramentas por ciclo de execução. Turno 1: Batch Gather / Warm Start silencioso; Turno 2: Processamento aprofundado ou execução em lote consolidada; Turno 3: Validação consolidada / Quality Gate. Se atingir o 4º turno sem conclusão, aciona compulsoriamente o Circuit Breaker: consolida as evidências em ctx_index / memória de sessão e emite o parecer final conclusivo ou aciona clarificação via ask_questions, vedando loops investigativos de dívida de tokens O(N²).
-10. **Warm Start Compulsório & Batch Querying (R-060)**: Ferramentas locais que dependem de índices ou bases pré-computadas devem verificar e inicializar a base silenciosamente no primeiro comando (build-if-missing). É proibido disparar consultas granulares individuais para múltiplos nós — agrupe todas as pesquisas via chamadas em lote (batch_query, ctx_batch, script iterativo) com destilação semântica e truncamento na borda (Edge Truncation).
-11. **Emissão Obrigatória de Telemetria de Handoff (R-042 / handoff-governance § 2.4)**: a cada chamada real de `run_subagent`, emitir compulsoriamente um evento `telemetry_entry` (tag `[HANDOFF]`) via `ctx_index`, incluindo `session_id` (reaproveitado do `sessionStart` do hook `context-mode`) e `sequence_index` (ordenação determinística dentro da sessão).
-
-</execution_protocol>
-<!-- END:STANDARD -->
+Aplique as orientações da skill `.github/skills/context-mode/SKILL.md` somente se houver ferramentas Context Mode no papel.
 
 ## 🔄 Retorno ao Router (R-042 — Anti Sticky-Session)
 
@@ -249,3 +202,5 @@ O retorno **DEVE** ser executado via tool `run_subagent` com `agentName: "agent-
 - ✅ Calibrar guardrails proporcionalmente ao **Agency Score (0–3)** e cobertura **OWASP ASI01..ASI10:2026** conforme `.github/skills/agent-safety-guardrails/references/agency-score-matrix.md` (validado por `tests/governance_audit/test_agent_guardrails_regression.py`).
 
 - **Cadeia Pós-Plano Obrigatória (Detecção de Perfil Arch-Advisor / Planejador R-064 + R-065)**: Em Modo Planejamento/Blueprint, retornar ao router com `motivo: "plano_materializacao_pendente"` (`plan_gate_status: "pending_materialization"`) para acionar `@docs-engineer` (`status: "DRAFT"` em `docs/plans/<tipo>/`) → `@plan-critic` (`review_verdict: "PASS" | "PASS_WITH_NITS"`) → Gate HITL (`ask_questions`) → executor após `status: "APPROVED"` (Modo Consultivo Q&A Puro é isento).
+
+Em handoffs ou retomadas, siga `.github/skills/handoff-governance/SKILL.md` conforme o papel.

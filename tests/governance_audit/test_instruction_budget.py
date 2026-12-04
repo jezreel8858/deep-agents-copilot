@@ -1,7 +1,7 @@
 """Guardrails deterministicos de orcamento de instrucoes (Instruction Budget).
 
 Garante que arquivos sempre carregados no contexto do modelo (copilot-instructions,
-fragmento sincronizado de protocolo, agent-root, especialistas e SKILL.md) respeitem
+agent-root, especialistas e SKILL.md) respeitem
 tetos rigidos de linhas e nao dupliquem schemas YAML ja centralizados em SSOT (R-003).
 """
 
@@ -10,13 +10,11 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 COPILOT_INSTRUCTIONS = REPO_ROOT / ".github" / "copilot-instructions.md"
-PROTOCOL_FRAGMENT = REPO_ROOT / "tools" / "agent_protocol_sync" / "_execution-protocol-fragment.md"
 AGENTS_DIR = REPO_ROOT / ".github" / "agents"
 SKILLS_DIR = REPO_ROOT / ".github" / "skills"
 SCHEMA_REF = ".github/skills/agent-contracts/references/receipt-step-delta-schema.yaml"
 
 MAX_COPILOT_INSTRUCTIONS_LINES = 160
-MAX_FRAGMENT_LINES = 65
 MAX_ROUTER_AGENT_LINES = 550
 MAX_SPECIALIST_AGENT_LINES = 460
 MAX_SKILL_LINES = 300
@@ -34,31 +32,15 @@ def test_copilot_instructions_within_budget() -> None:
     )
 
 
-def test_execution_protocol_fragment_compact_and_well_formed() -> None:
-    assert PROTOCOL_FRAGMENT.exists(), "_execution-protocol-fragment.md nao encontrado"
-    content = PROTOCOL_FRAGMENT.read_text(encoding="utf-8")
-    lines = len(content.splitlines())
-    assert lines <= MAX_FRAGMENT_LINES, (
-        f"_execution-protocol-fragment.md excedeu o teto ({lines} > {MAX_FRAGMENT_LINES} linhas)"
-    )
-    for marker in (
-            "<!-- BEGIN:CORE -->",
-            "<!-- END:CORE -->",
-            "<!-- BEGIN:CLAUSE_RECEIPT -->",
-            "<!-- END:CLAUSE_RECEIPT -->",
-            "<!-- BEGIN:CLAUSE_MUTATION -->",
-            "<!-- END:CLAUSE_MUTATION -->",
-            "<!-- BEGIN:CLAUSE_HANDOFF -->",
-            "<!-- END:CLAUSE_HANDOFF -->",
-    ):
-        assert marker in content, f"Marcador obrigatorio ausente no fragmento: {marker}"
-
-    for rule_id in ("R-059", "R-060", "R-068", "R-051", "R-064", "R-042"):
-        assert rule_id in content, f"Identificador normativo {rule_id} ausente no fragmento"
-
-    assert SCHEMA_REF in content, (
-        f"Fragmento deve apontar para o schema canonico {SCHEMA_REF}"
-    )
+def test_execution_guidance_and_receipt_contract_have_canonical_sources() -> None:
+    contexts = (SKILLS_DIR / "context-mode/SKILL.md").read_text(encoding="utf-8")
+    contracts = (SKILLS_DIR / "agent-contracts/SKILL.md").read_text(encoding="utf-8")
+    for marker in ("R-059", "R-060", "5 tool turns", "4º turno", "Máx. 1 Retry"):
+        assert marker in contexts
+    for marker in ("R-068", "profile_note", "risk_evidence", "plan_conformance", "allowed_files",
+                   "references/receipt-step-delta-schema.yaml"):
+        assert marker in contracts
+    assert (REPO_ROOT / SCHEMA_REF).is_file()
 
 
 @pytest.mark.parametrize(
@@ -94,16 +76,16 @@ def test_skill_files_respect_progressive_disclosure_budget(skill_file: Path) -> 
     )
 
 
-RECEIPT_CLAUSE = "**Recibo de Etapa (R-068):**"
+RECEIPT_CLAUSE = "Se o despacho incluir molde de recibo"
 PROMPTS_DIR = REPO_ROOT / ".github" / "prompts"
 
 
-def test_fragmento_sem_blocos_mortos_e_recibo_sem_formato_duplicado() -> None:
-    """O formato do recibo vive no molde e no schema; o fragmento só manda preencher o molde."""
-    content = PROTOCOL_FRAGMENT.read_text(encoding="utf-8")
-    for morto in ("<!-- BEGIN:STANDARD -->", "<!-- BEGIN:CLAUSE_READONLY -->", "Recibo Estruturado de Etapa"):
-        assert morto not in content, f"Bloco legado no fragmento: {morto}"
-    assert content.count("receipt_id") == 0, "Campos do recibo devem ficar só no molde/schema"
+def test_recibo_nao_duplica_o_schema_nas_instrucoes() -> None:
+    content = (SKILLS_DIR / "agent-contracts/SKILL.md").read_text(encoding="utf-8")
+    receipt = content.split("## Recibo de etapa (R-068)", 1)[1].split("\n## ", 1)[0]
+    assert "receipt-step-delta-schema.yaml" in receipt
+    assert "receipt_id:" not in receipt
+    assert "Sem molde" in receipt
 
 
 def _frontmatter(path: Path) -> dict:
@@ -114,21 +96,11 @@ def _frontmatter(path: Path) -> dict:
 
 
 def test_clausula_de_recibo_so_em_artefatos_de_pipeline() -> None:
-    """Router, raiz e prompts utility não carregam a cláusula; especialistas com protocolo carregam."""
-    erros: list[str] = []
-    for agent_file in sorted(AGENTS_DIR.glob("*.agent.md")):
-        content = agent_file.read_text(encoding="utf-8")
-        tem = RECEIPT_CLAUSE in content
-        isento = agent_file.name in {"agent-router.agent.md", "agent-root.agent.md"}
-        if isento and tem:
-            erros.append(f"{agent_file.name}: isento com cláusula")
-        if not isento and "<execution_protocol>" in content and not tem:
-            erros.append(f"{agent_file.name}: sem cláusula de recibo")
+    for agent in sorted(AGENTS_DIR.glob("*.agent.md")):
+        content = agent.read_text(encoding="utf-8")
+        exempt = agent.stem in {"agent-router.agent", "agent-root.agent"}
+        assert (RECEIPT_CLAUSE in content) is not exempt, agent.name
     for prompt in sorted(PROMPTS_DIR.glob("*.prompt.md")):
         content = prompt.read_text(encoding="utf-8")
-        if "<execution_protocol>" not in content:
-            continue
-        utility = prompt.name == "agent-router.prompt.md" or _frontmatter(prompt).get("router_bypass") == "utility"
-        if utility == (RECEIPT_CLAUSE in content):
-            erros.append(f"{prompt.name}: utility={utility} e cláusula={not utility}")
-    assert not erros, "\n".join(erros)
+        exempt = prompt.name == "agent-router.prompt.md" or _frontmatter(prompt).get("router_bypass") == "utility"
+        assert (RECEIPT_CLAUSE in content) is not exempt, prompt.name

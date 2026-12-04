@@ -130,17 +130,12 @@ def test_score_2_retriever_web_guardrails(all_agents):
 
 
 def test_score_3_executor_guardrails(all_agents):
-    """Score 3 (Executores): presença de <execution_protocol> (R-059/R-060) e seção de Escopo/Não-Escopo com ❌."""
-    violations = []
+    """Perfis executores referenciam as regras operacionais e delimitam seu território."""
     for name in SCORE_3_AGENTS:
         content = all_agents[name].read_text(encoding="utf-8")
-        if "<execution_protocol>" not in content or "</execution_protocol>" not in content:
-            violations.append(f"{name}: ausente bloco <execution_protocol>")
-        if "R-059" not in content or "R-060" not in content:
-            violations.append(f"{name}: ausente referência a R-059/R-060 no protocolo de execução")
-        if "ESCOPO" not in content.upper() or "❌" not in content:
-            violations.append(f"{name}: ausente seção de ESCOPO/NÃO-ESCOPO com restrições ❌")
-    assert not violations, "Violações em Score 3:\n" + "\n".join(violations)
+        assert ".github/skills/context-mode/SKILL.md" in content, name
+        assert "R-059" in content and "R-060" in content, name
+        assert "ESCOPO" in content.upper() and "❌" in content, name
 
 
 def test_agency_score_matrix_and_cross_references_and_skill_line_budget():

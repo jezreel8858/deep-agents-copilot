@@ -117,7 +117,6 @@ deep-agents-copilot/
 │   └── schemas/                                 # Schemas JSON canônicos (IR de migração)
 │
 ├── tools/                                       # Ferramentas Utilitárias, Sync e Telemetria
-│   ├── agent_protocol_sync/                     # Sincronizador SSOT do <execution_protocol> (R-059/R-060/R-068)
 │   ├── codegraph-visualizer/                    # Visualizador de grafos de código
 │   ├── context-insight-visualizer/              # Visualizador de insights de contexto
 │   └── otel-langfuse/                           # Coletor OpenTelemetry proxy para Langfuse Cloud (ver docs/context/setup-telemetry-copilot.md)
@@ -375,7 +374,7 @@ flowchart TB
 
 ### Governança Global & Blindagem Sistêmica
 - ✅ **Regras normativas consolidadas** (`CLAUDE.md` — Regras R-001 a R-068).
-- ✅ **Alívio de Instruction Budget & Contratos Estruturados (R-068)**: Compactação do `<execution_protocol>`, `.github/copilot-instructions.md` e `agent-root.agent.md` com *Progressive Disclosure*, schema canônico `receipt-step-delta-schema.yaml` (`SSOT R-003`), propagação de `step_delta` + `overflow_ref` (claim-check > 10 itens), bloqueio automático de `plan_drift_detected` (`R-064`) e guarda de orçamento em `tests/governance_audit/test_instruction_budget.py`.
+- ✅ **Alívio de Instruction Budget & Contratos Estruturados (R-068)**: Compactação de instruções em `.github/copilot-instructions.md` e `agent-root.agent.md` com *Progressive Disclosure*, schema canônico `receipt-step-delta-schema.yaml` (`SSOT R-003`), propagação de `step_delta` + `overflow_ref` (claim-check > 10 itens), bloqueio automático de `plan_drift_detected` (`R-064`) e guarda de orçamento em `tests/governance_audit/test_instruction_budget.py`.
 - ✅ **Governança Estrita de Routers (R-054 / Smell 2.23)**: Least privilege com baseline de 7 tools, Zero Pre-Routing Discovery e Flat Delegation universal para eliminar consumo inútil de créditos.
 - ✅ **Portão de Reúso e Generalização Sistêmica (R-055 — Anti-Silo Fix)**: Avaliação compulsória de impacto em peers (Q1), templates canônicos (Q2) e testes determinísticos (Q3) em qualquer manutenção.
 - ✅ **Precedência Mandatória e Blindagem Universal de Context Mode (R-008 e R-056 / Smell 2.24)**: Primazia absoluta de sandboxing para leitura, modificação e criação de arquivos (Think-in-Code) blindada em 100% dos 49 agentes mutadores de todas as stacks, templates canônicos e fábrica (`governance-maintainer`, modo `create`), com proibição estrita de ferramentas nativas de editor e terminal quando context-mode disponível (rebaixadas a fallback exclusivo de indisponibilidade).

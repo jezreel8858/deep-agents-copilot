@@ -140,6 +140,42 @@ A contagem segue o recorte congelado no [Gate 2](../plans/implementation/2026113
 Os dois callbacks SDK tinham 30 ramos em conjunto. Agora somam 19 ramos nos callbacks e 10 nos três auxiliares compartilhados de caminho, recusa e leitura, totalizando 29 nesse recorte. A complexidade total medida cresceu com a verificação da autoridade, plano físico, ciclo de aprovação, estado e efeito SDK, além da classificação da evidência Git. A redução líquida global não foi atingida no recorte medido.
 
 
+## Distribuição da governança de execução
+
+Agents e prompts retêm responsabilidades, contratos e referências às skills aplicáveis por papel. As regras de lote e limite de turnos vivem em `.github/skills/context-mode/SKILL.md`. Validação agrupada e escopo de escrita usam `efficient-batch-code-modification`. O formato e o ciclo de receipts usam `agent-contracts` e o MCP `governance-receipt`. Handoffs e correlação usam `handoff-governance`. O Gate de Roteamento executa as auditorias que rejeitam reinjeção em artefatos ativos e consumidores de CI. O pacote de sincronização legado foi retirado, junto com o fragmento, o mapa de papéis e as entradas de geração.
+
+```mermaid
+flowchart LR
+    W["Workflow, perfil e contrato"] --> A["Adapter e capacidades do host"]
+    A --> K["Governance Kernel existente"]
+    K --> E["Efeito vinculado ou bloqueio"]
+    E --> M["Validação e receipt"]
+    M --> T["Telemetria e evidências"]
+    S["Skills por operação"] --> A
+```
+
+| Caminho | Nível e evidência | Fallback ou limite |
+| --- | --- | --- |
+| Headless Runner | Política territorial, orçamento premium e validação de etapas nas interfaces existentes. | Contagem de turnos do IDE e premium requests permanecem unidades distintas. |
+| Gateway e SDK | Autorização preventiva para efeitos no executor escopado e comprovado, incluindo plano e sandbox. Validação posterior para receipts e evidência observada. | Sem prova de autorização, o caminho governado bloqueia. O gateway é opcional na IDE. |
+| Copilot JetBrains e VS Code | Guidance de batching, turnos e retry. O hook mecânico nega sequência quando recebe eventos suficientes; sua cobertura por sessão e delegação requer homologação. | Falha ou ausência do hook de eficiência preserva as instruções mínimas e a validação disponível. Esse hook não concede autorização de escrita. |
+| Copilot CLI e outros bundles | Skills e contratos projetados pelos mecanismos existentes. | Capabilities sem prova permanecem não homologadas. Mutação nativa de Codex e Claude continua degradada. |
+
+A equivalência exige observar efeito permitido e bloqueado por host e caminho. Fixtures do MCP e SDK comprovam integração, mas não a homologação nativa. Comparar previamente carga de skills, contexto e efeitos nas mesmas versões e cenários. Reter proteção específica onde não houver prova de equivalência. O rollback restaura a revisão anterior com fragmento, templates e consumidores juntos. A validação de R-064 e o sandbox permanecem nas rotas existentes.
+
+### Rastreabilidade e tamanho das instruções
+
+| Regra | Destino atual | Prova e condição |
+| --- | --- | --- |
+| R-059/R-060 | Context Mode e o guard PreToolUse existente, com budget premium separado no Runner | Fixture do hook cobre sequência, negação e reset por lote; instruções cobrem timeout, troca de estratégia e corte do ciclo onde o evento não é observável. |
+| R-051/R-064 | Validação agrupada no procedimento de batch e autorização territorial no kernel/Gateway | Casos de plano adulterado, sandbox, effect scope e receipts do MCP validam os caminhos instrumentados. |
+| R-068 | Schema de step delta, Agent Root, atestação e MCP | Testes de despacho, identidade, modelo de recibo e escopo de alteração. Prompts utility preservam o contrato sem molde. |
+| R-042 e OTEL | Contrato de handoff e infraestrutura de telemetria | Validar correlação e idempotência no caminho observável; não atribuir a um hook um evento não observado. |
+| R-027/R-020 | Intake e terminal | Formato canônico e diagnóstico compacto. Quando necessário, manter clarificação em separado da aprovação R-064. |
+| Warm Start/hidratação | CodeGraph e sessão/linhagem já existentes | Regras especializadas de build-if-missing, batch query e dados inertes permanecem nos destinos correspondentes. |
+
+A mesma coleção de 38 artefatos ativos passa de **5.937 para 5.421 linhas** e de **475.879 para 381.115 bytes UTF-8** com quebras normalizadas em LF. A diferença é de 516 linhas e 94.764 bytes. Foram retirados 38 blocos ativos, cinco projeções de template e os seis arquivos do sincronizador. Nenhum componente de runtime foi adicionado. A razão de referência de quatro bytes por token dá uma estimativa grosseira de 23,7 mil tokens a menos no corpus inteiro. Esses números são de tamanho estático. Latência, memória, requisições premium, tokens efetivamente consumidos e comportamento por host exigem medição real com o mesmo corpus.
+
 ## Evidências de verificação
 
 | Suíte | Baseline | Após a implementação |

@@ -12,7 +12,6 @@ from pathlib import Path
 
 import pytest
 
-from tools.agent_protocol_sync import sync_execution_protocol as sync
 from tools.governance_audit_findings.validate_findings import (
     discover_smell_ids,
     validate_post_exec,
@@ -143,18 +142,13 @@ def test_t13_executores_citados_existem():
     assert not missing, f"executores inexistentes citados no agent-auditor: {missing}"
 
 
-def _agent(tmp_path: Path, name: str, tools: str) -> Path:
-    path = tmp_path / f"{name}.agent.md"
-    path.write_text(f"---\nname: {name}\ntools: [{tools}]\n---\n# {name}\n", encoding="utf-8")
-    return path
 
 
-def test_t17_sync_nao_injeta_mutacao_em_compute_readonly(tmp_path):
-    fragments = sync.load_canonical_fragments()
-    ro = _agent(tmp_path, "agent-auditor", "'context-mode/ctx_execute', 'context-mode/ctx_batch'")
-    rw = _agent(tmp_path, "executor-sintetico", "'context-mode/ctx_execute', 'create_file'")
-    assert fragments["CLAUSE_MUTATION"] not in sync.build_execution_protocol_block(ro, fragments)
-    assert fragments["CLAUSE_MUTATION"] in sync.build_execution_protocol_block(rw, fragments)
+
+def test_auditor_references_readonly_procedure_without_mutation_permission():
+    body = AUDITOR.read_text(encoding="utf-8")
+    assert "exclusivamente para leitura e agregação em memória" in body
+    assert ".github/skills/efficient-batch-code-modification/SKILL.md" not in body
 
 
 @pytest.mark.parametrize(
@@ -166,11 +160,13 @@ def test_t17_sync_nao_injeta_mutacao_em_compute_readonly(tmp_path):
         ("agents/docs-engineer.agent.md", True),
     ],
 )
-def test_t17_sync_respeita_autorizacao_de_mutacao_em_perfis_reais(artifact, can_mutate):
-    path = REPO_ROOT / ".github" / artifact
-    fragments = sync.load_canonical_fragments()
-    block = sync.build_execution_protocol_block(path, fragments)
-    assert (fragments["CLAUSE_MUTATION"] in block) is can_mutate
+def test_r051_guidance_preserves_artifact_scope(artifact, can_mutate):
+    body = (REPO_ROOT / ".github" / artifact).read_text(encoding="utf-8")
+    validation = ".github/skills/efficient-batch-code-modification/SKILL.md" in body
+    assert validation is can_mutate
+    if can_mutate:
+        assert "Quando a escrita estiver autorizada" in body
+        assert "allowed_files" in body
 
 AFFIRMATIVE_MUTATION_RE = re.compile(
     r"Pós-Mutação|Execute mutações|leituras e modificações|modificações compulsoriamente", re.IGNORECASE
@@ -179,13 +175,12 @@ AFFIRMATIVE_MUTATION_RE = re.compile(
 
 # UNKNOWN (R-055 Q1): possui get_errors e não há evidência conclusiva de que não grava
 # documentos; mantido fora do sensor até decisão de perfil própria.
-T16_UNKNOWN_PROFILE = {"docs-engineer"}
 
 
 def test_t16_compute_readonly_sem_clausula_afirmativa_de_mutacao():
     agents_dir = REPO_ROOT / ".github" / "agents"
     offenders = []
-    for name in sorted(sync.COMPUTE_READONLY_AGENTS - T16_UNKNOWN_PROFILE):
+    for name in ("agent-auditor", "arch-advisor", "code-review", "codegraph-engine", "debugger", "deep-search", "plan-critic", "pr-gatekeeper", "security-reviewer"):
         path = agents_dir / f"{name}.agent.md"
         if path.is_file() and AFFIRMATIVE_MUTATION_RE.search(path.read_text(encoding="utf-8")):
             offenders.append(name)

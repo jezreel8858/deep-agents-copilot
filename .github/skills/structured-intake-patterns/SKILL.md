@@ -27,6 +27,8 @@ tools: ['ask_questions']
 
 Vários agents deste catálogo (`debugger` (modo `triage`), `test-engineer`, `docs-engineer` (modo `business_rules`), `arch-advisor` (modo `requirements`)) precisam coletar contexto mínimo **antes** de agir, sob a regra R-027 (Clarificação Obrigatória — proibido inferir/deduzir intenção). Sem um padrão único, cada agent reimplementa do zero: (a) quantas perguntas fazer, (b) quando parar de perguntar, (c) como consolidar as respostas antes de prosseguir. Esta skill consolida o padrão em 1 lugar.
 
+Ao usar `ask_questions`, envie de 1 a 4 perguntas, `header` de até 25 caracteres, `allowFreeformInput: true`, 2 a 4 opções reais com consequência e trade-off na descrição, e a primeira opção com `(Recomendado)`. Quando a ferramenta estiver indisponível, esclarecimento em conversa não substitui aprovação formal.
+
 ## 1) Estrutura Canônica de Bloco de Intake
 
 Todo bloco de intake segue o formato `P1..PN`, cada pergunta com opções pré-definidas **e** campo aberto (R-027):
