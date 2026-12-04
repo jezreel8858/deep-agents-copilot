@@ -174,7 +174,7 @@ A equivalência exige observar efeito permitido e bloqueado por host e caminho. 
 | R-027/R-020 | Intake e terminal | Formato canônico e diagnóstico compacto. Quando necessário, manter clarificação em separado da aprovação R-064. |
 | Warm Start/hidratação | CodeGraph e sessão/linhagem já existentes | Regras especializadas de build-if-missing, batch query e dados inertes permanecem nos destinos correspondentes. |
 
-A mesma coleção de 38 artefatos ativos passa de **5.937 para 5.421 linhas** e de **475.879 para 381.115 bytes UTF-8** com quebras normalizadas em LF. A diferença é de 516 linhas e 94.764 bytes. Foram retirados 38 blocos ativos, cinco projeções de template e os seis arquivos do sincronizador. Nenhum componente de runtime foi adicionado. A razão de referência de quatro bytes por token dá uma estimativa grosseira de 23,7 mil tokens a menos no corpus inteiro. Esses números são de tamanho estático. Latência, memória, requisições premium, tokens efetivamente consumidos e comportamento por host exigem medição real com o mesmo corpus.
+A mesma coleção de 38 artefatos ativos passa de **5.937 para 5.422 linhas** e de **475.879 para 381.521 bytes UTF-8** com quebras normalizadas em LF. A diferença é de 515 linhas e 94.358 bytes. Foram retirados 38 blocos ativos, cinco projeções de template e os seis arquivos do sincronizador. Nenhum componente de runtime foi adicionado. A razão de referência de quatro bytes por token dá uma estimativa grosseira de cerca de 23,6 mil tokens a menos no corpus inteiro. Esses números são de tamanho estático. Latência, memória, requisições premium, tokens efetivamente consumidos e comportamento por host exigem medição real com o mesmo corpus.
 
 ## Evidências de verificação
 
