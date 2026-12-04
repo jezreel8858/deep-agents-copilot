@@ -485,11 +485,11 @@ def _track_document(root, path, content):
 @pytest.mark.parametrize("lifecycle", ["draft", "historical", "deprecated", "superseded"])
 def test_document_gate_cannot_be_disabled_by_self_declared_lifecycle(documentary_git_repo, lifecycle):
     sync, root = documentary_git_repo
-    _track_document(root, "guide.md", "[Local](file:///C:/workspace/failure.md)\n")
+    _track_document(root, "guide.md", "[Local](file:///Z:/synthetic-fixture/failure.md)\n")
     assert sync.main(["--gate"]) == 1
 
     _track_document(root, "guide.md",
-                    f"---\nlifecycle: {lifecycle}\n---\n[Local](file:///C:/workspace/failure.md)\n")
+                    f"---\nlifecycle: {lifecycle}\n---\n[Local](file:///Z:/synthetic-fixture/failure.md)\n")
     report = sync.document_audit_report(root)
     assert any(f["status"] == "CONFIRMED" for f in report["findings"])
     assert sync.main(["--gate"]) == 1
@@ -504,7 +504,7 @@ def test_document_gate_cannot_be_disabled_by_moving_a_nonportable_link(documenta
     import subprocess
 
     sync, root = documentary_git_repo
-    _track_document(root, "guide.md", "[Local](file:///C:/workspace/failure.md)\n")
+    _track_document(root, "guide.md", "[Local](file:///Z:/synthetic-fixture/failure.md)\n")
     assert sync.main(["--gate"]) == 1
     (root / destination).parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(["git", "mv", "--", "guide.md", destination], cwd=root, check=True)
@@ -524,7 +524,7 @@ def test_document_gate_fails_closed_with_invalid_normative_source(documentary_gi
     else:
         _track_document(root, "CLAUDE.md", source)
     assert sync.main(["--gate"]) == 1
-    _track_document(root, "guide.md", "[Local](file:///C:/workspace/failure.md)\n")
+    _track_document(root, "guide.md", "[Local](file:///Z:/synthetic-fixture/failure.md)\n")
     report = sync.document_audit_report(root)
     assert report["normative_errors"]
     assert any(f["status"] == "CONFIRMED" for f in report["findings"])
@@ -577,8 +577,8 @@ def test_baseline_comparison_uses_real_reports_and_git_rename(documentary_git_re
     import subprocess
 
     sync, root = documentary_git_repo
-    _track_document(root, "old.md", "[Same](file:///C:/workspace/unchanged.md)\n")
-    _track_document(root, "removed.md", "[Resolved](file:///C:/workspace/resolved.md)\n")
+    _track_document(root, "old.md", "[Same](file:///Z:/synthetic-fixture/unchanged.md)\n")
+    _track_document(root, "removed.md", "[Resolved](file:///Z:/synthetic-fixture/resolved.md)\n")
     subprocess.run(["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
                     "commit", "--quiet", "-m", "baseline"], cwd=root, check=True)
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
@@ -587,7 +587,7 @@ def test_baseline_comparison_uses_real_reports_and_git_rename(documentary_git_re
     baseline.write_text(capsys.readouterr().out, encoding="utf-8")
     subprocess.run(["git", "mv", "--", "old.md", "renamed.md"], cwd=root, check=True)
     _track_document(root, "removed.md", "# Reference fixed\n")
-    _track_document(root, "added.md", "[New](file:///C:/workspace/new.md)\n")
+    _track_document(root, "added.md", "[New](file:///Z:/synthetic-fixture/new.md)\n")
     monkeypatch.setitem(sync.DOCUMENT_FINDING_SEVERITY, "environment_absolute_link", "CRITICAL")
 
     assert sync.main(["--report", "--compare-baseline", str(baseline), "--rename-from", revision]) == 0
