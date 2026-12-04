@@ -853,7 +853,7 @@ def test_gateway_candidate_plan_comes_from_the_validated_materialization(tmp_pat
              "completed": {}, "locked": False, "scope": {}}
     receipt = {"agent": agent, "step_id": stage["step_id"], "agent_mode": "author", "agent_mode_contract": 1,
                "workflow_trace_id": trace, "n": 1, "handoff_seq": 1, "status": "done", "plan_ref": different,
-               "step_delta": {"mode": "readonly_analysis", "plan_conformance": {"within_allowed_files": True},
+               "step_delta": {"mode": "readonly_analysis", "plan_conformance": {"within_allowed_files": True, "out_of_scope_files": []},
                            "materialized_plan_ref": ref}}
     accepted = governance_pipeline.gateway_graph_receipt(
         tmp_path, state, stage, "```yaml\nreceipt: " + json.dumps(receipt) + "\n```"

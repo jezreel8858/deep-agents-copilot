@@ -916,6 +916,24 @@ receipt:
 """
 
 
+def _receipt_conformance_cases() -> list[dict]:
+    return json.loads(KERNEL_FIXTURES.read_text(encoding="utf-8"))["receipt_plan_conformance"]
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível no ambiente")
+@pytest.mark.parametrize("case", _receipt_conformance_cases(), ids=lambda case: case["id"])
+def test_stop_receipt_conformance_matches_canonical_cases(case, tmp_path):
+    repo = _init_temp_git_repo(tmp_path)
+    (repo / SCOPED_FILE).write_text("class Updated {}\n", encoding="utf-8")
+    note = _receipt().replace(
+        "plan_conformance:\n      within_allowed_files: true\n      out_of_scope_files: []",
+        "plan_conformance: " + json.dumps(case["input"]),
+    )
+    _, result = _run_hook(repo, {"cwd": str(repo), "hook_event_name": "Stop", "last_assistant_message": note})
+    assert result["reason_code"] == case["expected"]
+    assert result["decision"] == ("approve" if case["expected"] == "allowed" else "block")
+
+
 def _stop_fixture_cases() -> list[dict]:
     fixtures = json.loads(KERNEL_FIXTURES.read_text(encoding="utf-8"))
     return [case for case in fixtures["cases"] if "stop" in case["hosts"]]
@@ -1421,17 +1439,26 @@ def test_capability_receipt_rejects_downgrade_and_conflicting_replay(tmp_path):
         })
 
     legacy = {k: v for k, v in valid.items() if k not in {"agent_mode_contract", "agent_mode"}}
+    conformance_cases = [case for case in _receipt_conformance_cases() if case["expected"] != "allowed"]
+    invalid_conformance = [
+        send({**valid, "step_delta": {**valid["step_delta"], "plan_conformance": case["input"]}})
+        for case in conformance_cases
+    ]
     replies, _ = _mcp(tmp_path, [
         ("assess_execution_profile", {"trace": trace, "workflow": "WORKFLOW-PROMPT-SYNTHESIS",
                                      "evidence": LEITURA_VERIFICADA,
                                      "structural": {"kind": "conceptual"}}),
-        send(legacy), send({**valid, "agent_mode": "solution"}), send({**valid, "workflow_trace_id": "other"}),
-        send(valid), send(valid), send({**valid, "verdict_from_agent": "different"}),
+        send(legacy), send({**valid, "agent_mode_contract": 0}), send({**valid, "agent_mode_contract": 99}),
+        send({**valid, "agent_mode": "solution"}), send({**valid, "workflow_trace_id": "other"}),
+        *invalid_conformance, send(valid), send(valid), send({**valid, "verdict_from_agent": "different"}),
     ])
-    assessment, downgraded, wrong, foreign, accepted, replayed, conflict = map(_tool_result, replies)
+    assessment, omitted, downgraded, unknown, wrong, foreign, *tail = map(_tool_result, replies)
+    *invalid, accepted, replayed, conflict = tail
+    assert [verdict["reasonCode"] for verdict in invalid] == [case["expected"] for case in conformance_cases]
+    assert all(verdict["canAdvance"] is False for verdict in invalid)
     assert assessment["next_dispatch"]["agent_mode"] == "requirements"
     assert "requirements-engineering-patterns" in assessment["next_dispatch"]["agent_skills"]["@arch-advisor"]
-    assert {out["reasonCode"] for out in (downgraded, wrong, foreign)} == {"receipt_mode_mismatch"}
+    assert {out["reasonCode"] for out in (omitted, downgraded, unknown, wrong, foreign)} == {"receipt_mode_mismatch"}
     assert accepted["canAdvance"] is True
     assert replayed["canAdvance"] is True and replayed["replayed"] is True
     assert conflict["reasonCode"] == "receipt_replay_conflict"

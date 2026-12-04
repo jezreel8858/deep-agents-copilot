@@ -843,6 +843,11 @@ def test_bound_gateway_dispatches_graph_then_rca_and_keeps_trace(tmp_path, fake_
                                        if line.startswith('{"agent":')))
             row["step_delta"]["graph_delivery_digest"] = delivery["graph_delivery_digest"]
             assert delivery["structural_context"]["evidence"][0]["facts"] == {"map": {"symbols": ["approvedTarget"]}}
+            previous = store.get_session("bound-graph").graph_workflow["completed"].copy()
+            row["step_delta"]["plan_conformance"] = {"within_allowed_files": True}
+            await callback("```yaml\nreceipt: " + json.dumps(row) + "\n```")
+            assert store.get_session("bound-graph").graph_workflow["completed"] == previous
+            row["step_delta"]["plan_conformance"]["out_of_scope_files"] = []
             await callback("```yaml\nreceipt: " + json.dumps(row) + "\n```")
             return _stub_completion()
 

@@ -306,6 +306,18 @@ def validate_output_contract(root, stage, agent, delta):
     return False
 
 
+def receipt_plan_conformance_reason(conformance):
+    if not isinstance(conformance, dict):
+        return "receipt_invalid"
+    allowed = conformance.get("within_allowed_files")
+    outside = conformance.get("out_of_scope_files")
+    if not isinstance(allowed, bool) or not isinstance(outside, list):
+        return "receipt_invalid"
+    if any(not isinstance(path, str) or not path.strip() for path in outside):
+        return "receipt_invalid"
+    return "allowed" if allowed and not outside else "plan_drift_detected"
+
+
 def receipt_matches_dispatch(receipt, stage, trace):
     """The required mode comes from the compiled, recorded stage, never the receipt."""
     version = stage.get("agent_mode_contract")

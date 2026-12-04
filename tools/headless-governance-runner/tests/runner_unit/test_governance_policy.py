@@ -79,6 +79,32 @@ def test_shared_kernel_decision_is_deterministic(case: dict) -> None:
         decision.allowed = False
 
 
+def test_receipt_schema_requires_canonical_plan_conformance_fields():
+    import yaml
+
+    schema_file = FIXTURES.parents[2] / (
+        ".github/skills/agent-contracts/references/receipt-step-delta-schema.yaml"
+    )
+    schema = yaml.safe_load(schema_file.read_text(encoding="utf-8"))
+    delta = schema["schema"]["receipt"]["step_delta"]["fields"]
+    assert delta["plan_conformance"]["required"] is True
+    fields = delta["plan_conformance"]["fields"]
+    assert fields["within_allowed_files"]["required"] is True
+    assert fields["within_allowed_files"]["type"] == "boolean"
+    assert fields["out_of_scope_files"]["required"] is True
+    assert fields["out_of_scope_files"]["type"] == "list[string]"
+    assert delta["technical_context_digest"]["type"] == "string"
+
+
+@pytest.mark.parametrize(
+    "case", json.loads(FIXTURES.read_text(encoding="utf-8"))["receipt_plan_conformance"], ids=lambda case: case["id"],
+)
+def test_shared_receipt_conformance_matches_canonical_cases(case):
+    from governance_runner.routing.graph_policy import receipt_plan_conformance_reason
+
+    assert receipt_plan_conformance_reason(case["input"]) == case["expected"]
+
+
 def test_approval_without_time_evidence_is_denied() -> None:
     decision = decide_approval(
         scope_matches=True, expires_at=None, now=datetime.fromisoformat("2026-01-02T11:00:00Z")

@@ -1,5 +1,55 @@
 {
   "version": 1,
+  "receipt_plan_conformance": [
+    {
+      "id": "valid_conformance",
+      "input": {
+        "within_allowed_files": true,
+        "out_of_scope_files": []
+      },
+      "expected": "allowed"
+    },
+    {
+      "id": "empty_conformance",
+      "input": {},
+      "expected": "receipt_invalid"
+    },
+    {
+      "id": "wrong_boolean_type",
+      "input": {
+        "within_allowed_files": "true",
+        "out_of_scope_files": []
+      },
+      "expected": "receipt_invalid"
+    },
+    {
+      "id": "missing_scope_array",
+      "input": {
+        "within_allowed_files": true
+      },
+      "expected": "receipt_invalid"
+    },
+    {
+      "id": "malformed_scope_array",
+      "input": {
+        "within_allowed_files": true,
+        "out_of_scope_files": [
+          false
+        ]
+      },
+      "expected": "receipt_invalid"
+    },
+    {
+      "id": "declared_drift",
+      "input": {
+        "within_allowed_files": false,
+        "out_of_scope_files": [
+          "src/other.py"
+        ]
+      },
+      "expected": "plan_drift_detected"
+    }
+  ],
   "cases": [
     {
       "id": "read_only_write",

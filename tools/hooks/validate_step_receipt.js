@@ -503,6 +503,17 @@ const isRecord = (value) => value !== null && typeof value === 'object' && !Arra
 const isText = (value) => typeof value === 'string' && value.trim().length > 0;
 const isTextList = (value) => Array.isArray(value) && value.every(isText);
 
+function receiptPlanConformanceReason(conformance) {
+  if (!isRecord(conformance)
+      || typeof conformance.within_allowed_files !== 'boolean'
+      || !isTextList(conformance.out_of_scope_files)) {
+    return 'receipt_invalid';
+  }
+  return !conformance.within_allowed_files || conformance.out_of_scope_files.length > 0
+    ? 'plan_drift_detected'
+    : 'allowed';
+}
+
 function validateReceiptPayload({ receipt, cwd, gitChangedFiles }) {
   const errors = [];
 
@@ -576,29 +587,12 @@ function validateReceiptPayload({ receipt, cwd, gitChangedFiles }) {
       }
     }
 
-    const conformance = delta.plan_conformance;
-    if (!isRecord(conformance)) {
-      errors.push("R-064/R-068: 'step_delta.plan_conformance' é obrigatório.");
-    } else {
-      if (typeof conformance.within_allowed_files !== 'boolean'
-          || !isTextList(conformance.out_of_scope_files)) {
-        errors.push("R-068: 'step_delta.plan_conformance' exige booleano e lista de caminhos.");
-      }
-      if (conformance.within_allowed_files === false) {
-        driftDetected = true;
-        errors.push(
-            'R-064 (plan_drift_detected): step_delta.plan_conformance.within_allowed_files == false.'
-        );
-      }
-      if (
-          Array.isArray(conformance.out_of_scope_files) &&
-          conformance.out_of_scope_files.length > 0
-      ) {
-        driftDetected = true;
-        errors.push(
-            'R-064 (plan_drift_detected): Arquivos fora de escopo declarados.'
-        );
-      }
+    const conformanceReason = receiptPlanConformanceReason(delta.plan_conformance);
+    if (conformanceReason === 'receipt_invalid') {
+      errors.push("R-068: 'step_delta.plan_conformance' exige booleano e lista de caminhos.");
+    } else if (conformanceReason === 'plan_drift_detected') {
+      driftDetected = true;
+      errors.push('R-064 (plan_drift_detected): Conformidade de escopo negada no recibo.');
     }
   }
 
@@ -696,7 +690,7 @@ function validateReceiptPayload({ receipt, cwd, gitChangedFiles }) {
     errors,
     driftDetected,
     touchedCount: touchedPaths.length,
-    reasonCode: reasonCode ?? (errors.length ? 'receipt_invalid' : 'allowed'),
+    reasonCode: reasonCode ?? (driftDetected ? 'plan_drift_detected' : errors.length ? 'receipt_invalid' : 'allowed'),
   };
 }
 
@@ -968,6 +962,7 @@ module.exports = {
   getTurnChangedFiles,
   checkAllowedFiles,
   validateReceiptPayload,
+  receiptPlanConformanceReason,
   validateDispatchReceipt,
   matchesCapabilityReceipt,
   appendAuditLog,

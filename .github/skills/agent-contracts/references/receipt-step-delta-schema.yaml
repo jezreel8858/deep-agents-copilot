@@ -132,9 +132,11 @@ schema:
           fields:
             within_allowed_files:
               type: boolean
+              required: true
               description: "true se 100% dos arquivos tocados pertencem a allowed_files (e target_files, se declarado)"
             out_of_scope_files:
               type: list[string]
+              required: true
               description: "Lista vazia []; qualquer item dispara Plan Drift Detection no agent-root"
         graph_delivery_digest:
           type: string
@@ -189,6 +191,10 @@ schema:
           type: string
           default: "N/A"
           description: "Chave 'wf:<trace>:delta:step-<n>' no ctx_index quando qualquer lista exceder 10 itens"
+        technical_context_digest:
+          type: string
+          required: false
+          description: "Obrigatório quando a etapa exige entrega técnica; deve coincidir com o digest registrado pelo runtime."
         notes_for_next_step:
           type: string
           required: true
