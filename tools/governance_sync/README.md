@@ -40,7 +40,7 @@ O comando funciona localmente com Python, PyYAML e jsonschema. O Copilot lê o M
 
 ## Relatório documental inicial
 
-`python -m tools.governance_sync --report` emite um relatório JSON no contrato de findings existente. É somente leitura e mantém o comportamento dos três modos de sincronização. O relatório verifica destinos de links relativos simples em Markdown e aponta candidatos rastreados em `.coverage` e `.egg-info`. Candidatos são `UNKNOWN` até classificação e evidência de impacto. O relatório explicita cobertura incompleta como `PARTIAL`.
+`python -m tools.governance_sync --report` emite um relatório JSON no contrato de findings existente. É somente leitura e mantém o comportamento dos três modos de sincronização. O relatório verifica destinos de links relativos simples em Markdown e aponta candidatos rastreados em `.coverage` e `.egg-info`. Links mecanicamente inválidos em documentos versionados vigentes podem ter estado `CONFIRMED`; destinos ambíguos e artefatos sem comprovação ficam como `UNKNOWN`. O relatório explicita cobertura incompleta como `PARTIAL`.
 
 Use `snapshot_ref` para identificar a coleta e `finding_id` para comparar snapshots. O ID deriva da regra, do arquivo e do destino normalizado. Mudanças de linha preservam a identidade. O modo retorna 2 quando a descoberta falha e 0 ao emitir o relatório. Ele não bloqueia o CI por candidatos preexistentes.
 
@@ -53,4 +53,9 @@ A classificação neste comando produz efeito no Governance Sync. Outros consumi
 
 ### Inventário gerado do Repo Map
 
-A região `governance-sync:begin repo-inventory` / `governance-sync:end repo-inventory` deriva contagens das fontes canônicas existentes e topologia do índice Git. `--check` detecta drift e marcadores inválidos, `--dry-run` exibe o diff, e `--apply` atualiza a região pelo mecanismo de escrita existente. Manter prosa e explicações de caminhos locais fora da região gerada.
+A região `governance-sync:begin repo-inventory` / `governance-sync:end repo-inventory` deriva contagens das fontes canônicas existentes e topologia do índice Git. `--check` detecta drift e exige exatamente um par de marcadores válidos na ordem correta, `--dry-run` exibe o diff, e `--apply` atualiza a região pelo mecanismo de escrita existente. Manter prosa e explicações de caminhos locais fora da região gerada.
+
+`python -m tools.governance_sync --gate` retorna 1 para violações confirmadas ou erro de leitura reportado e 2 se a coleta falhar antes de produzir resultado. A checagem é restrita às verificações mecânicas cobertas. A saída `PARTIAL` permanece explícita quando há controles ou consumidores ainda sem cobertura.
+
+
+Para registrar a dívida, guarde a saída de `--report` e o SHA coletado. Compare duas coletas com `python -m tools.governance_sync --report --compare-baseline <relatório.json> --rename-from <sha>`. A comparação aponta achados novos, resolvidos e agravados. Ela não é aceita por `--gate`, de modo que alterar um relatório anterior não introduz tolerância no CI.

@@ -62,70 +62,7 @@ Centraliza todo o conhecimento técnico em quatro quadrantes Diátaxis:
 
 ## Estrutura Física do Repositório
 
-```
-deep-agents-copilot/
-├── CLAUDE.md                                    # Governança global (CLAUDE.md)
-├── README.md                                    # Visão geral do repositório
-├── .ignore / .rgignore                          # Whitelist para ripgrep indexar .github/
-│
-├── .github/
-│   ├── copilot-instructions.md                  # Instruções operacionais Copilot (enxuto)
-│   ├── projects.local.yaml                      # Overlay local de projetos (gitignored, R-043)
-│   ├── projects.local.yaml.example              # Template rastreado do overlay local (R-043)
-│   │
-│   ├── agents/                                  # 34 agentes no catálogo raiz
-│   │   ├── catalog.yaml                         # ⭐ Catálogo com modelos e metadados dos agents (ÚNICO)
-│   │   ├── routing-graph.yaml                   # ⭐ Grafo estrutural de transições (33 nós)
-│   │   ├── workflows.md                         # ⭐ Especificação dos 10 Workflows Canônicos e de Ciclo de Vida
-│   │   ├── agent-root.agent.md                  # Orquestrador plano de workflow (R-068)
-│   │   ├── agent-router.agent.md                # Entry point obrigatório (R-037/R-042)
-│   │   ├── arch-advisor.agent.md          # Refinamento de prompt (R-041)
-│   │   ├── debugger (modo triage).agent.md                  # Triagem de bugs
-│   │   ├── pr-gatekeeper.agent.md               # Preparação de PR e commit
-│   │   ├── ... (outros agents raiz)
-│   │   │
-│   │   ├── evals/                               # Suíte de regressão de roteamento
-│   │   │   └── casos-roteamento.yaml            # Casos canônicos, ambíguos e regressões
-│   │   │
-│   │
-│   ├── skills/                                  # 82 Skills Especializadas
-│   │   ├── .index.json                          # Índice estruturado JSON de skills
-│   │   ├── README.md                            # Catálogo descritivo de skills
-│   │   ├── agent-contracts/                     # Contratos de saída (references/receipt-step-delta-schema.yaml)
-│   │   └── ... (skills especializadas)
-│   │
-│   ├── prompts/                                 # Prompts Canônicos de Workflow (/init-context, /add-project-context...)
-│   │   └── README.md                            # Índice de prompts
-│   │
-│   └── instructions/                            # Adapters de Stack de Código
-│       ├── README.md                            # ⭐ SSOT de Binding e Adapters
-│       ├── angular-v21-frontend.instructions.md # Convenções Angular
-│       ├── spring-boot-backend.instructions.md  # Convenções Spring Boot
-│       ├── python-backend.instructions.md       # Convenções Python
-│       ├── database.instructions.md             # Convenções Banco de Dados
-│       ├── devops.instructions.md               # Convenções DevOps
-│       └── local/                               # Adapters locais de projetos (gitignored, R-043)
-│
-├── docs/                                        # Documentação de Produto, Arquitetura e Planos
-│   ├── README.md                                # Central unificada de documentação (Diátaxis)
-│   ├── repo-map.md                              # ⭐ Mapa do repositório para navegação determinística
-│   ├── plans/                                   # ⭐ Planos de Planejamento e Implementação por workflow (R-064)
-│   ├── agent-context/                           # Guias de uso de ferramentas
-│   ├── plan/                                    # Planos arquiteturais
-│   │   └── 20260830-090000-agent-profiles-taxonomy.md           # Taxonomia consolidada de agents de mercado
-│   ├── requirements/                            # Requisitos formais de sistema
-│   └── schemas/                                 # Schemas JSON canônicos (IR de migração)
-│
-├── tools/                                       # Ferramentas Utilitárias, Sync e Telemetria
-│   ├── codegraph-visualizer/                    # Visualizador de grafos de código
-│   ├── context-insight-visualizer/              # Visualizador de insights de contexto
-│   └── otel-langfuse/                           # Coletor OpenTelemetry proxy para Langfuse Cloud (ver docs/context/setup-telemetry-copilot.md)
-│
-└── tests/                                       # Suíte de Testes Automatizados (pytest)
-    ├── governance_audit/                        # Auditoria de regras, instruction budget e smells de governança
-    ├── routing_gate/                            # Quality gate de roteamento
-    └── operational_flow/                        # Testes de workflows operacionais
-```
+O [Repo Map](docs/repo-map.md) apresenta a topologia versionada e os inventários gerados. O [portal de documentação](docs/README.md) liga a arquitetura, as referências de operação, os planos e os componentes.
 
 ## Princípios Fundamentais
 
@@ -252,6 +189,8 @@ flowchart TD
 
 ## Cobertura de Mercado — Perfis de Agents
 
+Esta seção registra uma avaliação histórica. A composição vigente está no [catálogo de agentes](.github/agents/catalog.yaml) e no [índice de skills](.github/skills/.index.json).
+
 > Análise completa: [`docs/plans/architecture/20260830-090000-agent-profiles-taxonomy.md`](docs/plans/architecture/20260830-090000-agent-profiles-taxonomy.md) — consolidação de fontes de mercado (Anthropic, OpenAI, Microsoft, Google DeepMind, GitHub, SpecWeave, ArXiv) sobre quais perfis de agent devem existir em um flow multi-agent de desenvolvimento de software.
 
 ### O que o mercado recomenda (2026)
@@ -370,63 +309,9 @@ flowchart TB
 
 ---
 
-## Status Atual (2026-09-21 — Versão 2.29.0)
+## Estado do projeto
 
-### Governança Global & Blindagem Sistêmica
-- ✅ **Regras normativas consolidadas** (`CLAUDE.md` — Regras R-001 a R-068).
-- ✅ **Alívio de Instruction Budget & Contratos Estruturados (R-068)**: Compactação de instruções em `.github/copilot-instructions.md` e `agent-root.agent.md` com *Progressive Disclosure*, schema canônico `receipt-step-delta-schema.yaml` (`SSOT R-003`), propagação de `step_delta` + `overflow_ref` (claim-check > 10 itens), bloqueio automático de `plan_drift_detected` (`R-064`) e guarda de orçamento em `tests/governance_audit/test_instruction_budget.py`.
-- ✅ **Governança Estrita de Routers (R-054 / Smell 2.23)**: Least privilege com baseline de 7 tools, Zero Pre-Routing Discovery e Flat Delegation universal para eliminar consumo inútil de créditos.
-- ✅ **Portão de Reúso e Generalização Sistêmica (R-055 — Anti-Silo Fix)**: Avaliação compulsória de impacto em peers (Q1), templates canônicos (Q2) e testes determinísticos (Q3) em qualquer manutenção.
-- ✅ **Precedência Mandatória e Blindagem Universal de Context Mode (R-008 e R-056 / Smell 2.24)**: Primazia absoluta de sandboxing para leitura, modificação e criação de arquivos (Think-in-Code) blindada em 100% dos 49 agentes mutadores de todas as stacks, templates canônicos e fábrica (`governance-maintainer`, modo `create`), com proibição estrita de ferramentas nativas de editor e terminal quando context-mode disponível (rebaixadas a fallback exclusivo de indisponibilidade).
-- ✅ **Proibição Estrita de Terceirização de Edição Manual ao Usuário (R-057 / Smell 2.25 — Anti-Manual User Delegation)**: Erradicação de becos sem saída onde agentes analíticos e de triagem (read-only) instruíam o usuário a editar código por falta de tools; avanço determinístico de workflow e delegação plana obrigatória para executores downstream.
-- ✅ **Single-Turn MCP Batching Compulsório (R-008, R-046, R-056 / Smell 2.26)**: Erradicação do MCP Tool Chaining sequencial no chat; exigência de consolidação em chamada única via `ctx_batch` ou script síncrono único em `ctx_execute` para análises multi-arquivo, diffs e comandos, com paridade de tooling em 100% dos agentes do catálogo.
-- ✅ **Workflows Canônicos Determinísticos (R-050)**: 10 workflows operacionais com State Machines rígidas e banners visuais anti-cegueira.
-- ✅ **Endurecimento Determinístico e Paridade de Governança em Bugfix e Refatoração (`WORKFLOW-BUG-FIX` e `WORKFLOW-REFACTORING`)**: Paridade estrita de rigor determinístico equivalente à migração de frameworks, erradicando intuições causais e efeitos colaterais silenciosos:
-  - **`WORKFLOW-BUG-FIX`**: RCA estruturado (5 Whys / Fishbone) sob a regra inegociável *evidence before hypothesis* (mínimo de 2 fontes independentes de evidência técnica observável: stack trace, runtime log, payload de rede, APM ou teste isolado); classificação determinística compulsória entre falha `flaky` (instabilidade intermitente por concorrência/ambiente/poluição de estado) vs `regressao_real`; pré-requisito mandatório de declaração antecipada de `blast_radius_estimado` (callers e módulos afetados) e `rollback_plan` no `workflow_state` antes de emitir diff cirúrgico; **Mini Mutation-Check** proporcional ao risco no Estado 4 (injeção de 1 a 3 mutantes sintéticos eliminados pelo Red Test, erradicando falsos-verdes); e **Observação Pós-Fix / Canary Gate** no Estado 5 com métricas de telemetria e janela de observação definidas para defeitos críticos (P0/P1, segurança, autenticação e integridade de dados).
-  - **`WORKFLOW-REFACTORING`**: **Contract Testing** formal (**Pact-style / consumer-driven** contract tests ou OpenAPI / JSON Schema Diff) no gate de contratos (Estado 2a) para proteção de APIs públicas e contratos entre múltiplos módulos; **Camada de Redundância Proporcional ao Blast Radius** no Estado 5 para blast radius moderado ou alto, composta por: (1) Auditoria Reversa de Símbolos (`reverse_symbol_audit` via grafo determinístico), (2) Mini Mutation Gate (`mini_mutation_gate` na Golden Master) e (3) Differential Replay Leve (`differential_replay_leve` comparando snapshots de entrada e saída pré/pós refatoração); e governança de Rollback fortalecida no Estado 5b com cálculo, registro e reporte quantitativo do **`blast_radius_revertido`** (nós Mikado revertidos, arquivos e callers restaurados) no `workflow_state`.
-- ✅ **Migração Determinística com Tríplice Redundância Pós-Migração**: Elevação do `WORKFLOW-FRAMEWORK-MIGRATION` para 6 etapas canônicas com Symbol Exhaustion Gate, Anti-Omission AST Validator, Reverse Orphan Audit, Mutation Parity e Differential Shadow Replay.
-- ✅ **Portal Unificado de Documentação & Framework Diátaxis**: Centralização em [`docs/README.md`](docs/README.md) e formalização do [`AI_GOVERNANCE_DOCUMENTATION_GUIDE.md`](docs/architecture/AI_GOVERNANCE_DOCUMENTATION_GUIDE.md) alinhado a NIST AI RMF, ISO 42001 e OWASP Agentic AI.
-- ✅ **Suíte de Testes Automatizados**: **193 testes determinísticos 100% passando** no pytest.
-
-### Adapters de Stack
-- ✅ `spring-boot-backend.instructions.md` — Java/Spring Boot
-- ✅ `angular-v21-frontend.instructions.md` — Angular 21
-- ✅ `python-backend.instructions.md` — Python
-- ✅ `database.instructions.md` — Banco de dados / Migrações
-- ✅ `devops.instructions.md` — Docker, Kubernetes, CI/CD
-
-### Agents (35 catalogados na raiz — ver [§ Cobertura de Mercado](#cobertura-de-mercado--perfis-de-agents) para o mapa completo)
-- ✅ `agent-router` v1.5.0 — PASSO 0.3 de re-triagem por deriva de intenção (R-042), output com campo `Agente Ativo`, roteamento direto para todos os 37 agents downstream
-- ✅ `arch-advisor` (modo `prompt_synthesis`) — passo mandatório pós-Health Check (R-041), loop de auto-refinamento (máx. 5 iterações)
-- ✅ 37 agents downstream especializados no catálogo raiz (mais 24 especialistas em 8 stacks), agrupados por função:
-  - **Planejamento/Análise:** `arch-advisor` (modo `requirements`), `deep-search`, `arch-advisor` (modo `feature_planning`), `plan-critic`
-  - **Arquitetura/Design:** `arch-advisor` (modo `solution`), `codegraph-engine`, `docs-engineer` (modo `business_rules`), `arch-advisor` (modo `refactoring_planning`), `arch-advisor` (modo `ddd`)
-  - **Entrega por papel** • `arch-advisor`, `developer`, `test-engineer` e `developer` (modo `database`)
-  - **Qualidade/Validação:** `debugger` (modo `triage`), `debugger`, `arch-advisor` (modo `test_strategy`), `code-review`, `security-reviewer`
-  - **Documentação:** `docs-engineer` (modos `author`/`curate`)
-  - **Governança de Agents/Skills/Prompts/Memória/Entrega:** `governance-maintainer`, `agent-auditor`, `governance-maintainer` (modo `binding`), `pr-gatekeeper`
-
-### Skills (82 indexadas)
-- ✅ Tier 1 (Core — 15 Tier 1): `context-mode`, `efficient-batch-code-modification`, `agent-contracts`, `handoff-governance`, `confidence-fallback-policy`, `agent-safety-guardrails`, `terminal-governance`, `code-tracing`, `business-rules-governance`, `java-jdk-backend-governance`, entre outras
-- ✅ Tier 2 (Support — 66 Tier 2): 66 skills cobrindo testing (backend/frontend/Spring Boot/Angular/React/Python), observability, quality, tooling, research, frontend patterns, backend patterns, **documentation** (`documentation-writing-patterns`), **requisitos** (`requirements-engineering-patterns`), **segurança** (`security-review-patterns`), **performance** (`performance-engineering-patterns`), **compliance** (`compliance-governance-patterns`), **decomposição de tarefas** (`task-decomposition-patterns`), **conformidade de planos R-064** (`plan-conformance-patterns`) e **DevOps** (`devops-agent-patterns`)
-- ✅ Tier 3 (Experimental — 1 Tier 3): `agent-memory-policy` — memória episódica/semântica/procedimental
-
-### Consolidações e Gaps de Mercado Fechados (2026-09-02)
-- ✅ Fusões canônicas para redução de redundância semântica: `arch-advisor` (modo `test_strategy`) (estratégia e matriz de risco), `docs-engineer` (unifica author/curate) e `governance-maintainer` (absorve a fábrica de agent/skill/prompt no modo `create`).
-- ✅ Novos perfis especializados enterprise integrados: `pr-gatekeeper` (preparação de PR pós quality gate blindado contra quebra de fences de markdown) e `developer` (modo `database`) (migrações de schema e integridade).
-- ✅ Agents de maturidade enterprise e governança adicionados: `security-reviewer`, `arch-advisor` (modo `feature_planning`), `plan-critic`, `debugger`, `arch-advisor` (modo `refactoring_planning`).
-- ✅ Governança sincronizada atomicamente (R-015/R-040): `catalog.yaml` (34 agentes na raiz), `README.md` (raiz e agents), `routing-graph.yaml` (15 nós) e `casos-roteamento.yaml`.
-- ✅ Cobertura de perfis de mercado: **~95% dos 22 perfis consolidados**.
-
-### Artefatos Estruturais de Orquestração
-- ✅ `.github/agents/routing-graph.yaml` — grafo de roteamento declarado (R-040): 33 nós, arestas condicionais e política de cascata rule-based→semantic→LLM; aresta reversa universal `*downstream → agent-router` (R-042)
-- ✅ `.github/agents/evals/casos-roteamento.yaml` — suíte de testes de regressão de roteamento (canônicos, ambíguos, regressão, segurança + variantes)
-- ✅ `.github/instructions/README.md` v1.2 — seção `governance_artefacts` com os artefatos estruturais
-- ✅ `docs/plans/architecture/20260830-090000-agent-profiles-taxonomy.md` — análise consolidada de mercado + gaps + recomendações
-
-### Anti Sticky-Session (R-042)
-- ✅ Todo agent downstream/specialist declara seção "Retorno ao Router" com gatilho objetivo de deriva de intenção (mudança de verbo de ação, stack fora de competência, pedido de execução em agent read-only).
-- ✅ Visibilidade obrigatória: toda resposta abre com `Agente Ativo: <name>` e sinalização de handoff quando aplicável.
+Consulte o [guia de arquitetura](docs/architecture/ARCHITECTURE_AND_GOVERNANCE_GUIDE.md) para a organização Capability-First, o [Repo Map](docs/repo-map.md) para contagens vigentes e o [guia de testes](tests/README.md) para coleta e execução da suíte.
 
 ### Agentes de entrega
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from copy import deepcopy
 from pathlib import Path
 
@@ -305,6 +306,14 @@ def repositorio_sync(repositorio_isolado: Path) -> Path:
         if not alvo.exists():
             alvo.parent.mkdir(parents=True, exist_ok=True)
             alvo.write_text("# Fixture\n", encoding="utf-8")
+    repo_map = repositorio_isolado / "docs/repo-map.md"
+    repo_map.write_text(
+        "# Fixture\n\n<!-- governance-sync:begin repo-inventory -->\n"
+        "<!-- governance-sync:end repo-inventory -->\n",
+        encoding="utf-8",
+    )
+    subprocess.run(["git", "init", "--quiet"], cwd=repositorio_isolado, check=True)
+    subprocess.run(["git", "add", "--", "docs/repo-map.md"], cwd=repositorio_isolado, check=True)
     return repositorio_isolado
 
 

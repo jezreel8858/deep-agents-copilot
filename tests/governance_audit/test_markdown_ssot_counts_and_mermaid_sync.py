@@ -217,7 +217,7 @@ def test_document_report_is_read_only_and_uses_stable_candidate_ids(tmp_path) ->
     )
     (tmp_path / "existing.md").write_text("", encoding="utf-8")
     (tmp_path / ".coverage").write_bytes(b"fixture")
-    subprocess.run(["git", "add", "--", ".coverage"], cwd=tmp_path, check=True)
+    subprocess.run(["git", "add", "--", ".coverage", "existing.md"], cwd=tmp_path, check=True)
     snapshot = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
                 for p in (source, tmp_path / ".coverage", tmp_path / ".git/index")}
 
@@ -324,3 +324,137 @@ def test_repo_map_inventory_preserves_manual_content_and_is_idempotent(tmp_path)
     malformed = original + f"{INVENTORY_END}\r\n".encode()
     with pytest.raises(ValueError, match="marcadores"):
         _project_repo_inventory(tmp_path, malformed, counts)
+
+
+@pytest.mark.parametrize("corrupt", [
+    lambda s, begin, end: s.replace(begin + "\n", ""),
+    lambda s, begin, end: s.replace(end + "\n", ""),
+    lambda s, begin, end: s.replace(begin + "\n", "").replace(end + "\n", ""),
+    lambda s, begin, end: s.replace(f"{begin}\nstale\n{end}\n", ""),
+    lambda s, begin, end: s.replace(begin, begin + "\n" + begin),
+    lambda s, begin, end: s.replace(end, end + "\n" + end),
+    lambda s, begin, end: s.replace("repo-inventory", "legacy-inventory"),
+], ids=["missing-begin", "missing-end", "missing-both", "missing-region",
+        "duplicate-begin", "duplicate-end", "changed-id"])
+def test_repo_inventory_rejects_ambiguous_regions(tmp_path, corrupt) -> None:
+    from tools.governance_sync.sync_docs_counts_and_mermaid import (
+        INVENTORY_BEGIN, INVENTORY_END, _project_repo_inventory,
+    )
+
+    begin, end = INVENTORY_BEGIN, INVENTORY_END
+    s = f"Manual before\n{begin}\nstale\n{end}\nManual after\n"
+    with pytest.raises(ValueError, match="marcadores"):
+        _project_repo_inventory(tmp_path, corrupt(s, begin, end).encode(),
+                                collect_ssot_counts(REPO_ROOT))
+
+
+def test_repo_inventory_rejects_inverted_markers(tmp_path) -> None:
+    from tools.governance_sync.sync_docs_counts_and_mermaid import (
+        INVENTORY_BEGIN, INVENTORY_END, _project_repo_inventory,
+    )
+
+    inverted = f"{INVENTORY_END}\nstale\n{INVENTORY_BEGIN}\n".encode()
+    with pytest.raises(ValueError, match="marcadores"):
+        _project_repo_inventory(tmp_path, inverted, collect_ssot_counts(REPO_ROOT))
+
+
+def test_canonical_documentation_uses_live_indexes_and_no_obsolete_cli_flags() -> None:
+    map_text = (REPO_ROOT / "docs/repo-map.md").read_text(encoding="utf-8")
+    assert "repo-inventory" in map_text
+    assert not re.search(r"\b(?:40|64) agents\b|\b82 skills\b", map_text, re.IGNORECASE)
+    for name in ("docs/plans/README.md", "docs/plans/implementation/README.md"):
+        text = (REPO_ROOT / name).read_text(encoding="utf-8")
+        assert "REVIEW_PENDING" in text
+        assert "--validate-v2" not in text
+        assert "@<stack>-arch-advisor" not in text
+
+
+def test_document_gate_distinguishes_confirmed_and_ambiguous_references(tmp_path):
+    import subprocess
+
+    from tools.governance_audit_findings.validate_findings import validate_report
+    from tools.governance_sync.sync_docs_counts_and_mermaid import (
+        document_audit_report, document_gate_violations,
+    )
+
+    subprocess.run(["git", "init", "--quiet"], cwd=tmp_path, check=True)
+    (tmp_path / "CLAUDE.md").write_text("R-033 — sincronização documental\n", encoding="utf-8")
+    (tmp_path / "README.md").write_text(
+        "[Environment][local]\n\n[local]: file:///C:/work/generated.md\n"
+        "[Outside](../outside.md)\n[Bad line](README.md#L9000)\n"
+        "[Possible](later.md)\n[External](https://example.com/a)\n"
+        "```md\n[Example](D:/sample/foo.md)\n```\n",
+        encoding="utf-8",
+    )
+    subprocess.run(["git", "add", "--", "CLAUDE.md", "README.md"], cwd=tmp_path, check=True)
+    report = document_audit_report(tmp_path)
+
+    assert report["audit_status"] == "PARTIAL"
+    assert report["summary"] == {"CONFIRMED": 3, "UNKNOWN": 1}
+    assert not validate_report(report, tmp_path)
+    assert len(document_gate_violations(report)) == 3
+    assert "later.md" not in " ".join(document_gate_violations(report))
+
+
+def test_document_governance_completed_plans_have_real_review_metadata() -> None:
+    import yaml
+
+    for path in (REPO_ROOT / "docs/plans/implementation").glob("*-documentation-governance-*.md"):
+        metadata = yaml.safe_load(path.read_text(encoding="utf-8").split("---", 2)[1])
+        if metadata["status"] != "COMPLETED":
+            continue
+        assert metadata["approved"] is True, path
+        assert metadata["progress"] == 100, path
+        assert metadata["post_exec_review_verdict"] in {"PASS", "PASS_WITH_WARNINGS"}, path
+        assert metadata["post_exec_reviewer"], path
+        assert metadata["post_exec_reviewed_at"], path
+
+
+@pytest.mark.parametrize("destination", ["docs/archive/old.md", "docs/examples/old.md",
+                                         "docs/reference/old.md"])
+def test_declared_normative_source_cannot_bypass_gate_by_moving(tmp_path, destination):
+    import subprocess
+
+    from tools.governance_audit_findings.validate_findings import validate_report
+    from tools.governance_sync.sync_docs_counts_and_mermaid import (
+        document_audit_report, document_gate_violations,
+    )
+
+    subprocess.run(["git", "init", "--quiet"], cwd=tmp_path, check=True)
+    (tmp_path / "CLAUDE.md").write_text("R-033 — sincronização documental\n", encoding="utf-8")
+    (tmp_path / "README.md").write_text(
+        f"---\nsource_of_truth:\n  - {destination}\n---\n"
+        f"[Consulta histórica]({destination})\n", encoding="utf-8",
+    )
+    target = tmp_path / destination
+    target.parent.mkdir(parents=True)
+    target.write_text("---\nlifecycle: historical\n---\n", encoding="utf-8")
+    subprocess.run(["git", "add", "--", "CLAUDE.md", "README.md", destination],
+                   cwd=tmp_path, check=True)
+    report = document_audit_report(tmp_path)
+    assert not validate_report(report, tmp_path)
+    assert len(document_gate_violations(report)) == 1
+    assert "noncurrent_normative_source" in document_gate_violations(report)[0]
+
+
+def test_comparison_flags_new_worsened_and_resolved_without_allowing_debt():
+    from tools.governance_sync.sync_docs_counts_and_mermaid import compare_document_findings
+
+    def finding(path, kind, severity, fid):
+        return {"status": "CONFIRMED", "affected_artifact": path, "finding_type": kind,
+                "severity": severity, "finding_id": fid}
+
+    previous = {"snapshot_ref": "baseline", "findings": [
+        finding("old.md", "anchor", "LOW", "old"),
+        finding("removed.md", "link", "HIGH", "removed"),
+        finding("appendix.md", "path", "HIGH", "old-path"),
+    ]}
+    current = {"snapshot_ref": "result", "findings": [
+        finding("renamed.md", "anchor", "HIGH", "renamed"),
+        finding("new.md", "link", "HIGH", "new"),
+        finding("appendix.md", "path", "HIGH", "new-path"),
+    ]}
+    comparison = compare_document_findings(previous, current, {"old.md": "renamed.md"})
+    assert comparison["new"] == ["new"]
+    assert comparison["resolved"] == ["removed"]
+    assert comparison["worsened"] == ["renamed"]

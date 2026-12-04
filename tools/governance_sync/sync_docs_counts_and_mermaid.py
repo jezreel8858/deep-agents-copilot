@@ -491,13 +491,11 @@ def _repo_inventory(repo_root: Path, counts: SSOTCounts) -> list[str]:
 
 def _project_repo_inventory(
     repo_root: Path, content: bytes, counts: SSOTCounts
-) -> bytes | None:
+) -> bytes:
     text = content.decode("utf-8")
     lines = text.splitlines(keepends=True)
     starts = [i for i, line in enumerate(lines) if line.rstrip("\r\n") == INVENTORY_BEGIN]
     stops = [i for i, line in enumerate(lines) if line.rstrip("\r\n") == INVENTORY_END]
-    if not starts and not stops:
-        return None
     if len(starts) != 1 or len(stops) != 1 or starts[0] >= stops[0]:
         raise ValueError(f"{REPO_MAP}: marcadores de inventário inválidos ou duplicados")
     start, stop = starts[0], stops[0]
@@ -535,7 +533,7 @@ def run_sync(
             if previous is None:
                 previous = planned = repo_map.read_bytes()
             projection = _project_repo_inventory(repo_root, planned, counts)
-            if projection is not None and projection != planned:
+            if projection != planned:
                 changes[REPO_MAP] = (previous, projection)
                 corrigible.append(f"{REPO_MAP}: inventário gerado defasado.")
         drift.extend(count_issues)
@@ -625,13 +623,103 @@ def document_lifecycle(path: str, content: str = "") -> tuple[str, tuple[str, ..
     return lifecycle, ()
 
 
-DOCUMENT_LINK = re.compile(r"(?<!!)\[[^\]\n]+\]\((?P<target><[^>\n]+>|[^\s()]+)")
-CODE_FENCE = re.compile(r"^ {0,3}(?P<fence>`{3,}|~{3,})")
 REPORT_LIMITS = [
-    "âncoras, links de referência e sintaxe Markdown complexa",
+    "sintaxe Markdown complexa e classificação semântica de links e âncoras",
     "classificação normativa, sucessão e cobertura de consumidores",
     "regeneração e consumidores dos artefatos candidatos",
 ]
+
+INLINE_DOCUMENT_LINK = re.compile(r"(?<!!)\[[^\]\n]+\]\((?P<target><[^>\n]+>|[^\s()]+)")
+REFERENCE_DOCUMENT_LINK = re.compile(r"^ {0,3}\[[^\]\n]+\]:\s*(?P<target><[^>\n]+>|\S+)")
+WINDOWS_PATH = re.compile(r"^[A-Za-z]:[/\\]|^\\\\")
+LINE_ANCHOR = re.compile(r"L(\d+)(?:-L(\d+))?$")
+CODE_FENCE = re.compile(r"^ {0,3}(?P<fence>`{3,}|~{3,})")
+
+
+def _markdown_prose(text: str):
+    fence = ""
+    for line_number, line in enumerate(text.splitlines(), 1):
+        marker = CODE_FENCE.match(line)
+        if marker:
+            run = marker["fence"]
+            if not fence:
+                fence = run
+            elif run.startswith(fence) and not line[marker.end():].strip():
+                fence = ""
+            continue
+        if not fence and not line.startswith(("    ", "\t")):
+            yield line_number, line
+
+
+def _reference_problem(
+    repo_root: Path, source: str, target: str, tracked: set[str]
+) -> tuple[str, str, bool] | None:
+    decoded = unquote(target.strip("<>"))
+    if decoded.lower().startswith("file:") or WINDOWS_PATH.match(decoded):
+        return "environment_absolute_link", decoded, True
+    if decoded.startswith("//"):
+        return None
+    if decoded.startswith("/"):
+        return "environment_absolute_link", decoded, True
+    try:
+        parsed = urlsplit(target.strip("<>"))
+    except ValueError:
+        return "invalid_link_syntax", decoded, False
+    if parsed.scheme or not (parsed.path or parsed.fragment):
+        return None
+    relative = unquote(parsed.path)
+    if "\\" in relative:
+        return "nonportable_path_separator", decoded, False
+    detail = posixpath.normpath(posixpath.join(posixpath.dirname(source), relative)) if relative else source
+    if detail == ".." or detail.startswith("../") or relative.startswith("/"):
+        return "link_outside_checkout", decoded, True
+    lexical = repo_root / detail
+    try:
+        destination = lexical.resolve()
+        if not destination.is_relative_to(repo_root):
+            return "unsafe_link_destination", detail, True
+        if not destination.exists():
+            return "unresolved_relative_link", detail, False
+        if detail not in tracked and not any(p.startswith(detail + "/") for p in tracked):
+            return "local_only_destination", detail, False
+        if not parsed.fragment:
+            return None
+        if not destination.is_file():
+            return None
+        fragment = unquote(parsed.fragment)
+        match = LINE_ANCHOR.fullmatch(fragment)
+        if match:
+            start = int(match[1])
+            end = int(match[2] or match[1])
+            if not 1 <= start <= end <= len(destination.read_bytes().splitlines()):
+                return "invalid_line_anchor", f"{detail}#{fragment}", True
+        elif destination.suffix.lower() == ".md":
+            headings = set()
+            repeats: dict[str, int] = {}
+            content = destination.read_text(encoding="utf-8-sig")
+            for _, line in _markdown_prose(content):
+                title = re.match(r"^ {0,3}#{1,6}\s+(.+?)\s*#*\s*$", line)
+                if title:
+                    slug = re.sub(r"[^\w -]", "", title[1].lower()).replace(" ", "-")
+                    count = repeats.get(slug, 0)
+                    repeats[slug] = count + 1
+                    headings.add(f"{slug}-{count}" if count else slug)
+            explicit = set(re.findall(r"(?:id|name)=[\"']([^\"']+)[\"']", content))
+            if fragment not in headings | explicit:
+                return "unresolved_markdown_anchor", f"{detail}#{fragment}", False
+    except (OSError, UnicodeError, ValueError, RuntimeError):
+        return "unreadable_link_destination", detail, False
+    return None
+
+
+def _document_link_candidates(repo_root: Path, path: str, text: str, tracked: set[str]):
+    for line_number, line in _markdown_prose(text):
+        matches = [*INLINE_DOCUMENT_LINK.finditer(line), *REFERENCE_DOCUMENT_LINK.finditer(line)]
+        for match in matches:
+            target = match["target"]
+            problem = _reference_problem(repo_root, path, target, tracked)
+            if problem:
+                yield line_number, target, *problem
 
 
 def _git_report_paths(repo_root: Path, *args: str) -> list[str]:
@@ -644,55 +732,105 @@ def _git_report_paths(repo_root: Path, *args: str) -> list[str]:
     return sorted(set(result.stdout.decode("utf-8").split("\0")) - {""})
 
 
-def _document_link_candidates(repo_root: Path, path: str, text: str):
-    fence = ""
-    source = repo_root / path
-    for line_number, line in enumerate(text.splitlines(), 1):
-        marker = CODE_FENCE.match(line)
-        if marker:
-            run = marker["fence"]
-            if not fence:
-                fence = run
-            elif run.startswith(fence) and not line[marker.end():].strip():
-                fence = ""
+ENTITY_REFERENCES = {
+    "agent": re.compile(r"`@([a-z][a-z0-9]*-[a-z0-9-]+)`"),
+    "mode": re.compile(r"`@([a-z][a-z0-9-]+):([a-z][a-z0-9_:-]+)`"),
+    "workflow": re.compile(r"`(WORKFLOW-[A-Z0-9-]+)`"),
+    "skill": re.compile(r"`(?:\.github/)?skills/([a-z][a-z0-9-]+)(?:/SKILL\.md)?`"),
+}
+
+
+def _reference_entities(repo_root: Path) -> dict[str, set[str]]:
+    catalog_path = repo_root / ".github/agents/catalog.yaml"
+    workflow_path = repo_root / ".github/agents/routing-graph.yaml"
+    skills_path = repo_root / ".github/skills/.index.json"
+    definitions: dict[str, set[str]] = {}
+    if catalog_path.is_file():
+        agents = yaml.safe_load(catalog_path.read_text(encoding="utf-8-sig"))["agents"]
+        existing = {path.name.removesuffix(".agent.md")
+                    for path in catalog_path.parent.rglob("*.agent.md")}
+        definitions["agent"] = set(agents) & existing
+        definitions["mode"] = {
+            f"{agent}:{mode}" for agent, item in agents.items() if agent in existing
+            for mode in item.get("modes") or {}
+        }
+    if workflow_path.is_file():
+        graph = yaml.safe_load(workflow_path.read_text(encoding="utf-8-sig"))
+        definitions["workflow"] = {
+            workflow["id"] for key in ("workflows", "workflows_auxiliares")
+            for workflow in graph.get(key, [])
+        }
+    if skills_path.is_file():
+        skills = json.loads(skills_path.read_text(encoding="utf-8-sig"))["skills"]
+        definitions["skill"] = {entry["name"] for entry in skills}
+    return definitions
+
+
+def _declared_normative_sources(text: str):
+    """Yield explicit source_of_truth paths. Navigational links remain contextual."""
+    lines = text.splitlines()
+    if not lines or lines[0] != "---" or "---" not in lines[1:]:
+        return
+    closing = lines.index("---", 1)
+    try:
+        data = yaml.safe_load("\n".join(lines[1:closing]))
+    except yaml.YAMLError:
+        return
+    sources = data.get("source_of_truth", []) if isinstance(data, dict) else []
+    if not isinstance(sources, list):
+        return
+    for value in sources:
+        if not isinstance(value, str) or not value:
             continue
-        if fence or line.startswith(("    ", "\t")):
-            continue
-        for match in DOCUMENT_LINK.finditer(line):
-            target = match["target"].strip("<>")
-            if not target or target.startswith(("/", "#")) or "\\" in target:
-                continue
-            parsed = urlsplit(target)
-            if parsed.scheme or not parsed.path:
-                continue
-            relative = unquote(parsed.path)
-            if not relative or relative.startswith(("/", "\\")) or "\\" in relative:
-                continue
-            destination = (source.parent / relative).resolve()
-            if destination.is_relative_to(repo_root) and destination.exists():
-                continue
-            detail = posixpath.normpath(posixpath.join(posixpath.dirname(path), relative))
-            yield line_number, match["target"], detail
+        for i, line in enumerate(lines[:closing], 1):
+            if value in line:
+                yield i, value
+                break
+
+
+def _declared_source_problem(repo_root: Path, value: str, tracked: set[str]) -> str | None:
+    path = Path(value)
+    if path.is_absolute() or path.drive or WINDOWS_PATH.match(value) or "\\" in value:
+        return "invalid_normative_source"
+    normalized = posixpath.normpath(value)
+    try:
+        target = (repo_root / normalized).resolve()
+        if not target.is_relative_to(repo_root) or not target.is_file() or normalized not in tracked:
+            return "invalid_normative_source"
+        if target.suffix.lower() == ".md":
+            lifecycle, _ = document_lifecycle(normalized, target.read_text(encoding="utf-8-sig"))
+            if lifecycle != "active":
+                return "noncurrent_normative_source"
+    except (OSError, UnicodeError, ValueError, RuntimeError):
+        return "unreadable_normative_source"
+    return None
 
 
 def document_audit_report(repo_root: Path = REPO_ROOT) -> dict:
     """Coleta candidatos documentais do checkout sem alterar arquivos ou o índice."""
     repo_root = repo_root.resolve()
     tracked = _git_report_paths(repo_root, "--cached")
+    tracked_set = set(tracked)
+    normative_source = repo_root / "CLAUDE.md"
+    can_confirm = normative_source.is_file() and "R-033" in normative_source.read_text(encoding="utf-8-sig")
     paths = _git_report_paths(repo_root, "--cached", "--others", "--exclude-standard")
+    definitions = _reference_entities(repo_root)
     findings = {}
     documents = []
     lifecycles: dict[str, int] = {}
     unreadable = []
     inputs = []
 
-    def record(kind: str, path: str, detail: str, **evidence) -> None:
+    def record(kind: str, path: str, detail: str, confirmed: bool = False, **evidence) -> None:
         identity = "\0".join((kind, path, detail))
         fid = hashlib.sha256(identity.encode("utf-8")).hexdigest()
+        if confirmed:
+            evidence.update(severity="HIGH", normative_reference="R-033",
+                            finding_type=f"{kind}:{detail}")
         findings.setdefault(fid, {
             "finding_id": fid,
             "finding_type": kind,
-            "status": "UNKNOWN",
+            "status": "CONFIRMED" if confirmed else "UNKNOWN",
             "affected_artifact": path,
             "candidate": detail,
             **evidence,
@@ -717,8 +855,27 @@ def document_audit_report(repo_root: Path = REPO_ROOT) -> dict:
             if lifecycle != "active" and document_lifecycle(path)[0] != "active":
                 continue
             documents.append(path)
-            for line, excerpt, destination in _document_link_candidates(repo_root, path, content):
-                record("unresolved_relative_link", path, destination,
+            for line, prose in _markdown_prose(content):
+                for kind, known in definitions.items():
+                    for reference in ENTITY_REFERENCES[kind].finditer(prose):
+                        entity = ":".join(reference.groups())
+                        if entity not in known:
+                            record(f"unresolved_{kind}_reference", path, entity,
+                                   evidence_location=f"{path}:{line}",
+                                   evidence_excerpt=reference[0], evidence_sha256=digest)
+            for line, explicit in _declared_normative_sources(content):
+                problem = _declared_source_problem(repo_root, explicit, tracked_set)
+                if problem:
+                    record(problem, path, explicit,
+                           confirmed=can_confirm and path in tracked_set and lifecycle == "active",
+                           evidence_location=f"{path}:{line}",
+                           evidence_excerpt=explicit, evidence_sha256=digest)
+            for line, excerpt, kind, destination, proven in _document_link_candidates(
+                repo_root, path, content, tracked_set
+            ):
+                record(kind, path, destination,
+                       confirmed=proven and can_confirm and path in tracked_set
+                       and lifecycle == "active",
                        evidence_location=f"{path}:{line}",
                        evidence_excerpt=excerpt, evidence_sha256=digest)
         except (OSError, UnicodeError, ValueError):
@@ -732,11 +889,12 @@ def document_audit_report(repo_root: Path = REPO_ROOT) -> dict:
     fingerprint = json.dumps([inputs, tracked, sorted(findings), unreadable],
                              ensure_ascii=False, separators=(",", ":"))
     snapshot = hashlib.sha256(fingerprint.encode("utf-8")).hexdigest()
+    confirmed_count = sum(item["status"] == "CONFIRMED" for item in findings.values())
     report = {
         "audit_status": "PARTIAL",
         "snapshot_ref": snapshot,
         "scope": {
-            "verified": ["links Markdown relativos simples", "candidatos rastreados .coverage e .egg-info"],
+            "verified": ["links Markdown simples e por referência", "candidatos rastreados .coverage e .egg-info"],
             "not_verified": REPORT_LIMITS + [f"leitura: {path}" for path in unreadable],
         },
         "documents_scanned": len(documents),
@@ -745,9 +903,74 @@ def document_audit_report(repo_root: Path = REPO_ROOT) -> dict:
             {**finding, "snapshot_ref": snapshot}
             for _, finding in sorted(findings.items())
         ],
-        "summary": {"UNKNOWN": len(findings)},
+        "summary": {"CONFIRMED": confirmed_count, "UNKNOWN": len(findings) - confirmed_count},
     }
     return report
+
+
+def document_gate_violations(report: dict) -> list[str]:
+    """Report only mechanically verified defects and discovery errors as blockers."""
+    blockers = [
+        f"{item['evidence_location']}: {item['finding_type']}"
+        for item in report["findings"] if item["status"] == "CONFIRMED"
+    ]
+    blockers.extend(item for item in report["scope"]["not_verified"] if item.startswith("leitura: "))
+    return blockers
+
+
+DOCUMENT_SEVERITY = {"LOW": 0, "MEDIUM": 1, "HIGH": 2, "CRITICAL": 3}
+
+
+def compare_document_findings(previous: dict, current: dict,
+                              renames: dict[str, str] | None = None) -> dict:
+    """Compare confirmed evidence without authorizing the baseline as an exception."""
+    renames = renames or {}
+
+    def index(report: dict, moved: dict[str, str]) -> dict:
+        entries = {}
+        for finding in report["findings"]:
+            if finding["status"] != "CONFIRMED":
+                continue
+            path = finding["affected_artifact"]
+            key = (moved.get(path, path), finding["finding_type"])
+            if key in entries:
+                raise ValueError("identidade lógica duplicada no relatório")
+            entries[key] = finding
+        return entries
+
+    before, after = index(previous, renames), index(current, {})
+    return {
+        "baseline_snapshot": previous["snapshot_ref"],
+        "current_snapshot": current["snapshot_ref"],
+        "new": [after[key]["finding_id"] for key in sorted(after.keys() - before.keys())],
+        "resolved": [before[key]["finding_id"] for key in sorted(before.keys() - after.keys())],
+        "worsened": [
+            after[key]["finding_id"] for key in sorted(after.keys() & before.keys())
+            if DOCUMENT_SEVERITY[after[key]["severity"]] > DOCUMENT_SEVERITY[before[key]["severity"]]
+        ],
+    }
+
+
+def _documentation_git_renames(repo_root: Path, revision: str) -> dict[str, str]:
+    if not re.fullmatch(r"[0-9a-fA-F]{40}", revision):
+        raise ValueError("--rename-from exige SHA completo")
+    result = subprocess.run(
+        ["git", "diff", "--name-status", "-z", "--find-renames", revision, "--"],
+        cwd=repo_root,
+        capture_output=True,
+        check=True,
+    )
+    fields = iter(result.stdout.decode("utf-8").split("\0"))
+    aliases: dict[str, str] = {}
+    for status in fields:
+        if not status:
+            break
+        path = next(fields)
+        if status.startswith(("R", "C")):
+            destination = next(fields)
+            if status.startswith("R"):
+                aliases[path] = destination
+    return aliases
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -759,18 +982,42 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--report", action="store_true",
         help="Emite relatório JSON somente leitura com candidatos documentais.",
     )
+    parser.add_argument(
+        "--gate", action="store_true",
+        help="Valida o relatório em leitura e falha diante de violações comprovadas.",
+    )
+    parser.add_argument("--compare-baseline", type=Path, metavar="JSON",
+                        help="Compara o relatório em leitura com uma coleta anterior.")
+    parser.add_argument("--rename-from", metavar="SHA",
+                        help="Considera renomeações Git desde este SHA na comparação.")
     arguments = list(sys.argv[1:] if argv is None else argv)
-    if "--report" in arguments:
+    audit_flags = {"--report", "--gate", "--compare-baseline", "--rename-from"}
+    if any(arg.partition("=")[0] in audit_flags for arg in arguments):
         parsed = parser.parse_args(arguments)
-        if parsed.apply or parsed.dry_run or parsed.check:
-            parser.error("--report é exclusivo dos modos de sincronização")
+        if parsed.apply or parsed.dry_run or parsed.check or (parsed.report and parsed.gate):
+            parser.error("--report e --gate são modos exclusivos")
         try:
+            if (parsed.compare_baseline or parsed.rename_from) and not parsed.report:
+                parser.error("comparação de baseline requer --report")
+            if parsed.rename_from and not parsed.compare_baseline:
+                parser.error("--rename-from requer --compare-baseline")
             report = document_audit_report(REPO_ROOT)
-        except (OSError, subprocess.CalledProcessError, UnicodeError) as exc:
+            if parsed.compare_baseline:
+                baseline = json.loads(parsed.compare_baseline.read_text(encoding="utf-8-sig"))
+                renamed = _documentation_git_renames(REPO_ROOT, parsed.rename_from) if parsed.rename_from else {}
+                report["comparison"] = compare_document_findings(baseline, report, renamed)
+        except (OSError, subprocess.CalledProcessError, ValueError, TypeError, KeyError, yaml.YAMLError) as exc:
             print(f"Falha na descoberta documental: {exc}", file=sys.stderr)
             return 2
-        print(json.dumps(report, ensure_ascii=True, sort_keys=True, indent=2))
-        return 0
+        if parsed.report:
+            print(json.dumps(report, ensure_ascii=True, sort_keys=True, indent=2))
+            return 0
+        blockers = document_gate_violations(report)
+        print(f"Governança documental: {len(blockers)} violações bloqueantes; "
+              f"cobertura {report['audit_status']}.")
+        for blocker in blockers:
+            print(blocker)
+        return int(bool(blockers))
     options = parse_sync_options(parser, arguments)
     report = run_sync(options=options, repo_root=REPO_ROOT)
     report.print_summary("Governance Docs Counts & Mermaid Sync", options.mode)

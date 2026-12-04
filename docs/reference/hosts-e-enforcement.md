@@ -16,3 +16,15 @@ Os estados abaixo descrevem a evidência no repositório. Onde há apenas instru
 | R-064 | [Invariantes §10](../../.github/agents/workflows/invariantes-e-protocolos.md) e [preflight](../../tools/plan_lineage_query/preflight.py) | Preflight é determinístico. Revisão semântica e aprovação humana são etapas distintas. |
 | Governança de documentação | [Governance Sync](../../tools/governance_sync/README.md) e [quality gate](../../.github/workflows/routing-quality-gate.yml) | Validadores determinísticos apenas no escopo efetivamente integrado. |
 | Permissões e falha fechada | [Governance Kernel](../guides/governance-kernel.md) | Verificar os controles disponíveis no host e as capacidades exigidas pelo fluxo. |
+
+
+## Consumidores da vigência documental
+
+| Consumidor | Evidência observada | Cobertura da classificação |
+|---|---|---|
+| Governance Sync | [Implementação](../../tools/governance_sync/sync_docs_counts_and_mermaid.py) e [testes](../../tests/governance_audit/test_markdown_ssot_counts_and_mermaid_sync.py) | Audita declarações `source_of_truth` contra arquivos versionados e capítulos de vigência. Permite links de consulta histórica. |
+| Context Mode | [Guia de operação](../agent-context/context-mode.md) | Integração do classificador com recuperação não demonstrada. |
+| CodeGraph | [Guia de uso](../agent-context/codegraph-guia-uso.md) | A seleção de fontes do grafo tem configuração própria. Enforcement da vigência documental não demonstrado. |
+| MD Graph | [ADR 0013](../adr/0013-md-graph-grafo-markdown-governanca.md) | Proposto. O ADR sozinho não comprova execução. |
+| Bootstrap e contexto técnico | [Binding e adapters](../../.github/instructions/README.md) | As fontes de contexto têm regras próprias. Evidência de filtro por vigência na recuperação ainda pendente. |
+| Agent Router | [Definição do agente](../../.github/agents/agent-router.agent.md) e [grafo](../../.github/agents/routing-graph.yaml) | A triagem de intenção usa o grafo. Consumo da classificação documental não demonstrado. |

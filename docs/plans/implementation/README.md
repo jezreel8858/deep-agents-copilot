@@ -16,23 +16,19 @@ docs/plans/implementation/<AAAAMMDD-HHMMSS>-<workflow>-<identificador-curto>.md
 
 ---
 
-## 2. Propósito, Autoria Read-Only e Materialização Física
+## 2. Propósito, autoria e materialização
 
-- **Quando é gerado**: Imediatamente após a aprovação humana do Plano de Planejamento (Gate 1 em `docs/plans/<tipo>/`) e **ANTES de qualquer mutação de código**.
-- **Autoria (`author`)**:
-  - Quando o workflow possui stack de domínio identificada: o respectivo especialista **`@<stack>-arch-advisor`** (Angular, React, Spring Boot, Spring Reactive, EJB, Struts, Python, Database — perfil 100% Read-Only) estrutura o plano técnico detalhado.
-  - Em workflows agnósticos ou transversais: `@tech-solution-architect` ou `@agent-auditor` assume a autoria.
-- **Materialização e Aprovação**: O agente autor (100% Read-Only) delega a escrita física deste arquivo em `docs/plans/implementation/` ao **`@docs-engineer`** (ou **`@governance-maintainer`** em fluxos de governança), e o Orquestrador submete o plano ao usuário via `ask_questions` para aprovação prévia obrigatória (Gate 2 R-064).
+O Gate 2 detalha os arquivos e operações autorizados pelo plano de planejamento. A [matriz R-064](../../../.github/agents/workflows/invariantes-e-protocolos.md#102-matriz-de-responsabilidade-de-autoria-por-workflow) define o autor pelo workflow. A arquitetura Capability-First usa o `arch-advisor` e seus modos ou o especialista analítico previsto pelo fluxo. Skills e contexto técnico especializam a autoria conforme o projeto.
 
----
+Durante o planejamento, o autor atua em leitura. O orquestrador registra a materialização em `DRAFT` e encaminha a revisão pré-HITL e a aprovação humana conforme o [protocolo R-064](../../../.github/agents/workflows/invariantes-e-protocolos.md#107-quality-gate-universal-de-revisão-cética-pré-hitl-plan-critic--adr-0014).
 
 ## 3. Frontmatter YAML Obrigatório (`plan_type: "implementation"`)
 
 ```yaml
 ---
-status: DRAFT | APPROVED | IN_PROGRESS | COMPLETED | REJECTED
+status: DRAFT | APPROVED | IN_PROGRESS | REVIEW_PENDING | COMPLETED | REJECTED
 approved: false | true
-author: "@<stack>-arch-advisor"
+author: "@<autor-canônico>"
 plan_type: "implementation"
 created_at: "AAAA-MM-DD"
 date: "AAAA-MM-DD"
@@ -47,6 +43,8 @@ allowed_files:
 ```
 
 ---
+
+O [contrato R-064 v2](../../../.github/skills/plan-conformance-patterns/references/plan-frontmatter-r064.md) define linhagem, `workflow_trace_id`, `session_id`, campos de revisão, contadores e preflight. Após executar as tarefas, registrar `REVIEW_PENDING`. A promoção a `COMPLETED` requer o parecer de conformidade aplicável, incluindo `post_exec_review_verdict`, `post_exec_reviewer` e `post_exec_reviewed_at`.
 
 ## 4. Template de Plano de Implementação Técnica (Seções Obrigatórias)
 

@@ -1,6 +1,6 @@
 ---
 title: Governança documental — Onda 1, Lote 2
-status: COMPLETED
+status: REVIEW_PENDING
 approved: true
 author: '@codex'
 plan_type: implementation
@@ -279,7 +279,7 @@ Aprovação explícita do solicitante em 2026-12-04, depois do parecer pré-HITL
 
 ## Parecer de Conformidade Pós-Execução (R-064)
 
-O solicitante declarou o lote revisado e aprovado no chat em 2026-12-04. Registra-se a conformidade humana por instrução expressa do solicitante, com o guia já executado e as evidências abaixo. Não houve parecer de um subagente pós-execução.
+O solicitante declarou ter revisado e aprovado o lote no chat em 2026-12-04. Preserva-se esse registro humano. O parecer de conformidade R-064 pós-execução segue pendente, pois não houve parecer de revisor canônico nem registro dos campos pós-execução.
 
 - Baseline SHA-256 `c5013cbd20c07cb06ee18b9a562622801c8b383243c23ea3bfc591416f569088`; resultado SHA-256 `1f799229107869d7fa353ea09cd217f07f2816b343cfbeee7be9ffdbd4c2a68f`.
 - `verify-lote-2.py`: entidades e workflows falharam no baseline, respectivamente por referência normativa inválida e falta de paridade com o grafo. Escopo, entidades e workflows passaram para o candidato, reproduzido byte a byte no alvo.
