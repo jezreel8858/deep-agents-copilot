@@ -118,3 +118,7 @@ def test_agent_contract_does_not_give_specialists_delegation_or_duplicate_handof
     assert "próprio dos papéis orquestradores autorizados" in contracts
     assert "sem nova delegação" in contracts
     assert "Se faltar uma capability obrigatória, interromper" in contracts
+    profiles = contracts.split("### Capacidades por perfil", 1)[1].split("\n##", 1)[0]
+    dispatch_profiles = [line for line in profiles.splitlines() if "`run_subagent`" in line]
+    assert len(dispatch_profiles) == 1
+    assert dispatch_profiles[0].startswith("| Orquestração autorizada |")
