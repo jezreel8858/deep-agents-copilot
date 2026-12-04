@@ -45,6 +45,7 @@ allowed_files:
   - 'deploy/local-chat-gateway/src/local_chat_gateway/governance_pipeline.py'
   - 'deploy/local-chat-gateway/tests/unit/test_governance_pipeline.py'
   - 'tests/bootstrap/test_graph_first.py'
+  - 'tests/evals/test_routing_accuracy_evals.py'
   - 'tests/operational_flow/test_stop_hook_receipt_validator.py'
 ---
 

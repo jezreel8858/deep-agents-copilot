@@ -1156,7 +1156,11 @@ def test_codegraph_dependency_path_does_not_prove_file_exists(tmp_path, monkeypa
     source = tmp_path / "source"
     source.mkdir()
     (source / "added.ts").write_text("export const added = true;\n", encoding="utf-8")
+    (project / "added.ts").write_text("export const added = true;\n", encoding="utf-8")
+    (source / ".codegraphrc.json").write_text("{}", encoding="utf-8")
     tree = {**snapshot, "snapshot_kind": "working_tree"}
     assert "added.ts" in graph_evidence.architecture(ROOT, context, tree, {"target_files": ["added.ts"]}, [])
     with pytest.raises(graph_evidence.EvidenceUnavailable, match="FILE_TARGET_UNRESOLVED"):
         graph_evidence.architecture(ROOT, context, tree, {"target_files": ["main.ts"]}, [])
+    with pytest.raises(graph_evidence.EvidenceUnavailable, match="FILE_TARGET_UNRESOLVED"):
+        graph_evidence.architecture(ROOT, context, tree, {"target_files": [".codegraphrc.json"]}, [])

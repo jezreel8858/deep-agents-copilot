@@ -925,7 +925,9 @@ def architecture(root, context, snapshot, scope, queries):
         if snapshot["snapshot_kind"] == "published":
             present = committed_blob(repo, snapshot["commit_sha"], target) is not None
         else:
-            present = (db.parent / "source" / target).is_file()
+            listed = git(repo, "ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", target)
+            present = (target.encode("utf-8") in listed.split(b"\0") and (repo / target).is_file()
+                       and (db.parent / "source" / target).is_file())
         if not present:
             raise EvidenceUnavailable("FILE_TARGET_UNRESOLVED", "partial")
         queries.append("deps")
