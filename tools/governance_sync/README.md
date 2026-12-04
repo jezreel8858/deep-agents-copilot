@@ -61,3 +61,8 @@ A região `governance-sync:begin repo-inventory` / `governance-sync:end repo-inv
 Para registrar a dívida, guarde a saída de `--report` e o SHA coletado. Compare duas coletas com `python -m tools.governance_sync --report --compare-baseline <relatório.json> --rename-from <sha>`. A comparação aponta achados novos, resolvidos e agravados. Ela não é aceita por `--gate`, de modo que alterar um relatório anterior não introduz tolerância no CI.
 
 A evidência de vigência informada por metadata não desativa o gate. Links explícitos para o ambiente, escapes e destinos inseguros permanecem bloqueantes em documentos rastreados, inclusive após movimentação. Exemplos em blocos de código e placeholders não alimentam a validação normativa. A declaração versionada de R-033 em `CLAUDE.md` é verificada separadamente. Ausência, duplicidade ou erro de leitura bloqueiam o gate sem reclassificar outras violações como candidatas.
+
+
+O relatório lista as fontes efetivamente lidas em `evidence_sources`. O snapshot muda se a evidência ou a severidade mudar, mesmo com o mesmo `finding_id`. Quando uma identidade aparece mais de uma vez, a ocorrência confirmada com evidência completa prevalece sobre o candidato ambíguo.
+
+O catálogo de agentes, o grafo e o índice de skills são fontes obrigatórias do relatório. Ausência, corrupção, estrutura inválida e definição física indisponível aparecem em `discovery_errors`, com a categoria afetada e estado `UNKNOWN`. O relatório conserva `PARTIAL` e o gate bloqueia a descoberta incompleta dessas fontes. Para um overlay local, a evidência de exceção inclui a regra R-043, o template versionado no mesmo bloco de documentação e a regra de ignore correspondente.

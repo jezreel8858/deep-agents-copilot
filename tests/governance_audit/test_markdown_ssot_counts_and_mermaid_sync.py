@@ -369,7 +369,7 @@ def test_canonical_documentation_uses_live_indexes_and_no_obsolete_cli_flags() -
         assert "@<stack>-arch-advisor" not in text
 
 
-def test_document_gate_distinguishes_confirmed_and_ambiguous_references(tmp_path):
+def test_document_gate_distinguishes_confirmed_and_ambiguous_references(documentary_git_repo):
     import subprocess
 
     from tools.governance_audit_findings.validate_findings import validate_report
@@ -377,12 +377,12 @@ def test_document_gate_distinguishes_confirmed_and_ambiguous_references(tmp_path
         document_audit_report, document_gate_violations,
     )
 
-    subprocess.run(["git", "init", "--quiet"], cwd=tmp_path, check=True)
-    (tmp_path / "CLAUDE.md").write_text("- **R-033**: sincronização documental\n", encoding="utf-8")
+    _, tmp_path = documentary_git_repo
+    _track_document(tmp_path, "guide.md", "[Possível](later.md)\n")
     (tmp_path / "README.md").write_text(
         "[Environment][local]\n\n[local]: file:///C:/work/generated.md\n"
         "[Outside](../outside.md)\n[Bad line](README.md#L9000)\n"
-        "Exemplo: [Possible](later.md)\n[External](https://example.com/a)\n"
+        "[External](https://example.com/a)\n"
         "```md\n[Example](D:/sample/foo.md)\n```\n",
         encoding="utf-8",
     )
@@ -412,7 +412,7 @@ def test_document_governance_completed_plans_have_real_review_metadata() -> None
 
 @pytest.mark.parametrize("destination", ["docs/archive/old.md", "docs/examples/old.md",
                                          "docs/reference/old.md"])
-def test_declared_normative_source_cannot_bypass_gate_by_moving(tmp_path, destination):
+def test_declared_normative_source_cannot_bypass_gate_by_moving(documentary_git_repo, destination):
     import subprocess
 
     from tools.governance_audit_findings.validate_findings import validate_report
@@ -420,8 +420,7 @@ def test_declared_normative_source_cannot_bypass_gate_by_moving(tmp_path, destin
         document_audit_report, document_gate_violations,
     )
 
-    subprocess.run(["git", "init", "--quiet"], cwd=tmp_path, check=True)
-    (tmp_path / "CLAUDE.md").write_text("- **R-033**: sincronização documental\n", encoding="utf-8")
+    _, tmp_path = documentary_git_repo
     (tmp_path / "README.md").write_text(
         f"---\nsource_of_truth:\n  - {destination}\n---\n"
         f"[Consulta histórica]({destination})\n", encoding="utf-8",
@@ -467,8 +466,16 @@ def documentary_git_repo(tmp_path, monkeypatch):
 
     sync = importlib.import_module("tools.governance_sync.sync_docs_counts_and_mermaid")
     subprocess.run(["git", "init", "--quiet"], cwd=tmp_path, check=True)
-    (tmp_path / "CLAUDE.md").write_text("- **R-033**: Documentação viva.\n", encoding="utf-8")
-    subprocess.run(["git", "add", "--", "CLAUDE.md"], cwd=tmp_path, check=True)
+    _track_document(tmp_path, "CLAUDE.md", "- **R-033**: Documentação viva.\n- **R-043**: Overlay local.\n")
+    _track_document(tmp_path, ".github/agents/catalog.yaml",
+                    "agents: {fixture-agent: {modes: {analyse: {}}}}\n")
+    _track_document(tmp_path, ".github/agents/fixture-agent.agent.md", "# Fixture agent\n")
+    _track_document(tmp_path, ".github/agents/routing-graph.yaml",
+                    "workflows: [{id: WORKFLOW-FIXTURE}]\n")
+    _track_document(tmp_path, ".github/agents/workflows/workflow-fixture.md", "# Fixture workflow\n")
+    _track_document(tmp_path, ".github/skills/.index.json",
+                    '{"skills":[{"name":"fixture-skill","path":".github/skills/fixture-skill/SKILL.md"}]}')
+    _track_document(tmp_path, ".github/skills/fixture-skill/SKILL.md", "# Fixture skill\n")
     monkeypatch.setattr(sync, "REPO_ROOT", tmp_path)
     return sync, tmp_path
 
@@ -599,3 +606,165 @@ def test_baseline_comparison_uses_real_reports_and_git_rename(documentary_git_re
     with pytest.raises(SystemExit) as incompatible:
         sync.main(["--gate", "--compare-baseline", str(baseline)])
     assert incompatible.value.code == 2
+
+
+@pytest.mark.parametrize("optional_first", [True, False])
+def test_document_report_promotes_same_link_to_strongest_evidence(documentary_git_repo, optional_first):
+    sync, root = documentary_git_repo
+    _track_document(root, ".gitignore", "binding.local.yaml\n")
+    _track_document(root, "binding.local.yaml.example", "project: sample\n")
+    optional = (
+        "> [Binding local](binding.local.yaml), R-043.\n"
+        "> [Template](binding.local.yaml.example)\n"
+    )
+    required = "[Exemplo de requisito obrigatório](binding.local.yaml)\n"
+    blocks = [optional, required] if optional_first else [required, optional]
+    _track_document(root, "README.md", "\n".join(blocks))
+    report = sync.document_audit_report(root)
+    candidates = [f for f in report["findings"] if f["candidate"] == "binding.local.yaml"]
+    assert len(candidates) == 1
+    assert candidates[0]["status"] == "CONFIRMED"
+    assert "optional_overlay" not in candidates[0]
+    expected = next(i for i, line in enumerate((root / "README.md").read_text(encoding="utf-8").splitlines(), 1)
+                    if "requisito obrigatório" in line)
+    assert candidates[0]["evidence_location"] == f"README.md:{expected}"
+    assert sync.main(["--gate"]) == 1
+
+
+def test_finding_consolidation_has_deterministic_strength_and_no_duplicates():
+    from itertools import permutations
+
+    from tools.governance_sync.sync_docs_counts_and_mermaid import _merge_report_finding
+
+    observations = [
+        {"finding_id": "same", "status": "UNKNOWN", "evidence_location": "README.md:1"},
+        {"finding_id": "same", "status": "CONFIRMED", "severity": "LOW",
+         "evidence_location": "README.md:2", "evidence_excerpt": "first", "evidence_sha256": "a"},
+        {"finding_id": "same", "status": "CONFIRMED", "severity": "HIGH",
+         "evidence_location": "README.md:3", "evidence_excerpt": "strong", "evidence_sha256": "b"},
+    ]
+    for sequence in permutations(observations):
+        selected = {}
+        for finding in sequence:
+            _merge_report_finding(selected, finding)
+        assert selected == {"same": observations[-1]}
+
+
+@pytest.mark.parametrize("label", ["Exemplo", "example", "placeholder", "opcional"])
+def test_words_and_ignore_alone_do_not_exempt_canonical_references(documentary_git_repo, label):
+    sync, root = documentary_git_repo
+    _track_document(root, ".gitignore", "required.md\n")
+    _track_document(root, "README.md", f"{label}: [requisito](required.md)\n")
+    assert sync.main(["--gate"]) == 1
+
+
+def test_document_gate_preserves_proven_local_overlay_and_fenced_examples(documentary_git_repo):
+    sync, root = documentary_git_repo
+    _track_document(root, ".gitignore", "binding.local.yaml\n")
+    _track_document(root, "binding.local.yaml.example", "project: sample\n")
+    _track_document(root, "README.md",
+                    "> [Binding local](binding.local.yaml), R-043.\n"
+                    "> [Template](binding.local.yaml.example)\n\n"
+                    "```markdown\n[example](missing.md)\n```\n")
+    report = sync.document_audit_report(root)
+    assert [f["status"] for f in report["findings"]] == ["UNKNOWN"]
+    assert report["findings"][0]["optional_overlay"]["template"] == "binding.local.yaml.example"
+    assert sync.main(["--gate"]) == 0
+
+
+def test_report_snapshot_includes_effective_sources_and_finding_evidence(documentary_git_repo):
+    sync, root = documentary_git_repo
+    _track_document(root, "README.md", "[Reference](file:///Z:/synthetic-fixture/invalid.md)\n"
+                                  "[Schema](docs/schemas/a.schema.json)\n")
+    _track_document(root, "docs/schemas/a.schema.json", '{"type":"string"}\n')
+    _track_document(root, "unused.txt", "irrelevant\n")
+    initial = sync.document_audit_report(root)
+    by_path = {entry["path"] for entry in initial["evidence_sources"]}
+    assert {"CLAUDE.md", "docs/schemas/a.schema.json", ".github/agents/catalog.yaml",
+            ".github/agents/routing-graph.yaml", ".github/agents/fixture-agent.agent.md",
+            ".github/skills/.index.json", ".github/skills/fixture-skill/SKILL.md"} <= by_path
+    assert "unused.txt" not in by_path
+    _track_document(root, "unused.txt", "changed but still irrelevant\n")
+    assert sync.document_audit_report(root) == initial
+
+    for path in (".github/agents/catalog.yaml", ".github/agents/routing-graph.yaml",
+                 ".github/skills/.index.json", "docs/schemas/a.schema.json",
+                 ".github/agents/fixture-agent.agent.md", "CLAUDE.md", "README.md"):
+        previous = sync.document_audit_report(root)
+        target = root / path
+        payload = target.read_text(encoding="utf-8")
+        _track_document(root, path, "\n" + payload if path == "README.md" else payload + "\n")
+        updated = sync.document_audit_report(root)
+        assert updated["snapshot_ref"] != previous["snapshot_ref"], path
+        assert [f["finding_id"] for f in updated["findings"]] == [
+            f["finding_id"] for f in previous["findings"]
+        ]
+
+
+def test_snapshot_consumes_ignore_rule_only_when_used_as_evidence(documentary_git_repo):
+    sync, root = documentary_git_repo
+    _track_document(root, ".gitignore", "binding.local.yaml\n")
+    _track_document(root, "binding.local.yaml.example", "project: sample\n")
+    before = sync.document_audit_report(root)
+    assert ".gitignore" not in {s["path"] for s in before["evidence_sources"]}
+    _track_document(root, "README.md", "> [Binding](binding.local.yaml), R-043.\n"
+                    "> [Template](binding.local.yaml.example)\n")
+    first = sync.document_audit_report(root)
+    assert ".gitignore" in {s["path"] for s in first["evidence_sources"]}
+    _track_document(root, ".gitignore", "# documented ignore rule\nbinding.local.yaml\n")
+    second = sync.document_audit_report(root)
+    assert second["snapshot_ref"] != first["snapshot_ref"]
+    assert second["findings"][0]["finding_id"] == first["findings"][0]["finding_id"]
+
+
+@pytest.mark.parametrize("source,content,reason,coverage", [
+    (".github/agents/catalog.yaml", None, "source_missing", "agent"),
+    (".github/agents/catalog.yaml", "agents: [fixture-agent]\n", "invalid_agents_mapping", "agent"),
+    (".github/agents/catalog.yaml", "agents: {missing-agent: {}}\n", "definition_not_versioned", "mode"),
+    (".github/agents/routing-graph.yaml", "workflows: [broken\n", "source_parse_error", "workflow"),
+    (".github/agents/routing-graph.yaml", "workflows: {bad: entry}\n", "invalid_workflow_lists", "workflow"),
+    (".github/skills/.index.json", "{broken", "source_parse_error", "skill"),
+    (".github/skills/.index.json", '{"skills":[{"name":"unlisted","path":".github/skills/unlisted/SKILL.md"}]}',
+     "definition_not_versioned", "skill"),
+])
+def test_document_gate_reports_discovery_breaks_without_silently_disabling_coverage(
+    documentary_git_repo, source, content, reason, coverage
+):
+    sync, root = documentary_git_repo
+    assert sync.main(["--gate"]) == 0
+    if content is None:
+        (root / source).unlink()
+    else:
+        _track_document(root, source, content)
+    report = sync.document_audit_report(root)
+    matching = [issue for issue in report["discovery_errors"]
+                if issue["source"] == source and issue["reason"] == reason]
+    assert matching and coverage in matching[0]["coverage"]
+    assert matching[0]["status"] == "UNKNOWN"
+    assert report["audit_status"] == "PARTIAL"
+    assert sync.main(["--gate"]) == 1
+
+
+def test_snapshot_changes_when_same_finding_changes_severity(documentary_git_repo, monkeypatch):
+    sync, root = documentary_git_repo
+    _track_document(root, "README.md", "[Absolute](file:///Z:/synthetic-fixture/test.md)\n")
+    first = sync.document_audit_report(root)
+    monkeypatch.setitem(sync.DOCUMENT_FINDING_SEVERITY, "environment_absolute_link", "CRITICAL")
+    second = sync.document_audit_report(root)
+    assert first["evidence_sources"] == second["evidence_sources"]
+    assert first["findings"][0]["finding_id"] == second["findings"][0]["finding_id"]
+    assert second["findings"][0]["severity"] == "CRITICAL"
+    assert first["snapshot_ref"] != second["snapshot_ref"]
+
+
+def test_document_gate_reports_unversioned_mandatory_sources(documentary_git_repo):
+    import subprocess
+
+    sync, root = documentary_git_repo
+    path = ".github/skills/.index.json"
+    subprocess.run(["git", "rm", "--cached", "--", path], cwd=root, check=True)
+    assert (root / path).is_file()
+    report = sync.document_audit_report(root)
+    assert any(issue["source"] == path and issue["reason"] == "source_not_versioned"
+               for issue in report["discovery_errors"])
+    assert sync.main(["--gate"]) == 1
