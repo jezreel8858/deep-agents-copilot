@@ -162,7 +162,7 @@ def test_stop_bloqueia_recibo_duplicado_sem_mudanca_git(tmp_path: Path) -> None:
     assert (code, out["decision"], out["reason_code"]) == (2, "block", "receipt_invalid")
 
 
-def _mcp(cwd: Path, calls: list[tuple[str, dict]], *, python: str | None = None) -> tuple[list[dict], str]:
+def _mcp(cwd: Path, calls: list[tuple[str, dict]], *, python: str | None = None, node_setup: str | None = None) -> tuple[list[dict], str]:
     """Executa o servidor MCP real via stdio e devolve as respostas das chamadas de tool."""
     import sys
 
@@ -180,8 +180,10 @@ def _mcp(cwd: Path, calls: list[tuple[str, dict]], *, python: str | None = None)
         "DAC_PYTHON": python or sys.executable,
         "DAC_AUDIT_DIR": str(cwd.parent / f"{cwd.name}-audit"),
     }
+    server = str(HOOK_SCRIPT.with_name("receipt_mcp.js"))
+    command = [NODE_EXECUTABLE, "-e", node_setup, server] if node_setup else [NODE_EXECUTABLE, server]
     proc = subprocess.run(
-        [NODE_EXECUTABLE, str(HOOK_SCRIPT.with_name("receipt_mcp.js"))],
+        command,
         cwd=cwd,
         input="".join(json.dumps({"jsonrpc": "2.0", **message}) + "\n" for message in messages),
         text=True,
@@ -1391,10 +1393,14 @@ def test_mcp_replans_with_verified_debugger_observation_and_preserves_receipt(tm
         ("assess_execution_profile", assessment),
         ("validate_step_receipt", debugger | {"text": receipt}),
         ("validate_step_receipt", debugger | {"text": receipt}),
+        ("validate_step_receipt", {"trace": trace, "dispatch_query": True}),
         ("assess_execution_profile", assessment),
         ("validate_step_receipt", graph | {"text": missing}),
     ])
-    initial, observed, blocked, replanned, rejected = map(_tool_result, replies)
+    initial, observed, blocked, projection, replanned, rejected = map(_tool_result, replies)
+    assert observed["graph_context_error"] == blocked["graph_context_error"] == "structural_replan_required"
+    assert projection["status"] == "blocked" and projection["reasonCode"] == "structural_replan_required"
+    assert "next_dispatch" not in projection
     assert initial["structural_decision"]["need"] == "deferred" and initial["pipeline_version"] == 3
     assert observed["replan_required"] and blocked["replayed"] and blocked["replan_required"]
     assert replanned["change"] == "unchanged" and replanned["replan_required"] and replanned["pipeline_changed"]
@@ -1418,6 +1424,187 @@ def test_mcp_fails_closed_on_compiler_unavailable(tmp_path: Path) -> None:
     assessment, blocked = map(_tool_result, replies)
     assert assessment["pipeline"] is None and assessment["pipeline_error"] == "graph_policy_unavailable"
     assert not blocked["canAdvance"] and blocked["reasonCode"] == "graph_policy_unavailable"
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível no ambiente")
+def test_mcp_reads_registered_dispatch_without_authorizing_or_reserving(tmp_path):
+    trace = "dispatch-query"
+    query = {"trace": trace, "dispatch_query": True}
+    assess = {
+        "trace": trace, "workflow": "WORKFLOW-PROMPT-SYNTHESIS",
+        "evidence": LEITURA_VERIFICADA, "structural": {"kind": "conceptual"},
+    }
+    step = "validate_step_receipt"
+    replies, _ = _mcp(tmp_path, [
+        (step, query),
+        ("assess_execution_profile", assess),
+        (step, query),
+        (step, query),
+        (step, {**query, "expected_pipeline_revision": "0" * 64}),
+        (step, {**query, "n": 42, "agent": "@developer", "handoff_seq": 42, "text": "forged"}),
+        (step, query),
+    ])
+    unknown, assessment, first, repeated, stale, forged, after_rejections = map(_tool_result, replies)
+    assert unknown == {"trace": trace, "can_invoke": False, "status": "blocked",
+                       "reasonCode": "trace_authority_unavailable"}
+    assert first == repeated == after_rejections
+    assert first["pipeline_revision"] == assessment["pipeline_revision"]
+    assert first["status"] == "candidate"
+    assert first["can_invoke"] is False
+    assert first["next_dispatch"]["agent"] == assessment["next_dispatch"]["agent"] == "@arch-advisor"
+    assert first["next_dispatch"]["agent_mode"] == "requirements"
+    assert "dispatch_id" not in first["next_dispatch"]
+    assert "structural_context" not in first["next_dispatch"]
+    assert stale == {
+        "trace": trace, "can_invoke": False, "status": "blocked",
+        "pipeline_revision": first["pipeline_revision"], "reasonCode": "pipeline_revision_mismatch",
+    }
+    assert forged is None
+
+
+_DISPATCH_BOUNDARY_FIXTURE = r"""
+const fs = require("node:fs");
+const child = require("node:child_process");
+const spawn = child.spawnSync;
+const read = fs.readFileSync;
+let outdated = false;
+fs.readFileSync = function (file, ...args) {
+  const result = read.call(this, file, ...args);
+  if (outdated && String(file).endsWith("graph_policy.py") && Buffer.isBuffer(result)) {
+    return Buffer.concat([result, Buffer.from("\n# fixture runtime update")]);
+  }
+  return result;
+};
+child.spawnSync = function (binary, argv, options) {
+  let request;
+  try { request = JSON.parse(options?.input || "{}"); } catch {}
+  if (!argv.some((arg) => arg.endsWith("graph_policy.py")) || request?.action !== "dispatch_context") {
+    return spawn.call(this, binary, argv, options);
+  }
+  if (request.trace === "kernel-unavailable") return { status: 1, stdout: "" };
+  if (request.trace === "kernel-malformed") {
+    return { status: 0, stdout: JSON.stringify({next_dispatch: {step_id: request.stage.step_id}}) };
+  }
+  if (request.trace === "kernel-root-block") {
+    return { status: 0, stdout: JSON.stringify({reasonCode: "graph_revalidation_required"}) };
+  }
+  const changedField = {
+    "kernel-agent-mismatch": ["agent", "@developer"],
+    "kernel-mode-mismatch": ["agent_mode", "other_mode"],
+    "kernel-gate-mismatch": ["gate", "human_explicit"],
+  }[request.trace];
+  if (changedField) {
+    const result = spawn.call(this, binary, argv, options);
+    const output = JSON.parse(result.stdout);
+    output.next_dispatch[changedField[0]] = changedField[1];
+    return {...result, stdout: JSON.stringify(output)};
+  }
+  if (request.trace === "runtime-update") {
+    const result = spawn.call(this, binary, argv, options);
+    outdated = true;
+    return result;
+  }
+  if (request.trace === "kernel-policy-invalid") {
+    delete request.pipeline.etapas;
+  } else if (request.trace.startsWith("kernel-")) {
+    // Feed the actual Python CLI a pending consumer and controlled Graph-First facts.
+    const producer = {
+      n: 0, step_id: "producer", graph_requirement: {project: "fixture", level: "required"},
+    };
+    request.pipeline.etapas = [producer, request.stage];
+    request.stage.graph_inputs = ["producer"];
+    if (request.trace !== "kernel-prerequisite") {
+      request.completed.producer = {claim: {
+        evidence_id: "fixture-evidence", mode: "architecture_analysis",
+        scope: {project: "fixture", workflow_trace_id: request.trace, symbols: ["fixture"]},
+        facts: request.trace === "kernel-budget" ? {fixture: "a".repeat(32000)} : {},
+      }};
+      if (request.trace === "kernel-inconclusive") request.completed.producer.inconclusive = true;
+    }
+  }
+  return spawn.call(this, binary, argv, {...options, input: JSON.stringify(request)});
+};
+require(process.argv[1]);
+"""
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
+def test_mcp_normalizes_dispatch_errors_at_the_python_boundary(tmp_path):
+    # Real MCP/stdio and Python CLI. The shim supplies dependency facts, a failed
+    # process and malformed replies without requiring a native IDE or a repository mutation.
+    scenarios = {
+        "kernel-prerequisite": "graph_prerequisite_missing",
+        "kernel-inconclusive": "graph_evidence_inconclusive",
+        "kernel-facts": "graph_context_facts_missing",
+        "kernel-budget": "graph_context_budget_exceeded",
+        "kernel-policy-invalid": "graph_policy_invalid",
+        "kernel-unavailable": "graph_context_unavailable",
+        "kernel-malformed": "graph_context_invalid",
+        "kernel-root-block": "graph_revalidation_required",
+        "kernel-agent-mismatch": "graph_context_invalid",
+        "kernel-mode-mismatch": "graph_context_invalid",
+        "kernel-gate-mismatch": "graph_context_invalid",
+        "runtime-update": "graph_runtime_restart_required",
+    }
+    calls = []
+    for trace in scenarios:
+        calls.extend([
+            ("assess_execution_profile", {
+                "trace": trace, "workflow": "WORKFLOW-PROMPT-SYNTHESIS",
+                "evidence": LEITURA_VERIFICADA, "structural": {"kind": "conceptual"},
+            }),
+            ("validate_step_receipt", {"trace": trace, "dispatch_query": True}),
+        ])
+    replies, _ = _mcp(tmp_path, calls, node_setup=_DISPATCH_BOUNDARY_FIXTURE)
+    values = list(map(_tool_result, replies))
+    for i, (trace, reason) in enumerate(scenarios.items()):
+        assessment, projection = values[2 * i:2 * i + 2]
+        if trace != "runtime-update":
+            assert assessment["graph_context_error"] == reason, trace
+            assert "next_dispatch" not in assessment, trace
+        assert projection["trace"] == trace
+        assert projection["status"] == "blocked", trace
+        assert projection["reasonCode"] == reason, trace
+        assert projection["can_invoke"] is False
+        assert "next_dispatch" not in projection, trace
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
+def test_mcp_dispatch_query_tracks_progress_without_revising_pipeline(tmp_path):
+    trace = "query-progression"
+    query = {"trace": trace, "dispatch_query": True}
+
+    def finish(number, step_id, mode):
+        text = _with_capability(
+            _recibo_etapa("done", NOTA_FAST, n=number).replace("@docs-engineer", "@arch-advisor"),
+            trace, step_id, mode, number,
+        )
+        return {"trace": trace, "agent": "@arch-advisor", "handoff_seq": number, "n": number, "text": text}
+
+    first = finish(1, "elicitacao", "requirements")
+    second = finish(2, "sintese_prompt", "prompt_synthesis")
+    replies, _ = _mcp(tmp_path, [
+        ("assess_execution_profile", {
+            "trace": trace, "workflow": "WORKFLOW-PROMPT-SYNTHESIS",
+            "evidence": LEITURA_VERIFICADA, "structural": {"kind": "conceptual"},
+        }),
+        ("validate_step_receipt", query),
+        ("validate_step_receipt", first),
+        ("validate_step_receipt", query),
+        ("validate_step_receipt", first),
+        ("validate_step_receipt", query),
+        ("validate_step_receipt", second),
+        ("validate_step_receipt", query),
+    ])
+    assessment, before, accepted, after, replayed, unchanged, finished, terminal = map(_tool_result, replies)
+    assert before["next_dispatch"]["step_id"] == "elicitacao"
+    assert accepted["canAdvance"] is True
+    assert after["next_dispatch"]["step_id"] == "sintese_prompt"
+    assert replayed["replayed"] is True and unchanged == after
+    assert finished["canAdvance"] is True
+    assert terminal["status"] == "no_pending_stage" and "next_dispatch" not in terminal
+    assert {r["pipeline_revision"] for r in (before, after, terminal)} == {assessment["pipeline_revision"]}
+    assert all(r["can_invoke"] is False for r in (before, after, terminal))
 
 
 def test_capability_receipt_rejects_downgrade_and_conflicting_replay(tmp_path):
