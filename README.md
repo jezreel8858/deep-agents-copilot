@@ -1,335 +1,160 @@
-# Deep Agents Copilot — Estrutura de Governança Genérica e Reutilizável
+# Deep Agents Copilot
 
-## Propósito
+**Governança multiagente para engenharia de software assistida por IA.**
 
-Este repositório estabelece uma **base de governança genérica e reutilizável** para uso de IA (Copilot, Claude, ChatGPT) em projetos técnicos.
+Organize trabalho com agentes por capacidade, registre decisões com evidências e aplique gates nos pontos em que o runtime consegue verificá-los.
 
-Objetivo:
-- ✅ Governança **desacoplada** de domínio e tecnologia específica
-- ✅ Padrões operacionais **reutilizáveis** em qualquer ecossistema
-- ✅ Separação clara entre regras globais e customizações por stack/projeto
-- ✅ Binding hierárquico com carregamento automático de adapters
+[![CI de roteamento em develop](https://github.com/jezreel8858/deep-agents-copilot/actions/workflows/routing-quality-gate.yml/badge.svg?branch=develop)](https://github.com/jezreel8858/deep-agents-copilot/actions/workflows/routing-quality-gate.yml?query=branch%3Adevelop) · [Licença MIT](LICENSE)
 
----
+[Quick Start](#quick-start) · [Arquitetura](#arquitetura) · [Workflows](#workflows) · [Hosts](#hosts-e-integrações) · [Documentação](#documentação)
 
-## Estrutura
+## Visão geral
 
-### Nível 1: Governança Global (Genérica)
+O Deep Agents Copilot reúne definições de agentes, políticas de roteamento, workflows e ferramentas de validação. Equipes de desenvolvimento, arquitetura, qualidade e plataforma podem usá-lo para planejar, implementar e revisar mudanças com escopo explícito. A configuração atende ao GitHub Copilot em IDEs e tem componentes próprios para execução Headless e uso via Gateway.
 
-**Fonte de Verdade Operacional:**
+| Princípio | O que muda na prática |
+|---|---|
+| **Capability-First** | O roteamento seleciona a capacidade necessária. Modo, skill e contexto técnico especializam o trabalho por projeto. |
+| **Evidence-First** | O retorno de uma etapa registra o artefato e as evidências que sustentam a decisão de avançar. |
+| **Graph-First** | Quando o fluxo requer análise estrutural e o grafo está disponível, dependências e alcance de impacto orientam o plano. |
 
-- **[`CLAUDE.md`](CLAUDE.md)** — Regras normativas globais, princípios e fluxos genéricos
-- **[Instruções do Copilot](.github/copilot-instructions.md)** — Roteamento rápido, autonomy rules e Context Mode
+## Quick Start
 
-**Características:**
-- Sem referência a projetos específicos
-- Sem específicos de linguagem ou framework
-- Aplicável a qualquer ecossistema
+Use o fluxo abaixo para começar no **GitHub Copilot Chat**. Você precisa de Git, acesso ao Copilot e um host que descubra prompts e agentes do workspace. Para rodar as verificações locais, use Python 3.11 ou superior e as [dependências de testes](tests/README.md).
 
-### Nível 2: Adapters (Stack/Domínio Específico)
+1. **Clone e abra o workspace.**
 
-**Local:** `.github/instructions/`
+   ```sh
+   git clone https://github.com/jezreel8858/deep-agents-copilot.git
+   cd deep-agents-copilot
+   ```
 
-Exemplos:
-- `spring-boot-backend.instructions.md` — Padrões exclusivos para Java/Spring Backend
-- `angular-v21-frontend.instructions.md` — Padrões exclusivos para Angular Frontend
+   Abra essa pasta na IDE e confirme que o Copilot Chat lista os [prompts do repositório](.github/prompts/README.md). Se o host exigir configuração manual, consulte o [guia de Context Mode](docs/agent-context/context-mode.md) e a [matriz de hosts](docs/reference/hosts-e-enforcement.md).
 
-**Características:**
-- Referências específicas de projeto/tecnologia **permitidas e esperadas**
-- Nunca incluem regras globais (apenas referências)
-- Declarados em `.github/instructions/README.md` com `applyTo` glob patterns
+2. **Inicialize a governança.** No chat, execute [`/init-context`](.github/prompts/init-context.prompt.md) uma vez por sessão. Ele identifica o ambiente e orienta o provisionamento de servidores Model Context Protocol (MCP). Revise as pendências apontadas para sua IDE.
 
-### Nível 3: Contexto de Binding e Artefatos de Governança
+3. **Registre o projeto-alvo.** Para trabalhar com outro repositório, use [`/add-project-context`](.github/prompts/add-project-context.prompt.md) com o caminho do projeto a registrar. O [template versionado](.github/projects.local.yaml.example) e o [guia de binding](.github/instructions/README.md) mostram como separar o contexto desse projeto do restante do workspace.
 
-**Local:** `.github/instructions/` e `.github/agents/`
+4. **Verifique e faça a primeira solicitação.** Rode [`/health`](.github/prompts/health.prompt.md) e, se necessário, [`/ctx-doctor`](.github/prompts/ctx-doctor.prompt.md) no chat. Confirme que os MCPs exigidos pela tarefa estão disponíveis. Comece com: “Inspecione os pontos de entrada deste projeto, cite os arquivos consultados e mantenha o checkout em leitura.” O resultado esperado é um diagnóstico com fontes, que você possa conferir.
 
-- **`instructions/README.md`** — Mapa de adapters registrados, `applyTo` patterns e carregamento hierárquico
-- **`catalog.yaml`** — Catálogo central de agents com modelos recomendados e papéis
-- **`routing-graph.yaml`** — ⭐ **Grafo de roteamento declarado** (nós = agents, arestas = condições, política de cascata) — fonte de verdade estrutural do `agent-router` (R-040)
-- **`evals/casos-roteamento.yaml`** — Suíte de casos de teste de regressão de roteamento (canônicos, ambíguos, regressão, segurança)
+> [!TIP]
+> [`/connect-integration-graphs`](.github/prompts/connect-integration-graphs.prompt.md) é uma etapa opcional para investigar integrações entre projetos já registrados. Para uso programático ou como serviço, siga o [guia do Runner](tools/headless-governance-runner/README.md) ou o [guia do Gateway](deploy/local-chat-gateway/README.md).
 
-### Nível 4: Portal Unificado de Documentação (Diátaxis & arc42)
+## Como funciona
 
-**Local:** [`docs/README.md`](docs/README.md)
-
-Centraliza todo o conhecimento técnico em quatro quadrantes Diátaxis:
-- 🎓 **Tutoriais**: Primeiros passos, setup de ambiente e motor de grafo.
-- 🛠️ **Guias Práticos (How-To)**: Execução dos 10 workflows determinísticos, scanner de projetos e context-mode.
-- 📖 **Referência Técnica**: Catálogos de agentes/skills, regras normativas R-001..R-068 e Schemas JSON/YAML (`AgentCard`, `Semantic IR`, `receipt-step-delta-schema.yaml`).
-- 💡 **Conceitos & Arquitetura**: [Guia de Arquitetura arc42](docs/architecture/ARCHITECTURE_AND_GOVERNANCE_GUIDE.md) e [Guia de Documentação em Governança de IA](docs/architecture/AI_GOVERNANCE_DOCUMENTATION_GUIDE.md) (alinhado a NIST AI RMF, ISO 42001 e OWASP Agentic AI).
-
----
-
-## Estrutura Física do Repositório
-
-O [Repo Map](docs/repo-map.md) apresenta a topologia versionada e os inventários gerados. O [portal de documentação](docs/README.md) liga a arquitetura, as referências de operação, os planos e os componentes.
-
-## Princípios Fundamentais
-
-### 1. **Genericidade Obrigatória (R-038)**
-
-Todo arquivo criado em `.github/` (agents, skills, prompts, copilot-instructions) **DEVE ser genérico**:
-
-```
-❌ PROIBIDO em .github/:
-- "Use Spring Boot para..."
-- "Em Angular, configure..."
-- "Integração com [Jira-específica]"
-
-✅ PERMITIDO em .github/instructions/adapters:
-- "No backend Java/Spring..."
-- "Para projetos Angular..."
-- "Adapters registrados em catalog.yaml"
-```
-
-**Teste rápido:** Substitua mentalmente `[PROJETO]` e `[TECH]` — o texto continua válido?
-
-### 2. **Sem Duplicação (R-003)**
-
-- Regras globais **vivem apenas em `CLAUDE.md`**
-- `.github/copilot-instructions.md` **referencia**, não copia
-- Adapters **referem-se a `CLAUDE.md`** para governança global
-
-### 3. **Hierarquia em Caso de Conflito**
-
-```
-System Instructions
-     ↓
-Developer Instructions (este repositório)
-     ↓
-User Request
-     ↓
-Arquivos Locais (CLAUDE.md → copilot-instructions.md → adapters)
-```
-
----
-
-## Como Usar
-
-### Controle de Custo e Perfis de Modelos (model-profiles)
-Permite alternar localmente os modelos de LLM dos agents e prompts (`default`, `economico`, `balanceado` ou customizado em `model-profiles.local.yaml`), reduzindo consumo de tokens:
-- **Listar perfis:** `python -m tools.model_profiles list`
-- **Aplicar perfil local:** `python -m tools.model_profiles apply economico` (depois recarregue a janela/chat da IDE)
-- **Restaurar perfil default:** `python -m tools.model_profiles restore`
-- **Verificar integridade:** `python -m tools.model_profiles doctor`
-- Guia completo, limitações de IDE e fluxo Git seguro: [`docs/guides/model-profiles.md`](docs/guides/model-profiles.md).
-
-### Para Desenvolvedores de IA (Copilot, Cursor, Claude Code)
-
-1. Carregue **`CLAUDE.md`** como fonte de verdade global
-2. Carregue **`.github/copilot-instructions.md`** para roteamento operacional
-3. Identifique o projeto/stack alvo
-4. Carregue o adapter correspondente via `.github/instructions/README.md`
-
-**Fluxo operacional:**
+O diagrama mostra o fluxo de trabalho governado. Cada workflow escolhe as etapas, os agentes e os controles adequados à tarefa.
 
 ```mermaid
 flowchart TD
-    U(["Solicitação do Usuário\n(Turno N)"]) --> BYPASS{"Slash Prompt explícito?\n(router_bypass — R-037/R-063)"}
-
-    BYPASS -- "Sim (/init-context, /add-project-context,\n/commit, etc.)" --> SLASH["Execução Direta do .prompt.md\nbinding-initializer · pr-gatekeeper"]
-    BYPASS -- "Não (Chat livre / /agent-router)" --> ROOT["agent-root (Orquestrador Raiz — R-068)\nGerencia workflow_tracking + correlation_context"]
-
-    ROOT -- "1ª ação obrigatória (R-037)\nrun_subagent" --> ROUTER["@agent-router (Triagem & Roteamento — R-054)\nHealth Check R-034 · Deriva R-042 · Fast-Path R-050"]
-
-    ROUTER -- "Ambíguo / Aberto (R-041)" --> PS["@arch-advisor (modo prompt_synthesis)\nRefinamento (loop máx. 5x)"]
-    PS -- "Retorno para nova triagem" --> ROUTER
-
-    ROUTER -- "Emite ordem_execucao\n(Fast-Path R-050 / Fast-Chaining R-050.1)" --> ROOT
-
-    subgraph FLAT["Execução Plana por Etapa (Flat Delegation — R-068)"]
-        direction TB
-        S1["1️⃣ Planejamento & Arquitetura (Read-Only)\ndeep-search · arch-advisor (modo feature_planning)\ntech-solution-architect · docs-engineer (modo business_rules)\narch-advisor (modos requirements, refactoring_planning, ddd)"]
-        CG["🕸️ @codegraph-engine (R-045)\nSub-rotina determinística de AST, ciclos e blast radius"]
-        S2["2️⃣ Gate Documental & Crítica Pré-HITL (R-064/R-065)\n@docs-engineer (DRAFT) → @plan-critic (≤2x) → ask_questions (APPROVED)"]
-        S3["3️⃣ Entrega por papel\narch-advisor · developer · test-engineer · developer (modo database)\nAdapters e skills selecionados pelo módulo"]
-        S4["4️⃣ Qualidade, Segurança, Ops & Governança (R-065)\ndebugger (triage) · arch-advisor (modo test_strategy) · code-review\nsecurity-reviewer\ngovernance-maintainer · agent-auditor"]
-
-        S1 <-. "consulta estrutural" .-> CG
-        S1 --> S2
-        S2 -- "plan_ref aprovado" --> S3
-        S3 --> S4
-    end
-
-    ROOT -- "Despacha etapa_atual + step_delta\n(1 subagent por vez)" --> S1
-    S4 -- "Retorna receipt + step_delta\n(plan_conformance · overflow_ref ≤ 10 itens)" --> ROOT
-
-    ROOT -- "plan_drift_detected (R-064)" --> ROUTER
-
-    MCP[("context-mode MCP\nctx_index · ctx_search · ctx_execute\n(wf:<trace>:state & delta:step-<n>)")] <--> ROOT
-    MCP <--> FLAT
-
-    ROOT --> DONE(["Resposta Consolidada\n(Turno N)"])
-    DONE -. "Turno N+1: avança pipeline ativo (R-068)\nou Fast-Chaining R-050.1 / Deriva R-042" .-> ROOT
+    request["Solicitação"] --> root["Agent Root"]
+    root --> router["Agent Router classifica a intenção"]
+    router -->|Devolve rota e ordem| pipeline["Raiz conduz o pipeline"]
+    pipeline --> controls{"Gate aplicável"}
+    controls -->|Liberação ou aprovação registrada| capability["Capacidade selecionada"]
+    capability -->|Receipt e evidências retornam à raiz| validation["Validar a etapa"]
+    validation -->|Há próxima etapa| pipeline
+    validation -->|Concluído| result["Resultado consolidado"]
+    controls -->|Bloqueado| pending["Pendência ou escalonamento"]
+    validation -->|Falha| pending
 ```
 
-> 34 agentes no catálogo raiz, agrupados em 6 perfis de mercado — ver [§ Cobertura de Mercado](#cobertura-de-mercado--perfis-de-agents) para o diagrama detalhado por agent e a análise de aderência às práticas consolidadas.
+No percurso com raiz declarada, o roteador decide a rota e a raiz coordena a delegação direta, com retorno de controle entre etapas. O pipeline separa planejamento e execução quando há requisito de plano. A aprovação humana, quando exigida, antecede a escrita. Alguns slash prompts têm caminhos próprios definidos nos [contratos de prompts](.github/prompts/README.md). Consulte as definições de [Agent Root](.github/agents/agent-root.agent.md) e [Agent Router](.github/agents/agent-router.agent.md).
 
-### Para Adicionar Novo Adapter
+## Arquitetura
 
-1. **Criar** `.github/instructions/<nome>.instructions.md`
-   ```yaml
-   ---
-   applyTo: ["src/**/*.ext"]  # Glob patterns
-   ---
-   # Conteúdo específico do stack/domínio
-   ```
+| Camada | Fontes e componentes | Responsabilidade |
+|---|---|---|
+| Orquestração | [Routing Graph](.github/agents/routing-graph.yaml), [Pipeline Templates](.github/agents/workflows/pipeline-templates.json) | Declarar rotas, etapas, modos e guardas. |
+| Capacidades e contexto | [Catálogo](.github/agents/catalog.yaml), [skills](.github/skills/README.md), [adapters](.github/instructions/README.md) | Associar responsabilidades ao contexto técnico da tarefa e carregar instruções conforme a necessidade. |
+| Ferramentas e runtime | [Context Mode](docs/agent-context/context-mode.md), [CodeGraph](docs/agent-context/codegraph-guia-uso.md), [Runner](tools/headless-governance-runner/README.md), [Gateway](deploy/local-chat-gateway/README.md) | Recuperar contexto, inspecionar dependências ou operar fluxos nas superfícies suportadas. |
+| Políticas e verificação | [Governance Kernel](docs/guides/governance-kernel.md), [contratos](docs/reference/contratos.md), [Governance Sync](tools/governance_sync/README.md) | Aplicar ou verificar os controles que cada ferramenta ou runtime integra. |
 
-2. **Registrar** em `.github/instructions/README.md`:
-   ```yaml
-   adapters:
-     - name: seu-adapter
-       applies_to: ["src/**/*.ext"]
-       description: "Descrição breve"
-   ```
+O [guia de arquitetura](docs/architecture/ARCHITECTURE_AND_GOVERNANCE_GUIDE.md) detalha as fronteiras. As [ferramentas do repositório](tools/README.md) também incluem exportação de definições, perfis de modelos e instrumentação de observabilidade.
 
-3. **Documentação** via `.github/instructions/README.md`
+### Agentes e capacidades
 
----
+| Papel | Agentes | Responsabilidade |
+|---|---|---|
+| Coordenação | `agent-root`, `agent-router` | Conduzir etapas, classificar intenção e selecionar rota. |
+| Planejamento e investigação | `arch-advisor`, `deep-search`, `codegraph-engine`, `debugger` | Planejar, coletar fontes, mapear dependências e investigar causa raiz. |
+| Implementação e testes | `developer`, `test-engineer` | Alterar código de produção dentro do escopo e construir ou executar a verificação por testes. |
+| Revisão | `plan-critic`, `code-review`, `security-reviewer` | Revisar planos, código e riscos de segurança conforme o fluxo. |
+| Governança e entrega | `docs-engineer`, `governance-maintainer`, `agent-auditor`, `pr-gatekeeper` | Materializar documentação, manter governança, auditar evidências e verificar prontidão para entrega. |
 
-## Cobertura de Mercado — Perfis de Agents
+Os [agentes e seus modos](.github/agents/README.md) têm responsabilidades comuns entre stacks. Skills reaproveitáveis e adapters selecionados pelo contexto fornecem a especialização técnica.
 
-Esta seção registra uma avaliação histórica. A composição vigente está no [catálogo de agentes](.github/agents/catalog.yaml) e no [índice de skills](.github/skills/.index.json).
+### Contexto e múltiplos projetos
 
-> Análise completa: [`docs/plans/architecture/20260830-090000-agent-profiles-taxonomy.md`](docs/plans/architecture/20260830-090000-agent-profiles-taxonomy.md) — consolidação de fontes de mercado (Anthropic, OpenAI, Microsoft, Google DeepMind, GitHub, SpecWeave, ArXiv) sobre quais perfis de agent devem existir em um flow multi-agent de desenvolvimento de software.
+As [regras globais](CLAUDE.md) e as [instruções do Copilot](.github/copilot-instructions.md) definem a base comum. O binding acrescenta o contexto da stack e aplica o adapter local do projeto registrado. O overlay é ignorado pelo Git; o repositório versiona o [template](.github/projects.local.yaml.example). Confira o repositório-alvo e seu escopo autorizado antes de executar uma alteração, sobretudo em integrações entre projetos.
 
-### O que o mercado recomenda (2026)
+## Workflows
 
-Frameworks de referência (Claude Code/Agent SDK da Anthropic, Microsoft Agent Framework, OpenAI Agents SDK, MetaGPT/ChatDev, SpecWeave — 11 agents) convergem para **22 perfis de agent** organizados em **6 categorias funcionais**: Planejamento/Análise, Arquitetura/Design, Implementação, Qualidade/Validação, Documentação/Aprendizado e Governança/Orquestração.
+| Workflow | Finalidade | Quando usar |
+|---|---|---|
+| [Bug Fix](.github/agents/workflows/workflow-bug-fix.md) | Reproduzir, localizar a causa e validar a correção. | Regressões e falhas observáveis. |
+| [Refactoring](.github/agents/workflows/workflow-refactoring.md) | Mudar a estrutura e proteger o comportamento. | Código legado, contratos sensíveis ou impacto amplo. |
+| [Technical Analysis](.github/agents/workflows/workflow-technical-analysis.md) | Investigar em leitura e emitir diagnóstico. | Dependências, alcance de impacto e avaliação de alternativas. |
+| [Feature Development](.github/agents/workflows/workflow-feature-development.md) | Refinar requisitos, planejar, implementar e testar. | Funcionalidade ou mudança de comportamento. |
+| [Governance Maintenance](.github/agents/workflows/workflow-governance-maintenance.md) | Auditar e atualizar artefatos de governança dentro de um plano. | Mudanças em documentação, contratos e políticas do ecossistema. |
+| [Dependency Vulnerability Remediation](.github/agents/workflows/workflow-dependency-vulnerability-remediation.md) | Investigar advisories e verificar compatibilidade e regressões. | Correção de vulnerabilidades em dependências. |
+| [Framework Migration](.github/agents/workflows/workflow-framework-migration.md) | Planejar migração e verificar paridade entre origem e destino. | Mudança de framework ou stack. |
+| [Release Readiness](.github/agents/workflows/workflow-release-readiness.md) | Consolidar sinais de qualidade e prontidão. | Antes de uma entrega ou rollout. |
+| [Prompt Synthesis](.github/agents/workflows/workflow-prompt-synthesis.md) | Refinar a solicitação e fundamentá-la no contexto. | Preparação de uma tarefa para outra sessão. |
 
-### Quanto este projeto cobre
+O [índice canônico](.github/agents/workflows.md) inclui controles e fluxos auxiliares, como [UI Layout](.github/agents/workflows/workflow-ui-layout.md).
 
-| Categoria de Mercado | Perfis Esperados | Cobertos Neste Projeto | Cobertura |
-|---|---|---|---|
-| 🎯 Planning & Analysis | Planner, PM/Analyst, Researcher, Plan Critic | `arch-advisor` (modo `requirements`), `deep-search`, `arch-advisor` (modo `feature_planning`), `plan-critic` | ✅ 100% |
-| 📐 Architecture & Design | Architect, Impact Analyzer, Rules Extractor, Refactor Planner, DDD, ADR | `arch-advisor` (modo `solution`), `codegraph-engine`, `docs-engineer` (modo `business_rules`), `arch-advisor` (modo `refactoring_planning`), `arch-advisor` (modo `ddd`) | ✅ 100% |
-| 💻 Implementation | Planejamento técnico, implementação, testes e operações de banco | `arch-advisor`, `developer`, `test-engineer`, `developer` (modo `database`) |
-| ✅ Quality & Validation | Test Strategy/Impl, Reviewer, Security, Performance, QA, Runtime | `debugger` (modo `triage`), `debugger`, `arch-advisor` (modo `test_strategy`), `code-review`, `security-reviewer` | ✅ 100% |
-| 📚 Documentation & Learning | Docs Engineer, Context Builder | `docs-engineer` | ✅ 100% |
-| 🔄 Governance & Orchestration | Router, Memory Manager, Guardrails, Factories, Gatekeeper, Maintainer | `agent-router`, `arch-advisor` (modo `prompt_synthesis`), `governance-maintainer`, `agent-auditor`, `governance-maintainer` (modo `binding`), `pr-gatekeeper` | ✅ 100% |
+**Solicitações ilustrativas**
 
-**Resultado**: **34 agentes no catálogo raiz**, cobrindo **~95% dos 22 perfis consolidados de mercado** — nível de maturidade comparável ao modelo de referência SpecWeave (11 agents core, expandido aqui com granularidade enterprise adicional em segurança/performance/compliance/banco de dados).
+- “Investigue a falha após a atualização e reproduza o caso em um teste.” Espere causa raiz, escopo do patch e evidência de regressão.
+- “Analise o impacto de alterar este contrato sem editar arquivos.” Espere dependências identificadas, referências e lacunas de evidência.
+- “Planeje a migração deste módulo mantendo as regras de negócio.” Espere mapeamento entre origem e destino, estratégia de paridade e decisão humana antes da execução aplicável.
 
-### Mapa de Agents por Perfil (Mermaid)
+## Hosts e integrações
 
-```mermaid
-flowchart TB
-    subgraph COL_A
-        direction TB
-        subgraph CAT1["🎯 PLANNING & ANALYSIS"]
-            direction TB
-            A1[arch-advisor (modo requirements)] ~~~ A2[deep-search] ~~~ A3[arch-advisor (modo feature_planning)] ~~~ A4[plan-critic]
-        end
+| Superfície | Evidência disponível | Limite de adoção |
+|---|---|---|
+| **Copilot IDE** · VS Code e IntelliJ | Instruções, agentes, prompts, adapters e configuração de MCP documentados. | Descoberta de ferramentas, hooks e gates dependem da IDE e do modo de execução. |
+| **Headless SDK** | [Runner](tools/headless-governance-runner/README.md) com adaptador, roteamento, handoffs e testes. | Conferir configuração do SDK, pré-requisitos e cobertura de cada fluxo. |
+| **Local Chat Gateway e Web** | [Gateway](deploy/local-chat-gateway/README.md), implementação de checkpoint e [interface Web](apps/web/). | A paridade com os workflows e as skills do Runner ainda não foi demonstrada integralmente. |
 
-        subgraph CAT2["📐 ARCHITECTURE & DESIGN"]
-            direction TB
-            B1[arch-advisor (modo solution)] ~~~ B2[codegraph-engine] ~~~ B3[docs-engineer (modo business_rules)]
-            B4[arch-advisor (modo refactoring_planning)] ~~~ B5["arch-advisor (modo ddd) 🗺️"]
-        end
+Use a [matriz de hosts e enforcement](docs/reference/hosts-e-enforcement.md) para decisões de adoção. A disponibilidade de um contrato no repositório não comprova sua execução na IDE ou serviço de destino.
 
-        subgraph CAT3["💻 IMPLEMENTATION — Domain Routers & Specialists"]
-            direction TB
-            C1[arch-advisor] ~~~ C2[developer] ~~~ C3[test-engineer] ~~~ C4[developer (modo database)]
-        end
+## Governança, segurança e limites
 
-        CAT1 ~~~ CAT2 ~~~ CAT3
-    end
+O modelo interpreta a tarefa e propõe decisões ou alterações. As definições versionadas descrevem papéis e regras; os componentes executáveis verificam os contratos que estão integrados no host ou no CI.
 
-    subgraph COL_B
-        direction TB
-        subgraph CAT4["✅ QUALITY & VALIDATION"]
-            direction TB
-            D1[debugger (modo triage)] ~~~ D2[debugger] ~~~ D3[arch-advisor (modo test_strategy)] ~~~ D4[code-review]
-            D6["security-reviewer 🔒"]
-        end
+- **Planos e escopo.** [Preflight](tools/plan_lineage_query/preflight.py) verifica o plano antes da execução. Revisão semântica, allowlist de escrita e aprovação humana têm papéis distintos; a força de cada controle depende de onde ele é aplicado.
+- **Retorno e evidência.** O [contrato de handoff](docs/reference/contratos.md) associa o `receipt` e o `step_delta` à etapa. O Evidence Gate e a auditoria distinguem o comprovado da evidência insuficiente. Quando um gate aplicável falha, a pendência precisa ficar explícita para revisão ou retorno.
+- **Permissões e segredos.** Use agentes em leitura para diagnóstico e mantenha credenciais na configuração local do host. Verifique as permissões efetivas das ferramentas e do checkout antes de conceder escrita. Consulte o [guia de segurança](docs/architecture/APPLICATION_SECURITY_GUIDE.md).
+- **Cobertura.** O Governance Sync verifica a documentação no escopo do coletor. A classificação de vigência na recuperação de contexto precisa de comprovação por consumidor. Um relatório `PARTIAL` ou candidato `UNKNOWN` sinaliza cobertura ou evidência incompleta. O [ADR de MD Graph](docs/adr/0013-md-graph-grafo-markdown-governanca.md) descreve uma proposta.
 
-        subgraph CAT5["📚 DOCUMENTATION & LEARNING"]
-            direction TB
-            E1[docs-engineer]
-        end
+Os gates verificáveis reduzem ambiguidades de execução. As decisões do modelo continuam sujeitas a revisão, e os [limites por host](docs/reference/hosts-e-enforcement.md) fazem parte da adoção.
 
-        subgraph CAT6["🔄 GOVERNANCE & ORCHESTRATION"]
-            direction TB
-            F1["agent-router ⭐"] ~~~ F1a["agent-root"] ~~~ F2[arch-advisor (modo prompt_synthesis)] ~~~ F4[agent-auditor] ~~~ F5[governance-maintainer (modo binding)]
-            F5 ~~~ F9["pr-gatekeeper 📦"] ~~~ F10["governance-maintainer 🛠️"]
-        end
+## Testes e qualidade
 
-        CAT4 ~~~ CAT5 ~~~ CAT6
-    end
+As suítes cobrem governança, contratos, workflows, roteamento e runtime; os evals inspecionam comportamento em cenários definidos. O [guia de testes](tests/README.md) lista pré-requisitos e suites. O [CI de qualidade](.github/workflows/routing-quality-gate.yml) documenta o que é executado. Para uma checagem documental em leitura:
 
-    style COL_A fill:none,stroke:none
-    style COL_B fill:none,stroke:none
-
-    style CAT1 fill:#102a43,stroke:#334e68,stroke-width:2px
-    style CAT2 fill:#2d1b4e,stroke:#6236ff,stroke-width:2px
-    style CAT3 fill:#0b3823,stroke:#27ab83,stroke-width:2px
-    style CAT4 fill:#3d2204,stroke:#f08c00,stroke-width:2px
-    style CAT5 fill:#381228,stroke:#e03131,stroke-width:2px
-    style CAT6 fill:#1f2933,stroke:#616e7c,stroke-width:2px
+```sh
+python -m pip install -r tests/requirements.txt
+python -m tools.governance_sync --check
+python -m tools.governance_sync --dry-run
+python -m tools.governance_sync --report
 ```
 
+## Documentação
 
-> 🔒⚡🧠 marcam os 9 agents adicionados na rodada de fechamento de gaps (2026-09-01), após pesquisa de mercado dedicada e validação contra o catálogo de perfis consolidados — ver changelog em `.github/agents/catalog.yaml`.
+A estrutura física fica no [Repo Map](docs/repo-map.md). Em alto nível, `.github/` reúne configuração e contratos de agentes; `apps/` e `deploy/` contêm a interface e o Gateway; `tools/` reúne ferramentas e o Runner; `docs/`, `tests/` e `templates/` concentram documentação, verificação e modelos.
 
-### Por que isso importa
+| Quero… | Onde começar |
+|---|---|
+| Encontrar guias, tutoriais e referências | [Portal da documentação](docs/README.md) |
+| Entender o desenho e suas decisões | [Arquitetura](docs/architecture/ARCHITECTURE_AND_GOVERNANCE_GUIDE.md) · [ADRs](docs/adr/README.md) |
+| Configurar contexto e ferramentas | [Adapters](.github/instructions/README.md) · [Context Mode](docs/agent-context/context-mode.md) |
+| Consultar capacidades e execução | [Agentes](.github/agents/README.md) · [Skills](.github/skills/README.md) · [Workflows](.github/agents/workflows.md) |
+| Investigar um controle ou limite | [Contratos](docs/reference/contratos.md) · [Governance Kernel](docs/guides/governance-kernel.md) · [Hosts](docs/reference/hosts-e-enforcement.md) |
 
-- **Consolidação com práticas de mercado**: cada categoria acima tem correspondência direta com o que Anthropic, Microsoft e OpenAI documentam publicamente como arquitetura de referência para agentic software engineering em 2026.
-- **Sem overengineering (R-011)**: perfis que o mercado às vezes trata como agent dedicado (ex.: "Reflection", "Fan-out") foram avaliados e implementados como **capacidade de agent existente** quando um único consumidor não justificava novo agent — evitando fragmentação excessiva do catálogo.
-- **Rastreabilidade de gap-to-agent**: todo agent tem procedência documentada — perfil de mercado → gap identificado → skill pesquisada → agent criado → registrado em `catalog.yaml`/`routing-graph.yaml`/`casos-roteamento.yaml` (R-015/R-040).
+## Contribuição e licença
 
----
-
-## Regras de Ouro
-
-| Regra | Aplica-se em | Razão |
-|-------|------------|-------|
-| **R-037: Agent Router First** | Toda solicitação | Triagem + governança |
-| **R-042: Re-triagem por Turno (Anti Sticky-Session)** | Toda solicitação subsequente ao 1º turno | Evita agent downstream continuar sozinho após deriva de intenção |
-| **R-040: Grafo de Roteamento** | Toda nova rota de agent | Dado estruturado > prosa; rastreabilidade + evals |
-| **R-034: Health Check Binding** | Novo repositório | Descoberta de adapters |
-| **R-038: Genericidade Obrigatória** | Tudo em `.github/` | Reutilização |
-| **R-031: Plano Auto-Implementável** | Implementação | Zero-interrupção após aprovação |
-| **R-033: Documentação Viva Auto-Sincronizada** | Governança | Atualização automática de `docs/` e READMEs afetados pela entrega; proibição de arquivos especulativos |
-
----
-
-## Referências Rápidas
-
-- **Governança Global:** [`CLAUDE.md`](CLAUDE.md)
-- **Operacional:** [`.github/copilot-instructions.md`](.github/copilot-instructions.md)
-- **Catalog de Adapters + Artefatos:** [`.github/instructions/README.md`](.github/instructions/README.md)
-- **Workflows Operacionais Determinísticos (R-050):** [`.github/agents/workflows.md`](.github/agents/workflows.md)
-- **Grafo de Roteamento (R-040):** [`.github/agents/routing-graph.yaml`](.github/agents/routing-graph.yaml)
-- **Suíte de Evals:** [`.github/agents/evals/casos-roteamento.yaml`](.github/agents/evals/casos-roteamento.yaml)
-- **Cobertura de Mercado — Perfis de Agents:** [`docs/plans/architecture/20260830-090000-agent-profiles-taxonomy.md`](docs/plans/architecture/20260830-090000-agent-profiles-taxonomy.md)
-- **Plano de Melhorias Implementado:** [`docs/plans/implementation/20260830-090000-architecture-plano-implementacao-orquestracao.md`](docs/plans/implementation/20260830-090000-architecture-plano-implementacao-orquestracao.md)
-- **Agents Disponíveis:** `.github/agents/README.md`
-- **Skills Disponíveis:** `.github/skills/README.md`
-- **Adapters Registrados:** `.github/instructions/README.md`
-
----
-
-## Estado do projeto
-
-Consulte o [guia de arquitetura](docs/architecture/ARCHITECTURE_AND_GOVERNANCE_GUIDE.md) para a organização Capability-First, o [Repo Map](docs/repo-map.md) para contagens vigentes e o [guia de testes](tests/README.md) para coleta e execução da suíte.
-
-### Agentes de entrega
-
-- `arch-advisor` faz consultoria técnica e prepara planos de implementação.
-- `developer` executa mudanças de produção no escopo aprovado.
-- `test-engineer` implementa e valida os testes conforme o workflow.
-
-O agent-router seleciona o papel pela intenção e pela etapa. Os [adapters e manifestos de contexto](.github/instructions/README.md) fornecem as práticas de cada stack.
-
-## Contribuindo
-
-1. **Alteração em regra global?** → Edite `CLAUDE.md`, sincronize copilot-instructions.md
-2. **Novo adapter?** → Crie em `.github/instructions/`, registre em `catalog.yaml`
-3. **Nova documentação?** → Use `kebab-case`, valide genericidade (R-038)
-4. **Docs vivas auto-sincronizadas** → Atualize `docs/` e READMEs afetados sem esperar pedido manual; nunca crie arquivos especulativos (R-033)
-
----
-
-**Governança reutilizável. Multi-projeto. Zero-dependência.**
+Siga o [guia de contribuição](CONTRIBUTING.md) para propor mudanças e rodar as verificações pertinentes. Abra uma [issue](https://github.com/jezreel8858/deep-agents-copilot/issues) com contexto, reprodução e evidência quando aplicável. O histórico de mudanças está no [changelog](CHANGELOG.md). O projeto usa a [licença MIT](LICENSE).
 
 <!-- R-064/R-065: Cadeia pós-plano unificada: *-arch-advisor / planejador retorna motivo: "plano_materializacao_pendente" -> @docs-engineer (materializador único docs/plans/<tipo>/ DRAFT) -> @plan-critic (R-065) -> Gate HITL -> executor (Q&A consultivo isento). -->
