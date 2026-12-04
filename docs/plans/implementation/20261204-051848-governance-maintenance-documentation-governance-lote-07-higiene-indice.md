@@ -32,6 +32,11 @@ reversibility: T2
 progress: 100
 rollback_plan: "Para inverter o lote, recompor apenas as entradas retiradas a partir dos blobs originais registrados, preservando bytes locais e qualquer staging preexistente."
 allowed_files:
+  - deploy/local-chat-gateway/src/local_chat_gateway.egg-info/PKG-INFO
+  - deploy/local-chat-gateway/src/local_chat_gateway.egg-info/SOURCES.txt
+  - deploy/local-chat-gateway/src/local_chat_gateway.egg-info/dependency_links.txt
+  - deploy/local-chat-gateway/src/local_chat_gateway.egg-info/requires.txt
+  - deploy/local-chat-gateway/src/local_chat_gateway.egg-info/top_level.txt
   - deploy/local-chat-gateway/.coverage
   - tools/headless-governance-runner/src/governance_runner.egg-info/PKG-INFO
   - tools/headless-governance-runner/src/governance_runner.egg-info/SOURCES.txt
@@ -82,6 +87,12 @@ Progresso: 2/2 tarefas concluídas.
 CA-05, CA-09 e CA-16 parciais. Guardar lista dos 7 caminhos, provas de regeneração e staging antes/depois. Preservar checkout local e demais alterações no índice.
 
 Conferir o diff contra a allowlist literal, executar o preflight R-064 e registrar o checkpoint pré-HITL e o Gate 2 antes de alterar os alvos. Após a execução, registrar hashes, comandos e resultados e aguardar o parecer de conformidade pós-execução antes de marcar o lote concluído. Pendências de intervenção ficam no próprio plano.
+
+## Aditivo de disposição — PR #108
+
+O pedido de complemento final autoriza concluir a disposição dos cinco metadados legados dentro da allowlist aprovada do plano macro. O checkout isolado confirmou o nome de distribuição atual `deep-agents-gateway`, os cinco antigos arquivos de `local_chat_gateway.egg-info`, a regra versionada de ignore e a ausência de consumidores textuais desses caminhos fora dos planos e dos próprios metadados. Os arquivos antigos não são insumo do build atual.
+
+A extensão literal da allowlist acima cobre apenas a retirada desses cinco arquivos do índice. Preservar os bytes no checkout. Confirmar com `git ls-files` e `git diff --cached --name-status`. A reversão reintroduz somente as entradas de índice dos blobs anteriores. A decisão do solicitante fica registrada; o parecer R-064 pós-execução permanece pendente.
 
 ## Parecer de Conformidade Pós-Execução (R-064)
 

@@ -80,14 +80,14 @@ Conferir o diff contra a allowlist literal, executar o preflight R-064 e registr
 
 O solicitante declarou ter revisado e aprovado os lotes no chat em 2026-12-04. O Lote 9 conserva o bloqueio autônomo de escopo descrito na seção 2: a entrega é atômica e os arquivos `.github/agents/catalog.yaml` e `.github/skills/repository-hygiene-patterns/SKILL.md` continuam fora da allowlist aprovada do macro. O lote fica pendente até existir autorização territorial formal para os caminhos efetivamente necessários. Nenhuma alteração parcial foi aplicada.
 
-## Proposta de extensão territorial do PR #108
+## Proposta de extensão territorial submetida no PR #108
 
 Para revisão e aprovação formal, acrescentar ao plano macro e ao Lote 9 estes caminhos exatos:
 
 - `.github/agents/catalog.yaml` para alinhar a declaração de `repo_hygiene` à etapa e ao resultado do detector.
 - `.github/skills/repository-hygiene-patterns/SKILL.md` para referenciar a saída determinística existente e delimitar a análise semântica, com tratamento de falhas de descoberta e `PARTIAL`.
 
-A mudança atômica inclui a instrução do agente e os testes de contrato já no escopo. Evidence Gate e evals permanecem dependências de leitura até demonstração concreta de necessidade de alteração. Validar paridade de agente, catálogo, skill e contrato de saída em uma única revisão. Reverter o conjunto se a paridade falhar. Esta proposta não modifica a allowlist aprovada nem autoriza a execução do lote.
+A mudança atômica inclui o agente, consumo em leitura do Governance Sync e os testes do contrato de findings. O mapeamento de arquivos está apresentado também no aditivo do plano macro. Enquanto DRAFT, o lote não autoriza alterações no agente, catálogo, skill, contratos ou evals. Evidence Gate e evals permanecem dependências de leitura até demonstração concreta de necessidade de alteração. Validar paridade de agente, catálogo, skill e contrato de saída em uma única revisão. Reverter o conjunto se a paridade falhar. Esta proposta não modifica a allowlist aprovada nem autoriza a execução do lote.
 
 ## Parecer de Conformidade Pós-Execução (R-064)
 

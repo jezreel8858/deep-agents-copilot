@@ -378,11 +378,11 @@ def test_document_gate_distinguishes_confirmed_and_ambiguous_references(tmp_path
     )
 
     subprocess.run(["git", "init", "--quiet"], cwd=tmp_path, check=True)
-    (tmp_path / "CLAUDE.md").write_text("R-033 — sincronização documental\n", encoding="utf-8")
+    (tmp_path / "CLAUDE.md").write_text("- **R-033**: sincronização documental\n", encoding="utf-8")
     (tmp_path / "README.md").write_text(
         "[Environment][local]\n\n[local]: file:///C:/work/generated.md\n"
         "[Outside](../outside.md)\n[Bad line](README.md#L9000)\n"
-        "[Possible](later.md)\n[External](https://example.com/a)\n"
+        "Exemplo: [Possible](later.md)\n[External](https://example.com/a)\n"
         "```md\n[Example](D:/sample/foo.md)\n```\n",
         encoding="utf-8",
     )
@@ -421,7 +421,7 @@ def test_declared_normative_source_cannot_bypass_gate_by_moving(tmp_path, destin
     )
 
     subprocess.run(["git", "init", "--quiet"], cwd=tmp_path, check=True)
-    (tmp_path / "CLAUDE.md").write_text("R-033 — sincronização documental\n", encoding="utf-8")
+    (tmp_path / "CLAUDE.md").write_text("- **R-033**: sincronização documental\n", encoding="utf-8")
     (tmp_path / "README.md").write_text(
         f"---\nsource_of_truth:\n  - {destination}\n---\n"
         f"[Consulta histórica]({destination})\n", encoding="utf-8",
@@ -458,3 +458,144 @@ def test_comparison_flags_new_worsened_and_resolved_without_allowing_debt():
     assert comparison["new"] == ["new"]
     assert comparison["resolved"] == ["removed"]
     assert comparison["worsened"] == ["renamed"]
+
+
+@pytest.fixture
+def documentary_git_repo(tmp_path, monkeypatch):
+    import importlib
+    import subprocess
+
+    sync = importlib.import_module("tools.governance_sync.sync_docs_counts_and_mermaid")
+    subprocess.run(["git", "init", "--quiet"], cwd=tmp_path, check=True)
+    (tmp_path / "CLAUDE.md").write_text("- **R-033**: Documentação viva.\n", encoding="utf-8")
+    subprocess.run(["git", "add", "--", "CLAUDE.md"], cwd=tmp_path, check=True)
+    monkeypatch.setattr(sync, "REPO_ROOT", tmp_path)
+    return sync, tmp_path
+
+
+def _track_document(root, path, content):
+    import subprocess
+
+    target = root / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(content, encoding="utf-8")
+    subprocess.run(["git", "add", "--", path], cwd=root, check=True)
+
+
+@pytest.mark.parametrize("lifecycle", ["draft", "historical", "deprecated", "superseded"])
+def test_document_gate_cannot_be_disabled_by_self_declared_lifecycle(documentary_git_repo, lifecycle):
+    sync, root = documentary_git_repo
+    _track_document(root, "guide.md", "[Local](file:///C:/workspace/failure.md)\n")
+    assert sync.main(["--gate"]) == 1
+
+    _track_document(root, "guide.md",
+                    f"---\nlifecycle: {lifecycle}\n---\n[Local](file:///C:/workspace/failure.md)\n")
+    report = sync.document_audit_report(root)
+    assert any(f["status"] == "CONFIRMED" for f in report["findings"])
+    assert sync.main(["--gate"]) == 1
+
+
+@pytest.mark.parametrize("destination", [
+    "docs/archive/guide.md", "docs/examples/guide.md",
+    "docs/guides/templates/guide.md", "tests/fixtures/guide.md",
+])
+def test_document_gate_cannot_be_disabled_by_moving_a_nonportable_link(documentary_git_repo,
+                                                                          destination):
+    import subprocess
+
+    sync, root = documentary_git_repo
+    _track_document(root, "guide.md", "[Local](file:///C:/workspace/failure.md)\n")
+    assert sync.main(["--gate"]) == 1
+    (root / destination).parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["git", "mv", "--", "guide.md", destination], cwd=root, check=True)
+    assert sync.main(["--gate"]) == 1
+
+    _track_document(root, destination,
+                    "```md\n[Exemplo](file:///C:/illustrative/demo)\n```\n[Consulta](old.md)\n")
+    assert sync.main(["--gate"]) == 0
+
+
+@pytest.mark.parametrize("source", [None, "Texto que só menciona R-033.\n",
+                                    "- **R-033**: Uma regra.\n- **R-033**: Outra regra.\n"])
+def test_document_gate_fails_closed_with_invalid_normative_source(documentary_git_repo, source):
+    sync, root = documentary_git_repo
+    if source is None:
+        (root / "CLAUDE.md").unlink()
+    else:
+        _track_document(root, "CLAUDE.md", source)
+    assert sync.main(["--gate"]) == 1
+    _track_document(root, "guide.md", "[Local](file:///C:/workspace/failure.md)\n")
+    report = sync.document_audit_report(root)
+    assert report["normative_errors"]
+    assert any(f["status"] == "CONFIRMED" for f in report["findings"])
+    assert sync.main(["--gate"]) == 1
+
+
+@pytest.mark.parametrize("declaration", [
+    "source_of_truth: docs/reference/target.md",
+    "source_of_truth: [null, 42]",
+    "source_of_truth: [does-not-exist.md]",
+    "lifecycle: superseded\nsuperseded_by: does-not-exist.md",
+    "lifecycle: archived",
+])
+def test_document_gate_validates_declared_normative_fields(documentary_git_repo, declaration):
+    sync, root = documentary_git_repo
+    _track_document(root, "guide.md", f"---\n{declaration}\n---\n# Guide\n")
+    assert sync.main(["--gate"]) == 1
+
+
+def test_document_gate_validates_canonical_entities_links_and_schema(documentary_git_repo):
+    sync, root = documentary_git_repo
+    _track_document(root, ".github/agents/catalog.yaml",
+                    "agents:\n  arch-advisor:\n    modes: {solution: {}}\n")
+    _track_document(root, ".github/agents/arch-advisor.agent.md", "# Agent\n")
+    _track_document(root, ".github/skills/.index.json",
+                    '{"skills":[{"name":"missing-skill","path":".github/skills/missing-skill/SKILL.md"}]}')
+    _track_document(root, ".github/agents/routing-graph.yaml",
+                    "workflows: [{id: WORKFLOW-BUG-FIX}]\n")
+    _track_document(root, ".github/agents/workflows/workflow-bug-fix.md", "# Bug Fix\n")
+    _track_document(root, "broken.schema.json", '{"type": 42}')
+    (root / "untracked.md").write_text("# Local\n", encoding="utf-8")
+    _track_document(root, "README.md",
+                    "`@arch-advisor` (modo `solution`)\n`@arch-advisor:solution`\n"
+                    "`@arch-advisor` (modo `absent`)\n`@arch-advisor:missing`\n"
+                    "`@missing-agent`\n`skills/missing-skill`\n`WORKFLOW-MISSING`\n"
+                    "[Broken](missing.md)\n[Untracked](untracked.md)\n"
+                    "[Schema](broken.schema.json)\n[Anchor](#missing-heading)\n")
+    types = {f["finding_type"].split(":")[0] for f in sync.document_audit_report(root)["findings"]
+             if f["status"] == "CONFIRMED"}
+    assert types == {
+        "unresolved_mode_reference", "unresolved_agent_reference", "unresolved_skill_reference",
+        "unresolved_workflow_reference", "unresolved_relative_link", "local_only_destination",
+        "invalid_json_schema", "unresolved_markdown_anchor",
+    }
+    assert sync.main(["--gate"]) == 1
+
+
+def test_baseline_comparison_uses_real_reports_and_git_rename(documentary_git_repo, monkeypatch, capsys):
+    import json
+    import subprocess
+
+    sync, root = documentary_git_repo
+    _track_document(root, "old.md", "[Same](file:///C:/workspace/unchanged.md)\n")
+    _track_document(root, "removed.md", "[Resolved](file:///C:/workspace/resolved.md)\n")
+    subprocess.run(["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+                    "commit", "--quiet", "-m", "baseline"], cwd=root, check=True)
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
+    assert sync.main(["--report"]) == 0
+    baseline = root / "baseline.json"
+    baseline.write_text(capsys.readouterr().out, encoding="utf-8")
+    subprocess.run(["git", "mv", "--", "old.md", "renamed.md"], cwd=root, check=True)
+    _track_document(root, "removed.md", "# Reference fixed\n")
+    _track_document(root, "added.md", "[New](file:///C:/workspace/new.md)\n")
+    monkeypatch.setitem(sync.DOCUMENT_FINDING_SEVERITY, "environment_absolute_link", "CRITICAL")
+
+    assert sync.main(["--report", "--compare-baseline", str(baseline), "--rename-from", revision]) == 0
+    current = json.loads(capsys.readouterr().out)
+    assert {key: len(current["comparison"][key]) for key in ("new", "resolved", "worsened")} == {
+        "new": 1, "resolved": 1, "worsened": 1,
+    }
+    assert sync.main(["--gate"]) == 1
+    with pytest.raises(SystemExit) as incompatible:
+        sync.main(["--gate", "--compare-baseline", str(baseline)])
+    assert incompatible.value.code == 2

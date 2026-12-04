@@ -17,6 +17,8 @@ from typing import Sequence
 from urllib.parse import unquote, urlsplit
 
 import yaml
+from jsonschema.exceptions import SchemaError
+from jsonschema.validators import validator_for
 
 from tools.governance_sync.core import (
     SyncOptions,
@@ -599,16 +601,9 @@ def document_lifecycle(path: str, content: str = "") -> tuple[str, tuple[str, ..
     else:
         default = "active"
 
-    lines = content.splitlines()
-    if not lines or lines[0] != "---":
-        return default, ()
-    try:
-        closing = lines.index("---", 1)
-        metadata = yaml.safe_load("\n".join(lines[1:closing]))
-    except (ValueError, yaml.YAMLError):
-        return default, ("frontmatter inválido",)
-    if not isinstance(metadata, dict):
-        return default, ()
+    metadata, error = _document_metadata(content)
+    if error:
+        return default, (error,)
     lifecycle = metadata.get("document_lifecycle", metadata.get("lifecycle"))
     if lifecycle is None:
         return default, ()
@@ -651,6 +646,17 @@ def _markdown_prose(text: str):
             yield line_number, line
 
 
+def _invalid_json_schema(data: bytes) -> bool:
+    try:
+        schema = json.loads(data.decode("utf-8-sig"))
+        if not isinstance(schema, (dict, bool)):
+            return True
+        validator_for(schema).check_schema(schema)
+    except (UnicodeError, json.JSONDecodeError, SchemaError):
+        return True
+    return False
+
+
 def _reference_problem(
     repo_root: Path, source: str, target: str, tracked: set[str]
 ) -> tuple[str, str, bool] | None:
@@ -661,6 +667,8 @@ def _reference_problem(
         return None
     if decoded.startswith("/"):
         return "environment_absolute_link", decoded, True
+    if re.match(r"^\.\.\./.*<[A-Za-z][\w-]*>", decoded):
+        return None
     try:
         parsed = urlsplit(target.strip("<>"))
     except ValueError:
@@ -682,6 +690,9 @@ def _reference_problem(
             return "unresolved_relative_link", detail, False
         if detail not in tracked and not any(p.startswith(detail + "/") for p in tracked):
             return "local_only_destination", detail, False
+        if destination.is_file() and destination.name.endswith(".schema.json"):
+            if _invalid_json_schema(destination.read_bytes()):
+                return "invalid_json_schema", detail, True
         if not parsed.fragment:
             return None
         if not destination.is_file():
@@ -734,7 +745,7 @@ def _git_report_paths(repo_root: Path, *args: str) -> list[str]:
 
 ENTITY_REFERENCES = {
     "agent": re.compile(r"`@([a-z][a-z0-9]*-[a-z0-9-]+)`"),
-    "mode": re.compile(r"`@([a-z][a-z0-9-]+):([a-z][a-z0-9_:-]+)`"),
+    "mode": re.compile(r"(?<![\w@])@([a-z][a-z0-9-]+)(?::([a-z][a-z0-9_:-]+)|`?\s+\(modo\s+`?([a-z][a-z0-9_:-]+)`?\))"),
     "workflow": re.compile(r"`(WORKFLOW-[A-Z0-9-]+)`"),
     "skill": re.compile(r"`(?:\.github/)?skills/([a-z][a-z0-9-]+)(?:/SKILL\.md)?`"),
 }
@@ -759,33 +770,56 @@ def _reference_entities(repo_root: Path) -> dict[str, set[str]]:
         definitions["workflow"] = {
             workflow["id"] for key in ("workflows", "workflows_auxiliares")
             for workflow in graph.get(key, [])
+            if (workflow_path.parent / "workflows" / (workflow["id"].lower() + ".md")).is_file()
         }
     if skills_path.is_file():
         skills = json.loads(skills_path.read_text(encoding="utf-8-sig"))["skills"]
-        definitions["skill"] = {entry["name"] for entry in skills}
+        definitions["skill"] = {entry["name"] for entry in skills
+                                if (repo_root / entry["path"]).is_file()}
     return definitions
 
 
-def _declared_normative_sources(text: str):
-    """Yield explicit source_of_truth paths. Navigational links remain contextual."""
+def _document_metadata(text: str) -> tuple[dict, str | None]:
     lines = text.splitlines()
-    if not lines or lines[0] != "---" or "---" not in lines[1:]:
-        return
-    closing = lines.index("---", 1)
+    if not lines or lines[0] != "---":
+        return {}, None
     try:
+        closing = lines.index("---", 1)
         data = yaml.safe_load("\n".join(lines[1:closing]))
-    except yaml.YAMLError:
-        return
-    sources = data.get("source_of_truth", []) if isinstance(data, dict) else []
-    if not isinstance(sources, list):
-        return
-    for value in sources:
-        if not isinstance(value, str) or not value:
+    except (ValueError, yaml.YAMLError):
+        return {}, "frontmatter inválido"
+    if data is None:
+        return {}, None
+    if not isinstance(data, dict):
+        return {}, "frontmatter deve ser um mapping"
+    return data, None
+
+
+def _declared_normative_sources(text: str, metadata: dict):
+    """Yield valid entries and malformed declarations of normative paths."""
+    lines = text.splitlines()
+    end = lines.index("---", 1) if metadata else 0
+    for field in ("source_of_truth", "superseded_by"):
+        if field not in metadata:
             continue
-        for i, line in enumerate(lines[:closing], 1):
-            if value in line:
-                yield i, value
-                break
+        first = next((i for i, line in enumerate(lines[:end], 1)
+                      if re.match(rf"^\s*{field}\s*:", line)), 1)
+        values = metadata[field]
+        if field == "superseded_by" and values is None:
+            continue
+        if field == "superseded_by":
+            values = [values]
+        elif not isinstance(values, list):
+            yield first, field, lines[first - 1].strip(), "invalid_source_of_truth_type"
+            continue
+        for value in values:
+            if not isinstance(value, str) or not value.strip() or value != value.strip():
+                yield first, field, lines[first - 1].strip(), f"invalid_{field}_entry"
+                continue
+            line = next((i for i, current in enumerate(lines[:end], 1)
+                         if i >= first and value in current), first)
+            excerpt = value if value in lines[line - 1] else lines[line - 1].strip()
+            yield line, value, excerpt, None
 
 
 def _declared_source_problem(repo_root: Path, value: str, tracked: set[str]) -> str | None:
@@ -806,13 +840,63 @@ def _declared_source_problem(repo_root: Path, value: str, tracked: set[str]) -> 
     return None
 
 
+DOCUMENT_NORMATIVE_RULE = "R-033"
+GLOBAL_REFERENCE_CHECKS = frozenset({
+    "environment_absolute_link", "link_outside_checkout", "unsafe_link_destination",
+    "invalid_line_anchor", "invalid_json_schema",
+})
+
+
+DOCUMENT_FINDING_SEVERITY = {
+    "environment_absolute_link": "HIGH",
+    "link_outside_checkout": "HIGH",
+    "unsafe_link_destination": "HIGH",
+    "noncurrent_normative_source": "HIGH",
+    "invalid_normative_source": "HIGH",
+}
+
+
+def _document_normative_errors(repo_root: Path, tracked: set[str]) -> list[str]:
+    source = repo_root / "CLAUDE.md"
+    try:
+        if "CLAUDE.md" not in tracked or not source.resolve().is_relative_to(repo_root):
+            return ["CLAUDE.md: fonte normativa não versionada ou fora do checkout"]
+        text = source.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeError, RuntimeError) as exc:
+        return [f"CLAUDE.md: fonte normativa indisponível ({type(exc).__name__})"]
+    rule = re.escape(DOCUMENT_NORMATIVE_RULE)
+    declarations = re.findall(rf"(?m)^- \*\*{rule}\*\*:\s*(\S.*)$", text)
+    if len(declarations) != 1:
+        return [f"CLAUDE.md: esperada uma única declaração normativa de {DOCUMENT_NORMATIVE_RULE}"]
+    return []
+
+
+def _tracked_ignore_rule(repo_root: Path, path: str, tracked: set[str]) -> tuple[str, str, str] | None:
+    result = subprocess.run(
+        ["git", "check-ignore", "--no-index", "-v", "-z", "--stdin"],
+        cwd=repo_root,
+        input=path.encode("utf-8") + b"\0",
+        capture_output=True,
+    )
+    if result.returncode == 1:
+        return None
+    result.check_returncode()
+    source, line, pattern, *_ = result.stdout.decode("utf-8").split("\0")
+    if source in tracked and line.isdigit() and not pattern.startswith("!"):
+        return source, line, pattern
+    return None
+
+
+def _example_line(prose: str) -> bool:
+    return bool(re.search(r"(?i)\b(?:exemplo|example|placeholder|ilustrativ[oa]|opcional)\b", prose))
+
+
 def document_audit_report(repo_root: Path = REPO_ROOT) -> dict:
     """Coleta candidatos documentais do checkout sem alterar arquivos ou o índice."""
     repo_root = repo_root.resolve()
     tracked = _git_report_paths(repo_root, "--cached")
     tracked_set = set(tracked)
-    normative_source = repo_root / "CLAUDE.md"
-    can_confirm = normative_source.is_file() and "R-033" in normative_source.read_text(encoding="utf-8-sig")
+    normative_errors = _document_normative_errors(repo_root, tracked_set)
     paths = _git_report_paths(repo_root, "--cached", "--others", "--exclude-standard")
     definitions = _reference_entities(repo_root)
     findings = {}
@@ -825,7 +909,8 @@ def document_audit_report(repo_root: Path = REPO_ROOT) -> dict:
         identity = "\0".join((kind, path, detail))
         fid = hashlib.sha256(identity.encode("utf-8")).hexdigest()
         if confirmed:
-            evidence.update(severity="HIGH", normative_reference="R-033",
+            evidence.update(severity=DOCUMENT_FINDING_SEVERITY.get(kind, "MEDIUM"),
+                            normative_reference=DOCUMENT_NORMATIVE_RULE,
                             finding_type=f"{kind}:{detail}")
         findings.setdefault(fid, {
             "finding_id": fid,
@@ -849,50 +934,96 @@ def document_audit_report(repo_root: Path = REPO_ROOT) -> dict:
             digest = hashlib.sha256(data).hexdigest()
             inputs.append((path, digest))
             lifecycle, problems = document_lifecycle(path, content)
+            inferred = document_lifecycle(path)[0]
+            metadata, _ = _document_metadata(content)
             lifecycles[lifecycle] = lifecycles.get(lifecycle, 0) + 1
+            applicable = path in tracked_set and inferred == "active"
+            canonical = applicable and (path in MONITORED_MARKDOWN_FILES or path in ACTIVE_DOCUMENT_INDEXES)
+            if applicable or lifecycle == "active":
+                documents.append(path)
             for problem in problems:
-                record("document_lifecycle", path, problem, evidence_sha256=digest)
-            if lifecycle != "active" and document_lifecycle(path)[0] != "active":
-                continue
-            documents.append(path)
-            for line, prose in _markdown_prose(content):
-                for kind, known in definitions.items():
-                    for reference in ENTITY_REFERENCES[kind].finditer(prose):
-                        entity = ":".join(reference.groups())
-                        if entity not in known:
-                            record(f"unresolved_{kind}_reference", path, entity,
-                                   evidence_location=f"{path}:{line}",
-                                   evidence_excerpt=reference[0], evidence_sha256=digest)
-            for line, explicit in _declared_normative_sources(content):
-                problem = _declared_source_problem(repo_root, explicit, tracked_set)
+                excerpt = content.splitlines()[0].strip() if content else ""
+                record("document_lifecycle", path, problem, confirmed=applicable and bool(excerpt),
+                       evidence_location=f"{path}:1", evidence_excerpt=excerpt,
+                       evidence_sha256=digest)
+            if inferred == "active":
+                for line, prose in _markdown_prose(content):
+                    for kind, known in definitions.items():
+                        for reference in ENTITY_REFERENCES[kind].finditer(prose):
+                            entity = ":".join(group for group in reference.groups() if group)
+                            if entity not in known:
+                                record(f"unresolved_{kind}_reference", path, entity,
+                                       confirmed=canonical and not _example_line(prose),
+                                       evidence_location=f"{path}:{line}",
+                                       evidence_excerpt=reference[0], evidence_sha256=digest)
+            for line, explicit, excerpt, invalid in _declared_normative_sources(content, metadata):
+                problem = invalid or _declared_source_problem(repo_root, explicit, tracked_set)
                 if problem:
-                    record(problem, path, explicit,
-                           confirmed=can_confirm and path in tracked_set and lifecycle == "active",
+                    record(problem, path, explicit, confirmed=applicable,
                            evidence_location=f"{path}:{line}",
-                           evidence_excerpt=explicit, evidence_sha256=digest)
+                           evidence_excerpt=excerpt, evidence_sha256=digest)
             for line, excerpt, kind, destination, proven in _document_link_candidates(
                 repo_root, path, content, tracked_set
             ):
+                globally_applicable = kind in GLOBAL_REFERENCE_CHECKS and path in tracked_set
+                if inferred != "active" and not globally_applicable:
+                    continue
+                missing = kind in {"unresolved_relative_link", "local_only_destination"}
+                optional = missing and canonical and _tracked_ignore_rule(repo_root, destination, tracked_set)
+                prose = content.splitlines()[line - 1]
+                if kind == "unresolved_markdown_anchor" and canonical and not _example_line(prose):
+                    fragment = destination.rpartition("#")[2]
+                    proven = bool(re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", fragment)) and fragment != "readme"
+                if missing and canonical and not optional and not _example_line(prose):
+                    proven = True
+                if optional:
+                    kind = "optional_ignored_destination"
                 record(kind, path, destination,
-                       confirmed=proven and can_confirm and path in tracked_set
-                       and lifecycle == "active",
+                       confirmed=proven and (applicable or globally_applicable),
                        evidence_location=f"{path}:{line}",
                        evidence_excerpt=excerpt, evidence_sha256=digest)
         except (OSError, UnicodeError, ValueError):
             unreadable.append(path)
 
     for path in tracked:
+        if path.startswith(("docs/schemas/", ".github/schemas/")) and path.endswith(".schema.json"):
+            schema = repo_root / path
+            try:
+                if not schema.resolve().is_relative_to(repo_root):
+                    unreadable.append(path)
+                    continue
+                data = schema.read_bytes()
+                if _invalid_json_schema(data):
+                    lines = data.decode("utf-8-sig", errors="replace").splitlines()
+                    evidence = next(((i, line.strip()) for i, line in enumerate(lines, 1) if line.strip()), None)
+                    if evidence:
+                        i, excerpt = evidence
+                        record("invalid_json_schema", path, path, confirmed=True,
+                               evidence_location=f"{path}:{i}", evidence_excerpt=excerpt,
+                               evidence_sha256=hashlib.sha256(data).hexdigest())
+                    else:
+                        unreadable.append(path)
+            except (OSError, RuntimeError):
+                unreadable.append(path)
         parts = Path(path).parts
         if parts[-1] == ".coverage" or any(part.endswith(".egg-info") for part in parts[:-1]):
-            record("tracked_generated_artifact", path, path)
+            rule = _tracked_ignore_rule(repo_root, path, tracked_set)
+            if rule and (repo_root / path).is_file():
+                source, line, pattern = rule
+                record("tracked_generated_artifact", path, path, confirmed=True,
+                       evidence_location=f"{source}:{line}", evidence_excerpt=pattern,
+                       evidence_sha256=hashlib.sha256((repo_root / source).read_bytes()).hexdigest())
+            else:
+                record("tracked_generated_artifact", path, path)
 
-    fingerprint = json.dumps([inputs, tracked, sorted(findings), unreadable],
+    fingerprint = json.dumps([inputs, tracked, sorted(findings), unreadable, normative_errors],
                              ensure_ascii=False, separators=(",", ":"))
     snapshot = hashlib.sha256(fingerprint.encode("utf-8")).hexdigest()
     confirmed_count = sum(item["status"] == "CONFIRMED" for item in findings.values())
     report = {
         "audit_status": "PARTIAL",
         "snapshot_ref": snapshot,
+        "normative_errors": normative_errors,
         "scope": {
             "verified": ["links Markdown simples e por referência", "candidatos rastreados .coverage e .egg-info"],
             "not_verified": REPORT_LIMITS + [f"leitura: {path}" for path in unreadable],
@@ -914,6 +1045,7 @@ def document_gate_violations(report: dict) -> list[str]:
         f"{item['evidence_location']}: {item['finding_type']}"
         for item in report["findings"] if item["status"] == "CONFIRMED"
     ]
+    blockers.extend(report.get("normative_errors", []))
     blockers.extend(item for item in report["scope"]["not_verified"] if item.startswith("leitura: "))
     return blockers
 

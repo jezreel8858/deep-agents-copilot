@@ -230,6 +230,10 @@ A matriz de findings deve registrar ID, categoria, severidade, evidência `arqui
 
 Comparar a estrutura efetivamente implementada com a matriz de decisões. Incluir evidência de paridade do auditor, testes do efeito da classificação por mecanismo e host, descoberta automática de documentos e entidades novas, acionamento do CI pela dependência correta, resistência a bypass e resultados de não regressão. Registrar comandos, entradas, saídas e pendências de modo reproduzível.
 
+## Aditivo territorial proposto — Lote 9
+
+Para revisão humana da entrega atômica de `repo_hygiene`, acrescentar exatamente `.github/agents/catalog.yaml` e `.github/skills/repository-hygiene-patterns/SKILL.md` às allowlists do macro e do [Lote 9](../implementation/20261204-051848-governance-maintenance-documentation-governance-lote-09-auditoria-repo-hygiene.md). O catálogo fixa a responsabilidade do modo; a skill orienta a descoberta reutilizável sem incorporar uma matriz específica deste repositório. O agente, Governance Sync, contrato de findings e testes usam caminhos já previstos no macro. A allowlist aprovada permanece vigente até aceite do aditivo.
+
 ## Parecer do Revisor Cético Pré-HITL (R-064)
 
 O solicitante dispensou o `@plan-critic` nesta tramitação e aprovou formalmente o Gate 1 no chat em 2026-12-04. O preflight R-064 do rascunho passou com zero rodadas de parecer.

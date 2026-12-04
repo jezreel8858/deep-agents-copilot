@@ -106,7 +106,7 @@ opcionais devem ser identificados por sua documentação ou regras de ignore.
 | `apps/` e `deploy/` | Aplicações e implantação; Docker, Compose e GitHub Actions. | Manter | A migração do Gateway depende de benefício, paridade, impacto em consumidores e rollback comprovados. |
 | `consolidar-agents-14*.md` | Registros históricos da consolidação. A versão enxuta aponta para a versão integral. | Preservar como histórico | Qualquer arquivamento precisa preservar a referência entre os documentos e a evidência. |
 | `apps/web/codegraph-view.html` e `deploy/local-chat-gateway/codegraph-view.html` | Visualizações com conteúdo distinto; guia e template CodeGraph são consumidores observados. | Manter | Hashes diferentes. A remoção exige prova de que o consumidor não depende da variante. |
-| `deploy/local-chat-gateway/src/local_chat_gateway.egg-info/` | Metadados legados de packaging. O manifest atual gera `deep_agents_gateway.egg-info`. | Retirada proposta | Sem consumidor textual encontrado. Registrar a extensão do Lote 7 e retirar só do índice; rollback reintroduz as entradas dos blobs anteriores. |
+| `deploy/local-chat-gateway/src/local_chat_gateway.egg-info/` | Metadados legados de packaging. O manifest atual gera `deep_agents_gateway.egg-info`. | Retirado do índice | Sem consumidor textual encontrado. O aditivo do Lote 7 registra a retirada e a reversão pelas entradas dos blobs anteriores. |
 
 ## 6) Histórico de Atualizações do Mapa
 
