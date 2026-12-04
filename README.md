@@ -54,6 +54,15 @@ O diagrama mostra o fluxo de trabalho governado. Cada workflow escolhe as etapas
 
 ```mermaid
 flowchart TD
+    accTitle: Fluxo operacional
+    accDescr {
+        O agent-root coordena a decisão do agent-router e delega cada etapa conforme a capacidade.
+        Planejamento e investigação podem envolver arch-advisor, deep-search, codegraph-engine e debugger.
+        Execução e testes cabem a developer e test-engineer.
+        A revisão pode envolver plan-critic, code-review e security-reviewer.
+        Documentação, governança, auditoria e prontidão cabem a docs-engineer, governance-maintainer, agent-auditor e pr-gatekeeper, respectivamente.
+        A raiz recebe as evidências e valida a etapa antes de avançar.
+    }
     request["Solicitação"] --> root["Agent Root"]
     root --> router["Agent Router classifica a intenção"]
     router -->|Devolve rota e ordem| pipeline["Raiz conduz o pipeline"]
@@ -73,7 +82,16 @@ No percurso com raiz declarada, o roteador decide a rota e a raiz coordena a del
 O mapa mostra componentes e dependências. As ligações pontilhadas indicam controles acionados onde há integração.
 
 ```mermaid
-flowchart TD
+flowchart TB
+    accTitle: Componentes e controles de governança
+    accDescr {
+        Os hosts integram agent-root e agent-router conforme suas capacidades.
+        O Routing Graph e os Pipeline Templates orientam a seleção de agentes.
+        Os grupos incluem arch-advisor, deep-search, codegraph-engine e debugger para planejamento e investigação;
+        developer e test-engineer para execução e testes; plan-critic, code-review e security-reviewer para revisão;
+        docs-engineer, governance-maintainer, agent-auditor e pr-gatekeeper para documentação, governança, auditoria e prontidão.
+        Receipts apoiam os gates, e o Governance Sync verifica documentação separadamente.
+    }
     hosts["Copilot IDE · SDK<br/>Gateway/Web"]
     routing["Agent Root<br/>Agent Router"]
     policies["Routing Graph<br/>Pipeline Templates"]
