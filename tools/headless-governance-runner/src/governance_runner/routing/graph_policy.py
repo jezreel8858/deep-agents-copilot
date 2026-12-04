@@ -414,7 +414,7 @@ def validate_scope(scope):
         seen.add(batch["id"])
 
 
-def structural_observation(scope, observation, agent):
+def structural_observation(scope, observation, agent, *, completed=None, graph_inputs=()):
     if observation is None:
         return None
     validate_scope(observation)
@@ -431,9 +431,28 @@ def structural_observation(scope, observation, agent):
         kind = "cross_repo"
     update = {"kind": kind, **{key: observation[key] for key in ("project",) if key in observation},
               "source": "step_observed"}
+    unconfirmed = set()
+    if agent == "@debugger" and observation.get("symbols"):
+        for dependency in graph_inputs:
+            receipt = (completed or {}).get(dependency, {})
+            if not receipt.get("inconclusive"):
+                continue
+            value = receipt.get("claim")
+            for claim in value if isinstance(value, list) else [value]:
+                if not isinstance(claim, dict) or claim.get("evidence_id") not in receipt.get("inconclusive_evidence_ids", ()):
+                    continue
+                claim_scope = claim.get("scope", {})
+                if claim_scope.get("project") != scope.get("project"):
+                    continue
+                limitations = claim.get("coverage", {}).get("limitations", ())
+                unconfirmed.update(symbol for symbol in claim_scope.get("symbols", ())
+                                   if f"SYMBOL_NOT_FOUND_IN_SCOPE:{symbol}" in limitations)
     for key in TARGETS:
         if observation.get(key):
-            update[key] = sorted(set(scope.get(key, ())) | set(observation[key]))
+            retained = set(scope.get(key, ()))
+            if key == "symbols":
+                retained -= unconfirmed
+            update[key] = sorted(retained | set(observation[key]))
     return update
 
 
@@ -1410,8 +1429,10 @@ def main():
                                    handoff_seq=request.get("handoff_seq"))
             if result["reasonCode"] == "allowed" and request["delta"].get("structural_observation") is not None:
                 try:
+                    stage = next(item for item in request["pipeline"]["etapas"] if item["n"] == request["number"])
                     result["observed_scope"] = structural_observation(
                         request.get("previous_scope") or {}, request["delta"]["structural_observation"], request["agent"],
+                        completed=request.get("completed"), graph_inputs=stage.get("graph_inputs", ()),
                     )
                 except (TypeError, ValueError):
                     result = {"reasonCode": "structural_observation_invalid"}

@@ -1133,7 +1133,7 @@ def test_provisional_symbol_requires_exact_graph_fact(monkeypatch):
              "scope": {"project": "api", "symbols": ["missing"]}, "coverage": {"supported": True},
              "provenance": {"producer_hash": graph_evidence.producer_hash()}}
     for name, verdict in [("missingHandler", "graph_observed_symbol_unconfirmed"), ("missing", "allowed")]:
-        claim["facts"] = {"missing": {"results": [{"name": name, "file": "src/orders.ts"}]}}
+        claim["facts"] = {"missing": {"name": "missing", "results": [{"name": name, "file": "src/orders.ts"}]}}
         claim["evidence_id"] = graph_evidence.result_id(claim)
         monkeypatch.setattr(graph_evidence, "result_for", lambda *args, **kwargs: claim)
         assert verify(ROOT, claim, expected) == verdict
@@ -1164,3 +1164,92 @@ def test_codegraph_dependency_path_does_not_prove_file_exists(tmp_path, monkeypa
         graph_evidence.architecture(ROOT, context, tree, {"target_files": ["main.ts"]}, [])
     with pytest.raises(graph_evidence.EvidenceUnavailable, match="FILE_TARGET_UNRESOLVED"):
         graph_evidence.architecture(ROOT, context, tree, {"target_files": [".codegraphrc.json"]}, [])
+
+
+@pytest.mark.parametrize("architecture_mode", [False, True])
+def test_fuzzy_symbol_attempt_allows_read_only_recovery(monkeypatch, tmp_path, architecture_mode):
+    from governance_runner.routing.graph_policy import compile_for_root, structural_observation
+
+    trace = "bug-fuzzy-symbol-recovery"
+    workflow = "WORKFLOW-BUG-FIX"
+    project = repo(tmp_path / "api", {"main.ts": "export const answer = 42;\n"})
+    commit = graph_evidence.git(project, "rev-parse", "HEAD").decode().strip()
+    snapshot = {"snapshot_kind": "published", "commit_sha": commit}
+    monkeypatch.setattr(graph_evidence, "snapshot_state",
+                        lambda *args, **kwargs: (snapshot, ({}, project, tmp_path / "graph.db", None, [])))
+
+    def query_result(root, command, db, operation, targets):
+        if operation == "deps":
+            return {"file": targets[0]}
+        assert operation == "query"
+        symbol = targets[0]
+        match = "saveOrderHandler" if symbol == "saveOrder" else symbol
+        return {"name": symbol, "results": [{"name": match, "file": "main.ts", "callers": [{"name": symbol}]}]}
+
+    monkeypatch.setattr(graph_evidence, "graph_call", query_result)
+    scope = {"project": "api", "kind": "structural", "source": "step_observed", "symbols": ["loadOrder", "saveOrder"]}
+    if architecture_mode:
+        scope["target_files"] = ["main.ts"]
+
+    def collect(producer):
+        policy = producer["graph_requirement"]
+        return result_for(ROOT, "api", policy["mode"], policy["symbols"], selectors=policy,
+                          workflow_trace_id=trace, read_cache=False)
+
+    initial = compile_for_root(ROOT, workflow, "STANDARD", [], scope, workflow_trace_id=trace)
+    pipeline = initial["pipeline"]
+    producer, triage, planning = pipeline["etapas"][:3]
+    attempt = collect(producer)
+    assert attempt["status"] == "partial" and attempt["facts"] is None
+    assert "SYMBOL_NOT_FOUND_IN_SCOPE:saveOrder" in attempt["coverage"]["limitations"]
+    assert verify(ROOT, attempt, producer["graph_requirement"]) == "graph_evidence_unavailable"
+    receipt = validate_step(ROOT, pipeline, {}, producer["n"], producer["agent"],
+                            {"graph_evidence": attempt}, completed={})
+    assert receipt["reasonCode"] == "allowed"
+    assert receipt["inconclusive_evidence_ids"] == [attempt["evidence_id"]]
+    completed = {producer["step_id"]: receipt}
+    claims = {producer["step_id"]: attempt}
+    dispatch, _ = graph_dispatch_context(pipeline, completed, triage, trace)
+    assert dispatch["mutates"] is False
+    assert dispatch["structural_context"]["required_evidence_ids"] == []
+    assert dispatch["structural_context"]["evidence"][0]["inconclusive"] is True
+
+    observation = {"symbols": ["saveOrderHandler"]}
+    accepted = validate_step(ROOT, pipeline, claims, triage["n"], triage["agent"],
+                             {"structural_observation": observation}, completed=completed)
+    assert accepted["reasonCode"] == "allowed"
+    completed[triage["step_id"]] = accepted
+    assert validate_step(ROOT, pipeline, claims, planning["n"], planning["agent"], {},
+                         completed=completed)["reasonCode"] == "graph_evidence_inconclusive"
+    mutation = next(stage for stage in pipeline["etapas"] if stage.get("mutates"))
+    assert validate_step(ROOT, pipeline, claims, mutation["n"], mutation["agent"], {},
+                         completed=completed)["reasonCode"] != "allowed"
+
+    unverified = structural_observation(scope, observation, triage["agent"])
+    assert unverified["symbols"] == ["loadOrder", "saveOrder", "saveOrderHandler"]
+    update = structural_observation(scope, observation, triage["agent"], completed=completed,
+                                    graph_inputs=triage["graph_inputs"])
+    assert update["symbols"] == ["loadOrder", "saveOrderHandler"]
+    recovery = compile_for_root(ROOT, workflow, "STANDARD", [], update, workflow_trace_id=trace,
+                                previous_scope=initial["normalized_scope"], previous_pipeline=pipeline,
+                                completed=completed)
+    assert recovery["replan_required"] and not recovery["completed"]
+    pipeline = recovery["pipeline"]
+    producer, triage, planning = pipeline["etapas"][:3]
+    assert producer["graph_requirement"]["workflow_trace_id"] == trace
+    assert next(stage for stage in pipeline["etapas"] if stage.get("mutates"))["gate"] == "human_explicit"
+    proof = collect(producer)
+    assert proof["status"] == "complete"
+    assert set(proof["scope"]["symbols"]) == {"loadOrder", "saveOrderHandler"}
+    accepted = validate_step(ROOT, pipeline, {}, producer["n"], producer["agent"],
+                             {"graph_evidence": proof}, completed={})
+    assert accepted["reasonCode"] == "allowed" and not accepted.get("inconclusive")
+    completed = {producer["step_id"]: accepted}
+    claims = {producer["step_id"]: proof}
+    dispatch, _ = graph_dispatch_context(pipeline, completed, triage, trace)
+    fresh_rca = validate_step(ROOT, pipeline, claims, triage["n"], triage["agent"],
+                              acknowledgement(dispatch), completed=completed)
+    assert fresh_rca["reasonCode"] == "allowed"
+    completed[triage["step_id"]] = fresh_rca
+    dispatch, _ = graph_dispatch_context(pipeline, completed, planning, trace)
+    assert dispatch["structural_context"]["required_evidence_ids"] == [proof["evidence_id"]]

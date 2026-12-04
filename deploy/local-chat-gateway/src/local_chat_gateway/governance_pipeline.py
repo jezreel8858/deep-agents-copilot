@@ -593,7 +593,10 @@ def gateway_graph_receipt(root, state, stage, content, *, technical_delivery=Non
         accepted["completed"][stage["step_id"]]["agent_mode"] = receipt["agent_mode"]
     from governance_runner.routing.graph_policy import PLAN_REF, compile_for_root, structural_observation
     try:
-        update = structural_observation(accepted["scope"], delta.get("structural_observation"), stage["agent"])
+        update = structural_observation(
+            accepted["scope"], delta.get("structural_observation"), stage["agent"],
+            completed=state["completed"], graph_inputs=stage.get("graph_inputs", ()),
+        )
         if update:
             if update.get("project") and update["project"] != state["scope"].get("project"):
                 return None

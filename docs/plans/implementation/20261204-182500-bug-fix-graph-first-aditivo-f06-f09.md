@@ -57,3 +57,5 @@ Aprovado pelo usuário na conversa para execução solo. A revisão preparatóri
 - F09. Cobrir regressões nas três integrações, validar os dez workflows e o bundle e documentar o roteiro manual do Copilot IntelliJ.
 
 A implementação está disponível no PR para a revisão pós-execução segregada. O PR #113 registra as evidências de contrato e os checks. A homologação manual do IntelliJ permanece indicada no roteiro.
+
+A revisão de encerramento de F08 identificou F10 no mesmo escopo aprovado. A regressão cobre coleta inconclusiva quando há apenas resultados aproximados, contingência de leitura e replanejamento com seletor corrigido.

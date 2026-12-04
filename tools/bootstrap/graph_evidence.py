@@ -78,9 +78,10 @@ SAFE_FACT_KEYS = {
 
 
 class EvidenceUnavailable(ValueError):
-    def __init__(self, code, status="unavailable"):
+    def __init__(self, code, status="unavailable", *, symbol=None):
         super().__init__(code)
         self.status = status
+        self.symbol = symbol
 
 
 def digest(value):
@@ -939,7 +940,14 @@ def architecture(root, context, snapshot, scope, queries):
     for hint in sorted(set(scope.get("target_hints", [])) | set(scope.get("symbols", []))):
         queries.append("query")
         match = graph_call(root, command, db, "query", [hint])
-        if not isinstance(match, dict) or not match.get("results"):
+        matches = match.get("results") if isinstance(match, dict) else None
+        if hint in scope.get("symbols", ()):
+            exact = ([item for item in matches if has_exact_symbol(item, hint, query_result=True)]
+                     if isinstance(matches, list) else [])
+            if not exact:
+                raise EvidenceUnavailable("SYMBOL_NOT_FOUND_IN_SCOPE", "partial", symbol=hint)
+            match = {**match, "results": exact}
+        elif not matches:
             raise EvidenceUnavailable("HINT_TARGET_UNRESOLVED", "partial")
         if targets and not targets.intersection(fact_paths(match["results"])):
             raise EvidenceUnavailable("SYMBOL_OUTSIDE_TARGET_FILES", "partial")
@@ -1032,8 +1040,13 @@ def result_for(root, project, mode, targets, baseline=None, persist=False, roots
             facts = {}
             for symbol in scope["symbols"]:
                 raw = graph_call(root, command, db, MODES[mode], [symbol])
-                if MODES[mode] == "query" and (not isinstance(raw, dict) or not raw.get("results")):
-                    raise EvidenceUnavailable("SYMBOL_NOT_FOUND_IN_SCOPE", "partial")
+                if MODES[mode] == "query":
+                    matches = raw.get("results") if isinstance(raw, dict) else None
+                    exact = ([item for item in matches if has_exact_symbol(item, symbol, query_result=True)]
+                             if isinstance(matches, list) else [])
+                    if not exact:
+                        raise EvidenceUnavailable("SYMBOL_NOT_FOUND_IN_SCOPE", "partial", symbol=symbol)
+                    raw = {**raw, "results": exact}
                 facts[symbol] = safe_fact(raw)
             if not all(value for value in facts.values()):
                 raise EvidenceUnavailable("SYMBOL_OR_RESULT_UNRESOLVED", "partial")
@@ -1056,7 +1069,10 @@ def result_for(root, project, mode, targets, baseline=None, persist=False, roots
             persist_claim(root, ref, result)
     except EvidenceUnavailable as error:
         result["status"] = error.status
-        result["coverage"]["limitations"].append(str(error))
+        limitations = result["coverage"]["limitations"]
+        limitations.append(str(error))
+        if error.symbol is not None:
+            limitations.append(f"{error}:{error.symbol}")
     except (OSError, ValueError, KnowledgeRefreshError, OverlayError, KeyError, TypeError):
         result["status"] = "failed"
         result["coverage"]["limitations"].append("EVIDENCE_PROVIDER_FAILED")
@@ -1125,9 +1141,16 @@ def verification_budget():
             _deadline.reset(token)
 
 
-def has_exact_symbol(value, symbol):
+def has_exact_symbol(value, symbol, *, query_result=False):
+    if query_result:
+        return isinstance(value, dict) and any(
+            value.get(key) == symbol for key in ("name", "symbol", "qualified_name", "qualifiedName")
+        )
     if isinstance(value, dict):
-        return any(value.get(key) == symbol for key in ("name", "symbol", "qualified_name", "qualifiedName")) or any(
+        if "results" in value:
+            matches = value["results"]
+            return isinstance(matches, list) and any(has_exact_symbol(item, symbol, query_result=True) for item in matches)
+        return has_exact_symbol(value, symbol, query_result=True) or any(
             has_exact_symbol(item, symbol) for item in value.values() if isinstance(item, (dict, list))
         )
     return isinstance(value, list) and any(has_exact_symbol(item, symbol) for item in value)
@@ -1209,7 +1232,10 @@ def _verify(root, claim, expected, *, snapshots=None):
                                   selectors=scope, read_cache=False, working_tree=from_worktree)
             if observed["status"] != "complete" or digest(observed["facts"]) != digest(evidence["facts"]):
                 return "graph_evidence_integrity_mismatch"
-        if expected.get("selector_status") == "pending_graph_confirmation" and evidence["mode"] != "cross_repo":
+        if evidence["mode"] != "cross_repo" and (
+            expected.get("selector_status") == "pending_graph_confirmation"
+            or expected.get("symbols") and evidence["mode"] in {"context_grounding", "call_chain", "architecture_analysis"}
+        ):
             facts = evidence["facts"]
             if not isinstance(facts, dict) or any(
                 not has_exact_symbol(facts.get(symbol), symbol) for symbol in expected.get("symbols", ())

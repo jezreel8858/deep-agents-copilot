@@ -350,8 +350,10 @@ def _advance_compiled(sessao, evento):
 
     if completion and completion.delta.get("structural_observation") is not None:
         try:
-            scope = structural_observation(sessao.graph_dispatch.scope, completion.delta["structural_observation"],
-                                           completion.agent)
+            scope = structural_observation(
+                sessao.graph_dispatch.scope, completion.delta["structural_observation"], completion.agent,
+                completed=dict(completed), graph_inputs=stage.get("graph_inputs", ()),
+            )
         except (TypeError, ValueError) as error:
             raise TransicaoInvalidaError("structural_observation_invalid") from error
         except PermissionError as error:
