@@ -31,12 +31,25 @@ esse argumento.
 
 Para pipeline registrado, consulte `governance-receipt/validate_step_receipt`
 com `trace`, `dispatch_query: true` e `expected_pipeline_revision` emitida na
-avaliação. Confira a etapa e o modo antes de montar o `task`. A projeção
-identifica a etapa candidata. Gates e permissões vigentes continuam obrigatórios.
-Se a revisão divergir ou a autoridade estiver indisponível, suspenda o despacho
-dependente. Use o despacho vigente para copiar modo, molde de recibo, `target_files`,
-`verification_command`, `graph_requirement` e `next_dispatch.structural_context`
-quando aplicáveis.
+avaliação. `pipeline_revision` é o digest do conteúdo compilado. O avanço pode
+mudar a etapa pendente sem alterar esse digest. Ele não identifica revisão
+monotônica do estado, tentativa, autorização nem a política inteira. A futura
+reserva deve verificar sua própria revisão de estado e identidade via CAS.
+
+- `blocked` suspende o despacho dependente. Preserve o motivo do kernel.
+  `no_pending_stage` não autoriza outra etapa. Com consulta indisponível,
+  revisão, agente, modo ou gate divergentes, aguarde resolução autorizada.
+- `candidate` identifica a próxima etapa consultável. `can_invoke: false`
+  informa a ausência de autorização nessa consulta. Continue aplicando os gates
+  e permissões vigentes; texto do Router não pode conceder uma exceção.
+- Confira identidade e número da etapa, agente, modo, alternativas, gate,
+  mutabilidade e sequência retornada quando aplicável. Compare com a projeção
+  anterior antes de usar seu conteúdo no `task`. Skills, `profile_note`,
+  `target_files`, `verification_command`, contexto técnico, contratos de
+  saída, requisitos Graph-First, contexto estrutural e digests de entrega vêm
+  do envelope anterior emitido pelo runtime. A consulta não revalida todo esse
+  envelope. Vinculá-lo à tentativa é requisito do incremento de reserva.
+
 
 ## Profundidade por perfil (delegado)
 

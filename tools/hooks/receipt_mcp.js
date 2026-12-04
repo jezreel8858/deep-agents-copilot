@@ -467,6 +467,7 @@ function assess({ trace: suppliedTrace, evidence, locked = false, workflow, stru
     assessment, evidence, trace, locked: lockAccepted, workflow: effectiveWorkflow,
     traceReserved: Boolean(previous?.traceReserved || versioned),
     structural: normalized_scope ?? prior?.structural, pipeline: compiled.pipeline, pipelineRevision,
+    pipelineError: compiled.pipeline_error,
     lastPipeline: compiled.pipeline || prior?.lastPipeline,
     preparedStep: lockAccepted && compiled.pipeline?.etapas.find((item) =>
       !compiled.completed_step_ids?.includes(item.step_id))?.step_id,
@@ -488,7 +489,7 @@ function assess({ trace: suppliedTrace, evidence, locked = false, workflow, stru
     ...(effectiveWorkflow ? { workflow: effectiveWorkflow, runtime_fingerprint: RUNTIME_FINGERPRINT, ...compiled } : {}),
   };
   const { pipeline, ...diagnostics } = result;
-  const projected = graphDispatch(assessments.get(trace));
+  const projected = effectiveWorkflow ? graphDispatch(assessments.get(trace)) : {};
   audit({ ts: new Date().toISOString(), tool: ASSESS, ...diagnostics,
     requested_agent_mode: requestedCapability?.mode,
     routed_agent_mode: pipeline?.selected_capability?.mode,
@@ -638,18 +639,57 @@ function validResolveArguments(args) {
 
 }
 
+function normalizeGraphDispatch(result, stage, trace, page) {
+  if (!isRecord(result)) return { reasonCode: 'graph_context_unavailable' };
+  const next = result.next_dispatch;
+  for (const reason of [result.reasonCode, result.pipeline_error, next?.reasonCode]) {
+    if (reason !== undefined) {
+      return { reasonCode: typeof reason === 'string' && reason.trim() ? reason : 'graph_context_invalid' };
+    }
+  }
+  if (page) {
+    return result.evidence_id === page.evidence_id ? result : { reasonCode: 'graph_context_invalid' };
+  }
+  const alternatives = stage.alternativas ?? [];
+  if (!isRecord(next) || !matches(token, next.step_id) || next.step_id !== stage.step_id
+      || next.trace !== trace || !Number.isSafeInteger(next.n) || next.n < 1 || next.n !== stage.n
+      || !matches(validateProperties.agent, next.agent) || next.agent !== stage.agent
+      || typeof next.gate !== 'string' || !next.gate || next.gate !== stage.gate
+      || next.mutates !== (stage.mutates === true)
+      || !Array.isArray(alternatives) || !Array.isArray(next.alternativas)
+      || next.alternativas.length !== alternatives.length
+      || !next.alternativas.every((agent, i) => matches(validateProperties.agent, agent) && agent === alternatives[i])
+      || !isRecord(next.structural_context)) {
+    return { reasonCode: 'graph_context_invalid' };
+  }
+  if (stage.agent_mode_contract !== undefined
+      && (next.agent_mode_contract !== stage.agent_mode_contract || !matches(token, next.agent_mode)
+          || next.agent_mode !== stage.agent_mode || next.handoff_seq !== stage.n)) {
+    return { reasonCode: 'graph_context_invalid' };
+  }
+  return { next_dispatch: next };
+}
+
 function graphDispatch(stored, page) {
-  if (!stored?.pipeline || stored.pendingScope) return {};
+  if (!stored) return { reasonCode: page ? 'graph_evidence_not_dispatched' : 'trace_authority_unavailable' };
+  if (stored.pendingScope) return { reasonCode: 'structural_replan_required' };
+  if (!stored.pipeline) return { reasonCode: stored.pipelineError || 'trace_authority_unavailable' };
   if (runtimeFingerprint() !== RUNTIME_FINGERPRINT) return { reasonCode: 'graph_runtime_restart_required' };
   if (stored.pipeline.graph_revalidation_required) return { reasonCode: 'graph_revalidation_required' };
   const stages = stored.pipeline.etapas;
+  if (!Array.isArray(stages) || !stages.every((stage) => isRecord(stage)
+      && matches(token, stage.step_id) && Number.isSafeInteger(stage.n) && stage.n > 0)) {
+    return { reasonCode: 'graph_policy_invalid' };
+  }
   const last = stages.findLast((item) => stored.completed.has(item.step_id))?.n || 0;
   const stage = stages.find((item) => item.n > last && !stored.completed.has(item.step_id));
-  if (!stage || (page && page.step_id !== stage.step_id)) return {};
-  return pythonJson(['-I', '-B', GRAPH_POLICY], {
+  if (page && stage?.step_id !== page.step_id) return { reasonCode: 'graph_evidence_not_dispatched' };
+  if (!stage) return { noPendingStage: true };
+  const result = pythonJson(['-I', '-B', GRAPH_POLICY], {
     action: 'dispatch_context', pipeline: stored.pipeline, completed: Object.fromEntries(stored.completed),
     stage, trace: stored.trace, ...(page ? { evidence_id: page.evidence_id, offset: page.offset } : {}),
-  }, CLASSIFIER_TIMEOUT_MS) || { reasonCode: 'graph_context_unavailable' };
+  }, CLASSIFIER_TIMEOUT_MS);
+  return normalizeGraphDispatch(result, stage, stored.trace, page);
 }
 
 function readDispatchProjection(args) {
@@ -661,17 +701,15 @@ function readDispatchProjection(args) {
   }
   const response = { trace: args.trace, can_invoke: false };
   const stored = assessments.get(args.trace);
-  if (!stored?.pipeline) return { ...response, status: 'blocked', reasonCode: 'trace_authority_unavailable' };
-  response.pipeline_revision = stored.pipelineRevision;
-  if (args.expected_pipeline_revision !== undefined && args.expected_pipeline_revision !== stored.pipelineRevision) {
+  if (stored?.pipelineRevision) response.pipeline_revision = stored.pipelineRevision;
+  if (stored?.pipelineRevision && args.expected_pipeline_revision !== undefined
+      && args.expected_pipeline_revision !== stored.pipelineRevision) {
     return { ...response, status: 'blocked', reasonCode: 'pipeline_revision_mismatch' };
   }
-  if (stored.pendingScope) return { ...response, status: 'blocked', reasonCode: 'structural_replan_required' };
-
   const projected = graphDispatch(stored);
   if (projected.reasonCode) return { ...response, status: 'blocked', reasonCode: projected.reasonCode };
   const next = projected.next_dispatch;
-  if (!next) return { ...response, status: 'no_pending_stage' };
+  if (projected.noPendingStage) return { ...response, status: 'no_pending_stage' };
   const { step_id, n, agent, agent_mode, agent_mode_contract, handoff_seq, gate, mutates, alternativas } = next;
   return { ...response, status: 'candidate',
     next_dispatch: { step_id, n, agent, agent_mode, agent_mode_contract, handoff_seq, gate, mutates, alternativas } };
@@ -683,8 +721,7 @@ function readGraphEvidence(args) {
       || Object.keys(page).length !== Object.keys(evidencePageProperties).length
       || !Object.entries(evidencePageProperties).every(([key, spec]) => matches(spec, page[key]))
       || page.offset > evidencePageProperties.offset.maximum) return null;
-  const result = graphDispatch(assessments.get(args.trace), page);
-  return result.reasonCode || result.evidence_id ? result : { reasonCode: 'graph_evidence_not_dispatched' };
+  return graphDispatch(assessments.get(args.trace), page);
 }
 
 function validateGraphReceipt(stored, expected, delta) {
@@ -773,6 +810,7 @@ function checkStepReceipt({ text, ...expected }) {
       const projected = graphDispatch(stored);
       return { canAdvance: true, tracking_status: 'done', reasonCode: 'allowed', replayed: true,
         ...(projected.next_dispatch ? { next_dispatch: projected.next_dispatch } : {}),
+        ...(projected.reasonCode ? { graph_context_error: projected.reasonCode } : {}),
         ...(stored.pendingScope ? { replan_required: true } : {}) };
     }
     const next = stored.pipeline.etapas.find((item) => !stored.completed.has(item.step_id));
