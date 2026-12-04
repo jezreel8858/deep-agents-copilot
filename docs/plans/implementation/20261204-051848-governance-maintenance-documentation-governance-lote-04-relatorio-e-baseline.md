@@ -2,6 +2,9 @@
 title: Verificação documental em modo de relatório
 status: REVIEW_PENDING
 approved: true
+post_exec_review_verdict: FAIL
+post_exec_reviewer: '@agent-auditor'
+post_exec_reviewed_at: '2026-12-04'
 author: '@codex'
 plan_type: implementation
 tier: full
@@ -82,3 +85,9 @@ Conferir o diff contra a allowlist literal, executar o preflight R-064 e registr
 Execução verificada. O relatório em modo somente leitura passou com status PARTIAL; 306 documentos, 9 candidatos de referência relativa e 12 candidatos de higiene. Snapshot `fa5d489d79dd514a798d8f24ddc048b9d82be87b80ac9c2b2bc061b1626e9dcc`. Os candidatos permanecem UNKNOWN e o relatório inclui limites de cobertura. A linha de base reproduzível usa `python -m tools.governance_sync --report` a partir do checkout observado.
 
 As verificações `git diff --check`, `python -m tools.governance_sync --check` e `python -m pytest -p no:cacheprovider -q tests/governance_audit/test_markdown_ssot_counts_and_mermaid_sync.py` passaram. Foram 22 testes, incluindo não mutação, estabilidade de ID e cobertura parcial. O próximo lote trata classificação e casos de bypass. Conformidade pós-execução pendente.
+
+### Revisão independente em 2026-12-04
+
+`FAIL` para o SHA `70d56d43316a3f24c74b4d7967615f92a109d772`. Revisão read-only executada em 2026-12-04 por `@agent-auditor`, instância `/root/post_exec_auditor`, com autorização explícita do solicitante.
+
+N1 territorial e verificações de N3 foram conferidos. N2 falhou em L04-02: o baseline tem snapshot, contagens e cobertura, mas faltou um registro contemporâneo por finding com severidade, dono, prazo e lote.

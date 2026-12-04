@@ -287,3 +287,9 @@ O solicitante declarou ter revisado e aprovado o lote no chat em 2026-12-04. Pre
 - Seção 6.1 reconciliada com nove workflows canônicos e o auxiliar identificado. Agentes e especialização permanecem vinculados ao catálogo, às definições e ao contexto técnico canônicos.
 - `git diff --check -- docs/architecture/ARCHITECTURE_AND_GOVERNANCE_GUIDE.md` e `python -m tools.governance_sync --check` passaram após a escrita.
 - A revisão de conformidade N1/N2/N3 ainda não foi emitida. Os findings DG-005 e seguintes mantêm o tratamento previsto, sem aceite integral do guia.
+
+### Revisão independente em 2026-12-04
+
+`PENDENTE` para o SHA `70d56d43316a3f24c74b4d7967615f92a109d772`. Revisão read-only executada em 2026-12-04 por `@agent-auditor`, instância `/root/post_exec_auditor`, com autorização explícita do solicitante.
+
+N1 compatível com o alvo literal e os recibos. N2 ficou sem comprovação integral: os recibos de `verify-lote-2.py` cobrem escopo, entidades e paridade dos workflows, mas as matrizes de L2-CA-01 e L2-CA-03 por referência, modo, ordem, handoff, gate e host não foram localizadas. N3 tem evidência estrutural e CI; o parecer continua pendente.

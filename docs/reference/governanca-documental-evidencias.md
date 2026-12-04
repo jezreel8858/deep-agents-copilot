@@ -1,6 +1,6 @@
 # Evidências de governança documental
 
-Registro parcial do [plano macro](../plans/governance/20261204-043801-governance-maintenance-documentation-governance-repository-hygiene.md). A revisão do PR #108 partiu de `9f553b93bcd9255e6187af29a4f68bba41d5b156`. As classificações abaixo descrevem o alcance demonstrado pelo checkout e pelos testes.
+Relatório de fechamento do [plano macro](../plans/governance/20261204-043801-governance-maintenance-documentation-governance-repository-hygiene.md). A revisão do PR #108 partiu de `9f553b93bcd9255e6187af29a4f68bba41d5b156`. As seções por rodada preservam o estado observado na data da revisão. A seção de encerramento reúne o estado atual e os SHAs que sustentam cada conclusão.
 
 | Finding | Evidência inicial | Correção | Teste de regressão e evidência | Status |
 |---|---|---|---|---|
@@ -13,7 +13,7 @@ Registro parcial do [plano macro](../plans/governance/20261204-043801-governance
 | F07 | Catálogo e skill necessários estão fora da allowlist aprovada do plano macro. | Proposta territorial mínima registrada no Lote 9. | Entrega atômica e testes de paridade dependem de aprovação da extensão. | Pendente. |
 | F08 | Lote 2 estava `COMPLETED` sem conformidade pós-execução registrada. | Estado corrigido para `REVIEW_PENDING`, com decisão humana preservada. | Regressão exige evidência de revisão para plano concluído desta missão. | Corrigido no Lote 2; revisão de outros lotes ainda em aberto. |
 
-## Revisão final sobre `ede4358`
+## Rodada sobre `ede4358`
 
 | Finding | Evidência inicial | Correção e regressão | Estado |
 |---|---|---|---|
@@ -131,34 +131,63 @@ O CI do Runner em `4d69ff2` identificou cinco regressões no fallback e na trans
 | [synth-routing-eval-copilot-sdk-guide.md:492](../../docs/guides/synth-routing-eval-copilot-sdk-guide.md#L492) | WORKFLOW-GOVERNANCE-EVOLUTION | ID da tabela de avaliação sintética. A ausência no grafo de produção não demonstra falha operacional. |
 | [synth-routing-eval-copilot-sdk-guide.md:494](../../docs/guides/synth-routing-eval-copilot-sdk-guide.md#L494) | WORKFLOW-DIRECT-EXECUTION | ID da tabela de avaliação sintética. A ausência no grafo de produção não demonstra falha operacional. |
 
-### Pareceres e condições de merge
+### Evidências do fechamento por SHA
 
-O PASS_WITH_WARNINGS do Lote 9 permanece vinculado ao diff revisado. Os pareceres pós-execução dos demais planos e a aceitação das limitações por host seguem pendentes onde exigidos. O PR permanece Draft até resolução desses gates e comprovação dos critérios obrigatórios. O histórico do CI do PR vincula os resultados remotos ao commit que cada execução testou.
+| Finding | Baseline da rodada | Evidência versionada | Escopo |
+|---|---|---|---|
+| F01–F08 | `9f553b9` | [`ede4358`](https://github.com/jezreel8858/deep-agents-copilot/commit/ede4358156529aa455cb4d012f15c3f30a5b2594) | Implementação incremental e primeiro registro de revisão. F07 foi resolvido pela autorização e integração do Lote 9. |
+| F09–F14 | `ede4358` | [`0ecb772`](https://github.com/jezreel8858/deep-agents-copilot/commit/0ecb772e3f695a2fe44bc550501bb0515a9bfdf6) | Correções de classificação, referências e contrato do gate. F14 foi executado no Lote 9. |
+| F15–F18 | `eeacd52` | [`3d334d6`](https://github.com/jezreel8858/deep-agents-copilot/commit/3d334d647e3ad0060727bd92abae30561f476abc) | Deduplicação, evidências contextuais, snapshot e descoberta obrigatória. |
+| F07 e F14 | `3d334d6` | [`981b6ab`](https://github.com/jezreel8858/deep-agents-copilot/commit/981b6ab5c61a72523cc4048ac7488f77e8d4587b) | Integração atômica de repo_hygiene. O parecer do Lote 9 foi registrado em `0d89226`. |
+| F19–F20 | `0d89226` | [`ef450ef`](https://github.com/jezreel8858/deep-agents-copilot/commit/ef450ef80611d1ec3731330a1abdc5eaaf427d1b) | Aditivo de 32 caminhos, oito links corrigidos, contratos de sensores e receipts e preservação do Tier 2. |
+| F19, F21–F22 | `ef450ef` | [`70d56d4`](https://github.com/jezreel8858/deep-agents-copilot/commit/70d56d43316a3f24c74b4d7967615f92a109d772) | Correções residuais e compatibilidade do Runner após o feedback do CI sobre `4d69ff2`. |
 
-A classificação foi comprovada no Governance Sync e no quality gate do GitHub Actions. Em Copilot IDE, Headless SDK e Local Chat Gateway, a adoção da classificação para recuperar fontes não foi demonstrada. Não há evidência de enforcement uniforme ao recuperar conteúdo via Context Mode, CodeGraph, MD Graph, bootstrap/adapters ou Agent Router. O impacto é que esses consumidores podem selecionar fontes sem aplicar a classificação. A decisão de aceite fica registrada como pendente. Consulte [hosts e enforcement](hosts-e-enforcement.md).
+O SHA técnico `70d56d43316a3f24c74b4d7967615f92a109d772` passou nos 15 checks remotos, incluindo Windows e Linux. Passaram 188 testes locais de governança, paridade e Auditor e 44 do Runner. O Governance Sync retornou zero drift, zero bloqueantes e snapshot `c8120c03c56789828cbbea74015303badc9309ae891069749babf0455fea03bd`, com 11 UNKNOWN preservados e zero CONFIRMED. A linhagem estrita validou 14 planos sem erros. [CI de roteamento](https://github.com/jezreel8858/deep-agents-copilot/actions/runs/47359288069) · [CI de subprojetos](https://github.com/jezreel8858/deep-agents-copilot/actions/runs/47359288084).
+
+### Conformidade independente e condições de merge
+
+Em 2026-12-04, o `@agent-auditor` (instância independente `/root/post_exec_auditor`) revisou `70d56d43316a3f24c74b4d7967615f92a109d772` sob R-064. O primeiro commit do PR agregou 22 alvos operacionais no diff `1513041..9f553b9`. O auditor confrontou hunks e recibos com os alvos literais de cada lote e verificou que a união das allowlists cobre os 22 alvos. Os pareceres existentes dos Lotes 1 e 9 permanecem vinculados às respectivas revisões.
+
+| Plano | Parecer | Evidência ou lacuna |
+|---|---|---|
+| Lote 2 | `PENDENTE` | N1 compatível com o alvo literal e os recibos. N2 ficou sem comprovação integral: os recibos de `verify-lote-2.py` cobrem escopo, entidades e paridade dos workflows, mas as matrizes de L2-CA-01 e L2-CA-03 por referência, modo, ordem, handoff, gate e host não foram localizadas. N3 tem evidência estrutural e CI; o parecer continua pendente. |
+| Lote 3 | `PASS` | N1 confirmou `tests/README.md` como único alvo. N2 comprovou a coleta reproduzível no checkout e a preservação do comando de execução. N3 confirmou a aderência ao plano e às verificações no SHA revisado. |
+| Lote 4 | `FAIL` | N1 territorial e verificações de N3 foram conferidos. N2 falhou em L04-02: o baseline tem snapshot, contagens e cobertura, mas faltou um registro contemporâneo por finding com severidade, dono, prazo e lote. |
+| Lote 5 | `PASS_WITH_WARNINGS` | N1 confirmou o escopo. N2 comprovou classificação, descoberta e controles no consumidor homologado. N3 registrou a falta de homologação da recuperação nos demais consumidores e o aceite explícito do solicitante para esse limite. |
+| Lote 6 | `FAIL` | N1 territorial e verificações de N3 foram conferidos. N2 falhou em L06-01: `_repo_inventory` gera o inventário do Repo Map, mas a projeção não inclui o inventário de entrypoints exigido. |
+| Lote 7 | `PASS` | N1 confirmou as 12 retiradas autorizadas. N2 comprovou sete em `9f553b9` e cinco em `0ecb772`, com evidência no índice, recibos de preservação dos bytes e diagnóstico de regeneração ou ausência de consumidores. N3 confirmou a aderência à disposição aprovada. |
+| Lote 8 | `FAIL` | N1 territorial e verificações de N3 foram conferidos. N2 falhou em L08-01: portal, catálogos e matriz de cobertura foram entregues. A matriz de organização carece de dono, destino, raio, dependências, validação e rollback sistemáticos por caminho. |
+| Lote 11 | `PASS` | N1 confirmou o guia como alvo. N2 comprovou mudanças de contexto e decisões de disposição. N3 confirmou que §5–§6.1 foram preservadas byte a byte entre `9f553b9` e `70d56d4`, com SHA-256 `2bdf0a9b00e648a2fbf08c4d8ff903cc1815be5954e49c26a315a29cbe990bb9`. |
+| Encerramento | `PASS_WITH_WARNINGS` | N1 confirmou os 38 alvos literais no diff `0d89226..70d56d4`. Os dois registros de plano formalizam a extensão autorizada. N2 confirmou FIN-01 a FIN-06. N3 verificou CI, zero drift e zero violações bloqueantes e registrou a limitação de homologação por host aceita pelo solicitante. |
+
+O Lote 10 permanece `IN_PROGRESS`. O CI comprovou o acionamento dos workflows e o gate sem tolerância. L10-02 continua aberta quanto ao registro individual do baseline e à sua ligação às regressões do CI. O Lote 12 permanece `DRAFT`, com aprovação e execução próprias pendentes. O PR permanece Draft enquanto essas lacunas e os requisitos obrigatórios sem evidência impedirem o fechamento.
+
+### Aceite explícito das limitações de recuperação
+
+Em 2026-12-04, o solicitante declarou “Aceito explicitamente essas limitações”. A classificação foi comprovada no Governance Sync e no quality gate. A recuperação no Copilot IDE, Headless SDK e Local Chat Gateway, assim como em Context Mode, CodeGraph, MD Graph, bootstrap/adapters e Agent Router, pode selecionar fontes sem aplicar a classificação de vigência. O aceite foi restrito a esse impacto. [Hosts e enforcement](hosts-e-enforcement.md).
 
 ## Critérios de aceite
 
-| Critério | Evidência e estado |
-|---|---|
-| CA-01 | Portal, guias e inventário disponíveis. Cobertura completa de documentos e hosts pendente. |
-| CA-02 | Gate sem violações bloqueantes no recorte determinístico. Onze UNKNOWN permanecem com evidência, contraprova e justificativa. |
-| CA-03 | Repo Map obrigatório, derivado do checkout e com regressão contra drift. |
-| CA-04 | Check/dry-run em leitura, apply idempotente e bytes externos à região preservados. |
-| CA-05 | Sete artefatos retirados antes desta revisão. Cinco metadados legados do Gateway retirados do índice no aditivo; outras disposições no [Repo Map](../repo-map.md). |
-| CA-06 | 481 testes locais aprovados, mais dois testes focados. Os checks em Linux e Windows são registrados no PR para o SHA testado. |
-| CA-07 | Contrato de findings preservado. Integração do Auditor executada e aprovada no Lote 9, com ressalva de cobertura comportamental por host. |
-| CA-08 | Este relatório consolida F01–F22, triagem e CA-01–CA-16. Pareceres e CI mantêm vínculos com os respectivos commits. |
-| CA-09 | Aditivos autorizados nos planos, com allowlists literais. A extensão residual acrescentou o Routing Graph e regenerou três projeções já autorizadas. |
-| CA-10 | Paridade declarativa e integração de saída validadas. Parecer pós-execução PASS_WITH_WARNINGS no Lote 9. |
-| CA-11 | Governance Sync e o quality gate aplicam classificação no escopo documentado. Enforcement na recuperação por outros consumidores permanece sem comprovação. |
-| CA-12 | Responsabilidades, consumidores e decisões de disposição no [Repo Map](../repo-map.md). |
-| CA-13 | Descoberta pelo Git e testes de documento novo. Cobertura integral de entidades e renomeações semânticas pendente. |
-| CA-14 | Seleção de jobs para caminhos derivados testada localmente. Verificação da execução remota pendente. |
-| CA-15 | Testes de bloqueio por classificação, arquivo, exemplo e marcadores. Cobertura global de bypass pendente. |
-| CA-16 | Preflight e linhagem verificáveis. Pareceres pendentes e aceite humano dos limites por host seguem como condições de encerramento. |
+| Critério | Estado | Evidência ou lacuna |
+|---|---|---|
+| CA-01 | Parcial | Portal, guias e inventário entregues. A cobertura integral dos documentos vigentes por host ainda carece de evidência. |
+| CA-02 | Comprovado no recorte determinístico | Gate com zero violações bloqueantes em `70d56d4`. Onze UNKNOWN permanecem contextualizados. |
+| CA-03 | Comprovado | Repo Map e regiões geradas derivam das fontes canônicas. Regressões de drift e checks em Windows e Linux passaram em `70d56d4`. |
+| CA-04 | Comprovado | Check, dry-run e report preservaram o checkout. Apply idempotente e proteção de bytes fora das regiões confirmados em `70d56d4`. |
+| CA-05 | Comprovado para as disposições executadas | Retiradas do índice e justificativas documentadas no [Repo Map](../repo-map.md). As correções do aditivo foram verificadas em `ef450ef` e `70d56d4`. |
+| CA-06 | Comprovado | Os 15 checks remotos passaram em `70d56d4`, incluindo roteamento, governança, Runner, Gateway e Web em Windows e Linux. |
+| CA-07 | Comprovado no contrato e na integração local | Auditor read-only, Tier 1 com evidência e Tier 2 residual. Parecer do Lote 9 no diff `3d334d6..981b6ab` e regressão contratual em `70d56d4`. |
+| CA-08 | Comprovado | Este relatório associa F01–F22, a triagem, a decisão do solicitante e o CI aos SHAs correspondentes. |
+| CA-09 | Evidência territorial do encerramento | Os 38 alvos do aditivo estão nas allowlists do plano de encerramento e do macro. A atribuição e a revisão por lote são registradas na seção de conformidade. |
+| CA-10 | Comprovado no contrato e na integração local | Paridade declarativa, estados e saída estruturada testados. O parecer do Lote 9 tem o recorte e as ressalvas próprios. |
+| CA-11 | Limitação aceita | Governance Sync e o quality gate comprovados. O solicitante aceitou explicitamente a falta de comprovação de enforcement de vigência na recuperação pelos demais hosts e consumidores citados. |
+| CA-12 | Comprovado no escopo executado | Responsabilidades, consumidores, escolhas e disposições documentados no [Repo Map](../repo-map.md) e nos aditivos. |
+| CA-13 | Parcial | Descoberta pelo Git e teste de documento novo comprovados. A cobertura integral de novas entidades e renomeações semânticas permanece sem demonstração. |
+| CA-14 | Comprovado | Testes de seleção por adição, alteração, exclusão, renomeação e mudança de categoria. A mudança em fonte e projeções disparou os dois workflows no recorte `70d56d4`. |
+| CA-15 | Parcial | Testes cobrem bypass por classificação, arquivo, exemplos e marcadores, e preservação de referências históricas legítimas. Cobertura global de bypass permanece sem comprovação. |
+| CA-16 | Pendente | Preflight, aprovação territorial e linhagem demonstrados. O fechamento depende da conformidade dos planos aplicáveis e das tarefas abertas nos Lotes 10 e 12. |
 
-O [catálogo de contratos](contratos.md) identifica produtores e consumidores conhecidos. Campos de política de segurança que dependam de responsáveis, canais ou SLAs aprovados permanecem pendentes. A missão segue aberta enquanto houver critérios sem comprovação.
+O [catálogo de contratos](contratos.md) identifica produtores e consumidores conhecidos. Campos de política de segurança que dependam de responsáveis, canais ou SLAs aprovados permanecem pendentes.
 
 ## Triagem reproduzível sobre o baseline `eeacd52`
 

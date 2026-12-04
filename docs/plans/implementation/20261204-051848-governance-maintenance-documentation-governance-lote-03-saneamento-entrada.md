@@ -1,7 +1,10 @@
 ---
 title: Saneamento da entrada e das instruções de teste
-status: REVIEW_PENDING
+status: COMPLETED
 approved: true
+post_exec_review_verdict: PASS
+post_exec_reviewer: '@agent-auditor'
+post_exec_reviewed_at: '2026-12-04'
 author: '@codex'
 plan_type: implementation
 tier: full
@@ -70,3 +73,9 @@ Conferir o diff contra a allowlist literal, executar o preflight R-064 e registr
 ## Parecer de Conformidade Pós-Execução (R-064)
 
 Execução verificada. O único alvo, `tests/README.md`, passou a usar coleta de testes no checkout atual e preserva o comando anterior de execução. A busca pelo texto antigo encontrou a linha no baseline e retornou ausência após a escrita. `git diff --check` passou. Conformidade pós-execução pendente.
+
+### Revisão independente em 2026-12-04
+
+`PASS` para o SHA `70d56d43316a3f24c74b4d7967615f92a109d772`. Revisão read-only executada em 2026-12-04 por `@agent-auditor`, instância `/root/post_exec_auditor`, com autorização explícita do solicitante.
+
+N1 confirmou `tests/README.md` como único alvo. N2 comprovou a coleta reproduzível no checkout e a preservação do comando de execução. N3 confirmou a aderência ao plano e às verificações no SHA revisado.

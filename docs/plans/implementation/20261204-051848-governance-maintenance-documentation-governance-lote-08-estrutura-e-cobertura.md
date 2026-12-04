@@ -2,6 +2,9 @@
 title: Portal, catálogos e decisões de estrutura
 status: REVIEW_PENDING
 approved: true
+post_exec_review_verdict: FAIL
+post_exec_reviewer: '@agent-auditor'
+post_exec_reviewed_at: '2026-12-04'
 author: '@codex'
 plan_type: implementation
 tier: full
@@ -83,3 +86,9 @@ Conferir o diff contra a allowlist literal, executar o preflight R-064 e registr
 ## Parecer de Conformidade Pós-Execução (R-064)
 
 Publicados os catálogos de ferramentas e contratos, o índice de ADRs, a matriz de capacidades/enforcement, os links do portal e a orientação de contribuição. Links relativos e Governance Sync verificados. Política de segurança e disposição de candidatos externos continuam pendentes. Conformidade pós-execução pendente.
+
+### Revisão independente em 2026-12-04
+
+`FAIL` para o SHA `70d56d43316a3f24c74b4d7967615f92a109d772`. Revisão read-only executada em 2026-12-04 por `@agent-auditor`, instância `/root/post_exec_auditor`, com autorização explícita do solicitante.
+
+N1 territorial e verificações de N3 foram conferidos. N2 falhou em L08-01: portal, catálogos e matriz de cobertura foram entregues. A matriz de organização carece de dono, destino, raio, dependências, validação e rollback sistemáticos por caminho.

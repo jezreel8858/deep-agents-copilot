@@ -1,7 +1,10 @@
 ---
 title: Encerramento do PR 108 e aditivo documental
-status: REVIEW_PENDING
+status: COMPLETED
 approved: true
+post_exec_review_verdict: PASS_WITH_WARNINGS
+post_exec_reviewer: '@agent-auditor'
+post_exec_reviewed_at: '2026-12-04'
 author: '@codex'
 plan_type: implementation
 tier: full
@@ -102,4 +105,10 @@ O solicitante autorizou em 2026-12-04, sobre `ef450ef80611d1ec3731330a1abdc5eaaf
 - [x] FIN-05 — Corrigir `revisores-r064` e reconciliar os contratos de migração, refatoração e rollback. O dry-run delimitou três projeções já autorizadas e o Governance Sync regenerou as três.
 - [x] FIN-06 — Comparar as identidades do relatório com `ef450ef`, comprovar a resolução de três ocorrências e preservar os onze candidatos contextualizados.
 
-As seis tarefas de implementação estão concluídas. O parecer de conformidade pós-execução deste aditivo permanece pendente.
+As seis tarefas de implementação estão concluídas.
+
+## Parecer de Conformidade Pós-Execução (R-064)
+
+`PASS_WITH_WARNINGS` para o SHA `70d56d43316a3f24c74b4d7967615f92a109d772`. Revisão read-only executada em 2026-12-04 por `@agent-auditor`, instância `/root/post_exec_auditor`, com autorização explícita do solicitante.
+
+N1 confirmou os 38 alvos literais no diff `0d89226..70d56d4`. Os dois registros de plano formalizam a extensão autorizada. N2 confirmou FIN-01 a FIN-06. N3 verificou CI, zero drift e zero violações bloqueantes e registrou a limitação de homologação por host aceita pelo solicitante.

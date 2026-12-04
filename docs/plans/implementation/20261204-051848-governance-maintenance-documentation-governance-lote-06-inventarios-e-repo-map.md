@@ -2,6 +2,9 @@
 title: Inventários gerados e Repo Map
 status: REVIEW_PENDING
 approved: true
+post_exec_review_verdict: FAIL
+post_exec_reviewer: '@agent-auditor'
+post_exec_reviewed_at: '2026-12-04'
 author: '@codex'
 plan_type: implementation
 tier: full
@@ -81,3 +84,9 @@ Conferir o diff contra a allowlist literal, executar o preflight R-064 e registr
 ## Parecer de Conformidade Pós-Execução (R-064)
 
 Inventário gerado no Repo Map. O bloco determinístico mantém a prosa externa. O teste com fixture comprovou idempotência da projeção e rejeição de marcador duplicado. `--check` e `git diff --check` passaram, bem como 32 testes direcionados. Suporte e paridade integrais por host, atualização dos demais inventários e revisão de conformidade permanecem pendentes.
+
+### Revisão independente em 2026-12-04
+
+`FAIL` para o SHA `70d56d43316a3f24c74b4d7967615f92a109d772`. Revisão read-only executada em 2026-12-04 por `@agent-auditor`, instância `/root/post_exec_auditor`, com autorização explícita do solicitante.
+
+N1 territorial e verificações de N3 foram conferidos. N2 falhou em L06-01: `_repo_inventory` gera o inventário do Repo Map, mas a projeção não inclui o inventário de entrypoints exigido.
