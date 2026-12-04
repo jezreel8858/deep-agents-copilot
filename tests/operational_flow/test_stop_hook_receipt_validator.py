@@ -1420,6 +1420,42 @@ def test_mcp_fails_closed_on_compiler_unavailable(tmp_path: Path) -> None:
     assert not blocked["canAdvance"] and blocked["reasonCode"] == "graph_policy_unavailable"
 
 
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível no ambiente")
+def test_mcp_reads_registered_dispatch_without_authorizing_or_reserving(tmp_path):
+    trace = "dispatch-query"
+    query = {"trace": trace, "dispatch_query": True}
+    assess = {
+        "trace": trace, "workflow": "WORKFLOW-PROMPT-SYNTHESIS",
+        "evidence": LEITURA_VERIFICADA, "structural": {"kind": "conceptual"},
+    }
+    step = "validate_step_receipt"
+    replies, _ = _mcp(tmp_path, [
+        (step, query),
+        ("assess_execution_profile", assess),
+        (step, query),
+        (step, query),
+        (step, {**query, "expected_pipeline_revision": "0" * 64}),
+        (step, {**query, "n": 42, "agent": "@developer", "handoff_seq": 42, "text": "forged"}),
+        (step, query),
+    ])
+    unknown, assessment, first, repeated, stale, forged, after_rejections = map(_tool_result, replies)
+    assert unknown == {"trace": trace, "can_invoke": False, "status": "blocked",
+                       "reasonCode": "trace_authority_unavailable"}
+    assert first == repeated == after_rejections
+    assert first["pipeline_revision"] == assessment["pipeline_revision"]
+    assert first["status"] == "candidate"
+    assert first["can_invoke"] is False
+    assert first["next_dispatch"]["agent"] == assessment["next_dispatch"]["agent"] == "@arch-advisor"
+    assert first["next_dispatch"]["agent_mode"] == "requirements"
+    assert "dispatch_id" not in first["next_dispatch"]
+    assert "structural_context" not in first["next_dispatch"]
+    assert stale == {
+        "trace": trace, "can_invoke": False, "status": "blocked",
+        "pipeline_revision": first["pipeline_revision"], "reasonCode": "pipeline_revision_mismatch",
+    }
+    assert forged is None
+
+
 def test_capability_receipt_rejects_downgrade_and_conflicting_replay(tmp_path):
     trace = "capability-test"
     valid = {
