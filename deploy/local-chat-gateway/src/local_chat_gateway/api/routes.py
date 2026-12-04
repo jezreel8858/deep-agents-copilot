@@ -1103,6 +1103,8 @@ async def _preparar_turno_de_governanca(
             saved = restore_graph(saved)
         except PermissionError as exc:
             return f"[GRAPH-FIRST] Evidência indisponível nesta sessão ({exc})."
+        if saved.get("pending_scope"):
+            return "[GRAPH-FIRST] Replanejamento estrutural pendente."
         pending = next((item for item in saved["pipeline"]["etapas"]
                         if item["step_id"] not in saved["completed"]), None)
         if (len(page_request) != 4 or not pending or page_request[1] != pending["step_id"]
@@ -1110,7 +1112,9 @@ async def _preparar_turno_de_governanca(
             return "[GRAPH-FIRST] Use /graph-evidence <step_id> <evidence_id> <offset> para a etapa pendente."
         _, selected = governance_pipeline.gateway_graph_context(saved, pending)
         return json.dumps(graph_evidence_page(selected, page_request[2], int(page_request[3])), ensure_ascii=True)
-    if binding is not None and decisao.workflow is not None and (registered or estado_esperado.graph_workflow or scope_header):
+    if binding is not None and decisao.workflow is not None and (
+        registered or estado_esperado.graph_workflow or scope_header or decisao.workflow.value == "WORKFLOW-BUG-FIX"
+    ):
         try:
             if not registered:
                 raise ValueError("project graph unavailable")
@@ -1120,13 +1124,15 @@ async def _preparar_turno_de_governanca(
                 raise ValueError("project binding changed")
             scope = {"project": project_id, "baseline": registered["commit"], "source": "binding"}
             if saved:
+                if saved["scope"].get("project") != project_id:
+                    raise ValueError("project binding changed")
                 scope = saved["scope"]
             elif scope_header:
                 if len(scope_header) > 8192:
                     raise ValueError("invalid structural scope")
                 supplied = json.loads(scope_header)
                 if not isinstance(supplied, dict) or set(supplied) - {
-                    "kind", "symbols", "target_files", "target_modules", "endpoints", "target_hints", "facts_only"
+                    "kind", "symbols", "target_files", "target_modules", "endpoints", "target_hints", "facts_only", "non_code_basis"
                 }:
                     raise ValueError("invalid structural scope")
                 scope = {**scope, **supplied}

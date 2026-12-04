@@ -33,6 +33,12 @@ NON_CODE = {
     "runtime": "explicit_runtime_issue", "documentary": "documentation_only",
     "cosmetic": "cosmetic_only", "conceptual": "conceptual_only",
 }
+NON_CODE_BASES = {
+    "runtime": "environment_only", "documentary": "documentation_only",
+    "cosmetic": "visual_only", "conceptual": "conceptual_only",
+}
+NON_CODE_FILE_SUFFIXES = {"documentary": {".md", ".rst", ".adoc"}, "cosmetic": {".css", ".scss", ".sass", ".less"}}
+STRUCTURAL_IMPACTS = {"PUBLIC_CONTRACT_BREAK", "HIGH_BLAST_RADIUS", "SCHEMA_MIGRATION", "MAJOR_MIGRATION"}
 DELTA_MODES = {"structural_delta", "migration_validation"}
 TEMPLATE_PATH = Path(".github/agents/workflows/pipeline-templates.json")
 CAPABILITY_CATALOG_PATH = Path(".github/agents/catalog.yaml")
@@ -355,7 +361,7 @@ def compile_for_root(root, workflow, profile, impacts, scope=None, **history):
 def validate_scope(scope):
     if not isinstance(scope, dict) or set(scope) - {
         "kind", "project", "baseline", "source", "facts_only", "plan_ref",
-        "affected_projects", "migration_batches", *LISTS,
+        "affected_projects", "migration_batches", "non_code_basis", *LISTS,
     }:
         raise ValueError("invalid structural scope")
     if "facts_only" in scope and type(scope["facts_only"]) is not bool:
@@ -363,6 +369,10 @@ def validate_scope(scope):
     kind = scope.get("kind", "unknown")
     if not isinstance(kind, str) or kind not in KINDS:
         raise ValueError("unknown structural scope")
+    if "non_code_basis" in scope and (
+        kind not in NON_CODE_BASES or scope["non_code_basis"] != NON_CODE_BASES[kind]
+    ):
+        raise ValueError("non-code basis does not match structural scope")
     if scope.get("source", "declared") not in ("declared", "binding", "step_verified", "unknown"):
         raise ValueError("invalid structural source")
     for key, pattern in (("project", PROJECT), ("baseline", SHA), ("plan_ref", PLAN_REF)):
@@ -404,10 +414,36 @@ def validate_scope(scope):
         seen.add(batch["id"])
 
 
+def structural_observation(scope, observation, agent):
+    if observation is None:
+        return None
+    validate_scope(observation)
+    if agent not in {
+        "@debugger", "@arch-advisor", "@agent-auditor", "@codegraph-engine", "@security-reviewer", "@test-engineer",
+    } or set(observation) - {"kind", "project", *TARGETS}:
+        raise ValueError("structural_observation_invalid")
+    if not any(observation.get(key) for key in ("kind", "project", *TARGETS)):
+        raise ValueError("structural_observation_invalid")
+    if scope.get("project") and observation.get("project", scope["project"]) != scope["project"]:
+        raise PermissionError("structural_project_changed")
+    kind = observation.get("kind", "structural")
+    if scope.get("kind") == "cross_repo":
+        kind = "cross_repo"
+    update = {"kind": kind, **{key: observation[key] for key in ("project",) if key in observation},
+              "source": "step_verified"}
+    for key in TARGETS:
+        if observation.get(key):
+            update[key] = sorted(set(scope.get(key, ())) | set(observation[key]))
+    return update
+
+
 def resolve_scope(workflow, incoming, previous, locked, impacts):
     if incoming is not None:
         validate_scope(incoming)
     scope = {**(previous or {}), **(incoming or {})}
+    if incoming and "kind" in incoming and incoming["kind"] != (previous or {}).get("kind"):
+        if "non_code_basis" not in incoming:
+            scope.pop("non_code_basis", None)
     validate_scope(scope)
     scope = {key: sorted(value) if key in LISTS else value for key, value in scope.items()}
     if previous and previous.get("project") and scope.get("project") != previous["project"]:
@@ -441,14 +477,23 @@ def resolve_scope(workflow, incoming, previous, locked, impacts):
     resolved = "cross_repo" if scope.get("affected_projects") else scope.get("kind", "unknown")
     if workflow in ALWAYS_CODE - {"WORKFLOW-TECHNICAL-ANALYSIS"} and resolved not in STRUCTURAL:
         resolved = "structural"
+    if workflow == "WORKFLOW-BUG-FIX" and resolved in NON_CODE:
+        suffixes = NON_CODE_FILE_SUFFIXES.get(resolved, set())
+        contradictory = (
+            any(scope.get(key) for key in TARGETS if key != "target_files")
+            or any(Path(file).suffix.lower() not in suffixes for file in scope.get("target_files", ()))
+            or bool(set(impacts) & STRUCTURAL_IMPACTS)
+        )
+        if contradictory or (scope.get("project") and not scope.get("non_code_basis")):
+            resolved = "structural"
     if resolved == "unknown" and (
         workflow in ALWAYS_CODE or any(scope.get(key) for key in TARGETS)
         or workflow == "WORKFLOW-BUG-FIX" and scope.get("project")
-        or set(impacts) & {"PUBLIC_CONTRACT_BREAK", "MAJOR_MIGRATION", "SCHEMA_MIGRATION", "HIGH_BLAST_RADIUS"}
+        or set(impacts) & STRUCTURAL_IMPACTS
         or workflow == "WORKFLOW-RELEASE-READINESS" and scope.get("baseline")
     ):
         resolved = "structural"
-    high_impact = set(impacts) & {"PUBLIC_CONTRACT_BREAK", "HIGH_BLAST_RADIUS", "SCHEMA_MIGRATION", "MAJOR_MIGRATION"}
+    high_impact = set(impacts) & STRUCTURAL_IMPACTS
     if resolved == "local" and high_impact:
         resolved = "structural"
     return scope, {**scope, "kind": resolved}
@@ -563,9 +608,14 @@ def replan_graph_history(selected, previous_pipeline, completed):
                 accepted[identity] = {**receipt, "graph_revalidation_required": True}
                 review.append(identity)
             continue
-        replacement = current.get(identity) if identity not in discovery else None
-        history.append(replacement or {**old, "historical": True})
-        accepted[identity] = receipt
+        if identity in discovery:
+            historical_id = f"{identity}.pre_grounding"
+            history.append({**old, "step_id": historical_id, "historical": True, "historical_of": identity})
+            accepted[historical_id] = receipt
+        else:
+            replacement = current.get(identity)
+            history.append(replacement or {**old, "historical": True})
+            accepted[identity] = receipt
     return history + [item for item in selected if item["step_id"] not in accepted], accepted, review
 
 
@@ -706,9 +756,12 @@ def compile_pipeline(templates, workflow, profile, impacts, scope=None, *,
         if graph and workflow_trace_id:
             graph["workflow_trace_id"] = workflow_trace_id
         if stage.get("graph_mode") and graph is None:
-            omitted.append({"nome": stage["nome"], "reason": NON_CODE.get(kind, "graph_deferred"),
+            reason = NON_CODE.get(kind, "graph_deferred")
+            if kind == "local" and stage.get("graph_when") == "structural":
+                reason = "local_scope_without_structural_impact"
+            omitted.append({"nome": stage["nome"], "reason": reason,
                             "scope_kind": kind, **({"reevaluate_on": "structural_scope_identified"}
-                                                  if kind not in NON_CODE else {})})
+                                                  if reason == "graph_deferred" else {})})
             continue
         if (not graph or graph["level"] != "required") and stage.get("min_profile") and (
             rank < PROFILES.index(stage["min_profile"])
@@ -730,6 +783,11 @@ def compile_pipeline(templates, workflow, profile, impacts, scope=None, *,
                 entry["agent"] = selection["agent"]
                 entry.pop("alternativas", None)
                 modes = {selection["agent"]: selection["mode"]}
+            if graph and "@codegraph-engine" in modes:
+                graph_mode = resolve_stage_mode("@codegraph-engine", graph["mode"], capability_catalog)
+                if selection and entry["step_id"] == selection["step_id"] and modes["@codegraph-engine"] != graph_mode:
+                    raise PermissionError("graph_capability_mode_mismatch")
+                modes["@codegraph-engine"] = graph_mode
             entry.update(agent_mode_contract=contract, agent_mode=modes[entry["agent"]], agent_modes=modes,
                          agent_skills={agent: mode_skills(capability_root, capability_catalog, agent, mode,
                                                           target_files=resolved.get("target_files", ()))
@@ -773,6 +831,13 @@ def compile_pipeline(templates, workflow, profile, impacts, scope=None, *,
         resolve_graph_inputs(entry, selected, stage.get("graph_inputs", []))
         selected.append(entry)
     if locked and previous_pipeline:
+        previous_grounding = {item["step_id"] for item in previous_pipeline["etapas"]
+                              if item.get("graph_requirement", {}).get("level") == "required"
+                              and not item.get("historical")}
+        current_grounding = {item["step_id"] for item in selected
+                             if item.get("graph_requirement", {}).get("level") == "required"}
+        if not previous_grounding <= current_grounding:
+            raise PermissionError("structural_scope_locked")
         required_gate = next((item["step_id"] for item in previous_pipeline["etapas"]
                               if item["gate"] == "human_explicit"), None)
         candidate_gate = next((item["step_id"] for item in selected if item["gate"] == "human_explicit"), None)
@@ -802,6 +867,7 @@ def compile_pipeline(templates, workflow, profile, impacts, scope=None, *,
         raise PermissionError("graph_baseline_or_allowlist_missing")
     if need == "deferred" and workflow != "WORKFLOW-RELEASE-READINESS":
         checkpoints = {
+            "WORKFLOW-BUG-FIX": {"plano_materializacao"},
             "WORKFLOW-FEATURE-DEVELOPMENT": {"blueprint_tecnico", "plano_implementacao"},
             "WORKFLOW-GOVERNANCE-MAINTENANCE": {"plano_materializacao"},
             "WORKFLOW-PROMPT-SYNTHESIS": {"sintese_prompt"},
@@ -832,8 +898,7 @@ def compile_pipeline(templates, workflow, profile, impacts, scope=None, *,
             "structural_scope_changed": scope_changed, "pipeline_changed": pipeline_changed,
             "replan_required": scope_changed or pipeline_changed,
             "structural_decision": {"kind": kind, "need": need, "reason": reason,
-                                    "target_resolution": "resolved" if resolved.get("project") and any(
-                                        resolved.get(key) for key in TARGETS) else "pending",
+                                    "target_resolution": "resolved" if resolved.get("project") else "pending",
                                     "source": declared.get("source", "declared" if declared else "workflow_policy")}}
 
 
@@ -965,6 +1030,8 @@ def graph_dispatch_context(pipeline, completed, stage, trace, budget=GRAPH_CONTE
 
     if pipeline.get("graph_revalidation_required"):
         return blocked("graph_revalidation_required")
+    if pipeline.get("operational_workflow") == "WORKFLOW-BUG-FIX" and stage.get("requires_scope_reassessment"):
+        return blocked("structural_reassessment_required")
     earlier = [item for item in pipeline["etapas"] if item["n"] < stage["n"]]
     last_mutation = max((item["n"] for item in earlier
                          if item.get("mutates") and completed.get(item.get("step_id"), {}).get("agent")), default=0)
@@ -1299,6 +1366,15 @@ def main():
             result = validate_step(Path.cwd(), request["pipeline"], request["receipts"], request["number"],
                                    request["agent"], request["delta"], completed=request.get("completed"),
                                    handoff_seq=request.get("handoff_seq"))
+            if result["reasonCode"] == "allowed" and request["delta"].get("structural_observation") is not None:
+                try:
+                    result["observed_scope"] = structural_observation(
+                        request.get("previous_scope") or {}, request["delta"]["structural_observation"], request["agent"],
+                    )
+                except (TypeError, ValueError):
+                    result = {"reasonCode": "structural_observation_invalid"}
+                except PermissionError as error:
+                    result = {"reasonCode": str(error)}
         elif request.get("action") == "dispatch_context":
             dispatch, selected = graph_dispatch_context(
                 request["pipeline"], request["completed"], request["stage"], request.get("trace"),

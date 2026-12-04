@@ -54,7 +54,7 @@ _AGENTE_ROUTER = "agent-router"
 
 
 from .graph_policy import (DELTA_MODES, PROFILES, compile_for_root, graph_json, prepare_baselines,
-                           receipt_matches_dispatch, validate_step)
+                           receipt_matches_dispatch, structural_observation, validate_step)
 
 
 class TransicaoInvalidaError(Exception):
@@ -231,6 +231,7 @@ def _replan(sessao, evento):
                    graph_ready_step=ready, aprovacoes=approvals,
                    etapa=progress + 1 if remaining else progress,
                    agente_ativo=_compiled_agent(remaining[0]) if remaining else sessao.agente_ativo,
+                   agent_mode=remaining[0].get("agent_mode") if remaining else sessao.agent_mode,
                    graph_completed=tuple(compiled["completed"].items()),
                    graph_receipts=tuple((step_id, value["claim"]) for step_id, value in compiled["completed"].items()
                                         if value.get("claim")))
@@ -331,11 +332,24 @@ def _advance_compiled(sessao, evento):
             raise TransicaoInvalidaError("graph_pipeline_incomplete")
         return _resetar_para_router(aprovacoes)
     remaining = stages[progress:]
-    return replace(sessao, etapa=progress + 1 if remaining else progress,
+    updated = replace(sessao, etapa=progress + 1 if remaining else progress,
                    agente_ativo=_compiled_agent(remaining[0]) if remaining else sessao.agente_ativo,
                    agent_mode=remaining[0].get("agent_mode") if remaining else sessao.agent_mode,
                    aprovacoes=aprovacoes, graph_progress=progress, graph_receipts=receipts,
                    graph_completed=completed, graph_locked=locked, graph_ready_step=None)
+
+
+    if completion and completion.delta.get("structural_observation") is not None:
+        try:
+            scope = structural_observation(sessao.graph_dispatch.scope, completion.delta["structural_observation"],
+                                           completion.agent)
+        except (TypeError, ValueError) as error:
+            raise TransicaoInvalidaError("structural_observation_invalid") from error
+        except PermissionError as error:
+            raise TransicaoInvalidaError(str(error)) from error
+        return _replan(updated, Evento(origem=evento.origem, tipo=TipoEvento.REPLANEJAMENTO_ESTRUTURAL,
+                                      structural=scope))
+    return updated
 
 
 def _transicionar_dentro_do_workflow(

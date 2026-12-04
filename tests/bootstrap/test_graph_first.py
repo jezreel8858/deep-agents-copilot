@@ -1055,3 +1055,33 @@ def test_business_rules_snapshot_checks_baseline_coverage_and_scoped_source_line
     )
     rows[0]["evidence_refs"] = ["other.py:1"]
     assert not graph_evidence.validate_business_rules_snapshot(tmp_path, scope, receipt, validate_business_rules_result)
+
+
+@pytest.mark.parametrize("profile", ["FAST", "STANDARD", "STRICT"])
+@pytest.mark.parametrize(("fields", "mode"), [
+    ({}, "architecture_analysis"),
+    ({"kind": "unknown"}, "architecture_analysis"),
+    ({"kind": "runtime"}, "architecture_analysis"),
+    ({"kind": "runtime", "non_code_basis": "environment_only", "symbols": ["loadConfig"]}, "context_grounding"),
+    ({"kind": "runtime", "endpoints": ["/api/orders"]}, "architecture_analysis"),
+    ({"kind": "local", "target_files": ["src/orders.py"]}, "architecture_analysis"),
+])
+def test_bug_fix_known_project_enforces_grounding_in_all_profiles(profile, fields, mode):
+    from governance_runner.routing.graph_policy import compile_for_root
+
+    result = compile_for_root(ROOT, "WORKFLOW-BUG-FIX", profile, [], {"project": "api", **fields})
+    first, triage, *_ = result["pipeline"]["etapas"]
+    assert first["step_id"] == "graph_grounding"
+    assert first["agent_modes"]["@codegraph-engine"] == first["graph_requirement"]["mode"] == mode
+    assert "codegraph-optave-usage" in first["agent_skills"]["@codegraph-engine"]
+    assert triage["graph_inputs"] == ["graph_grounding"]
+
+
+def test_bug_fix_explicit_environment_scope_preserves_debugger_first():
+    from governance_runner.routing.graph_policy import compile_for_root
+
+    result = compile_for_root(ROOT, "WORKFLOW-BUG-FIX", "STANDARD", [], {
+        "project": "api", "kind": "runtime", "non_code_basis": "environment_only",
+    })
+    assert result["pipeline"]["etapas"][0]["step_id"] == "triagem_rca"
+    assert result["graph_skips"][0]["reason"] == "explicit_runtime_issue"

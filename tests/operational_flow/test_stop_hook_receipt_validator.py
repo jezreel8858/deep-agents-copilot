@@ -1378,7 +1378,10 @@ def test_mcp_refuses_declared_baseline_without_physical_pin(tmp_path: Path) -> N
 
 
 @pytest.mark.skipif(not NODE_AVAILABLE, reason="Node unavailable")
-def test_mcp_replans_with_verified_debugger_observation_and_preserves_receipt(tmp_path: Path) -> None:
+def test_mcp_replans_with_verified_debugger_observation_and_preserves_receipt(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    registry = tmp_path / "projects.yaml"
+    registry.write_text(PROJETOS_LOCAIS.replace('"app-a"', '"api"'), encoding="utf-8")
+    monkeypatch.setenv("DAC_PROJECTS_FILE", str(registry))
     trace = "structural-rediscovery"
     assessment = {"trace": trace, "evidence": LEITURA_VERIFICADA, "workflow": "WORKFLOW-BUG-FIX"}
     debugger = {"trace": trace, "n": 1, "agent": "@debugger", "handoff_seq": 1}
@@ -1388,9 +1391,9 @@ def test_mcp_replans_with_verified_debugger_observation_and_preserves_receipt(tm
                               "      project: api\n      target_files: [src/orders.ts]\n    plan_conformance:")
     graph = {"trace": trace, "n": 2, "agent": "@codegraph-engine", "handoff_seq": 2}
     missing = _with_capability(_recibo_etapa("done", NOTA_FAST, n=2).replace("docs-engineer", "codegraph-engine"),
-                               trace, "graph_grounding", "context_grounding", 2)
+                               trace, "graph_grounding", "architecture_analysis", 2)
     replies, _ = _mcp(tmp_path, [
-        ("assess_execution_profile", assessment),
+        ("assess_execution_profile", assessment | {"structural": {"kind": "unknown"}}),
         ("validate_step_receipt", debugger | {"text": receipt}),
         ("validate_step_receipt", debugger | {"text": receipt}),
         ("validate_step_receipt", {"trace": trace, "dispatch_query": True}),
@@ -1405,8 +1408,12 @@ def test_mcp_replans_with_verified_debugger_observation_and_preserves_receipt(tm
     assert observed["replan_required"] and blocked["replayed"] and blocked["replan_required"]
     assert replanned["change"] == "unchanged" and replanned["replan_required"] and replanned["pipeline_changed"]
     assert replanned["runtime_fingerprint"] == initial["runtime_fingerprint"]
-    assert replanned["completed_step_ids"] == ["triagem_rca"]
+    assert replanned["completed_step_ids"] == ["triagem_rca.pre_grounding"]
     assert [stage["agent"] for stage in replanned["pipeline"]["etapas"][:2]] == ["@debugger", "@codegraph-engine"]
+    assert [stage["step_id"] for stage in replanned["pipeline"]["etapas"][:3]] == [
+        "triagem_rca.pre_grounding", "graph_grounding", "triagem_rca",
+    ]
+    assert replanned["pipeline"]["etapas"][2]["graph_inputs"] == ["graph_grounding"]
     assert rejected["reasonCode"] == "graph_evidence_required"
 
 
@@ -1818,3 +1825,70 @@ def test_mcp_requires_prepared_technical_context_for_the_bound_dispatch(tmp_path
         finally:
             process.stdin.close()
             process.wait(timeout=12)
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node unavailable")
+def test_mcp_project_binding_survives_omitted_structural_scope_and_isolates_sessions(tmp_path: Path) -> None:
+    import sys
+
+    registry = tmp_path / "projects.yaml"
+    registry.write_text(PROJETOS_LOCAIS, encoding="utf-8")
+    env = os.environ | {"DAC_PYTHON": sys.executable, "DAC_PROJECTS_FILE": str(registry),
+                        "DAC_AUDIT_DIR": str(tmp_path / "audit")}
+    command = [NODE_EXECUTABLE, str(HOOK_SCRIPT.with_name("receipt_mcp.js"))]
+    request = {"workflow": "WORKFLOW-BUG-FIX", "evidence": {
+        "mutates": True, "scope_verified": True, "high_confidence": True, "impacts": [],
+    }}
+
+    def call(process, tool, args):
+        message = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                   "params": {"name": tool, "arguments": args}}
+        process.stdin.write(json.dumps(message) + "\n")
+        process.stdin.flush()
+        return _tool_result(json.loads(process.stdout.readline()))
+
+    with subprocess.Popen(command, cwd=tmp_path, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          text=True, encoding="utf-8") as first, subprocess.Popen(
+        command, cwd=tmp_path, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8",
+    ) as second:
+        try:
+            app = call(first, "resolve_target_project", {"id": "app-a"})["project_binding"]
+            gov = call(first, "resolve_target_project", {"id": "gov"})["project_binding"]
+            assess = "assess_execution_profile"
+            assert call(first, assess, request)["pipeline_error"] == "structural_scope_required"
+            assert call(first, assess, request | {"trace": app["trace"]})["pipeline_error"] == "project_binding_invalid"
+            assert call(second, assess, request | app)["pipeline_error"] == "project_binding_invalid"
+            assert call(first, assess, request | app | {
+                "project_binding": gov["project_binding"],
+            })["pipeline_error"] == "project_binding_invalid"
+            assert call(first, assess, request | app | {
+                "structural": {"project": "gov"},
+            })["pipeline_error"] == "structural_project_changed"
+
+            app_route = call(first, assess, request | app)
+            gov_route = call(first, assess, request | gov | {
+                "structural": {"kind": "runtime", "symbols": ["loadConfig"]},
+            })
+            for route, project, mode in (
+                (app_route, "app-a", "architecture_analysis"), (gov_route, "gov", "context_grounding"),
+            ):
+                assert (route["execution_profile"], route["risk_level"], route["assessment_status"]) == (
+                    "STANDARD", "MODERATE", "CONFIRMED",
+                )
+                assert "BOUNDED_MUTATION" in route["reason_codes"]
+                assert route["target_project"] == project
+                stage = route["pipeline"]["etapas"][0]
+                assert route["next_dispatch"]["step_id"] == "graph_grounding"
+                assert stage["agent_mode"] == stage["graph_requirement"]["mode"] == mode
+                assert stage["graph_requirement"]["project"] == project
+            assert call(first, assess, request | app)["pipeline_error"] == "project_binding_invalid"
+            route = call(first, assess, request | {"trace": app["trace"]})
+            assert route["target_project"] == "app-a"
+            registry.write_text(PROJETOS_LOCAIS.replace("Front A", "Changed"), encoding="utf-8")
+            assert call(first, assess, request | {"trace": app["trace"]})["pipeline_error"] == "project_binding_changed"
+            assert call(first, assess, request | {"trace": gov["trace"]})["target_project"] == "gov"
+        finally:
+            first.stdin.close()
+            second.stdin.close()
+            first.wait(timeout=12)
+            second.wait(timeout=12)

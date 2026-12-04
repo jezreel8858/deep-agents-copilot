@@ -128,3 +128,18 @@ O contrato MCP fornece ao orquestrador a entrega a copiar para o task de
 pré-execução do host exige validação direta da IDE. No headless,
 `SDKRequest.graph_session` integra o despacho ao transporte SDK de leitura
 existente, com as permissões do caso de uso preservadas.
+
+## Binding e replanejamento de Bug Fix
+
+Na primeira avaliação, passe `trace` e `project_binding` do objeto devolvido por `resolve_target_project(id)`. O token vale por dez minutos, é consumido quando a pipeline é criada e nunca entra no log. A avaliação verifica o registro de projeto e conserva o binding do trace nas chamadas seguintes. Se o alvo for desconhecido, informe `structural: {kind: unknown}`. No Gateway o projeto vem do registro associado à sessão. O runner aplica a mesma política ao escopo recebido pelo evento.
+
+| Primeiro despacho | Condição |
+| --- | --- |
+| `graph_grounding` em `architecture_analysis` | Projeto conhecido e símbolo ausente, ou seletor por arquivo, módulo ou endpoint |
+| `graph_grounding` em `context_grounding` | Símbolo conhecido sem outro seletor |
+| `triagem_rca` | Alvo desconhecido ou escopo comprovadamente não estrutural |
+| VFL | Escopo exclusivamente visual conforme o contrato |
+
+Um escopo declarado como ambiente, documentação, visual ou conceitual com projeto conhecido exige a justificativa estruturada correspondente em `non_code_basis`. Símbolos, módulos, endpoints, pistas e arquivos incompatíveis com a justificativa anulam a exceção. A observação aceita em triagem pode exigir nova avaliação no mesmo trace. O recibo preliminar fica no histórico sob `triagem_rca.pre_grounding` e a etapa `triagem_rca` volta a ficar pendente após o CodeGraph. Operações federadas preservam os modos de evidência adicionais.
+
+Para reproduzir via IDE, selecione um projeto registrado, solicite um Bug Fix sem nomear o símbolo e passe o binding na avaliação sem preencher `structural.project`. Confira `next_dispatch.step_id == graph_grounding`, `agent_mode == architecture_analysis`, o mesmo projeto na exigência de grafo e o motivo em `structural_decision`. Após instalar ou atualizar o bundle, reinicie o servidor MCP e compare `initialize.serverInfo.runtimeFingerprint` com `runtime_fingerprint` da avaliação. O MCP valida despachos e recibos que passam por ele. Na IDE nativa, o host controla a chamada a `run_subagent` e precisa seguir a projeção do MCP. Duas chamadas que omitam todos os identificadores de ligação são indistinguíveis de pedidos independentes.

@@ -801,7 +801,7 @@ def test_gateway_graph_dispatch_uses_canonical_next_stage_and_checks_receipt():
 
     root = next(parent for parent in Path(__file__).resolve().parents if (parent / ".github/agents/workflows").is_dir())
     state, stage = governance_pipeline.gateway_graph_dispatch(
-        root, "WORKFLOW-BUG-FIX", "FAST", {"project": "api", "kind": "runtime"}, "gateway-trace",
+        root, "WORKFLOW-BUG-FIX", "FAST", {"project": "api", "kind": "runtime", "non_code_basis": "environment_only"}, "gateway-trace",
         dispatch_id="test-dispatch",
     )
     assert stage["step_id"] == "triagem_rca"
@@ -829,6 +829,21 @@ receipt:
     )
     assert next_state["trace"] == "gateway-trace"
     assert next_stage["step_id"] == "plano_materializacao"
+
+    discovered = receipt.replace(
+        "    mode: readonly_analysis",
+        "    mode: readonly_analysis\n    structural_observation: {symbols: [loadConfig]}",
+    )
+    accepted_observation = governance_pipeline.gateway_graph_receipt(root, state, stage, discovered)
+    assert accepted_observation["pending_scope"]["symbols"] == ["loadConfig"]
+    replanned, grounding = governance_pipeline.gateway_graph_dispatch(
+        root, state["workflow"], "FAST", state["scope"], "other-trace", accepted_observation, "next-dispatch",
+    )
+    assert replanned["trace"] == "gateway-trace"
+    assert grounding["step_id"] == "graph_grounding"
+    assert grounding["agent_mode"] == "context_grounding"
+    assert "triagem_rca.pre_grounding" in replanned["completed"]
+    assert "triagem_rca" not in replanned["completed"]
 
 
 def test_gateway_candidate_plan_comes_from_the_validated_materialization(tmp_path):
