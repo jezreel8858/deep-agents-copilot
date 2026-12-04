@@ -4,7 +4,7 @@
 
 > **Relação com Padrões Universais**: Esta skill especializa as diretrizes arquiteturais e thresholds de performance definidos em [.github/skills/performance-engineering-patterns/SKILL.md](../../performance-engineering-patterns/SKILL.md) para o ecossistema Spring Boot / Java (Virtual Threads Loom, HikariCP, JPA N+1). Consulte a skill genérica para métricas globais (Core Web Vitals thresholds, SLA/SLO, pirâmide de diagnóstico).
 
-> Base de conhecimento especializada em **engenharia de performance backend** para aplicações Spring Boot modernas (Java 21 a Java 25+). Utilizada pelo `@spring-boot-engineer` em modo Advisory (auditoria, dimensionamento, gargalos) e Implementação (aplicação direta de código otimizado).
+> Base de conhecimento especializada em **engenharia de performance backend** para aplicações Spring Boot modernas (Java 21 a Java 25+). Usada por `@code-review` no modo `performance` para diagnosticar gargalos e por `@developer` com contexto Spring Boot para implementar mudanças autorizadas.
 
 ## Quando NÃO Usar
 

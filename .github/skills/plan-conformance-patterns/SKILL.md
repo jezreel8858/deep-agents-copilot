@@ -130,11 +130,11 @@ Todo plano regido por R-064 (`active_plan_ref`) exige auditoria pós-execução 
 
 | `plan_type` | Caminho Canônico | Agente Executor | Revisor Pós-Execução Canônico (Read-Only, Agency Score 0) | Co-Revisores Especializados | Handoff de Entrada / Retorno |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `governance` | `docs/plans/governance/` | `@governance-maintainer` (incl. modo `create`) | `@agent-auditor` (Estado 5b, após Tier 1 `pytest` + `governance_sync` em 5a) | `@python-test-engineer` (validação de sensores Q3 em `tests/governance_audit/`) | `revisao_conformidade_pos_execucao` / `conformidade_reprovada_retorno_execucao` |
-| `implementation` | `docs/plans/implementation/` | Developers de linguagem (`@python-developer`, `@java-developer`, `@react-developer`, etc.) | `@code-review` | `@security-reviewer` (segurança/CWE), `@code-review` (modo `adr`) (ADRs) | `revisao_conformidade_pos_execucao` / `conformidade_reprovada_retorno_execucao` |
+| `governance` | `docs/plans/governance/` | `@governance-maintainer` (incl. modo `create`) | `@agent-auditor` (Estado 5b, após Tier 1 `pytest` + `governance_sync` em 5a) | `@test-engineer` com contexto Python (validação de sensores Q3 em `tests/governance_audit/`) | `revisao_conformidade_pos_execucao` / `conformidade_reprovada_retorno_execucao` |
+| `implementation` | `docs/plans/implementation/` | `@developer` com contexto técnico da stack | `@code-review` | `@security-reviewer` (segurança/CWE), `@code-review` (modo `adr`) (ADRs) | `revisao_conformidade_pos_execucao` / `conformidade_reprovada_retorno_execucao` |
 | `architecture` | `docs/plans/architecture/` | Developers de linguagem / `@docs-engineer` | `@code-review` | `@code-review` (modo `adr`) (obrigatório), `@security-reviewer` | `revisao_conformidade_pos_execucao` / `conformidade_reprovada_retorno_execucao` |
 | `requirements` | `docs/plans/requirements/` | Developers de linguagem | `@code-review` | `@arch-advisor` (modo `requirements`) (rastreabilidade EARS `REQ-NN`) | `revisao_conformidade_pos_execucao` / `conformidade_reprovada_retorno_execucao` |
-| `test-strategy` | `docs/plans/test-strategy/` | Test Engineers (`@python-test-engineer`, `@java-test-engineer`, `@qa-automation`) | `@code-review` | `@agent-auditor` (se tocar `tests/governance_audit/`) | `revisao_conformidade_pos_execucao` / `conformidade_reprovada_retorno_execucao` |
+| `test-strategy` | `docs/plans/test-strategy/` | `@test-engineer` com contexto técnico da stack | `@code-review` | `@agent-auditor` (se tocar `tests/governance_audit/`) | `revisao_conformidade_pos_execucao` / `conformidade_reprovada_retorno_execucao` |
 
 ### Ciclo de Vida Pós-Execução e Vereditos (`invariantes-e-protocolos.md § 10.9`)
 

@@ -825,3 +825,24 @@ def test_repo_hygiene_does_not_treat_discovery_failures_as_clean(documentary_git
     assert validate_report({**report, "audit_status": "NO_FINDINGS"}, root)
     assert validate_report({"audit_status": "NO_FINDINGS", "scope": {"not_verified": []},
                             "findings": []}, root) == []
+
+
+def test_repo_hygiene_preserves_sensor_receipt_boundary_and_residual_findings():
+    import yaml
+
+    agent = (REPO_ROOT / ".github/agents/agent-auditor.agent.md").read_text(encoding="utf-8")
+    front = yaml.safe_load(agent.split("---", 2)[1])
+    assert set(front["tools"]) == {
+        "grep_search", "file_search", "list_dir", "context-mode/ctx_search",
+        "context-mode/ctx_execute", "context-mode/ctx_batch", "context-mode/ctx_index",
+        "context-mode/ctx_resume",
+    }
+    assert "Sensores comprovadamente read-only podem ser executados" in agent
+    assert "consuma somente o receipt do executor autorizado no mesmo snapshot" in agent
+    assert "Pode descobrir um problema novo fora da cobertura" in agent
+    assert "preserve o relatório, o snapshot, a proveniência e as evidências do Tier 1" in agent
+    skill = (REPO_ROOT / ".github/skills/repository-hygiene-patterns/SKILL.md").read_text(encoding="utf-8")
+    assert "Consuma receipts do executor" in skill
+    for term in ("licenciamento", "segurança de versionamento", "higiene de segredos",
+                 "lockfiles", "qualidade de CI/CD", "maturidade por categoria"):
+        assert term in skill

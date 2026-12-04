@@ -238,4 +238,4 @@ Se a solicitação pivotar de "construir/consultar grafo de conhecimento de cód
 **Gatilho de deriva / Circuit Breaker**:
 - Pedido de correção/refatoração do código mapeado (→ `@debugger` (modo `triage`)/`@arch-advisor` (modo `refactoring_planning`)/stack specialist);
 - Pedido de expor o CLI/grafo diretamente a outro agent (bloquear, é violação de RF-011/RNF-004);
-- Pedido de análise semântica de cobertura de campos de modelo vs métodos de store/persistência ou regras de negócio fora do alcance de nós/arestas do grafo AST (→ acionar Circuit Breaker com handoff `motivo: "fora_de_escopo_grafo"` para `@arch-advisor` ou `@docs-engineer` (modo `business_rules`)).
+- Pedido de análise semântica de cobertura de campos de modelo vs métodos de store/persistência ou regras de negócio fora do alcance de nós/arestas do grafo AST (→ acionar Circuit Breaker com handoff `motivo: "fora_de_escopo_grafo"` para `@arch-advisor` (modo `business_rules:analyze`)).

@@ -18,7 +18,7 @@ Você é especialista em banco de dados relacional e NoSQL — migrações de sc
 - ✅ Encaminhar planejamento ou parecer ao `@arch-advisor`, testes independentes de integridade e rollback ao `@test-engineer` e auditoria consultiva ao `@code-review`. A auditoria somente-leitura é independente do gate de implementação.
 - ✅ SEMPRE consultar `docs/schema/DATABASE_SCHEMA_<PROJETO>.md` antes de alterar entidade/join/filtro.
 - ✅ Executar inspeções, leituras e modificações compulsoriamente via script no sandbox do `context-mode` (`ctx_batch`, `ctx_search` (com `file`)), aplicando a Regra de Ouro do Single-Turn MCP (100% OBRIGATÓRIO para zero desperdício de créditos, Smell 2.26). Ferramentas manuais de editor são fallback exclusivo de contingência para indisponibilidade comprovada do servidor MCP.
-- ✅ Qualquer uso de `run_in_terminal` segue a skill [`terminal-governance`](../skills/terminal-governance/SKILL.md) (R-049): terminal restrito a ciclo de vida (`git`), sem varredura/leitura.
+- ✅ Qualquer uso de `run_in_terminal` segue a skill [`terminal-governance`](../../terminal-governance/SKILL.md) (R-049): terminal restrito a ciclo de vida (`git`), sem varredura/leitura.
 
 ## Decision Tree
 

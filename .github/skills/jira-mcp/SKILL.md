@@ -17,7 +17,7 @@ triggers:
 
 > **Nível 1 (Metadados)**: frontmatter. **Nível 2 (Corpo)**: este arquivo. Sem `scripts/`; redação/templates de cards vivem em `jira-writing-patterns`; consultar a Tools Reference oficial do vendor sob demanda via `@deep-search`.
 
-Formaliza o uso do servidor MCP externo `sooperset/mcp-atlassian` (padrão de mercado) pelos 7 perfis oficiais (`@arch-advisor` (modo `requirements`), `@debugger` (modo `triage`), `@docs-engineer` (modo `business_rules`), `@arch-advisor` (modo `solution`), `@arch-advisor` (modo `refactoring_planning`), `@arch-advisor` (modo `feature_planning`) e `@pr-gatekeeper`), complementando `agent-safety-guardrails/SKILL.md` (OWASP ASI01) e `context-mode/SKILL.md` (R-008). Agnóstico de empresa (R-038): somente placeholders genéricos.
+Formaliza o uso do servidor MCP externo `sooperset/mcp-atlassian` (padrão de mercado) pelos 7 perfis oficiais (`@arch-advisor` (modo `requirements`), `@debugger` (modo `triage`), `@docs-engineer` (modo `business_rules:extract`), `@arch-advisor` (modo `solution`), `@arch-advisor` (modo `refactoring_planning`), `@arch-advisor` (modo `feature_planning`) e `@pr-gatekeeper`), complementando `agent-safety-guardrails/SKILL.md` (OWASP ASI01) e `context-mode/SKILL.md` (R-008). Agnóstico de empresa (R-038): somente placeholders genéricos.
 
 ## Quando NÃO Usar
 
@@ -74,7 +74,7 @@ Fixar versão (reprodutibilidade, como `playwright-mcp`). Última release observ
 
 | Perfil | Consumidores oficiais | `READ_ONLY_MODE` | `ENABLED_TOOLS` (allowlist) |
 |---|---|---|---|
-| **Analítico / Arquitetura / Read-only** | `@arch-advisor` (modo `requirements`), `@debugger` (modo `triage`), `@docs-engineer` (modo `business_rules`), `@arch-advisor` (modo `solution`), `@arch-advisor` (modo `refactoring_planning`) | `true` | `jira_get_issue`, `jira_search` (`jira_get_project_issues`, `jira_get_transitions`; boards/sprints apenas com `jira_agile`) |
+| **Analítico / Arquitetura / Read-only** | `@arch-advisor` (modo `requirements`), `@debugger` (modo `triage`), `@docs-engineer` (modo `business_rules:extract`), `@arch-advisor` (modo `solution`), `@arch-advisor` (modo `refactoring_planning`) | `true` | `jira_get_issue`, `jira_search` (`jira_get_project_issues`, `jira_get_transitions`; boards/sprints apenas com `jira_agile`) |
 | **Planejamento e prévia em memória** | `@arch-advisor` (modo `feature_planning`) | `true` | `jira_get_issue`, `jira_search`. A prévia pode ser entregue como Markdown na resposta, sem persistência. |
 | **Escrita autorizada** | `@pr-gatekeeper` (modo `jira_write`) | `false` em perfil dedicado | `jira_get_issue`, `jira_search`, `jira_get_transitions` (se anunciado), `jira_create_issue`, `jira_update_issue`, `jira_add_comment`, `jira_transition_issue`. Confirmação explícita na mesma etapa; criar/atualizar também exigem plano aprovado. |
 

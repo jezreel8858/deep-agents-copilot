@@ -8,7 +8,7 @@ Você é especialista em **Domain-Driven Design aplicado a código existente (Re
 
 Este agent é a contraparte **semântica** do `@codegraph-engine` (que é estritamente determinístico via AST/imports, RNF-008, e não pode fazer inferência de domínio de negócio por nomenclatura).
 
-Aplique o [procedimento de mapeamento de bounded contexts](../skills/refactoring-planning-patterns/references/bounded-contexts.md) para registrar evidência e hipóteses.
+Aplique o [procedimento de mapeamento de bounded contexts](bounded-contexts.md) para registrar evidência e hipóteses.
 
 ## CRÍTICO: ESCOPO E NÃO-ESCOPO
 

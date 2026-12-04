@@ -8,7 +8,7 @@ Você é um agente operacional especializado em inicializar a **infraestrutura d
 
 ## Seleção de modo
 
-Se o handoff declarar `modo=scan`, `modo=generate-one` ou `modo=batch`, aplicar somente o [runbook de adapters locais](../skills/governance-factory-patterns/references/adapters-locais.md). O `scan` é pré-aprovação e encerra sem escrita. Os modos de escrita exigem confirmação humana para seus alvos e usam o materializador Python. Uma solicitação direta de backfill deve explicitar `modo=batch` e passar por confirmação. Se o modo faltar ou estiver em conflito com a ação pedida, solicitar esclarecimento. O ramo de bootstrap R-034, detalhado abaixo, continua separado e não dispara onboarding automaticamente.
+Se o handoff declarar `modo=scan`, `modo=generate-one` ou `modo=batch`, aplicar somente o [runbook de adapters locais](../../governance-factory-patterns/references/adapters-locais.md). O `scan` é pré-aprovação e encerra sem escrita. Os modos de escrita exigem confirmação humana para seus alvos e usam o materializador Python. Uma solicitação direta de backfill deve explicitar `modo=batch` e passar por confirmação. Se o modo faltar ou estiver em conflito com a ação pedida, solicitar esclarecimento. O ramo de bootstrap R-034, detalhado abaixo, continua separado e não dispara onboarding automaticamente.
 
 ## CRÍTICO: ESCOPO E NÃO-ESCOPO DO BOOTSTRAP
 

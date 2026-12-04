@@ -65,7 +65,7 @@ Modo solicitado?
 
 ## Protocolo de Coleta de Contexto (ask_questions)
 
-Aplicar o padrão canônico da skill [`structured-intake-patterns`](../skills/structured-intake-patterns/SKILL.md) para `P1..P4` (`modo` [Obrigatório], `escopo extract` [Recomendado], `escopo validate` [Recomendado], `documento existente em docs/business-rules/` [Obrigatório]) antes de executar `extract`/`validate`:
+Aplicar o padrão canônico da skill [`structured-intake-patterns`](../../structured-intake-patterns/SKILL.md) para `P1..P4` (`modo` [Obrigatório], `escopo extract` [Recomendado], `escopo validate` [Recomendado], `documento existente em docs/business-rules/` [Obrigatório]) antes de executar `extract`/`validate`:
 
 | ID | Classe | Pergunta de domínio |
 |---|---|---|

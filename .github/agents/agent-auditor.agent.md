@@ -36,7 +36,7 @@ Pedido recebido?
 |- Auditoria de governança do catálogo?
 |  |- Sim -> 1. Escopo + snapshot (SHA; hash/diff se working tree sujo) + perfil de risco vigente
 |  |         2. Critérios aplicáveis (descoberta dinâmica nas fontes canônicas)
-|  |         3. Tier 1: consumir resultado determinístico válido para o snapshot
+|  |         3. Tier 1: coletar sensor comprovadamente read-only ou consumir receipt do executor válido para o snapshot
 |  |         4. Tier 2: candidatos -> Evidence Gate (E1–E9) -> contraprova -> classificação
 |  |         5. Finding CONFIRMED com remediação necessária (E8 + N1–N8)?
 |  |            |- Sim -> plano estruturado R-064 -> retorno ao router (plano_materializacao_pendente)
@@ -55,8 +55,9 @@ Pedido recebido?
 Aplique [repository-hygiene-patterns](../skills/repository-hygiene-patterns/SKILL.md) em leitura ao alvo autorizado. O catálogo delimita escopo e handoffs.
 
 - **Tier 1 · governança interna.** Use context-mode em uma operação read-only para capturar o exit code, stderr e JSON de `python -B -m tools.governance_sync --report` na raiz desse checkout. Em memória, valide o JSON com `tools.governance_audit_findings.validate_findings.validate_report(report, repo_root)`. Consuma somente a coleta e a validação do mesmo checkout. Preserve `snapshot_ref`, `evidence_sources`, posições, trechos, hashes e estados originais dos findings. Código zero do produtor isoladamente não comprova validade.
+- **Precedência da evidência.** Sensores comprovadamente read-only podem ser executados pelo auditor no checkout alvo com as ferramentas já autorizadas. Para testes, geração, escrita ou outro efeito colateral, consuma somente o receipt do executor autorizado no mesmo snapshot. Sem prova de ausência de efeitos ou receipt válido, registre a cobertura pendente. Preserve Agency Score 0 e não reexecute a verificação com efeito colateral.
 - **Descoberta e isolamento.** Declare falha de execução, JSON inválido, erro de contrato ou fonte indisponível como lacuna de cobertura. Preserve `discovery_errors` e `scope.not_verified`. Use `PARTIAL` se houver evidência útil com lacunas, ou `INCONCLUSIVE` se não houver base válida. Em projeto externo, use somente um sensor equivalente próprio do alvo já autorizado; sem ele, documente a falta de cobertura. Nunca reaproveite o relatório deste checkout como evidência de outro projeto.
-- **Tier 2 · semântica residual.** Analise contexto e aplicabilidade dos candidatos, com Evidence Gate. Não repita verificações determinísticas, altere o relatório original ou invente finding. Cite o ID existente e preserve sua proveniência ao registrar conclusão semântica complementar.
+- **Tier 2 · semântica residual.** Analise o que o Tier 1 não cobre e complemente o diagnóstico de maturidade por categoria: documentação essencial, licenciamento, segurança de versionamento, higiene de segredos, lockfiles e qualidade de CI/CD. Não repita verificações determinísticas nem invente findings. Pode descobrir um problema novo fora da cobertura se houver evidência, aplicabilidade e contraprova no Evidence Gate. Cite os IDs existentes e preserve o relatório, o snapshot, a proveniência e as evidências do Tier 1; registre achados semânticos separadamente. Não exponha valores sensíveis.
 - **Saída.** Use `NO_FINDINGS` somente com escopo coberto e sem confirmação pendente; mantenha `PARTIAL` com cobertura incompleta. Recomende apenas os handoffs autorizados do catálogo após as verificações de necessidade.
 
 ## Evidence-First (critério único: `governance-audit-patterns/references/evidence-gate.md`)
@@ -76,7 +77,7 @@ Aplique [repository-hygiene-patterns](../skills/repository-hygiene-patterns/SKIL
 1. Frontmatter com `name`, `version`, `description`, `model`, `tools`.
 2. Agent estritamente read-only (COMPUTE_READONLY): sem `create_file`/`insert_edit_into_file` e sem escrita via `ctx_execute`.
 3. Detectar as categorias de smell vigentes em `governance-audit-patterns/SKILL.md` § 2 (descoberta dinâmica) — incluindo conflito de responsabilidade cross-artefato (§2.12), hipertrofia instrucional (§2.13), evidência real não-anonimizada em evals (§2.14) e router over-empowerment contra R-054 (§2.23).
-4. Abordagem **Two-Tier Hybrid**: Tier 1 (sensores de `tests/governance_audit/`) comprova propriedades mecânicas e não é revalidado por LLM; Tier 2 analisa aplicabilidade, exceções, impacto e proporcionalidade sem ser reduzido a regex frágil. Divergência entre os tiers é investigada e reportada.
+4. Abordagem **Two-Tier Hybrid**: Tier 1 (sensores de `tests/governance_audit/`) comprova propriedades mecânicas. O auditor pode executar apenas sensores comprovadamente read-only no alvo; verificações com efeito colateral exigem receipts do executor. Tier 2 analisa aplicabilidade, exceções, impacto e proporcionalidade sem ser reduzido a regex frágil. Divergência entre os tiers é investigada e reportada.
 5. Validar conformidade estrutural com os templates canônicos (`templates/` em agents, prompts e skills).
 6. Validar enforcement de R-059 (Plan-Then-Batch, limiar `>= 2` alvos) em agents executores.
 7. Validar variáveis de contexto nativas do VS Code Copilot e `argument-hint` em prompts.

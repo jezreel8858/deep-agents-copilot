@@ -10,14 +10,14 @@
 
 - Ao implementar feature nova (Entity/Service/Controller) em Spring Boot.
 - Ao corrigir bug com causa raiz já localizada no código.
-- Ao decidir concorrência **durante a escrita do código**: virtual threads (Java 21+, blocking simples) vs `@spring-reactive-engineer` (I/O-bound extremo) — ver matriz de decisão abaixo.
+- Ao decidir concorrência **durante a escrita do código**: virtual threads (Java 21+, blocking simples) vs WebFlux com contexto Spring Reactive (I/O-bound extremo) — ver matriz de decisão abaixo.
 
 ## Matriz de Decisão — Concorrência (mercado 2026)
 
 | Cenário | Escolha | Racional |
 |---|---|---|
 | CRUD típico, <1000 req concorrentes, JDBC/JPA | Virtual threads (`spring.threads.virtual.enabled=true`) | Código blocking simples escala sem reescrever para reativo |
-| Alta concorrência I/O-bound extrema, drivers reativos disponíveis | WebFlux/Reactor (`@spring-reactive-engineer`) | Ganho real só com stack 100% não-bloqueante ponta a ponta |
+| Alta concorrência I/O-bound extrema, drivers reativos disponíveis | WebFlux/Reactor com contexto Spring Reactive | Ganho real só com stack 100% não-bloqueante ponta a ponta |
 | CPU-bound | Nenhum dos dois resolve sozinho | Escalar horizontalmente ou otimizar algoritmo |
 
 ## Workflow — Feature Nova

@@ -89,7 +89,7 @@ Zero Discovery de Modelos: modelo por convenção, sem leitura de disco; só o u
 
 ### Matriz Estática de Capabilities Jira-MCP (Capability Gate — R-024 / R-054)
 
-- **Leitura e prévia:** `@arch-advisor` (modos `requirements`, `solution`, `refactoring_planning`, `feature_planning`), `@debugger` (modo `triage`), `@docs-engineer` (modo `business_rules`) e `@pr-gatekeeper` leem somente com as capacidades declaradas. Prévia e decomposição de cards ficam em memória com `@arch-advisor` (`feature_planning`).
+- **Leitura e prévia:** `@arch-advisor` (modos `requirements`, `solution`, `refactoring_planning`, `feature_planning`), `@debugger` (modo `triage`), `@docs-engineer` (modo `business_rules:extract`) e `@pr-gatekeeper` leem somente com as capacidades declaradas. Prévia e decomposição de cards ficam em memória com `@arch-advisor` (`feature_planning`).
 - **Escrita explícita no Jira:** encaminhe criação, atualização, comentário ou transição diretamente a `@pr-gatekeeper` (`modo: jira_write`, `Workflow: N/A`) antes de classificar pelo tipo de issue. O router não chama ferramentas Jira. Para criação/atualização, o delegado verifica o plano aprovado e a confirmação explícita na mesma etapa. Comentário/transição também exigem confirmação explícita. Uma operação administrativa independente dispensa PR e code review. Se houver só prévia, não despache escrita.
 - Pedido com chave Jira (`[A-Z][A-Z0-9]+-\d+`) fica na matriz no 1º hop. Corrigir bug → `WORKFLOW-BUG-FIX`; implementar card → `WORKFLOW-FEATURE-DEVELOPMENT`; extrair regras do card → `@docs-engineer` (`business_rules`); blueprint → `WORKFLOW-TECHNICAL-ANALYSIS`; plano de refatoração → `WORKFLOW-REFACTORING`. Preparação de PR segue a rota de entrega.
 

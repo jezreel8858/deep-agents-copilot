@@ -4,7 +4,7 @@
 
 > **Relação com Padrões Universais**: Esta skill especializa as diretrizes arquiteturais e thresholds de performance definidos em [.github/skills/performance-engineering-patterns/SKILL.md](../../performance-engineering-patterns/SKILL.md) para o ecossistema Angular moderno (Signals, Zoneless, @defer). Consulte a skill genérica para métricas globais (Core Web Vitals thresholds, SLA/SLO, pirâmide de diagnóstico).
 
-> Base de conhecimento especializada em **engenharia de performance frontend** para aplicações Angular modernas (v17 a v21+). Utilizada pelo `@angular-engineer` em modo Advisory (auditoria, diagnóstico de gargalos) e Implementação (aplicação direta de código otimizado).
+> Base de conhecimento especializada em **engenharia de performance frontend** para aplicações Angular modernas (v17 a v21+). Usada por `@code-review` no modo `performance` para diagnóstico e por `@developer` com contexto Angular para aplicar mudanças autorizadas.
 
 ## Quando NÃO Usar
 

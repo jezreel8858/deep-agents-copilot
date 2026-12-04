@@ -22,7 +22,7 @@ tools: ['read_file', 'grep_search', 'file_search', 'create_file', 'insert_edit_i
 
 Padrões para extração, documentação e validação de regras de negócio a partir de qualquer código-fonte. O objetivo central é transformar lógica implícita no código em regras explícitas e rastreáveis — servindo como **ground truth** para validar refatorações e evitar regressões silenciosas.
 
-> **Aplica-se a**: `@docs-engineer` (modo `business_rules`), `@arch-advisor` (modo `refactoring_planning`), `@arch-advisor` (modo `solution`), `@docs-engineer` e qualquer agent que precise rastrear ou validar comportamento de negócio.
+> **Aplica-se a**: `@docs-engineer` (modo `business_rules:extract`) para extrair regras, `@arch-advisor` (modo `business_rules:analyze`) para analisar sua consistência e `@code-review` (modo `business_rules:validate`) para validar a implementação.
 
 ---
 

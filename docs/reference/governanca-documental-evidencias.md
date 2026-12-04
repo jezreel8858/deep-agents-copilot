@@ -45,12 +45,12 @@ Da linha de base de 66 candidatos, dois foram corrigidos em documentação de ar
 
 - Dois candidatos DISMISSED na hipótese de violação: overlay local com template versionado e exceção R-043 comprovada e placeholder de agente na tabela de exemplo.
 - 4 referências de registros históricos preservadas. Os IDs de 5 cenários de eval continuam contextualizados como exemplos, sem promoção a defeito de roteamento em runtime.
-- 8 destinos relativos literalmente inexistentes foram confirmados em leitura. A prova reproduzível é a resolução a partir da pasta de origem e a existência do destino canônico indicado no aditivo, sob R-033. A correção está fora da allowlist atual. A coleta bruta mantém esses itens como candidatos por política de cobertura.
+- 8 destinos relativos literalmente inexistentes foram confirmados em leitura. A prova reproduzível é a resolução a partir da pasta de origem e a existência do destino canônico indicado no aditivo, sob R-033. Naquela rodada, a correção estava fora da allowlist. A coleta bruta mantém esses itens como candidatos por política de cobertura.
 - Os demais candidatos permanecem UNKNOWN até contextualizar aplicabilidade, contraprova e handoff. A ausência no índice não prova que um exemplo ou alias seja uma violação operacional.
 
-### Aditivo único, pendente de aprovação
+### Aditivo consolidado aprovado (linha de base)
 
-A tabela delimita caminhos exatos. Cada linha remete à evidência individual da triagem abaixo. A mudança proposta é documental, com possível efeito nos handoffs dos fluxos vigentes. Conferir referência e role com o catálogo e o grafo, testar paridade onde o texto for gerado e reverter apenas os hunks do arquivo aprovado. Este aditivo não altera a allowlist atual.
+A tabela delimita caminhos exatos. Cada linha remete à evidência individual da triagem abaixo. A mudança proposta é documental, com possível efeito nos handoffs dos fluxos vigentes. Conferir referência e role com o catálogo e o grafo, testar paridade onde o texto for gerado e reverter apenas os hunks do arquivo aprovado. Este registro preserva a proposta original. A autorização posterior e os caminhos aprovados constam no plano de encerramento.
 
 | Arquivo e evidência | Impacto e justificativa do ajuste |
 |---|---|
@@ -99,6 +99,39 @@ No Lote 9, os 200 testes direcionados passaram, com um ignorado. O `--check`, `-
 
 O `@code-review` emitiu `PASS_WITH_WARNINGS` em 2026-12-04 para o diff `3d334d647e3ad0060727bd92abae30561f476abc..981b6ab5c61a72523cc4048ac7488f77e8d4587b`. N1 confirmou a allowlist dos quatro arquivos do lote, N2 confirmou as duas tarefas e os testes e N3 validou a evidência com snapshot `745b0719d5942afb381fd3ec8b8f9369bc18ffc0a3cb52090fe2634384c72339`. Os dois casos novos reexecutados pelo revisor passaram. O plano está `COMPLETED` com ressalva de cobertura comportamental no IDE e em projetos externos, sem encerrar os critérios macro pendentes.
 
+## Estado atualizado após o aditivo
+
+A autorização territorial e o preflight estão no [plano de encerramento](../plans/implementation/20261204-111146-governance-maintenance-documentation-governance-encerramento-pr108.md). As linhas da matriz histórica abaixo correspondem ao snapshot anterior à correção.
+
+| Finding | Correção e evidência atual | Estado |
+|---|---|---|
+| F19 | O Auditor executa apenas sensores comprovadamente read-only com as ferramentas existentes. Verificações com efeitos exigem receipt do executor no mesmo snapshot. O teste de paridade preserva a lista de ferramentas. | Contrato atualizado; parecer pós-execução pendente. |
+| F20 | Agente, catálogo e skill preservam maturidade por categoria, documentação, licença, versionamento, segredos, lockfile e CI/CD. O Tier 2 pode descobrir defeitos fora da cobertura com evidência e contraprova; conserva IDs e evidências do Tier 1. | Contrato atualizado; comportamento por host não homologado. |
+| Aditivo | Os 32 arquivos autorizados foram tratados e os oito links resolvem para destinos versionados. Extração permanece no docs-engineer, análise no arch-advisor e validação no code-review. | Executado no escopo autorizado. |
+
+O relatório passou de 64 para 14 candidatos, com zero violações bloqueantes no recorte e sem novas exceções. Os agrupamentos registram a contraprova e a decisão, preservando o estado bruto UNKNOWN.
+
+| Evidência | Candidato | Decisão |
+|---|---|---|
+| [invariantes-e-protocolos.md:632](../../.github/agents/workflows/invariantes-e-protocolos.md#L632) | java-developer | Ocorrência gerada de Routing Graph em revisores-r064. Corrigir exige incluir .github/agents/routing-graph.yaml; a projeção atual foi preservada sem drift. |
+| [invariantes-e-protocolos.md:635](../../.github/agents/workflows/invariantes-e-protocolos.md#L635) | java-test-engineer | Ocorrência gerada de Routing Graph em revisores-r064. Corrigir exige incluir .github/agents/routing-graph.yaml; a projeção atual foi preservada sem drift. |
+| [invariantes-e-protocolos.md:635](../../.github/agents/workflows/invariantes-e-protocolos.md#L635) | qa-automation | Ocorrência gerada de Routing Graph em revisores-r064. Corrigir exige incluir .github/agents/routing-graph.yaml; a projeção atual foi preservada sem drift. |
+| [README.md:7](../../.github/instructions/README.md#L7) | .github/projects.local.yaml | Overlay local respaldado por R-043, ignore versionado e template. |
+| [smells-catalog-detailed.md:367](../../.github/skills/governance-audit-patterns/references/smells-catalog-detailed.md#L367) | nome-do-agent | Placeholder ilustrativo na tabela do smell. |
+| [CHECKPOINT_RUNNER_HEADLESS_COPILOT_SDK.md:100](../../docs/architecture/CHECKPOINT_RUNNER_HEADLESS_COPILOT_SDK.md#L100) | python-developer | Registro anterior do desenvolvimento do Runner. Preservado sem convertê-lo em instrução vigente. |
+| [CHECKPOINT_RUNNER_HEADLESS_COPILOT_SDK.md:100](../../docs/architecture/CHECKPOINT_RUNNER_HEADLESS_COPILOT_SDK.md#L100) | python-router | Registro anterior do desenvolvimento do Runner. Preservado sem convertê-lo em instrução vigente. |
+| [PLANO_DECOMPOSICAO_COPILOT_SDK_HEADLESS_RUNNER.md:154](../../docs/architecture/PLANO_DECOMPOSICAO_COPILOT_SDK_HEADLESS_RUNNER.md#L154) | python-developer | Registro anterior do desenvolvimento do Runner. Preservado sem convertê-lo em instrução vigente. |
+| [PLANO_DECOMPOSICAO_COPILOT_SDK_HEADLESS_RUNNER.md:154](../../docs/architecture/PLANO_DECOMPOSICAO_COPILOT_SDK_HEADLESS_RUNNER.md#L154) | python-router | Registro anterior do desenvolvimento do Runner. Preservado sem convertê-lo em instrução vigente. |
+| [synth-routing-eval-copilot-sdk-guide.md:489](../../docs/guides/synth-routing-eval-copilot-sdk-guide.md#L489) | WORKFLOW-CODE-REVIEW | ID da tabela de avaliação sintética. A ausência no grafo de produção não demonstra falha operacional. |
+| [synth-routing-eval-copilot-sdk-guide.md:490](../../docs/guides/synth-routing-eval-copilot-sdk-guide.md#L490) | WORKFLOW-TESTING | ID da tabela de avaliação sintética. A ausência no grafo de produção não demonstra falha operacional. |
+| [synth-routing-eval-copilot-sdk-guide.md:491](../../docs/guides/synth-routing-eval-copilot-sdk-guide.md#L491) | WORKFLOW-SECURITY-AUDIT | ID da tabela de avaliação sintética. A ausência no grafo de produção não demonstra falha operacional. |
+| [synth-routing-eval-copilot-sdk-guide.md:492](../../docs/guides/synth-routing-eval-copilot-sdk-guide.md#L492) | WORKFLOW-GOVERNANCE-EVOLUTION | ID da tabela de avaliação sintética. A ausência no grafo de produção não demonstra falha operacional. |
+| [synth-routing-eval-copilot-sdk-guide.md:494](../../docs/guides/synth-routing-eval-copilot-sdk-guide.md#L494) | WORKFLOW-DIRECT-EXECUTION | ID da tabela de avaliação sintética. A ausência no grafo de produção não demonstra falha operacional. |
+
+### Pareceres e condições de merge
+
+O PASS_WITH_WARNINGS do Lote 9 continua válido para seu diff. A verificação de linhagem não substitui os pareceres de conformidade dos demais lotes. O aditivo segue em REVIEW_PENDING. Os [limites de enforcement por host](hosts-e-enforcement.md) continuam aplicáveis. O merge depende da fonte geradora residual, dos pareceres cabíveis e da aceitação das limitações. Esta rodada preservou o Routing Graph e a política de segurança.
+
 ## Critérios de aceite
 
 | Critério | Evidência e estado |
@@ -111,7 +144,7 @@ O `@code-review` emitiu `PASS_WITH_WARNINGS` em 2026-12-04 para o diff `3d334d64
 | CA-06 | Suítes locais e workflow configurado para Linux e Windows. Homologação remota precisa ser associada ao HEAD do PR. |
 | CA-07 | Contrato de findings preservado. Integração do Auditor executada e aprovada no Lote 9, com ressalva de cobertura comportamental por host. |
 | CA-08 | Este documento é um registro intermediário; relatório de encerramento ainda pendente. |
-| CA-09 | Lote 9 limitado à extensão formal aprovada. O aditivo consolidado adicional aguarda autorização. |
+| CA-09 | Lote 9 limitado à extensão formal aprovada. O aditivo de 32 caminhos foi aprovado e executado sem incluir a fonte externa à lista. |
 | CA-10 | Paridade declarativa e integração de saída validadas. Parecer pós-execução PASS_WITH_WARNINGS no Lote 9. |
 | CA-11 | Governance Sync aplica classificação. Outros consumidores não demonstrados. |
 | CA-12 | Responsabilidades, consumidores e decisões de disposição no [Repo Map](../repo-map.md). |

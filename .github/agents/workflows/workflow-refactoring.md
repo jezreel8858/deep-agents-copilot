@@ -83,7 +83,7 @@ flowchart TD
 <!-- workflow-sync:begin workflow-refactoring-estado-5 -->
 5. **Estado 5 (suporta Loop de Revisão de Qualidade (§ 1.5), máx. 3 iterações) — Estado 5 — Validação de Não-Regressão, Redundância Proporcional e Compliance (`@docs-engineer` + `@code-review`)**:
    <!-- workflow-sync:end workflow-refactoring-estado-5 -->
-   - O `@docs-engineer` (modo `business_rules`) executa o modo Validate comparando o código final com as regras documentadas no Estado 1.
+   - O `@code-review` (modo `business_rules:validate`) compara o código final com as regras extraídas no Estado 1 pelo `@docs-engineer` (modo `business_rules:extract`).
    - *Convenções*: O `@code-review` verifica lint, formatação e convenções idiomáticas documentadas no mesmo parecer, com sugestões para achados cosméticos.
    - *Redundância Proporcional ao Blast Radius*: Quando o blast radius for médio ou alto (múltiplos callers, componentes estruturais ou extração de interfaces), a validação incorpora compulsoriamente a tríade de redundância:
      1. **Auditoria Reversa de Símbolos (`reverse_symbol_audit`)**: O `@codegraph-engine` compara o inventário de símbolos, métodos públicos e interfaces pré-refatoração contra o código final para assegurar que nenhum símbolo público ou contrato foi acidentalmente omitido, descontinuado ou tornado privado sem aprovação.

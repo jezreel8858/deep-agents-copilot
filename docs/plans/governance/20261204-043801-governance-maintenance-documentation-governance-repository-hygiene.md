@@ -32,6 +32,38 @@ critic_findings_summary:
   last_verdict: null
   author_ref: '@codex'
 allowed_files:
+  - '.github/agents/agent-router.agent.md'
+  - '.github/agents/codegraph-engine.agent.md'
+  - '.github/agents/docs-engineer.agent.md'
+  - '.github/agents/workflows/invariantes-e-protocolos.md'
+  - '.github/agents/workflows/workflow-framework-migration.md'
+  - '.github/agents/workflows/workflow-refactoring.md'
+  - '.github/prompts/eval-workflows.prompt.md'
+  - '.github/prompts/plan-lessons-harvester.prompt.md'
+  - '.github/skills/angular-frontend-patterns/references/implementacao.md'
+  - '.github/skills/angular-frontend-patterns/references/performance.md'
+  - '.github/skills/business-rules-governance/SKILL.md'
+  - '.github/skills/business-rules-governance/references/modo-business-rules.md'
+  - '.github/skills/code-tracing/references/modo-triage.md'
+  - '.github/skills/context-mode/references/compactacao.md'
+  - '.github/skills/governance-factory-patterns/references/workflow-invariants.md'
+  - '.github/skills/handoff-governance/SKILL.md'
+  - '.github/skills/jira-mcp/SKILL.md'
+  - '.github/skills/plan-conformance-patterns/SKILL.md'
+  - '.github/skills/plan-conformance-patterns/references/planner-preflight-checklist.md'
+  - '.github/skills/project-scanner/references/modo-binding.md'
+  - '.github/skills/react-frontend-patterns/references/implementacao.md'
+  - '.github/skills/refactoring-planning-patterns/SKILL.md'
+  - '.github/skills/refactoring-planning-patterns/references/modo-ddd.md'
+  - '.github/skills/requirements-engineering-patterns/references/modo-requirements.md'
+  - '.github/skills/specialist-hybrid-advisory-implementation-patterns/references/modo-database.md'
+  - '.github/skills/spring-boot-backend-patterns/references/implementacao.md'
+  - '.github/skills/spring-boot-backend-patterns/references/performance.md'
+  - '.github/skills/spring-reactive-webflux-patterns/references/implementacao.md'
+  - '.github/skills/spring-reactive-webflux-patterns/references/performance.md'
+  - '.github/skills/task-decomposition-patterns/references/modo-solution.md'
+  - 'CLAUDE.md'
+  - 'docs/ai-copilot/mapeamento-regras-owasp-agentic-top10.md'
   - .github/agents/catalog.yaml
   - .github/skills/repository-hygiene-patterns/SKILL.md
   - 'README.md'
@@ -235,6 +267,10 @@ Comparar a estrutura efetivamente implementada com a matriz de decisões. Inclui
 ## Aditivo territorial aprovado — Lote 9
 
 Para a entrega atômica de `repo_hygiene`, foram acrescentados exatamente `.github/agents/catalog.yaml` e `.github/skills/repository-hygiene-patterns/SKILL.md` às allowlists do macro e do [Lote 9](../implementation/20261204-051848-governance-maintenance-documentation-governance-lote-09-auditoria-repo-hygiene.md). O catálogo fixa a responsabilidade do modo; a skill orienta a descoberta reutilizável sem incorporar uma matriz específica deste repositório. O agente, Governance Sync, contrato de findings e testes usam caminhos já previstos no macro. O solicitante aprovou em 2026-12-04 exatamente os dois caminhos acima, na revisão do PR #108 sobre `3d334d6`. A lista deste plano incorpora somente essa extensão.
+
+## Aditivo consolidado aprovado — PR #108
+
+Sobre o baseline `0d89226a06b50c4cdf384d37be582e741142bee2`, o solicitante autorizou os 32 caminhos literais da matriz. A alteração está limitada às divergências comprovadas e aos ajustes contratuais F19/F20 já cobertos. O [plano de implementação](../implementation/20261204-111146-governance-maintenance-documentation-governance-encerramento-pr108.md) vincula revisão, evidências, testes e rollback. Preservar o histórico dos lotes anteriores.
 
 ## Parecer do Revisor Cético Pré-HITL (R-064)
 
