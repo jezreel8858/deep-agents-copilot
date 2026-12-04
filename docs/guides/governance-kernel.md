@@ -117,6 +117,8 @@ Correlacionar o código de decisão com projeto, operação, gate e referências
 
 Para um alerta no Stop, distinguir um diff Git vazio de observação indisponível. Conferir a disponibilidade do runtime e do baseline, o recibo e o plano físicos e a cobertura de escopo das mudanças que o hook observou.
 
+No Gateway, o span de chat pode incluir `deep_agents.chat.reported_tool_names` com até 16 rótulos distintos do catálogo global, na ordem da primeira ocorrência. O Gateway descarta relatos sem correspondência antes da serialização OTLP. O atributo escalar mantém a camada de sanitização existente do Collector. O campo registra informação reportada, sem estabelecer identidade de invocação, duração, sucesso, autorização ou efeito. Use eventos observados do SDK ou do runtime para comprovar execução e os registros autoritativos para comprovar consumo ou progressão. Quando essas fontes não trouxerem o fato, registre a lacuna na timeline. Painéis e métricas baseados nos antigos spans filhos podem apresentar menos execuções ou deixar de exibir latência e sucesso dessa fonte. Use spans observados pelo SDK ou runtime para essas métricas.
+
 ## Reverter uma mudança do kernel
 
 Capturar o estado pré-lote e restaurar apenas o patch da tarefa afetada. Preservar as alterações locais anteriores e os registros de auditoria. Manter aplicação desabilitada se a reversão retirar uma garantia de autorização crítica. Reexecutar os casos de autorização, recusa e isolamento do host afetado e o teste de sincronização de governança antes de reativar.
