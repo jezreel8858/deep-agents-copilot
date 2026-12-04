@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from multiprocessing import get_context
 from pathlib import Path
 
 import sqlalchemy as sa
@@ -620,9 +621,13 @@ def test_reserva_concorrente_nao_ultrapassa_teto_diario(tmp_db_path: Path) -> No
     assert store.is_daily_budget_exhausted("2026-11-30")
 
 
-def test_write_revision_is_single_use_bound_to_project_and_checkpoint(tmp_db_path: Path) -> None:
-    from concurrent.futures import ThreadPoolExecutor
+def _consume_write_revision_in_process(db_path, fields, nonce, ready, results) -> None:
+    store = SessionStore(db_path)
+    ready.wait(timeout=15)
+    results.put((nonce, store.consume_write_revision(**fields, nonce=nonce)))
 
+
+def test_write_revision_is_single_use_bound_to_project_and_checkpoint(tmp_db_path: Path) -> None:
     store = SessionStore(tmp_db_path)
     current = store.create_session("write-session")
     fields = {
@@ -639,15 +644,38 @@ def test_write_revision_is_single_use_bound_to_project_and_checkpoint(tmp_db_pat
     )
     assert not store.consume_write_revision(**{**fields, "project_scope": "project-b"}, nonce="wrong")
 
-    def consume(nonce: str) -> bool:
-        return store.consume_write_revision(**fields, nonce=nonce)
+    context = get_context("spawn")
+    ready = context.Barrier(2)
+    results = context.Queue()
+    processes = [
+        context.Process(
+            target=_consume_write_revision_in_process,
+            args=(tmp_db_path, fields, nonce, ready, results),
+        )
+        for nonce in ("first", "second")
+    ]
+    try:
+        for process in processes:
+            process.start()
+        for process in processes:
+            process.join(timeout=20)
+        assert [process.exitcode for process in processes] == [0, 0]
+        outcomes = dict(results.get(timeout=2) for _ in processes)
+    finally:
+        for process in processes:
+            if process.is_alive():
+                process.terminate()
+                process.join(timeout=5)
+        results.close()
+        results.join_thread()
 
-    with ThreadPoolExecutor(max_workers=2) as workers:
-        results = list(workers.map(consume, ("first", "second")))
-    assert sum(results) == 1
-    assert not store.consume_write_revision(**fields, nonce="replay")
-    written = store.get_session(current.session_id)
-    assert written is not None and written.write_revision == ("first" if results[0] else "second")
+    assert outcomes.keys() == {"first", "second"}
+    assert sum(outcomes.values()) == 1
+    winner = next(nonce for nonce, accepted in outcomes.items() if accepted)
+    reopened = SessionStore(tmp_db_path)
+    assert not reopened.consume_write_revision(**fields, nonce="replay")
+    written = reopened.get_session(current.session_id)
+    assert written is not None and written.write_revision == winner
 
     store.record_checkpoint("new-checkpoint", current.session_id, "Review scope")
     store.resolve_checkpoint("new-checkpoint")

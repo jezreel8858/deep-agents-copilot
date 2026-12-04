@@ -864,3 +864,21 @@ def test_bound_gateway_dispatches_graph_then_rca_and_keeps_trace(tmp_path, fake_
         third = client.post("/v1/chat/completions", json=payload, headers=headers)
         assert third.status_code == 200
         assert pending["step_id"] in store.get_session("bound-graph").graph_workflow["completed"]
+
+        before_restart = store.get_session("bound-graph")
+        sdk.reset_mock()
+        collect.reset_mock()
+        restarted = app_module.create_app(settings=settings)
+        restarted.dependency_overrides[config_module.get_settings] = lambda: settings
+
+        with TestClient(restarted) as restarted_client:
+            resumed = restarted_client.post("/v1/chat/completions", json=payload, headers=headers)
+
+        assert resumed.status_code == 200
+        assert "graph_session_evidence_expired" in resumed.json()["choices"][0]["message"]["content"]
+        sdk.assert_not_called()
+        collect.assert_not_called()
+        after_restart = store.get_session("bound-graph")
+        assert after_restart.graph_workflow == before_restart.graph_workflow
+        assert after_restart.etapa == before_restart.etapa
+        assert after_restart.write_revision == before_restart.write_revision
