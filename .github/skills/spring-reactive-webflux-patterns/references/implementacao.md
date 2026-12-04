@@ -23,7 +23,7 @@
 
 ## Workflow — Feature Nova
 
-1. Confirmar que o caso de uso justifica reativo (perfil de carga, SLA — handoff de `@spring-reactive-engineer` advisory ou análise prévia).
+1. Confirmar que o caso de uso justifica reativo (perfil de carga, SLA — análise prévia de `@arch-advisor` no modo `solution` com contexto Spring Reactive).
 2. Escrever teste com `StepVerifier` (unidade) e/ou `WebTestClient` (endpoint) antes da implementação.
 3. Implementar cadeia `Mono`/`Flux` legível: 1 operador por linha lógica, nomes de variável descritivos.
 4. Adicionar tratamento de erro explícito (nunca cadeia sem `onError*`).
@@ -75,7 +75,7 @@
 - ❌ Bloquear o event-loop com `Thread.sleep`, `.block()` ou driver JDBC clássico sem isolamento.
 - ❌ Cadeia reativa sem tratamento de erro explícito.
 - ❌ `retry` sem limite e sem política de idempotência.
-- ❌ Adotar WebFlux para caso de uso que virtual threads (Spring Boot MVC) resolveriam de forma mais simples — reavaliar com `@spring-boot` antes de implementar.
+- ❌ Adotar WebFlux para caso de uso que virtual threads (Spring Boot MVC) resolveriam de forma mais simples — reavaliar com `@arch-advisor` no modo `solution` e contexto Spring Boot antes de implementar.
 - ❌ Reportar "concluído" sem rodar a suíte de teste local.
 
 ## Referências

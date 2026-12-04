@@ -85,7 +85,7 @@ def test_all_workflows_with_code_mutation_have_implementation_plan_guard(routing
 @pytest.mark.parametrize("dev_name", ["developer"])
 def test_developer_enforces_r064_precondition(dev_name: str):
     """Valida pré-condição R-064 em todos os agentes desenvolvedores."""
-    matches = list(REPO_ROOT.glob(f"**/{dev_name}.agent.md"))
+    matches = list(AGENTS_ROOT.glob(f"**/{dev_name}.agent.md"))
     assert len(matches) == 1, f"Agente {dev_name} não encontrado unicamente"
     content = matches[0].read_text(encoding="utf-8")
 
@@ -97,7 +97,7 @@ def test_developer_enforces_r064_precondition(dev_name: str):
 @pytest.mark.parametrize("te_name", ["test-engineer"])
 def test_test_engineer_enforces_r064_precondition(te_name: str):
     """Valida pré-condição R-064 e exceção testes-only em todos os test-engineers."""
-    matches = list(REPO_ROOT.glob(f"**/{te_name}.agent.md"))
+    matches = list(AGENTS_ROOT.glob(f"**/{te_name}.agent.md"))
     assert len(matches) == 1, f"Agente {te_name} não encontrado unicamente"
     content = matches[0].read_text(encoding="utf-8")
 
@@ -110,7 +110,7 @@ def test_test_engineer_enforces_r064_precondition(te_name: str):
 @pytest.mark.parametrize("db_spec_name", ["developer"])
 def test_db_specialist_enforces_r064_precondition(db_spec_name: str):
     """Valida pré-condição R-064 em todos os especialistas de banco de dados."""
-    matches = list(REPO_ROOT.glob(f"**/{db_spec_name}.agent.md"))
+    matches = list(AGENTS_ROOT.glob(f"**/{db_spec_name}.agent.md"))
     assert len(matches) == 1, f"Agente {db_spec_name} não encontrado unicamente"
     content = matches[0].read_text(encoding="utf-8")
 

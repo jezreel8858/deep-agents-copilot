@@ -40,7 +40,7 @@ def test_ca06_peer_skills_alignment() -> None:
     assert "CA-03" in audit_refs and "CA-04" in audit_refs and "CA-05" in audit_refs
 
 
-def test_ca06_normative_documents_and_execution_protocol_fragment() -> None:
+def test_ca06_normative_documents_and_intake_skill() -> None:
     claude = _read("CLAUDE.md")
     assert "R-027" in claude
     assert "(Recomendado)" in claude
@@ -56,10 +56,10 @@ def test_ca06_normative_documents_and_execution_protocol_fragment() -> None:
     assert "CA-03" in invariantes and "CA-04" in invariantes and "CA-05" in invariantes
     assert "(Recomendado)" in invariantes
 
-    fragment = _read("tools/agent_protocol_sync/_execution-protocol-fragment.md")
-    assert "R-027" in fragment
-    assert "(Recomendado)" in fragment
-    assert "allowFreeformInput: true" in fragment
+    intake = _read(".github/skills/structured-intake-patterns/SKILL.md")
+    assert "R-027" in intake
+    assert "(Recomendado)" in intake
+    assert "allowFreeformInput: true" in intake
 
 
 @pytest.mark.parametrize(

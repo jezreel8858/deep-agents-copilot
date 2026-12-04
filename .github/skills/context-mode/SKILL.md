@@ -36,7 +36,7 @@ Skill para operar `ctx_*` com mínimo consumo de contexto: coletar em lote, proc
 | `ctx_upgrade` | `{}` | Atualiza a instalação do `context-mode` e sincroniza hooks do host. |
 | `ctx_purge` | `{}` | Limpa sessões e conteúdos indexados do diretório de dados (`CONTEXT_MODE_DATA_DIR`, padrão `~/.context-mode`). |
 
-> **Configuração de Host v2.1.10 e Matriz de Distribuição por Perfil (R-054 / Least Privilege)**: O servidor/hooks requerem `--agent copilot-cli` e `CONTEXT_MODE_DATA_DIR` (`~/.context-mode`). Distribuição canônica no frontmatter `tools:`: **(a) 53 Agents Operacionais (24 analíticos/planejadores/revisores + 29 executores/devs)** declaram obrigatoriamente `ctx_search`, `ctx_index`, `ctx_batch` e `ctx_resume` (recuperação de estado pós-compactação); **(b) 9 Routers (`*-router.agent.md`) + `arch-advisor.agent.md`** declaram apenas `ctx_search`, sendo **proibidos** `ctx_resume`, `ctx_index`, `ctx_batch` e `ctx_execute` (R-054); **(c) 15 Prompts `router_bypass: slash_workflow`** declaram `ctx_search`, `ctx_index`, `ctx_batch` e `ctx_resume`, enquanto os **9 Prompts isentos** (8 `router_bypass: utility` + `agent-router.prompt.md`) não declaram `ctx_resume`.
+> **Configuração de Host v2.1.10 e distribuição por perfil (R-054 / Least Privilege)**: O servidor/hooks requerem `--agent copilot-cli` e `CONTEXT_MODE_DATA_DIR` (`~/.context-mode`). Use somente a interseção de `tools` do frontmatter com o modo e o território autorizados no catálogo e no despacho. `arch-advisor` pode usar `ctx_search`, `ctx_batch`, `ctx_index`, `ctx_resume` para análise e evidência no escopo, sem execução ou edição de arquivos. R-054 mantém o Router sem discovery e sem `ctx_execute`, `ctx_batch`, `ctx_index` ou `ctx_resume` no roteamento. A disponibilidade de `ctx_search` no frontmatter não autoriza discovery.
 
 ## Quando Usar
 
@@ -131,6 +131,7 @@ Ferramentas de automação e observabilidade (como Playwright, profilers de mem�
 - Em `ctx_batch`, preferir `query_scope: "batch"` quando o foco for apenas a coleta atual.
 - Não imprimir JSON bruto no stdout; imprimir resumo, contagem, IDs e evidência objetiva.
 - Persistir saída extensa em arquivo e retornar somente caminho + 1 linha de descrição.
+O limite do ciclo (R-060) é de **5 tool turns**, com coleta inicial silenciosa, execução em lote e validação consolidada. No **4º turno** sem conclusão, acionar o Circuit Breaker, preservar a evidência no `ctx_index` quando disponível e finalizar ou esclarecer conforme R-027. Este limite usa turnos de ferramenta, não requisições premium. Nos hosts sem interceptação comprovada, seguir esta orientação comportamental; o hook descrito abaixo cobre somente as chamadas que observa. **Warm Start**: inicialize silenciosamente os recursos necessários no lote de coleta inicial e reutilize os existentes. Faça build-if-missing somente se aplicável e autorizado. Ao retomar, confira projeto, sessão, workflow e plano, preserve as evidências do ciclo e mantenha o estado isolado de outros contextos. A preparação não autoriza mutação fora do despacho.
 
 ### 4.1) Circuit Breaker de Tool-Chaining Sequencial (Anti-Loop de `ctx_execute` no Chat)
 
@@ -191,7 +192,7 @@ Determinados hosts ou adapters (ex.: variações do OpenCode) convertem internam
 
 - Terminal restrito a operações de infraestrutura local: `git`, `mkdir`, `rm`, `mv`, `cd`, `ls`, `npm install`, `pip install`.
 - **Proibição de Requisições Inline**: É terminantemente proibido executar `curl`, `wget` ou requisições HTTP arbitrárias via linha de comando no terminal. Utilize `ctx_index` para páginas/documentação ou execute `fetch()` programático dentro de `ctx_execute`.
-- Se MCP estiver indisponível: reportar falha compacta e aguardar aprovação antes de fallback amplo.
+- Se MCP ou uma skill obrigatória estiver indisponível, use somente o fallback que o contrato da operação autoriza e registre a limitação. Quando a operação exigir a skill ou a capacidade ausente como pré-requisito, bloqueie e reporte a lacuna. Guidance não autoriza ferramenta, escopo ou mutação.
 
 ## 6) Anti-padrões (proibidos)
 
@@ -287,12 +288,12 @@ A transição de chamadas diretas de ferramentas (tool-calling declarativo) para
 
 ### Matriz Canônica dos 4 Perfis de Distribuição (`context-mode`)
 
-| Perfil Canônico | Escopo / Artefatos | Tools `context-mode` Autorizadas | Cláusula `<execution_protocol>` e Guardrails |
+| Perfil Canônico | Escopo / Artefatos | Tools `context-mode` Autorizadas | Procedimento e limites do perfil |
 | :--- | :--- | :--- | :--- |
-| **`COMPUTE_MUTATE`** | Agents executores e especialistas híbridos (incluindo `developer` (modo `database`), `oracle-database-specialist`, `informix-database-specialist`) | `ctx_execute`, `ctx_batch`, `ctx_search`, `ctx_index`, `ctx_resume` | `CLAUSE_BATCH_OR_EXEC` / `CLAUSE_EXEC_ONLY` — mutação e I/O em lote via Node.js (`language: "javascript"`) |
-| **`COMPUTE_READONLY`** | 3 agents Read-Only Score 0 (`agent-auditor`, `docs-engineer` (modo `business_rules`), `codegraph-engine`) + prompts analíticos (`validate.prompt.md`, `strategic-review.prompt.md`) | `ctx_execute`, `ctx_batch`, `ctx_search`, `ctx_index`, `ctx_resume` | `CLAUSE_BATCH_OR_EXEC_READONLY` — `ctx_execute` JS estritamente Read-Only para agregação/parsing em memória; proibido `fs.writeFileSync`, `fs.appendFileSync`, `fs.unlinkSync`, `fs.rmSync` |
-| **`GATHER_ONLY`** | 18 agents consultivos, revisores, planejadores e auditores sem computação pesada | `ctx_batch`, `ctx_search`, `ctx_index`, `ctx_resume` (sem `ctx_execute`) | `CLAUSE_BATCH_ONLY` — coleta e busca em lote via `ctx_batch` e `ctx_search`; proibido instruir `ctx_execute` no corpo |
-| **`ROUTER_EXEMPT`** | 6 roteadores puros (`agent-router` e domain routers, R-054) | Nenhuma (isentos de `context-mode`) | Sem `<execution_protocol>` de `context-mode` (passthrough OTEL puro) |
+| **`COMPUTE_MUTATE`** | Agents com escrita expressamente autorizada no modo ativo | `ctx_execute`, `ctx_batch`, `ctx_search`, `ctx_index`, `ctx_resume` | mutação e I/O em lote via Node.js (`language: "javascript"`) |
+| **`COMPUTE_READONLY`** | Modos e papéis com computação somente leitura (`agent-auditor`, `docs-engineer` em `business_rules`, `codegraph-engine`) e prompts analíticos (`validate.prompt.md`, `strategic-review.prompt.md`) | `ctx_execute`, `ctx_batch`, `ctx_search`, `ctx_index`, `ctx_resume` | `ctx_execute` JS estritamente Read-Only para agregação/parsing em memória; proibido `fs.writeFileSync`, `fs.appendFileSync`, `fs.unlinkSync`, `fs.rmSync` |
+| **`GATHER_ONLY`** | Modos de coleta, como `arch-advisor` em análise | `ctx_batch`, `ctx_search`, `ctx_index`, `ctx_resume` (sem `ctx_execute`) | coleta e busca em lote via `ctx_batch` e `ctx_search`; proibido instruir `ctx_execute` no corpo |
+| **`ROUTER_EXEMPT`** | Roteamento sem acesso (R-054) | Nenhuma ferramenta Context Mode no fluxo de roteamento | Sem discovery. Usar passthrough OTEL pelo despacho. |
 
 ## Procedimentos sob demanda
 

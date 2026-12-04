@@ -40,7 +40,7 @@
     "data_sensitivity": "internal"
   },
   "model_preferences": {
-    "recommended_model": "MAI Code 2",
+    "recommended_model": "MAI Code 2 Flash",
     "cost_tier": "1x"
   },
   "input_contract": {
@@ -59,6 +59,21 @@
   "metadata": {
     "catalog_source": ".github/agents/catalog.yaml",
     "priority": 4.95,
-    "estimated_time_minutes": 30
+    "estimated_time_minutes": 30,
+    "operational_modes": {
+      "contract": 1,
+      "default": "context_grounding",
+      "declared": [
+        "architecture_analysis",
+        "call_chain",
+        "context_grounding",
+        "cross_repo",
+        "dataflow",
+        "impact_analysis",
+        "index_health",
+        "migration_validation",
+        "structural_delta"
+      ]
+    }
   }
 }

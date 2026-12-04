@@ -46,6 +46,10 @@ def classify(paths: Iterable[str]) -> set[str]:
             affected.update(JOBS)
         elif path.startswith("apps/web/"):
             affected.add("web")
+            if Path(path).name in {"package.json", "pyproject.toml"} or path.endswith(
+                (".schema.json", ".prompt.md")
+            ):
+                affected.add("routing")
         elif path.startswith(("deploy/local-chat-gateway/", "tools/headless-governance-runner/")):
             affected.update({"routing", "gateway", "runner"})
         elif path.startswith(
@@ -60,6 +64,7 @@ def classify(paths: Iterable[str]) -> set[str]:
             affected.update({"routing", "runner"})
         elif path in ROUTING_INPUTS or path.startswith(
             (".a2a/", ".github/agents/", ".github/prompts/", ".github/skills/", "docs/", "tools/",
+             ".github/instructions/", ".github/schemas/",
              "tests/routing_gate/", "tests/governance_audit/", "tests/operational_flow/")
         ):
             affected.add("routing")

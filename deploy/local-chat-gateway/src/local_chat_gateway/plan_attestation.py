@@ -8,6 +8,7 @@ import logging
 import os
 import re
 import stat
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from fnmatch import fnmatchcase
@@ -34,6 +35,14 @@ _ATTESTATION_FIELDS = frozenset((*_ATTESTATION_IDENTITY, "authorizer", "revision
 
 
 @dataclass(frozen=True, slots=True)
+class VerificationTask:
+    task_id: str
+    owner_agent: str
+    target_files: tuple[str, ...]
+    command: str
+
+
+@dataclass(frozen=True, slots=True)
 class PlanAttestation:
     project_id: str
     project_root: Path
@@ -46,6 +55,7 @@ class PlanAttestation:
     plan_sha256: str
     allowed_files_sha256: str
     allowed_files: tuple[str, ...]
+    verification_commands: tuple[VerificationTask, ...] = ()
 
 
 class _InvalidAttestation(ValueError):
@@ -258,6 +268,111 @@ def _plan_allowed_files(content: bytes, *, plan_ref: str, workflow: str) -> tupl
     return tuple(files)
 
 
+_PLAN_HEADING = re.compile(r" {0,3}#{1,3}(?:[ \t]+|$)")
+_TASK_HEADING = re.compile(r" {0,3}###[ \t]+`(T-[0-9]+)`(?:[ \t]+|$)")
+_TASK_FIELD = re.compile(
+    r"- \*\*`(owner_agent|target_files|verification_command)`\*\*"
+    r"(?: \([^\r\n]*\))?:?(?: (?P<value>.*))?"
+)
+_TASK_TARGET = re.compile(r"  - `([^`]+)`")
+_TASK_OWNER = re.compile(r"`@([a-z][a-z0-9-]*)`")
+_FENCE = re.compile(r" {0,3}(`{3,}|~{3,})([^\r\n]*)")
+
+
+def _plan_markdown(lines: list[str]) -> Iterator[tuple[str | None, tuple[str, ...] | None]]:
+    """Yield visible lines and fenced blocks without parsing headings from examples."""
+    fence = None
+    block: list[str] = []
+    in_comment = False
+    for line in lines:
+        if fence:
+            if re.fullmatch(r" {0,3}" + re.escape(fence[0]) + r"{%d,}[ \t]*" % len(fence), line):
+                yield language, tuple(block)
+                fence = None
+            else:
+                block.append(line)
+            continue
+        if in_comment or "<!--" in line:
+            in_comment = "-->" not in line.split("<!--", 1)[-1]
+            yield None, ()
+            continue
+        opening = _FENCE.fullmatch(line)
+        if opening:
+            fence, language = opening.group(1), opening.group(2).strip()
+            block.clear()
+        else:
+            yield line, None
+
+
+def _read_verification_task(
+    task_id: str,
+    lines: list[tuple[str | None, tuple[str, ...] | None]],
+    plan_files: tuple[str, ...],
+) -> VerificationTask | None:
+    fields = {}
+    for index, (line, _) in enumerate(lines):
+        match = _TASK_FIELD.fullmatch(line) if line is not None else None
+        if match:
+            key = match.group(1)
+            if key in fields:
+                return None
+            fields[key] = (index, match.group("value"))
+    if set(fields) != {"owner_agent", "target_files", "verification_command"}:
+        return None
+
+    owner = _TASK_OWNER.fullmatch(fields["owner_agent"][1] or "")
+    targets_index, inline_targets = fields["target_files"]
+    command_index, inline_command = fields["verification_command"]
+    if owner is None or inline_targets or inline_command or command_index + 1 >= len(lines):
+        return None
+
+    targets = []
+    for line, block in lines[targets_index + 1:]:
+        if block is None and line is not None and line.startswith("- "):
+            break
+        if block is not None or line is None:
+            return None
+        if not line.strip():
+            continue
+        match = _TASK_TARGET.fullmatch(line)
+        if not match:
+            return None
+        target = match.group(1)
+        try:
+            _portable_parts(target)
+        except _InvalidAttestation:
+            return None
+        if not any(_match_scope(target, mask) for mask in plan_files):
+            return None
+        targets.append(target)
+    language, command = lines[command_index + 1]
+    if not targets or language != "bash" or command is None or len(command) != 1 or not command[0]:
+        return None
+    return VerificationTask(task_id, owner.group(1), tuple(targets), command[0])
+
+
+def _verification_commands(content: bytes, plan_files: tuple[str, ...]) -> tuple[VerificationTask, ...]:
+    """Read the microtasks from the pinned implementation plan's Markdown body."""
+    # Frontmatter has already been validated by _plan_allowed_files().
+    lines = content.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    body = lines[lines.index("---", 1) + 1:]
+    tasks = {}
+    task_id = None
+    for line, block in _plan_markdown(body):
+        if block is None and line is not None and _PLAN_HEADING.match(line):
+            heading = _TASK_HEADING.match(line)
+            task_id = heading.group(1) if heading else None
+            if task_id is not None:
+                # Repeated IDs are ambiguous even when only one section is valid.
+                tasks[task_id] = None if task_id in tasks else []
+        elif task_id is not None and tasks[task_id] is not None:
+            tasks[task_id].append((line, block))
+    return tuple(
+        task for task_id, lines in tasks.items()
+        if lines and (task := _read_verification_task(task_id, lines, plan_files)) is not None
+    )
+
+
 def load_plan_attestation(
     settings: Settings,
     *,
@@ -322,7 +437,7 @@ def load_plan_attestation(
         return PlanAttestation(
             project_id, root, workflow, agent,
             _required_text(record, "authorizer"), _required_text(record, "revision"),
-            expires_at, plan_ref, plan_sha256, scope_sha256, files,
+            expires_at, plan_ref, plan_sha256, scope_sha256, files, _verification_commands(content, files),
         )
     except _InvalidAttestation as exc:
         _LOG.info("gateway_plan_attestation_denied reason_code=%s", exc)

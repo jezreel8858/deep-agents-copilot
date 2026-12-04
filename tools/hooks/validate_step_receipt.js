@@ -503,6 +503,23 @@ const isRecord = (value) => value !== null && typeof value === 'object' && !Arra
 const isText = (value) => typeof value === 'string' && value.trim().length > 0;
 const isTextList = (value) => Array.isArray(value) && value.every(isText);
 
+function receiptDispatchModeReason(mode, mutates) {
+  if (!VALID_MODES.has(mode)) return 'receipt_invalid';
+  if (mode === 'mutation' && mutates === false) return 'read_only';
+  return 'allowed';
+}
+
+function receiptPlanConformanceReason(conformance) {
+  if (!isRecord(conformance)
+      || typeof conformance.within_allowed_files !== 'boolean'
+      || !isTextList(conformance.out_of_scope_files)) {
+    return 'receipt_invalid';
+  }
+  return !conformance.within_allowed_files || conformance.out_of_scope_files.length > 0
+    ? 'plan_drift_detected'
+    : 'allowed';
+}
+
 function validateReceiptPayload({ receipt, cwd, gitChangedFiles }) {
   const errors = [];
 
@@ -576,29 +593,12 @@ function validateReceiptPayload({ receipt, cwd, gitChangedFiles }) {
       }
     }
 
-    const conformance = delta.plan_conformance;
-    if (!isRecord(conformance)) {
-      errors.push("R-064/R-068: 'step_delta.plan_conformance' é obrigatório.");
-    } else {
-      if (typeof conformance.within_allowed_files !== 'boolean'
-          || !isTextList(conformance.out_of_scope_files)) {
-        errors.push("R-068: 'step_delta.plan_conformance' exige booleano e lista de caminhos.");
-      }
-      if (conformance.within_allowed_files === false) {
-        driftDetected = true;
-        errors.push(
-            'R-064 (plan_drift_detected): step_delta.plan_conformance.within_allowed_files == false.'
-        );
-      }
-      if (
-          Array.isArray(conformance.out_of_scope_files) &&
-          conformance.out_of_scope_files.length > 0
-      ) {
-        driftDetected = true;
-        errors.push(
-            'R-064 (plan_drift_detected): Arquivos fora de escopo declarados.'
-        );
-      }
+    const conformanceReason = receiptPlanConformanceReason(delta.plan_conformance);
+    if (conformanceReason === 'receipt_invalid') {
+      errors.push("R-068: 'step_delta.plan_conformance' exige booleano e lista de caminhos.");
+    } else if (conformanceReason === 'plan_drift_detected') {
+      driftDetected = true;
+      errors.push('R-064 (plan_drift_detected): Conformidade de escopo negada no recibo.');
     }
   }
 
@@ -696,7 +696,7 @@ function validateReceiptPayload({ receipt, cwd, gitChangedFiles }) {
     errors,
     driftDetected,
     touchedCount: touchedPaths.length,
-    reasonCode: reasonCode ?? (errors.length ? 'receipt_invalid' : 'allowed'),
+    reasonCode: reasonCode ?? (driftDetected ? 'plan_drift_detected' : errors.length ? 'receipt_invalid' : 'allowed'),
   };
 }
 
@@ -715,6 +715,18 @@ const PROFILE_NOTE_RE = new RegExp(
   + ' \\| Status: (?:CONFIRMED|PROVISIONAL)$',
 );
 
+function matchesCapabilityReceipt(receipt, stage, trace) {
+  const version = stage?.agent_mode_contract;
+  if (version === undefined) {
+    return !Object.hasOwn(receipt, 'agent_mode') && !Object.hasOwn(receipt, 'agent_mode_contract');
+  }
+  const mode = stage.agent_modes?.[receipt.agent];
+  return version === 1 && receipt.agent_mode_contract === version
+    && typeof mode === 'string' && receipt.agent_mode === mode
+    && typeof trace === 'string' && trace.length > 0 && receipt.workflow_trace_id === trace
+    && typeof stage.step_id === 'string' && receipt.step_id === stage.step_id;
+}
+
 function validateDispatchReceipt({
   expected, eventTrace, text, cwd, gitChangedFiles, advisoryOnly = false, profileNote = null,
 }) {
@@ -728,6 +740,9 @@ function validateDispatchReceipt({
   }
   const { receipt, error } = parseReceipt(text);
   if (error) return { canAdvance: false, reasonCode: 'receipt_invalid' };
+  if (receipt && !matchesCapabilityReceipt(receipt, expected, expected.trace)) {
+    return { canAdvance: false, reasonCode: 'receipt_mode_mismatch' };
+  }
   if (advisoryOnly && receipt) {
     if (receipt.workflow_trace_id !== expected.trace) {
       return { canAdvance: false, reasonCode: 'receipt_dispatch_mismatch' };
@@ -738,6 +753,11 @@ function validateDispatchReceipt({
             (files) => Array.isArray(files) && files.length === 0)) {
       return { canAdvance: false, reasonCode: 'receipt_not_advisory' };
     }
+  }
+  // A dispatcher can attest the stage. The standalone Stop event does not supply this fact.
+  if (receipt?.status === 'done' && typeof expected.mutates === 'boolean') {
+    const reasonCode = receiptDispatchModeReason(receipt.step_delta?.mode, expected.mutates);
+    if (reasonCode !== 'allowed') return { canAdvance: false, reasonCode };
   }
   const result = validateReceiptPayload({ receipt, cwd, gitChangedFiles });
   if (!result.valid) return { canAdvance: false, reasonCode: result.reasonCode };
@@ -953,7 +973,10 @@ module.exports = {
   getTurnChangedFiles,
   checkAllowedFiles,
   validateReceiptPayload,
+  receiptDispatchModeReason,
+  receiptPlanConformanceReason,
   validateDispatchReceipt,
+  matchesCapabilityReceipt,
   appendAuditLog,
   runHook,
 };

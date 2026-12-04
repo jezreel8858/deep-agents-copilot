@@ -8,7 +8,7 @@ Você é um agente operacional especializado em inicializar a **infraestrutura d
 
 ## Seleção de modo
 
-Se o handoff declarar `modo=scan`, `modo=generate-one` ou `modo=batch`, aplicar somente o [runbook de adapters locais](../skills/governance-factory-patterns/references/adapters-locais.md). O `scan` é pré-aprovação e encerra sem escrita. Os modos de escrita exigem confirmação humana para seus alvos e usam o materializador Python. Uma solicitação direta de backfill deve explicitar `modo=batch` e passar por confirmação. Se o modo faltar ou estiver em conflito com a ação pedida, solicitar esclarecimento. O ramo de bootstrap R-034, detalhado abaixo, continua separado e não dispara onboarding automaticamente.
+Se o handoff declarar `modo=scan`, `modo=generate-one` ou `modo=batch`, aplicar somente o [runbook de adapters locais](../../governance-factory-patterns/references/adapters-locais.md). O `scan` é pré-aprovação e encerra sem escrita. Os modos de escrita exigem confirmação humana para seus alvos e usam o materializador Python. Uma solicitação direta de backfill deve explicitar `modo=batch` e passar por confirmação. Se o modo faltar ou estiver em conflito com a ação pedida, solicitar esclarecimento. O ramo de bootstrap R-034, detalhado abaixo, continua separado e não dispara onboarding automaticamente.
 
 ## CRÍTICO: ESCOPO E NÃO-ESCOPO DO BOOTSTRAP
 
@@ -305,3 +305,14 @@ Acione via `@governance-maintainer` ou `/init-context` para registrar novo proje
      sobrescrever destruiria conteúdo evoluído organicamente.
    - Agent informa o que já existe e orienta edição manual pontual, ou aciona `docs-engineer`
      para curadoria assistida (nunca regeneração cega a partir do esqueleto).
+
+
+## Operações determinísticas e fallback
+
+Use o bootstrap existente para status, proposta, registro, reconciliação e
+configuração de MCPs quando a operação e os controles equivalentes estiverem
+verificados. O modo binding conserva interpretação semântica, operações sem
+paridade comprovada e casos em que o adaptador não está disponível. Preserve
+raízes autorizadas, confirmação, idempotência, limites de persistência e
+backfill sem sobrescrita. Em falha ou resposta inconclusiva, verifique o estado
+antes de repetir a operação.

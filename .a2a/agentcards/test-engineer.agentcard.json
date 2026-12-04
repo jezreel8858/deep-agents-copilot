@@ -16,7 +16,7 @@
     "verification-before-completion",
     "agent-contracts",
     "context-mode",
-    "specialist-hybrid-advisory-implementation-patterns",
+    "technical-context-resolution",
     "test-coverage-governance",
     "test-implementation-backend",
     "test-implementation-frontend",
@@ -62,6 +62,13 @@
   "metadata": {
     "catalog_source": ".github/agents/catalog.yaml",
     "priority": 8.0,
-    "estimated_time_minutes": 20
+    "estimated_time_minutes": 20,
+    "operational_modes": {
+      "contract": 1,
+      "default": "default",
+      "declared": [
+        "default"
+      ]
+    }
   }
 }

@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import asyncio
-from unittest.mock import patch
+import json
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -25,7 +26,7 @@ def test_build_otlp_payload_estrutura_semconv() -> None:
         session_id="session-test",
         prompt="Pergunta do usuario",
         response_text="Resposta do modelo",
-        tools_executed=["view", "grep"],
+        tools_executed=["str_replace_editor", "grep"],
         start_time_ns=1000,
         end_time_ns=2000,
     )
@@ -34,28 +35,16 @@ def test_build_otlp_payload_estrutura_semconv() -> None:
     assert len(resource_spans) == 1
     spans = resource_spans[0]["scopeSpans"][0]["spans"]
 
-    # 1 root span (chat) + 2 child spans (view, grep) = 3 spans
-    assert len(spans) == 3
-
-    # Root span
-    root = spans[0]
+    root, = spans
     assert root["name"] == "chat: deep-agents/router"
-    attrs = {a["key"]: a["value"]["stringValue"] for a in root["attributes"]}
-    assert attrs["gen_ai.operation.name"] == "chat"
-    assert attrs["gen_ai.conversation.id"] == "session-test"
-    assert attrs["gen_ai.agent.name"] == "agent-router"
-    assert attrs["gen_ai.provider.name"] == "github-copilot"
-
-    # Child spans de tool
-    tool_view = spans[1]
-    assert tool_view["name"] == "execute_tool: view"
-    assert tool_view["parentSpanId"] == "span123"
-    view_attrs = {a["key"]: a["value"]["stringValue"] for a in tool_view["attributes"]}
-    assert view_attrs["gen_ai.tool.name"] == "view"
-
-    tool_grep = spans[2]
-    assert tool_grep["name"] == "execute_tool: grep"
-    assert tool_grep["parentSpanId"] == "span123"
+    attrs = {a["key"]: a["value"] for a in root["attributes"]}
+    assert attrs["gen_ai.operation.name"] == {"stringValue": "chat"}
+    assert attrs["gen_ai.conversation.id"] == {"stringValue": "session-test"}
+    assert attrs["gen_ai.agent.name"] == {"stringValue": "agent-router"}
+    assert attrs["gen_ai.provider.name"] == {"stringValue": "github-copilot"}
+    assert attrs["deep_agents.chat.reported_tool_names"] == {
+        "stringValue": "str_replace_editor, grep"
+    }
 
 
 @pytest.mark.asyncio
@@ -392,21 +381,113 @@ def test_build_otlp_payload_model_default_quando_nao_informado() -> None:
     assert attrs["gen_ai.request.model"] == {"stringValue": "auto"}
 
 
-def test_build_otlp_payload_tool_spans_marcados_como_tool_type() -> None:
-    """Spans filhos de tool recebem `langfuse.observation.type=tool`."""
-    payload = _build_otlp_payload(
+def _payload_com_relatos(names: list[str]) -> dict:
+    return _build_otlp_payload(
         trace_id="trace123",
         root_span_id="span123",
         session_id="session-test",
         prompt="oi",
         response_text="ola",
-        tools_executed=["view"],
+        tools_executed=names,
         start_time_ns=1000,
         end_time_ns=2000,
     )
-    tool_span = payload["resourceSpans"][0]["scopeSpans"][0]["spans"][1]
-    attrs = {a["key"]: a["value"] for a in tool_span["attributes"]}
-    assert attrs["langfuse.observation.type"] == {"stringValue": "tool"}
+
+
+def _span_e_atributos(payload: dict) -> tuple[dict, dict]:
+    root, = payload["resourceSpans"][0]["scopeSpans"][0]["spans"]
+    return root, {item["key"]: item["value"] for item in root["attributes"]}
+
+
+def test_build_otlp_payload_preserva_nomes_do_sdk_sem_inventar_execucao() -> None:
+    payload = _payload_com_relatos([
+        "ctx_search", "mcp_context-mode_ctx_search", "context-mode/ctx_search",
+        "governance-receipt/validate_step_receipt", "context-mode-ctx_resume",
+        "subagent:developer", "grep", "grep",
+        "/private/file", "context-mode/../ctx_search", "https://host/ctx_search",
+        "grep -r dados", '{"tool":"grep"}', "context-mode/*",
+    ])
+    root, attrs = _span_e_atributos(payload)
+    assert attrs["deep_agents.chat.reported_tool_names"] == {
+        "stringValue": "context-mode/ctx_search, governance-receipt/validate_step_receipt, "
+                       "context-mode/ctx_resume, subagent:developer, grep"
+    }
+    assert "tool.execution.status" not in attrs
+    assert root["startTimeUnixNano"] == "1000"
+    assert root["endTimeUnixNano"] == "2000"
+
+
+def test_relatos_sensiveis_nao_entram_no_payload_otlp_serializado() -> None:
+    from local_chat_gateway.telemetry import _dispatch_http
+
+    synthetic_sensitive = [
+        "ghp_" + "a9" * 18,
+        "github_pat_" + "a9" * 40,
+        "sk-proj-" + "a9" * 18,
+        "sk-lf-" + "a9" * 18,
+        "pk-lf-" + "a9" * 18,
+        "eyJhbGciOiJub25lIn0.eyJzdWIiOiJmaXh0dXJlIn0.invalidSignature",
+        "AKIA" + "TEST1234" * 2,
+        "aB9c" * 10,
+        "fixture_customer_private_reference",
+        "mcp_context-mode_" + "b7" * 20,
+        "subagent:" + "c3" * 20,
+    ]
+    payload = _payload_com_relatos(["grep", *synthetic_sensitive])
+    response = MagicMock()
+    response.__enter__.return_value.status = 200
+    with patch("local_chat_gateway.telemetry.urllib.request.urlopen", return_value=response) as send:
+        _dispatch_http("http://otel-collector:4318", payload)
+    send.assert_called_once()
+    request = send.call_args.args[0]
+    serialized = request.data.decode()
+    assert all(value not in serialized for value in synthetic_sensitive)
+    _, attrs = _span_e_atributos(json.loads(serialized))
+    assert attrs["deep_agents.chat.reported_tool_names"] == {"stringValue": "grep"}
+
+
+@pytest.mark.parametrize("names", [[], ["desconhecida", "a" * 129]])
+def test_build_otlp_payload_omite_relatos_sem_nome_conhecido(names: list[str]) -> None:
+    _, attrs = _span_e_atributos(_payload_com_relatos(names))
+    assert "deep_agents.chat.reported_tool_names" not in attrs
+
+
+def test_build_otlp_payload_limita_nomes_distintos_mantendo_ordem(monkeypatch, tmp_path) -> None:
+    from types import SimpleNamespace
+
+    from local_chat_gateway import telemetry
+
+    names = [f"tool_{index}" for index in range(20)]
+    long_name = "tool_" + "a" * 125
+    monkeypatch.setattr(telemetry, "get_settings", lambda: SimpleNamespace(governance_github_dir=tmp_path))
+    monkeypatch.setattr(telemetry, "descobrir_custom_agents", lambda _: [
+        {"name": "developer", "tools": [*names, long_name]}
+    ])
+    _, attrs = _span_e_atributos(_payload_com_relatos(
+        ["desconhecida", long_name, names[0], names[0], *names[1:]]
+    ))
+    assert attrs["deep_agents.chat.reported_tool_names"] == {"stringValue": ", ".join(names[:16])}
+
+
+@pytest.mark.asyncio
+async def test_emit_chat_trace_preserva_turno_se_catalogo_estiver_indisponivel() -> None:
+    with (
+        patch("local_chat_gateway.telemetry._catalog_tool_labels", side_effect=OSError("fixture")),
+        patch("local_chat_gateway.telemetry._schedule_background_dispatch") as schedule,
+    ):
+        await emit_chat_trace(
+            "http://otel-collector:4318",
+            session_id="sessao",
+            prompt="oi",
+            response_text="ola",
+            tools_executed=["grep"],
+            start_time_ns=1000,
+        )
+
+    schedule.assert_called_once()
+    root, attrs = _span_e_atributos(schedule.call_args.args[1])
+    assert root["startTimeUnixNano"] == "1000"
+    assert "deep_agents.chat.reported_tool_names" not in attrs
 
 
 @pytest.mark.asyncio

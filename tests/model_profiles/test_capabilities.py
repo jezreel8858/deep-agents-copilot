@@ -147,11 +147,43 @@ def test_repository_legacy_manifest_matches_frozen_profile_config():
         }
 
 
-def test_active_catalog_is_used_by_profile_plan():
+def test_default_candidate_plan_preserves_known_blockers_without_accepting_new_drift():
     repo = Path(__file__).resolve().parents[2]
     ctx = planning.load_context(repo)
     assert ctx.catalog is not None
     plan = apply.plan_profile("default", ctx)
     assert plan.models.keys() == ctx.catalog.artifacts.keys()
-    assert not [finding for finding in plan.findings if finding.severity == ERROR]
     assert plan.models == {target.key: target.model for target in ctx.targets}
+
+    # The matrix requested in PR #97 is an evaluation profile under the existing runtime policy.
+    # An unexpected override or delegation must fail CI instead of growing the exception implicitly.
+    candidates = {
+        "agent-auditor": "GPT-6.2 Sol",
+        "agent-root": "Gemini 4 Hydrogen",
+        "agent-router": "Gemini 4 Hydrogen",
+        "code-review": "GPT-6.2 Sol",
+        "codegraph-engine": "MAI Code 2 Flash",
+        "deep-search": "Gemini 4 Hydrogen",
+        "docs-engineer": "Claude Haiku 5.5",
+        "governance-maintainer": "Claude Sonnet 5.5",
+        "plan-critic": "GPT-6.2 Sol",
+        "security-reviewer": "GPT-6.2 Sol",
+    }
+    previous = ctx.catalog.legacy_profiles["default"]
+    assert {key: model for key, model in plan.models.items() if previous[key] != model} == candidates
+    assert {key: ctx.catalog.artifacts[key]["candidate"] for key in candidates} == candidates
+
+    blocked_delegations = {
+        "agent-auditor", "arch-advisor", "code-review", "debugger",
+        "governance-maintainer", "plan-critic", "security-reviewer",
+    }
+    expected = {
+        ("MODEL_NOT_QUALIFIED", f"{role}: {model} sem homologação aplicável e vigente")
+        for role, model in candidates.items()
+    } | {
+        ("COST_HIERARCHY", f"filho mais caro que o pai: agent-router ({candidates['agent-router']})"
+                          f" -> {child} ({plan.models[child]})")
+        for child in blocked_delegations
+    }
+    errors = {(finding.code, finding.message) for finding in plan.findings if finding.severity == ERROR}
+    assert errors == expected

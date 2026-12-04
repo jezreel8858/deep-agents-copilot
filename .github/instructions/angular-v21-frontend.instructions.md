@@ -1,5 +1,4 @@
 ---
-applyTo: ["**/*.ts", "**/*.js"]
 ---
 # Regras de estilo do Angular
 

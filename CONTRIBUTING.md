@@ -47,6 +47,10 @@ devem seguir o fluxo `@agent-router` → workflow canônico (ver
 `CLAUDE.md`; documentação de stack específica vai em
 `.github/instructions/*.instructions.md`.
 
+## Documentação, contratos e sincronização
+
+Ao mudar uma fonte canônica ou um contrato, confira os documentos derivados no [portal](docs/README.md) e os consumidores no [catálogo de contratos](docs/reference/contratos.md). Rode `python -m tools.governance_sync --check` e use o [relatório em leitura](tools/governance_sync/README.md) para inspecionar candidatos fora da cobertura atual. Registre o host e o nível de validação ao documentar capacidades. Preserve os planos históricos e o conteúdo manual fora dos blocos gerados.
+
 ## Código de Conduta
 
 Seja respeitoso e construtivo nas discussões. Issues e PRs fora de escopo ou

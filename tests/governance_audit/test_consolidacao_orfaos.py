@@ -62,7 +62,7 @@ def _arquivos() -> list[str]:
 
 
 def _linha_de_alias(rel: str, linha: str, nome: str) -> bool:
-    return rel == ".github/agents/catalog.yaml" and re.match(rf"^\s+{re.escape(nome)}:\s*\w+\s*$", linha) is not None
+    return rel == ".github/agents/catalog.yaml" and re.match(rf"^\s+{re.escape(nome)}:\s*[a-z][a-z0-9_-]*(?::[a-z][a-z0-9_-]*)*\s*$", linha) is not None
 
 
 # Nomes de agent que também são tipo de plano (R-064): pasta, `plan_type` e taxonomia

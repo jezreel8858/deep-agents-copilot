@@ -811,6 +811,10 @@ receipt:
   n: 1
   handoff_seq: 1
   agent: "@debugger"
+  agent_mode: triage
+  agent_mode_contract: 1
+  step_id: triagem_rca
+  workflow_trace_id: gateway-trace
   status: done
   step_delta:
     mode: readonly_analysis
@@ -819,8 +823,57 @@ receipt:
     assert governance_pipeline.gateway_graph_receipt(root, state, stage, receipt.replace("@debugger", "@developer")) is None
     accepted = governance_pipeline.gateway_graph_receipt(root, state, stage, receipt)
     assert accepted["completed"]["triagem_rca"]["agent"] == "@debugger"
+    assert accepted["completed"]["triagem_rca"]["agent_mode"] == "triage"
     next_state, next_stage = governance_pipeline.gateway_graph_dispatch(
         root, state["workflow"], "FAST", state["scope"], "other-trace", accepted, "next-dispatch",
     )
     assert next_state["trace"] == "gateway-trace"
     assert next_stage["step_id"] == "plano_materializacao"
+
+
+def test_gateway_candidate_plan_comes_from_the_validated_materialization(tmp_path):
+    from local_chat_gateway import governance_pipeline
+    import json
+
+    trace = "plan-output"
+    ref = "docs/plans/implementation/20261203-130000-materialized.md"
+    different = "docs/plans/implementation/20261203-130001-other.md"
+    artifact = tmp_path / ref
+    artifact.parent.mkdir(parents=True)
+    artifact.write_text(
+        "---\nstatus: DRAFT\napproved: false\nplan_type: implementation\nauthor: '@arch-advisor'\n"
+        "workflow: WORKFLOW-REFACTORING\nallowed_files: [order.py]\n---\n", encoding="utf8"
+    )
+    agent = "@docs-engineer"
+    stage = {"step_id": "plan_materialization", "nome": "plan_materialization", "n": 1,
+             "agent": agent, "agent_mode_contract": 1, "agent_mode": "author", "agent_modes": {agent: "author"},
+             "agent_skills": {agent: []}, "gate": "none", "output_contracts": {agent: "materialized_plan"},
+             "output_scope": {"workflow": "WORKFLOW-REFACTORING", "plan_types": ["implementation"]}}
+    state = {"workflow": "WORKFLOW-REFACTORING", "trace": trace, "pipeline": {"etapas": [stage]},
+             "completed": {}, "locked": False, "scope": {}}
+    receipt = {"agent": agent, "step_id": stage["step_id"], "agent_mode": "author", "agent_mode_contract": 1,
+               "workflow_trace_id": trace, "n": 1, "handoff_seq": 1, "status": "done", "plan_ref": different,
+               "step_delta": {"mode": "readonly_analysis", "plan_conformance": {"within_allowed_files": True, "out_of_scope_files": []},
+                           "materialized_plan_ref": ref}}
+    corpus_path = Path(__file__).resolve().parents[4] / "tests/operational_flow/governance_kernel_cases.json"
+    dependency = next(
+        case for case in json.loads(corpus_path.read_text(encoding="utf-8"))["receipt_dependencies"]
+        if case["id"] == "output_contract_unsatisfied"
+    )
+    assert stage["output_contracts"][agent] == dependency["contract"]
+    missing_output = {**receipt, "step_delta": dict(receipt["step_delta"])}
+    del missing_output["step_delta"]["materialized_plan_ref"]
+    from governance_runner.routing.graph_policy import validate_step
+
+    verdict = validate_step(tmp_path, state["pipeline"], {}, 1, agent, missing_output["step_delta"], completed={})
+    assert verdict["reasonCode"] == dependency["expected"]
+    assert governance_pipeline.gateway_graph_receipt(
+        tmp_path, state, stage, "```yaml\nreceipt: " + json.dumps(missing_output) + "\n```"
+    ) is None
+    assert state["completed"] == {}
+
+    accepted = governance_pipeline.gateway_graph_receipt(
+        tmp_path, state, stage, "```yaml\nreceipt: " + json.dumps(receipt) + "\n```"
+    )
+    assert accepted is not None
+    assert accepted["candidate_plan_ref"] == ref

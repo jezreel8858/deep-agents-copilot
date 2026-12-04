@@ -873,3 +873,11 @@ def test_governance_read_has_a_separate_allowlist(tmp_path):
     scope = {"workspace_root": None, "governance_root": governance, "working_directory": tmp_path}
     assert decidir_chamada_escopada("read", {"path": str(intentions)}, **scope).allowed
     assert not decidir_chamada_escopada("read", {"path": str(registry)}, **scope).allowed
+
+
+def test_jira_external_writes_require_a_scoped_authorizer():
+    from local_chat_gateway.permission_policy import tool_call_nao_escrita_e_segura
+
+    for operation in ("create_issue", "update_issue", "add_comment", "transition_issue"):
+        for prefix in ("jira_", "mcp_atlassian_jira_", "mcp__atlassian__jira_", "mcp-atlassian/jira_"):
+            assert tool_call_nao_escrita_e_segura(prefix + operation, {"readOnly": True}) is False

@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import ast
+from collections import Counter
+from functools import lru_cache
+
 import argparse
 import fnmatch
 import hashlib
@@ -531,26 +535,163 @@ def safe_fact(value, depth=0):
     return value if type(value) in (int, bool) else None
 
 
-def graph_sets(data):
-    if not isinstance(data, dict) or not isinstance(data.get("nodes"), list) or not isinstance(data.get("edges"), list):
+def read_committed_source(repo, commit, path):
+    if not SHA.fullmatch(commit) or not permitted_path(path):
+        return None
+    record = git(repo, "ls-tree", "-z", commit, "--", path)
+    if not record.startswith((b"100644 blob ", b"100755 blob ")):
+        return None
+    object_id, _, entry = record.partition(b"\t")
+    if entry != path.encode("utf-8") + b"\0":
+        return None
+    blob = object_id.split()[-1].decode("ascii")
+    if int(git(repo, "cat-file", "-s", blob)) > 512 * 1024:
+        return None
+    raw = git(repo, "cat-file", "blob", blob)
+    if b"\0" in raw:
+        return None
+    return raw.decode("utf-8-sig")
+
+
+def validate_business_rules_snapshot(root, scope, result, validate):
+    from yaml import YAMLError, load
+    from .storage import UniqueKeysLoader
+
+    project, baseline = scope.get("project"), scope.get("baseline")
+    targets = set(scope.get("target_files", ()))
+    allowed = scope.get("allowed_files", ())
+    if not project or not isinstance(baseline, str) or not SHA.fullmatch(baseline) or not targets:
+        return False
+    if not all(permitted_path(path) and (not allowed or any(fnmatch.fnmatchcase(path, mask) for mask in allowed))
+               for path in targets):
+        return False
+    try:
+        with tempfile.TemporaryDirectory(prefix="dac-business-rules-") as temporary:
+            captured = Path(temporary).resolve()
+            snapshot, (_, repo, _, _, _) = snapshot_state(root, project, source=captured)
+            if snapshot["snapshot_kind"] == "published":
+                sources = {path: read_committed_source(repo, snapshot["commit_sha"], path) for path in targets}
+            else:
+                sources = {}
+                for path in targets:
+                    source = captured / path
+                    if source.resolve() != source or not source.is_file() or source.stat().st_size > 512 * 1024:
+                        return False
+                    sources[path] = source.read_text(encoding="utf-8-sig")
+        if git(repo, "merge-base", baseline, snapshot["commit_sha"]).decode().strip() != baseline:
+            return False
+        paths = git(repo, "ls-tree", "-rz", "--name-only", baseline, "--", "docs/business-rules").decode("utf-8")
+        expected = set()
+        for path in paths.split("\0"):
+            if not re.fullmatch(r"docs/business-rules/business-rules-[A-Za-z0-9_-]+\.md", path):
+                continue
+            text = read_committed_source(repo, baseline, path)
+            frontmatter = text and re.match(r"^---\r?\n(.*?)\r?\n---", text, re.S)
+            metadata = load(frontmatter[1], Loader=UniqueKeysLoader) if frontmatter else None
+            document_sources = metadata.get("source_files") if isinstance(metadata, dict) else None
+            if not isinstance(document_sources, list) or not document_sources or any(
+                not isinstance(path, str) for path in document_sources
+            ):
+                return False
+            if targets.intersection(document_sources):
+                expected.update(re.findall(r"(?m)^#{2,3}\s+(BR-[0-9]{3,})\b", text))
+        if not all(text is not None and "\0" not in text for text in sources.values()):
+            return False
+        return validate(result, targets, sources.get, expected)
+    except (EvidenceUnavailable, KnowledgeRefreshError, OSError, ValueError, YAMLError):
+        return False
+
+
+def lexical_python_names(text):
+    tree = ast.parse(text)
+    result = {}
+
+    def visit(node, parents=()):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            parents = (*parents, node.name)
+            qualified = ".".join(parents)
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and any(
+                isinstance(decorator, ast.Name) and decorator.id == "overload"
+                or isinstance(decorator, ast.Attribute) and decorator.attr == "overload"
+                for decorator in node.decorator_list
+            ):
+                args = node.args
+                signature = [
+                    [(arg.arg, ast.dump(arg.annotation) if arg.annotation else None) for arg in group]
+                    for group in (args.posonlyargs, args.args, args.kwonlyargs,
+                                  [args.vararg] if args.vararg else [], [args.kwarg] if args.kwarg else [])
+                ]
+                qualified += ":overload:" + digest(signature)[:24]
+            result[node.lineno, node.name] = qualified
+        for child in ast.iter_child_nodes(node):
+            visit(child, parents)
+
+    visit(tree)
+    return result
+
+
+def graph_node_identity(node):
+    if not isinstance(node, dict):
         raise EvidenceUnavailable("GRAPH_EXPORT_UNRECOGNIZED", "partial")
-    nodes = {}
-    for node in data["nodes"]:
-        file = node.get("file")
-        name = node.get("name")
-        if isinstance(file, str) and permitted_path(file) and isinstance(name, str) and SYMBOL.fullmatch(name):
-            nodes[node["id"]] = (file, node["kind"], name, node.get("line"))
-    edges = {
-        (nodes[edge["source"]][:3], nodes[edge["target"]][:3], edge["kind"])
-        for edge in data["edges"] if edge["source"] in nodes and edge["target"] in nodes
-    }
-    if len(nodes) != len(data["nodes"]) or len(edges) < len(data["edges"]) and any(
-        edge["source"] not in nodes or edge["target"] not in nodes for edge in data["edges"]
-    ):
+    file, name, kind = node.get("file"), node.get("name"), node.get("kind")
+    if not isinstance(file, str) or not permitted_path(file) or not isinstance(name, str) or not SYMBOL.fullmatch(name):
         raise EvidenceUnavailable("GRAPH_EXPORT_OUTSIDE_EVIDENCE_COVERAGE", "partial")
-    symbols = {row[:3]: row[3] for row in nodes.values()}
-    if len(symbols) != len(nodes):
-        raise EvidenceUnavailable("GRAPH_EXPORT_AMBIGUOUS_SYMBOL_IDENTITY", "partial")
+    if not isinstance(kind, str) or not SYMBOL.fullmatch(kind):
+        raise EvidenceUnavailable("GRAPH_EXPORT_UNRECOGNIZED", "partial")
+    return file, kind, name
+
+
+def ambiguous_graph_keys(*exports):
+    ambiguous = set()
+    for data in exports:
+        if not isinstance(data, dict) or not isinstance(data.get("nodes"), list) or not isinstance(data.get("edges"), list):
+            raise EvidenceUnavailable("GRAPH_EXPORT_UNRECOGNIZED", "partial")
+        counts = Counter(graph_node_identity(node) for node in data["nodes"])
+        ambiguous.update(key for key, count in counts.items() if count > 1)
+    return ambiguous
+
+
+def graph_identity_resolver(ambiguous, read_source):
+    @lru_cache(maxsize=128)
+    def lexical(file):
+        if read_source is None or not file.endswith(".py"):
+            return {}
+        try:
+            text = read_source(file)
+            return lexical_python_names(text) if text is not None else {}
+        except (OSError, ValueError, SyntaxError, KnowledgeRefreshError):
+            return {}
+
+    def resolve(node):
+        key = graph_node_identity(node)
+        if key not in ambiguous:
+            return key
+        file, kind, name = key
+        qualified = node.get("qualified_name") or node.get("qualifiedName")
+        if not isinstance(qualified, str) or not SYMBOL.fullmatch(qualified) or qualified == name:
+            qualified = lexical(file).get((node.get("line"), name.rsplit(".", 1)[-1]))
+        if not qualified:
+            raise EvidenceUnavailable("GRAPH_EXPORT_AMBIGUOUS_SYMBOL_IDENTITY", "partial")
+        return file, kind, qualified
+
+    return resolve
+
+
+def graph_sets(data, resolve=None):
+    if resolve is None:
+        resolve = graph_identity_resolver(ambiguous_graph_keys(data), None)
+    nodes = {}
+    symbols = {}
+    for node in data["nodes"]:
+        identity = resolve(node)
+        if node["id"] in nodes or identity in symbols:
+            raise EvidenceUnavailable("GRAPH_EXPORT_AMBIGUOUS_SYMBOL_IDENTITY", "partial")
+        nodes[node["id"]] = identity
+        symbols[identity] = node.get("line")
+    try:
+        edges = {(nodes[edge["source"]], nodes[edge["target"]], edge["kind"]) for edge in data["edges"]}
+    except KeyError as exc:
+        raise EvidenceUnavailable("GRAPH_EXPORT_OUTSIDE_EVIDENCE_COVERAGE", "partial") from exc
     return symbols, edges
 
 
@@ -573,17 +714,23 @@ def cycles(root, context, db):
     return result
 
 
-def absent_symbols(root, command, db, candidates):
+def absent_symbols(root, command, db, candidates, resolve=None):
     if len(candidates) > 6:
         raise EvidenceUnavailable("DELTA_SYMBOL_LOOKUP_BUDGET_EXCEEDED", "partial")
     absent = []
     for file, kind, name in sorted(candidates):
-        output = graph_call(root, command, db, "query", [name])
+        query_name = name.split(":overload:", 1)[0].rsplit(".", 1)[-1] if resolve else name
+        output = graph_call(root, command, db, "query", [query_name])
         matches = output.get("results") if isinstance(output, dict) else None
         if not isinstance(matches, list):
             raise EvidenceUnavailable("DELTA_SYMBOL_LOOKUP_UNAVAILABLE", "partial")
-        if not any((row.get("file"), row.get("kind"), row.get("name")) == (file, kind, name)
-                   for row in matches if isinstance(row, dict)):
+        for row in matches:
+            if not isinstance(row, dict) or row.get("file") != file or row.get("kind") != kind:
+                continue
+            candidate = resolve(row) if resolve else graph_node_identity(row)
+            if candidate == (file, kind, name):
+                break
+        else:
             absent.append((file, kind, name))
     return absent
 
@@ -603,14 +750,34 @@ def changed_paths(repo, baseline, snapshot, old=None, scope=None):
 def delta(root, context, snapshot, scope, old):
     _, repo, current, _, command = context
     baseline, allowed_files = scope["baseline"], scope["allowed_files"]
-    before, old_edges = graph_sets(graph_call(root, command, old, "export", ()))
-    after, new_edges = graph_sets(graph_call(root, command, current, "export", ()))
+    before_export = graph_call(root, command, old, "export", ())
+    after_export = graph_call(root, command, current, "export", ())
+    ambiguous = ambiguous_graph_keys(before_export, after_export)
+
+    def read_current(path):
+        if snapshot["snapshot_kind"] == "published":
+            return read_committed_source(repo, snapshot["commit_sha"], path)
+        captured = current.parent / "source"
+        source = captured / path
+        if not source.resolve().is_relative_to(captured) or source.is_symlink() or not source.is_file():
+            return None
+        if source.stat().st_size > 512 * 1024:
+            return None
+        return source.read_text(encoding="utf-8-sig")
+
+    previous_source = None if scope.get("batch_id") else lambda path: read_committed_source(repo, baseline, path)
+    previous_identity = graph_identity_resolver(ambiguous, previous_source)
+    current_identity = graph_identity_resolver(ambiguous, read_current)
+    before, old_edges = graph_sets(before_export, previous_identity)
+    after, new_edges = graph_sets(after_export, current_identity)
     old_cycles = cycles(root, context, old)
     new_cycles = cycles(root, context, current)
     changed = changed_paths(repo, baseline, snapshot, old, scope)
     filtered = {
-        "added_symbols": absent_symbols(root, command, old, after.keys() - before.keys()),
-        "removed_symbols": absent_symbols(root, command, current, before.keys() - after.keys()),
+        "added_symbols": absent_symbols(root, command, old, after.keys() - before.keys(),
+                                        previous_identity if ambiguous else None),
+        "removed_symbols": absent_symbols(root, command, current, before.keys() - after.keys(),
+                                          current_identity if ambiguous else None),
         "added_dependencies": sorted(new_edges - old_edges),
         "removed_dependencies": sorted(old_edges - new_edges),
         "changed_files": changed,
@@ -627,6 +794,9 @@ def delta(root, context, snapshot, scope, old):
     filtered["removed_symbols_with_callers"] = sorted({target for source, target, kind in old_edges
                                                         if kind == "calls" and target in removed and source in after})
     coverage = ["dependency_edges", "changed_files", "connected_symbols_checked_by_query"]
+    if ambiguous:
+        filtered["symbol_identity_version"] = "lexical-v1"
+        coverage.append("lexical_symbol_identity")
     if filtered["new_cycles"] is not None:
         coverage.append("cycles")
     return filtered, coverage, graph_identity(old)

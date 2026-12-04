@@ -530,7 +530,7 @@ A análise formal identificou **4 classes de equivalência de risco alto/médio*
 
 A presente estratégia delimita com clareza as fronteiras de atuação, reafirmando que:
 1. **Avaliação da qualidade de respostas de LLMs downstream**: Continua sob responsabilidade exclusiva da camada observacional em `tests/evals/` e da skill `agent-evals-lab` (DeepEval, Ragas, MLflow, Langfuse), não sendo objeto desta suíte determinística.
-2. **Implementação de código de testes**: Esta especificação define a arquitetura e os requisitos formais de teste; a codificação dos testes unitários compete aos papéis de implementação (`@python-router` / implementer Python).
+2. **Implementação de código de testes**: Esta especificação define a arquitetura e os requisitos formais de teste; a codificação dos testes unitários compete aos papéis de implementação (`@test-engineer` com contexto técnico Python).
 3. **Infraestrutura de CI além do especificado**: Não altera runners de Actions, permissões de repositório ou segredos além das definições de workflow descritas em §5.3.
 4. **Camada de Frontend / UI**: Escopo totalmente desacoplado de interfaces gráficas; dashboards e métricas permanecem delegados ao Langfuse Cloud / OTel Collector.
 
@@ -627,10 +627,10 @@ Os testes determinísticos provam que, **no runner**, a governança é estrutura
 ### 13.1 Context Firewall — Divisão de Tarefas
 
 #### [BACKEND_TASKS]
-1. Pacote `governance_runner.routing` (model, graph_loader + schema, router, state_machine, drift, handoff) — Especialista: `@python-router` → implementer Python
+1. Pacote `governance_runner.routing` (model, graph_loader + schema, router, state_machine, drift, handoff) — Especialista: `@developer` com contexto técnico Python
 2. Adições aditivas ao `routing-graph.yaml` (RG-01..RG-03) + atualização de `casos-roteamento.yaml` — Especialista: `@docs-engineer` (governança) com `WORKFLOW-GOVERNANCE-MAINTENANCE`
-3. `tests/routing_unit/` conforme §7 + convergência do `workflow_eval_simulator.py` — Especialista: `@arch-advisor` (modo `test_strategy`) → `@python-router`
-4. `sdk_adapter`, `budget`, `reporters`, `telemetry` + 3 workflows YAML — Especialista: `@python-router` (após PoC aprovada)
+3. `tests/routing_unit/` conforme §7 + convergência do `workflow_eval_simulator.py` — Especialista: `@arch-advisor` (modo `test_strategy`) → `@test-engineer` com contexto técnico Python
+4. `sdk_adapter`, `budget`, `reporters`, `telemetry` + 3 workflows YAML — Especialista: `@developer` com contexto técnico Python (após PoC aprovada)
 
 #### [FRONTEND_TASKS]
 - Não aplicável (sem UI). Dashboard de custo é configuração de Langfuse, não código de frontend.

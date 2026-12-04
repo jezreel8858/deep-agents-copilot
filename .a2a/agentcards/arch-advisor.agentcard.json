@@ -15,7 +15,7 @@
   "skills": [
     "agent-contracts",
     "context-mode",
-    "specialist-hybrid-advisory-implementation-patterns",
+    "technical-context-resolution",
     "design-pattern-selection-patterns",
     "integration-contract-analysis",
     "requirements-engineering-patterns",
@@ -68,6 +68,21 @@
   "metadata": {
     "catalog_source": ".github/agents/catalog.yaml",
     "priority": 8.0,
-    "estimated_time_minutes": 20
+    "estimated_time_minutes": 20,
+    "operational_modes": {
+      "contract": 1,
+      "default": "default",
+      "declared": [
+        "business_rules:analyze",
+        "ddd",
+        "default",
+        "feature_planning",
+        "prompt_synthesis",
+        "refactoring_planning",
+        "requirements",
+        "solution",
+        "test_strategy"
+      ]
+    }
   }
 }

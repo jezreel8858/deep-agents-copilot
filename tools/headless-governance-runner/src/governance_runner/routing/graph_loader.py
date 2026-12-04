@@ -30,6 +30,8 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+
+from governance_runner.routing.graph_policy import AGENT_MODE, resolve_capability
 from jsonschema import ValidationError as _JsonSchemaValidationError
 from jsonschema import validate as _jsonschema_validate
 
@@ -217,7 +219,27 @@ def _construir_condicoes(bruto: dict[str, Any] | None) -> CondicaoAresta:
     )
 
 
-def _construir_arestas(bruto: list[dict[str, Any]], nos_ids: frozenset[str]) -> tuple[Aresta, ...]:
+def _ler_agent_mode(item: dict[str, Any], agents: tuple[str, ...], catalog: dict | None) -> str | None:
+    explicit = item.get("agent_mode")
+    legacy = {item[field] for field in ("modo", "modo_revisao") if isinstance(item.get(field), str)
+              and item[field] != "advisory_read_only"}
+    if len(legacy) > 1 or (explicit is not None and legacy and explicit not in legacy):
+        raise GraphValidationError("agent_mode conflita com o modo legado")
+    mode = explicit if explicit is not None else next(iter(legacy), None)
+    if mode is None:
+        return None
+    if not isinstance(mode, str) or not AGENT_MODE.fullmatch(mode):
+        raise GraphValidationError("agent_mode inválido")
+    if catalog is not None and agents:
+        try:
+            for agent in agents:
+                resolve_capability(catalog, agent, mode)
+        except ValueError as exc:
+            raise GraphValidationError(f"modo {mode!r} inválido para {agents!r}") from exc
+    return mode
+
+
+def _construir_arestas(bruto: list[dict[str, Any]], nos_ids: frozenset[str], catalog: dict | None = None) -> tuple[Aresta, ...]:
     arestas: list[Aresta] = []
     for item in bruto:
         de = item["de"]
@@ -232,6 +254,7 @@ def _construir_arestas(bruto: list[dict[str, Any]], nos_ids: frozenset[str]) -> 
                 threshold_score=float(item.get("threshold_score", 0)),
                 nivel_routing=item.get("nivel_routing", "rule-based"),
                 condicoes=_construir_condicoes(item.get("condicoes")),
+                agent_mode=_ler_agent_mode(item, _tokenizar(para), catalog),
             )
         )
     return tuple(arestas)
@@ -267,7 +290,7 @@ def _extrair_agent_permitidos(estado: dict[str, Any], etapa: int, workflow_id: s
     return frozenset(tokens)
 
 
-def _construir_workflows(bruto: list[dict[str, Any]], nos_ids: frozenset[str]) -> tuple[WorkflowSpec, ...]:
+def _construir_workflows(bruto: list[dict[str, Any]], nos_ids: frozenset[str], catalog: dict | None = None) -> tuple[WorkflowSpec, ...]:
     workflows: list[WorkflowSpec] = []
     for item in bruto:
         workflow_id_bruto = item["id"]
@@ -304,6 +327,7 @@ def _construir_workflows(bruto: list[dict[str, Any]], nos_ids: frozenset[str]) -
                     sub_rotinas_permitidas=frozenset(sub_rotinas),
                     requer_aprovacao=bool(estado.get("checkpoint_humano")),
                     proxima=proxima,
+                    agent_mode=_ler_agent_mode(estado, tuple(sorted(agent_permitidos)), catalog),
                 )
             )
         gatilhos_bruto = item.get("gatilhos", ())
@@ -426,8 +450,10 @@ def carregar_grafo(caminho_yaml: Path, caminho_schema: Path) -> Grafo:
     _validar_entry_point_unico(nos)
     nos_ids = frozenset(n.id for n in nos)
 
-    arestas = _construir_arestas(documento.get("arestas", []), nos_ids)
-    workflows = _construir_workflows(documento.get("workflows", []), nos_ids)
+    catalog_path = caminho_yaml.with_name("catalog.yaml")
+    catalog = _carregar_yaml(catalog_path).get("agents") if catalog_path.is_file() else None
+    arestas = _construir_arestas(documento.get("arestas", []), nos_ids, catalog)
+    workflows = _construir_workflows(documento.get("workflows", []), nos_ids, catalog)
     _validar_workflow_fallback(nos, workflows)
 
     _validar_ausencia_de_ciclos(nos, arestas)

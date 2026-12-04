@@ -197,7 +197,8 @@ python -m pip install -r tests/requirements.txt
 ### Comandos de Execução Recomendados
 
 ```bash
-# 1. Executar a suíte completa (108 testes, execução em ~7s)
+# 1. Listar os testes do checkout atual e executar a suíte completa
+python -m pytest tests/ --collect-only -q
 python -m pytest tests/ -v
 
 # 2. Executar apenas os testes de governança e templates

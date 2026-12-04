@@ -47,7 +47,7 @@
     "data_sensitivity": "internal"
   },
   "model_preferences": {
-    "recommended_model": "MAI Code 2",
+    "recommended_model": "Claude Sonnet 5.5",
     "cost_tier": "1x"
   },
   "input_contract": {
@@ -66,6 +66,15 @@
   "metadata": {
     "catalog_source": ".github/agents/catalog.yaml",
     "priority": 8.9,
-    "estimated_time_minutes": 20
+    "estimated_time_minutes": 20,
+    "operational_modes": {
+      "contract": 1,
+      "default": "default",
+      "declared": [
+        "binding",
+        "create",
+        "default"
+      ]
+    }
   }
 }

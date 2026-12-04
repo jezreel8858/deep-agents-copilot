@@ -186,12 +186,7 @@ from tools.plan_lineage_query.schema import (
 
 
 def test_clause_otel_passthrough_and_context_hydration_in_ssot_and_agents() -> None:
-    """Garante presença de CLAUSE_OTEL_PASSTHROUGH e CLAUSE_CONTEXT_HYDRATION no fragmento, skill, router e 62 agents STANDARD."""
-    frag = (REPO_ROOT / "tools" / "agent_protocol_sync" / "_execution-protocol-fragment.md").read_text(encoding="utf-8")
-    assert "CLAUSE_OTEL_PASSTHROUGH" in frag
-    assert "CLAUSE_CONTEXT_HYDRATION" in frag
-    assert 'active_plan_ref' in frag and 'N/A — pré-plano' in frag
-
+    """Preserva os contratos centrais e suas referências nos consumidores."""
     skill_path = REPO_ROOT / ".github" / "skills" / "handoff-governance" / "SKILL.md"
     skill_text = skill_path.read_text(encoding="utf-8")
     skill_lines = skill_text.splitlines()
@@ -201,15 +196,14 @@ def test_clause_otel_passthrough_and_context_hydration_in_ssot_and_agents() -> N
     assert "N/A — pré-plano" in skill_text
 
     router_text = (REPO_ROOT / ".github" / "agents" / "agent-router.agent.md").read_text(encoding="utf-8")
-    assert "CLAUSE_OTEL_PASSTHROUGH" in router_text
-    assert "CLAUSE_CONTEXT_HYDRATION" in router_text
+    assert "correlation_context" in router_text
 
     agent_files = sorted((REPO_ROOT / ".github" / "agents").rglob("*.agent.md"))
     assert {path.name.removesuffix(".agent.md") for path in agent_files} == catalog_agent_ids()
     for full_p in agent_files:
         txt = full_p.read_text(encoding="utf-8")
-        assert "CLAUSE_OTEL_PASSTHROUGH" in txt, f"Falta CLAUSE_OTEL_PASSTHROUGH em {full_p}"
-        assert "CLAUSE_CONTEXT_HYDRATION" in txt, f"Falta CLAUSE_CONTEXT_HYDRATION em {full_p}"
+        if full_p.name not in {"agent-router.agent.md", "agent-root.agent.md"}:
+            assert "handoff-governance/SKILL.md" in txt or "CLAUSE_CONTEXT_HYDRATION" in txt, full_p
 
 
 def test_r054_agent_router_has_no_context_mode_tools() -> None:

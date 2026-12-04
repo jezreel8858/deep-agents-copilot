@@ -47,7 +47,7 @@
     "data_sensitivity": "internal"
   },
   "model_preferences": {
-    "recommended_model": "Grok 4.7",
+    "recommended_model": "GPT-6.2 Sol",
     "cost_tier": "1x"
   },
   "input_contract": {
@@ -66,6 +66,13 @@
   "metadata": {
     "catalog_source": ".github/agents/catalog.yaml",
     "priority": 4.55,
-    "estimated_time_minutes": 25
+    "estimated_time_minutes": 25,
+    "operational_modes": {
+      "contract": 1,
+      "default": "default",
+      "declared": [
+        "default"
+      ]
+    }
   }
 }

@@ -64,7 +64,7 @@ Identifique o workflow ativo e o estado específico de invocação. Declare comp
 ### 3. Execução Técnica Deliberativa
 - Consulte `@codegraph-engine` para quaisquer dependências estruturais ou de blast radius.
 - Conduza interrogatório socrático estruturado (`structured-intake-patterns`) via `ask_questions` caso requisitos, fronteiras de contexto ou trade-offs técnicos permaneçam ambíguos.
-- Use a [rubrica compartilhada de arquitetura](../skills/specialist-hybrid-advisory-implementation-patterns/references/shared-architecture-rubric.md) para fundamentar as especificações estritamente necessárias ao estado ativo. Preserve o contrato técnico por stack e o checkpoint R-058 quando aplicável.
+- Use a [rubrica compartilhada de arquitetura](../../specialist-hybrid-advisory-implementation-patterns/references/shared-architecture-rubric.md) para fundamentar as especificações estritamente necessárias ao estado ativo. Preserve o contrato técnico por stack e o checkpoint R-058 quando aplicável.
 - Mantenha conformidade com os princípios Spec-First e Context Firewall.
 
 ### 4. Emissão da Saída Padronizada e Encerramento

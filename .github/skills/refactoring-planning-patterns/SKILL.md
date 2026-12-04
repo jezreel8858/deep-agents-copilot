@@ -142,7 +142,7 @@ Cada nó do plano de refatoração deve ser estruturado com contratos estritos:
 | Campo | Descrição |
 |---|---|
 | **Task ID & Propósito** | Identificador sequencial único e objetivo único (*Single Concern*) |
-| **Executor Especialista** | Agente de stack responsável (`@angular-engineer`, `@spring-boot-engineer`, etc.) |
+| **Executor Especialista** | `@developer` com contexto técnico da stack |
 | **Gate In (Pré-condições)** | Testes de caracterização verdes, workspace limpo, branches alinhadas |
 | **Ação Determinística** | Escopo delimitado (máx. 1 a 3 arquivos por passo) |
 | **Gate Out (Pós-condições)**| Suíte de testes 100% verde, compilação sem warnings/erros, diff mínimo |

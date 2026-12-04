@@ -52,7 +52,7 @@
     "data_sensitivity": "internal"
   },
   "model_preferences": {
-    "recommended_model": "Claude Sonnet 5.5",
+    "recommended_model": "Gemini 4 Hydrogen",
     "cost_tier": "1x"
   },
   "input_contract": {
@@ -71,6 +71,13 @@
   "metadata": {
     "catalog_source": ".github/agents/catalog.yaml",
     "priority": 7,
-    "estimated_time_minutes": 25
+    "estimated_time_minutes": 25,
+    "operational_modes": {
+      "contract": 1,
+      "default": "default",
+      "declared": [
+        "default"
+      ]
+    }
   }
 }

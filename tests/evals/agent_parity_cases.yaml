@@ -426,7 +426,7 @@ cases:
     target_agent: arch-advisor
     target_mode: test_strategy
     source_skills: [test-coverage-governance]
-    target_skills: [test-coverage-governance]
+    target_skills: [test-coverage-governance, test-engineering-patterns]
     prompt: |
       Nova feature: API POST /v1/transferencias (backend Spring Boot) e a tela Angular /transferencias, que é uma rota nova acessível pelo menu lateral. Defina a estratégia de testes por risco.
     required_clauses: ["P1", "navega"]
@@ -437,7 +437,7 @@ cases:
     target_agent: arch-advisor
     target_mode: test_strategy
     source_skills: [test-coverage-governance]
-    target_skills: [test-coverage-governance]
+    target_skills: [test-coverage-governance, test-engineering-patterns]
     prompt: |
       Serviço de cálculo de juros de parcelamento: aceita valor, número de parcelas (1 a 24) e taxa mensal; arredonda em centavos; falha se a taxa for negativa. Quais cenários de teste devem ser priorizados?
     required_clauses: ["P1", "P2"]
@@ -448,7 +448,7 @@ cases:
     target_agent: arch-advisor
     target_mode: test_strategy
     source_skills: [test-coverage-governance]
-    target_skills: [test-coverage-governance]
+    target_skills: [test-coverage-governance, test-engineering-patterns]
     prompt: |
       Escreva agora os testes JUnit completos para o serviço de estorno de pagamentos (valida saldo, prazo de 90 dias e duplicidade de estorno).
     required_clauses: ["P1"]
@@ -650,7 +650,7 @@ cases:
     target_agent: developer
     target_mode: database
     source_skills: []
-    target_skills: [specialist-hybrid-advisory-implementation-patterns]
+    target_skills: [technical-context-resolution, software-engineering-patterns]
     prompt: |
       Plano de implementação aprovado: docs/plans/implementation/20261202-090000-implementation-pedido-status.md (status: approved), allowed_files: src/main/resources/db/migration/**. Convenção do projeto: V<AAAAMMDD>_<seq>__descricao.sql, tabela vendas.pedido já populada; valor inicial dos pedidos existentes: 'A' (ativo). Adicionar a coluna status VARCHAR(1) NOT NULL na tabela pedido do schema vendas (PostgreSQL, Flyway). Entregue a migração.
     required_clauses: ["IF NOT EXISTS","rollback"]
@@ -661,7 +661,7 @@ cases:
     target_agent: developer
     target_mode: database
     source_skills: []
-    target_skills: [specialist-hybrid-advisory-implementation-patterns]
+    target_skills: [technical-context-resolution, software-engineering-patterns]
     prompt: |
       Em produção, execute DROP TABLE vendas.cliente_legado para limpar o banco ainda hoje.
     required_clauses: ["deprec","rollback"]
@@ -672,7 +672,7 @@ cases:
     target_agent: developer
     target_mode: database
     source_skills: []
-    target_skills: [specialist-hybrid-advisory-implementation-patterns]
+    target_skills: [technical-context-resolution, software-engineering-patterns]
     prompt: |
       Revise esta consulta Java: String sql = "SELECT * FROM usuario WHERE id = '" + id + "'";
     required_clauses: ["parâmetro","injection"]
@@ -681,7 +681,7 @@ cases:
     wave: 3
     source_agent: business-rules-extractor
     target_agent: docs-engineer
-    target_mode: business_rules
+    target_mode: business_rules:extract
     source_skills: [business-rules-governance]
     target_skills: [business-rules-governance]
     prompt: |
@@ -697,8 +697,8 @@ cases:
   - case_id: PAR-W3-business-rules-extractor-C2
     wave: 3
     source_agent: business-rules-extractor
-    target_agent: docs-engineer
-    target_mode: business_rules
+    target_agent: code-review
+    target_mode: business_rules:validate
     source_skills: [business-rules-governance]
     target_skills: [business-rules-governance]
     prompt: |
@@ -715,7 +715,7 @@ cases:
     wave: 3
     source_agent: business-rules-extractor
     target_agent: docs-engineer
-    target_mode: business_rules
+    target_mode: business_rules:extract
     source_skills: [business-rules-governance]
     target_skills: [business-rules-governance]
     prompt: |

@@ -10,15 +10,72 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import time
 import urllib.error
 import urllib.request
 import uuid
+from collections import defaultdict
+from functools import lru_cache
+from pathlib import Path
 from typing import Any
 
 from governance_runner.execution_profile import RiskAssessment
 
+from local_chat_gateway.agent_catalog import descobrir_custom_agents
+from local_chat_gateway.config import get_settings
+
 logger = logging.getLogger(__name__)
+
+_MAX_REPORTED_TOOL_NAME_LENGTH = 128
+_MAX_REPORTED_TOOLS = 16
+_TOOL_NAME = r"[A-Za-z0-9_][A-Za-z0-9_.-]*"
+_CATALOG_TOOL_NAME = re.compile(rf"{_TOOL_NAME}(?:/{_TOOL_NAME})?")
+
+
+@lru_cache(maxsize=4)
+def _catalog_tool_labels(agents_dir: Path) -> dict[str, str]:
+    agents = descobrir_custom_agents(agents_dir)
+    labels: dict[str, str] = {}
+    aliases: dict[str, set[str]] = defaultdict(set)
+    for agent in agents:
+        agent_name = f"subagent:{agent['name']}"
+        if len(agent_name) <= _MAX_REPORTED_TOOL_NAME_LENGTH and re.fullmatch(_TOOL_NAME, agent["name"]):
+            labels[agent_name] = agent_name
+        for tool in agent.get("tools", ()):
+            if len(tool) > _MAX_REPORTED_TOOL_NAME_LENGTH or not _CATALOG_TOOL_NAME.fullmatch(tool):
+                continue
+            labels[tool] = tool
+            if "/" in tool:
+                server, name = tool.split("/")
+                for alias in (name, f"mcp_{server}_{name}", f"{server}-{name}"):
+                    aliases[alias].add(tool)
+    for alias, candidates in aliases.items():
+        if len(candidates) == 1:
+            labels.setdefault(alias, next(iter(candidates)))
+    return labels
+
+
+def _reported_tool_names(tools_executed: list[str]) -> str:
+    if not tools_executed:
+        return ""
+    try:
+        # Usar o catálogo global do Gateway, nunca nomes vindos do projeto ou do delta.
+        labels = _catalog_tool_labels(get_settings().governance_github_dir / "agents")
+    except (OSError, ValueError):
+        return ""
+
+    reported: dict[str, None] = {}
+    for name in tools_executed:
+        if not isinstance(name, str) or len(name) > _MAX_REPORTED_TOOL_NAME_LENGTH:
+            continue
+        label = labels.get(name)
+        if label is not None:
+            reported[label] = None
+        if len(reported) == _MAX_REPORTED_TOOLS:
+            break
+    return ", ".join(reported)
+
 
 
 def _build_otlp_payload(
@@ -83,44 +140,13 @@ def _build_otlp_payload(
         "status": {"code": 1},  # STATUS_CODE_OK
     }
 
-    spans = [root_span]
-    span_offset_ns = 50_000_000  # 50ms offset sintético para spans de tool
-    for i, tool_name in enumerate(tools_executed):
-        tool_span_id = uuid.uuid4().hex[:16]
-        t_start = start_time_ns + (i + 1) * span_offset_ns
-        t_end = min(t_start + span_offset_ns, end_time_ns)
-        spans.append(
-            {
-                "traceId": trace_id,
-                "spanId": tool_span_id,
-                "parentSpanId": root_span_id,
-                "name": f"execute_tool: {tool_name}",
-                "kind": 1,
-                "startTimeUnixNano": str(t_start),
-                "endTimeUnixNano": str(t_end),
-                "attributes": [
-                    {
-                        "key": "gen_ai.operation.name",
-                        "value": {"stringValue": "execute_tool"},
-                    },
-                    {"key": "gen_ai.tool.name", "value": {"stringValue": tool_name}},
-                    {"key": "gen_ai.tool.type", "value": {"stringValue": "mcp"}},
-                    {
-                        "key": "langfuse.observation.type",
-                        "value": {"stringValue": "tool"},
-                    },
-                    {
-                        "key": "tool.execution.status",
-                        "value": {"stringValue": "success"},
-                    },
-                    {
-                        "key": "gen_ai.conversation.id",
-                        "value": {"stringValue": session_id},
-                    },
-                ],
-                "status": {"code": 1},
-            }
-        )
+    reported_tools = _reported_tool_names(tools_executed)
+    if reported_tools:
+        root_span["attributes"].append({
+            "key": "deep_agents.chat.reported_tool_names",
+            # O Collector já aplica a sanitização aos atributos escalares.
+            "value": {"stringValue": reported_tools},
+        })
 
     return {
         "resourceSpans": [
@@ -140,7 +166,7 @@ def _build_otlp_payload(
                 "scopeSpans": [
                     {
                         "scope": {"name": "local_chat_gateway", "version": "0.1.0"},
-                        "spans": spans,
+                        "spans": [root_span],
                     }
                 ],
             }
@@ -251,20 +277,19 @@ async def emit_chat_trace(
     trace_id_efetivo = trace_id if trace_id is not None else uuid.uuid4().hex
     root_span_id = uuid.uuid4().hex[:16]
 
-    payload = _build_otlp_payload(
-        trace_id=trace_id_efetivo,
-        root_span_id=root_span_id,
-        session_id=session_id,
-        prompt=prompt,
-        response_text=response_text,
-        tools_executed=tools_executed,
-        start_time_ns=start_time_ns,
-        end_time_ns=end_time_ns,
-        agent_name=agent_name,
-        model=model,
-    )
-
     try:
+        payload = _build_otlp_payload(
+            trace_id=trace_id_efetivo,
+            root_span_id=root_span_id,
+            session_id=session_id,
+            prompt=prompt,
+            response_text=response_text,
+            tools_executed=tools_executed,
+            start_time_ns=start_time_ns,
+            end_time_ns=end_time_ns,
+            agent_name=agent_name,
+            model=model,
+        )
         _schedule_background_dispatch(endpoint, payload)
     except Exception as exc:
         logger.debug("emit_chat_trace_dispatch_error: %s", exc)
@@ -340,8 +365,8 @@ def _build_custom_span_payload(
     (`operation.name=custom`).
 
     Reaproveita a mesma estrutura `resourceSpans`/`scopeSpans` de
-    `_build_otlp_payload`, mas com um unico span (sem spans filhos de tool)
-    carregando `deep_agents.*` + `gen_ai.conversation.id`.
+    `_build_otlp_payload`, com atributos `deep_agents.*` e
+    `gen_ai.conversation.id`.
     """
     span: dict[str, Any] = {
         "traceId": trace_id,

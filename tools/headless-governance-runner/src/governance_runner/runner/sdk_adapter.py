@@ -35,6 +35,9 @@ from governance_runner.policy import (
 )
 from governance_runner.routing.handoff import HandoffPayloadInvalidoError, validar_handoff
 from governance_runner.routing.model import DecisaoRota, HandoffPayload, Sessao
+from governance_runner.routing.stack_context import (
+    DELIVERY_ROLES, StackContext, StackContextError, render_technical_delivery, scoped_dispatch_context,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -181,6 +184,7 @@ class SDKRequest:
     # Teto de chamadas ao modelo por sessão (eventos de uso); excedido => sessão abortada.
     max_chamadas_modelo: int | None = None
     graph_session: Sessao | None = None
+    technical_project_root: Path | None = None
 
 
 @dataclass(frozen=True)
@@ -272,7 +276,12 @@ class DelegacaoNaoAutorizadaError(Exception):
 
 
 def criar_delegar_tool(
-    decisao: DecisaoRota, *, emissor_confiavel: str | None = None
+    decisao: DecisaoRota,
+    *,
+    emissor_confiavel: str | None = None,
+    technical_context: StackContext | None = None,
+    governance_github: Path | None = None,
+    project_root: Path | None = None,
 ) -> Callable[[str, Mapping[str, Any]], DelegacaoResultado]:
     """Restringe o handoff ao destino escolhido e ao emissor definido pelo host.
 
@@ -282,7 +291,12 @@ def criar_delegar_tool(
     destinos_validos = {decisao.escolhido}
 
     def delegar(para: str, payload: Mapping[str, Any]) -> DelegacaoResultado:
-        handoff_validado = validar_handoff(dict(payload))
+        raw_handoff = dict(payload)
+        if isinstance(raw_handoff.get("contexto"), Mapping):
+            context = dict(raw_handoff["contexto"])
+            context.pop("technical_context", None)
+            raw_handoff["contexto"] = context
+        handoff_validado = validar_handoff(raw_handoff)
         declarado = handoff_validado["emissor"]["nome"]
         decisao_handoff = decide_handoff(
             actor=declarado if emissor_confiavel is None else emissor_confiavel,
@@ -299,6 +313,14 @@ def criar_delegar_tool(
                 f"{decisao_handoff.reason_code}: destino nao pertence aos candidatos da DecisaoRota "
                 "ou difere do destino solicitado no payload"
             )
+        if technical_context is not None:
+            if para.lstrip("@") not in DELIVERY_ROLES or technical_context.role != para.lstrip("@"):
+                raise DelegacaoNaoAutorizadaError("technical_context_role_mismatch")
+            if governance_github is None or project_root is None or technical_context.unavailable_tools:
+                raise DelegacaoNaoAutorizadaError("technical_context_unavailable")
+            context = dict(handoff_validado["contexto"])
+            context["technical_context"] = technical_context.handoff(governance_github, project_root)
+            handoff_validado = validar_handoff({**handoff_validado, "contexto": context})
         return DelegacaoResultado(para=para, payload=handoff_validado)
 
     return delegar
@@ -388,6 +410,10 @@ def criar_cliente_sdk_real(token: str, *, modelo: str | None = None) -> CopilotS
 def _avaliar_permissao_sdk(
     request: SDKRequest, tool_name: str, params: Mapping[str, Any]
 ) -> PermissaoDecisao:
+    from governance_runner.routing.graph_policy import requires_jira_write_authorization
+
+    if requires_jira_write_authorization(tool_name):
+        return PermissaoDecisao(False, "jira_scoped_authorization_unavailable")
     if request.graph_session is not None and tool_name.lower() not in _TOOLS_LEITURA_PERMITIDAS:
         return PermissaoDecisao(False, "graph_headless_read_only")
     try:
@@ -714,6 +740,25 @@ _DELIM_SYSTEM_INICIO = "<<<SYSTEM_PROMPT>>>"
 _DELIM_SYSTEM_FIM = "<<<END_SYSTEM_PROMPT>>>"
 
 
+def _require_registered_project(governance_root: Path, project: str | None, candidate: Path) -> Path:
+    import yaml
+
+    github = (governance_root / ".github").resolve()
+    registry = github / "projects.local.yaml"
+    if not project or registry.is_symlink() or not github.is_relative_to(governance_root.resolve()):
+        raise PermissionError("technical_project_binding_required")
+    try:
+        data = yaml.safe_load(registry.read_text(encoding="utf-8"))
+        entries = [row for row in data["projetos"] if isinstance(row, dict) and row.get("id") == project]
+        if len(entries) == 1:
+            registered = Path(entries[0]["path_externo"])
+            if registered.is_absolute() and registered.is_dir() and registered.resolve() == candidate.resolve():
+                return registered.resolve()
+    except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError) as exc:
+        raise PermissionError("technical_project_binding_required") from exc
+    raise PermissionError("technical_project_binding_required")
+
+
 def _compor_prompt(request: SDKRequest) -> str:
     """Compoe o prompt enviado a sessao.
 
@@ -723,7 +768,7 @@ def _compor_prompt(request: SDKRequest) -> str:
     """
     prompt = request.prompt
     if request.graph_session is not None:
-        from governance_runner.routing.graph_policy import format_graph_dispatch
+        from governance_runner.routing.graph_policy import format_graph_dispatch, technical_stage_requirement
 
         dispatch = request.graph_session.next_dispatch
         if not dispatch:
@@ -734,6 +779,28 @@ def _compor_prompt(request: SDKRequest) -> str:
             raise PermissionError("graph_headless_read_only")
         agent = "@" + request.graph_session.agente_ativo.lstrip("@")
         prompt += format_graph_dispatch(dispatch, agent)
+        graph = request.graph_session.graph_dispatch
+        if graph is not None:
+            requirement = dispatch.get("technical_context", {}).get(agent)
+            if requirement is None:
+                requirement = technical_stage_requirement(
+                    dispatch, graph.scope, graph.workflow, agent, dispatch.get("agent_modes", {}).get(agent),
+                )
+            if requirement is not None:
+                if request.technical_project_root is None:
+                    raise PermissionError("technical_project_binding_required")
+                root = _require_registered_project(graph.root, requirement.get("project"), request.technical_project_root)
+                dispatch = {**dispatch, "technical_context": {agent: requirement}}
+                try:
+                    technical = scoped_dispatch_context(
+                        graph.root / ".github", root, {**requirement, "source": "binding"}, dispatch, agent.removeprefix("@"),
+                        available_tools=request.ferramentas_permitidas,
+                    )
+                except StackContextError as exc:
+                    raise PermissionError(str(exc)) from exc
+                if technical is None:
+                    raise PermissionError("technical_delivery_required")
+                prompt += render_technical_delivery(technical)
     if not request.system_prompt or request.sessao_isolada:
         return prompt
     return f"{_DELIM_SYSTEM_INICIO}\n{request.system_prompt}\n{_DELIM_SYSTEM_FIM}\n\n{prompt}"

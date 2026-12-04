@@ -53,6 +53,9 @@ try {
     }
   }
 
+  const requestedMode = toolInput.agent_mode;
+  const agentMode = typeof requestedMode === 'string'
+    && /^[a-z][a-z0-9_-]*(?::[a-z][a-z0-9_-]*)*$/.test(requestedMode) ? requestedMode : undefined;
   const record = {
     timestamp,
     agent: agentName,
@@ -60,6 +63,7 @@ try {
     task,
     sessionId,
     resultTransport,
+    ...(agentMode ? { requestedAgentMode: agentMode, agentModeProvenance: "declared" } : {}),
   };
 
   // Garante que o diretório de logs exista

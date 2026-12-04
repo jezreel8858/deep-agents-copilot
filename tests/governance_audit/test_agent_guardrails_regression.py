@@ -130,17 +130,12 @@ def test_score_2_retriever_web_guardrails(all_agents):
 
 
 def test_score_3_executor_guardrails(all_agents):
-    """Score 3 (Executores): presença de <execution_protocol> (R-059/R-060) e seção de Escopo/Não-Escopo com ❌."""
-    violations = []
+    """Perfis executores referenciam as regras operacionais e delimitam seu território."""
     for name in SCORE_3_AGENTS:
         content = all_agents[name].read_text(encoding="utf-8")
-        if "<execution_protocol>" not in content or "</execution_protocol>" not in content:
-            violations.append(f"{name}: ausente bloco <execution_protocol>")
-        if "R-059" not in content or "R-060" not in content:
-            violations.append(f"{name}: ausente referência a R-059/R-060 no protocolo de execução")
-        if "ESCOPO" not in content.upper() or "❌" not in content:
-            violations.append(f"{name}: ausente seção de ESCOPO/NÃO-ESCOPO com restrições ❌")
-    assert not violations, "Violações em Score 3:\n" + "\n".join(violations)
+        assert ".github/skills/context-mode/SKILL.md" in content, name
+        assert "R-059" in content and "R-060" in content, name
+        assert "ESCOPO" in content.upper() and "❌" in content, name
 
 
 def test_agency_score_matrix_and_cross_references_and_skill_line_budget():
@@ -153,8 +148,7 @@ def test_agency_score_matrix_and_cross_references_and_skill_line_budget():
         rows = [line for line in matrix_txt.splitlines() if line.startswith(prefix)]
         assert len(rows) == 1, f"Esperada uma linha para Score {score}"
         agents_column = rows[0].split("|")[3]
-        count = re.search(r"\*\*(\d+) agents?\*\*", agents_column)
-        assert count is not None and int(count[1]) == len(expected)
+        assert re.search(r"\d+\s+agents?", agents_column) is None
         active = re.findall(r"`([^`]+)`", agents_column)
         assert len(active) == len(expected)
         assert set(active) == expected
@@ -168,6 +162,8 @@ def test_agency_score_matrix_and_cross_references_and_skill_line_budget():
         line_count = len(skill_txt.splitlines())
         assert line_count <= 300, f"{skill_rel} excedeu o teto de 300 linhas: {line_count}"
         assert "agency-score-matrix.md" in skill_txt, f"{skill_rel} deve referenciar agency-score-matrix.md"
+        if skill_rel.startswith("agent-safety-guardrails/"):
+            assert not re.search(r"\d+\s+agents?", skill_txt)
 
     # Referências nos agents de governança e templates
     must_reference = [

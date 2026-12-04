@@ -102,6 +102,10 @@ class GraphCompletion:
     agent: str
     delta: dict
     handoff_seq: int | None = None
+    agent_mode: str | None = None
+    agent_mode_contract: int | None = None
+    step_id: str | None = None
+    workflow_trace_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -119,6 +123,7 @@ class Sessao:
     graph_completed: tuple[tuple[str, dict], ...] = field(default_factory=tuple, compare=False)
     graph_locked: bool = field(default=False, compare=False)
     graph_ready_step: str | None = field(default=None, compare=False)
+    agent_mode: str | None = field(default=None, compare=False)
 
 
     def _graph_context(self):
@@ -180,6 +185,7 @@ class Evento:
     structural: dict | None = None
     execution_profile: str | None = None
     impacts: tuple[str, ...] | None = None
+    requested_capability: dict[str, str] | None = None
 
 
 @dataclass(frozen=True)
@@ -201,6 +207,7 @@ class DecisaoRota:
     motivo_workflow: str | None = None
     motivo_rota: str | None = None
     risk_assessment: RiskAssessment | None = field(default=None, compare=False)
+    agent_mode: str | None = None
 
 
 @dataclass(frozen=True)
@@ -257,6 +264,7 @@ class Aresta:
     threshold_score: float
     nivel_routing: str
     condicoes: CondicaoAresta
+    agent_mode: str | None = None
 
     @property
     def origens(self) -> tuple[str, ...]:
@@ -283,6 +291,7 @@ class EtapaSpec:
     sub_rotinas_permitidas: frozenset[str] = field(default_factory=frozenset)
     requer_aprovacao: bool = False
     proxima: int | None = None
+    agent_mode: str | None = None
 
 
 @dataclass(frozen=True)

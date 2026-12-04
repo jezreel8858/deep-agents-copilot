@@ -69,8 +69,10 @@ def test_deve_declarar_os_8_campos_quando_agent_tem_modo(agent: str) -> None:
         assert isinstance(contrato, dict), f"{agent}:{modo} deve ser mapa"
         faltando = [c for c in CAMPOS_MODO if c not in contrato]
         assert not faltando, f"{agent}:{modo} sem campos {faltando}"
-        extras = sorted(set(contrato) - set(CAMPOS_MODO))
+        extras = sorted(set(contrato) - set(CAMPOS_MODO) - {"output_contract"})
         assert not extras, f"{agent}:{modo} com campos fora do contrato {extras}"
+        if "output_contract" in contrato:
+            assert contrato["output_contract"] == "business_rules_validation"
         for campo in CAMPOS_MODO:
             valor = contrato[campo]
             if campo == "skills":

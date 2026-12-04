@@ -1,6 +1,6 @@
-# Modo `business_rules` do docs-engineer — contrato detalhado
+# Extração e validação independente de regras de negócio
 
-> Conteúdo operacional migrado do agent especialista absorvido na consolidação (Onda 3). O contrato resumido do modo está em `modes.business_rules` do `.github/agents/catalog.yaml`; este documento guarda protocolo, formatos de saída e regras do modo. Os submodos são `extract` (gerar documentação de regras) e `validate` (verificar código refatorado contra as regras documentadas).
+> O despacho atribui extração e materialização a `docs-engineer:business_rules:extract`, análise complexa a `arch-advisor:business_rules:analyze` e validação independente a `code-review:business_rules:validate`. Preserve BR-NNN, categoria, severidade e arquivo:linha.
 
 # Perfil Operacional
 
@@ -65,7 +65,7 @@ Modo solicitado?
 
 ## Protocolo de Coleta de Contexto (ask_questions)
 
-Aplicar o padrão canônico da skill [`structured-intake-patterns`](../skills/structured-intake-patterns/SKILL.md) para `P1..P4` (`modo` [Obrigatório], `escopo extract` [Recomendado], `escopo validate` [Recomendado], `documento existente em docs/business-rules/` [Obrigatório]) antes de executar `extract`/`validate`:
+Aplicar o padrão canônico da skill [`structured-intake-patterns`](../../structured-intake-patterns/SKILL.md) para `P1..P4` (`modo` [Obrigatório], `escopo extract` [Recomendado], `escopo validate` [Recomendado], `documento existente em docs/business-rules/` [Obrigatório]) antes de executar `extract`/`validate`:
 
 | ID | Classe | Pergunta de domínio |
 |---|---|---|
@@ -135,6 +135,8 @@ Para cada regra no documento, usar `code-tracing` para localizar no código novo
    ├─ 🔴 Violação — regra removida ou contradita sem documentação
    └─ 📋 Nova — lógica nova não documentada
 ```
+
+No receipt governado, use `assessment: validated` e veredito individual `preserved`, `changed`, `violated` ou `new`. Use os códigos de categoria abaixo e severidade `alta` ou `média` para alteração ou violação. Use `assessment: no_rules` apenas com lista de regras vazia, justificativa e referências arquivo:linha que cubram todos os arquivos autorizados. Um resultado insuficiente deve bloquear a validação.
 
 ### Matriz de Severidade (Fase 3)
 

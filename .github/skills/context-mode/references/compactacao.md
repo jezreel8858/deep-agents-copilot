@@ -90,8 +90,8 @@ Esta skill transforma leituras extensas, diffs, logs e notas dispersas em um res
 
 ## 9) Combina com
 
-- `@context-builder` para transformar o resumo compacto em documento final persistido.
-- `@context-mode` para recuperar e revisar material já indexado.
+- `@docs-engineer` no modo `author` para transformar o resumo em documento quando a escrita estiver autorizada.
+- Ferramentas do Context Mode para recuperar e revisar material já indexado.
 - `@arch-advisor` (modo `solution`) quando a compactação servir de base para análise técnica.
 - `@deep-search` quando ainda houver ambiguidade de rota ou necessidade de pesquisa.
 

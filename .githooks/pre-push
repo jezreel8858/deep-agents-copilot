@@ -19,6 +19,11 @@ if [ -z "$PYTEST_BIN" ]; then
 fi
 
 echo "🔍 [P3 pre-push] Validando Stop-Hook (R-068) e Instruction Budget..."
+# Tests initialize independent Git repositories. Do not inherit the push's worktree/index.
+while IFS= read -r local_git_variable; do
+  unset "$local_git_variable"
+done < <(git rev-parse --local-env-vars)
+
 "$PYTEST_BIN" -n0 \
   tests/operational_flow/test_stop_hook_receipt_validator.py \
   tests/governance_audit/test_instruction_budget.py \

@@ -3,7 +3,8 @@ domain: governanca-ai-generica
 agents:
   agent-router:
     id: agent-router
-    model: Claude Sonnet 5.5
+    default_mode: default
+    model: Gemini 4 Hydrogen
     priority: 1
     version: 2.0.0
     domain: Orquestracao agent-first
@@ -44,7 +45,8 @@ agents:
     estimated_time_minutes: 15
   agent-root:
     id: agent-root
-    model: Claude Sonnet 5.5
+    default_mode: default
+    model: Gemini 4 Hydrogen
     priority: 1.1
     version: 1.0.0
     domain: Orquestracao agent-first (raiz)
@@ -75,7 +77,8 @@ agents:
     estimated_time_minutes: 15
   deep-search:
     id: deep-search
-    model: Claude Sonnet 5.5
+    default_mode: default
+    model: Gemini 4 Hydrogen
     priority: 7
     version: 1.0.0
     domain: Pesquisa interna e externa (Retriever/Researcher)
@@ -119,6 +122,9 @@ agents:
     - context-mode/ctx_search
     - context-mode/ctx_index
     - context-mode/ctx_batch
+    required_skills:
+      - tavily
+      - confidence-fallback-policy
     related_skills:
     - context-mode
     - terminal-governance
@@ -130,7 +136,8 @@ agents:
     estimated_time_minutes: 25
   agent-auditor:
     id: agent-auditor
-    model: Claude Sonnet 5.5
+    default_mode: default
+    model: GPT-6.2 Sol
     priority: 8.4
     version: 1.2.0
     domain: Auditoria semantica de governanca do catalogo (meta-nivel, read-only)
@@ -166,6 +173,8 @@ agents:
     - context-mode/ctx_batch
     - context-mode/ctx_execute
     - context-mode/ctx_index
+    required_skills:
+      - governance-audit-patterns
     related_skills:
     - governance-audit-patterns
     - agent-contracts
@@ -176,19 +185,20 @@ agents:
     estimated_time_minutes: 30
     modes:
       repo_hygiene:
-        objetivo: Auditar higiene do repositório (documentação essencial, versionamento seguro, automação de engenharia).
-        ativacao: Pedido de auditoria de README, LICENSE, CONTRIBUTING, .gitignore, lockfile, CI ou higiene de repo.
-        escopo: Arquivos de raiz, .gitignore, manifestos e pipelines do repositório.
-        nao_escopo: Redigir a documentação faltante; criar pipeline ou Dockerfile; governança de agents.
+        objetivo: Auditar higiene documental, estrutural, de versionamento e automação em leitura.
+        ativacao: Pedido de auditoria de documentação, referências, README, LICENSE, versionamento ou CI.
+        escopo: Documentação essencial, licenciamento, segurança de versionamento, higiene de segredos, lockfiles e automação de CI/CD do checkout alvo.
+        nao_escopo: Escrever ou aplicar correções; criar pipeline ou Dockerfile; governança do catálogo de agents.
         skills: [repository-hygiene-patterns]
-        entrada: Repositório ou caminho alvo.
-        saida: Diagnóstico de maturidade por categoria, tabela de gaps com severidade e handoffs priorizados.
-        conclusao: Relatório emitido; remediação vai a docs-engineer ou code-review modo devops.
+        entrada: Repositório ou caminho alvo autorizado; sensor e evidências do mesmo checkout.
+        saida: Diagnóstico de maturidade por categoria. Tier 1 consome Governance Sync --report e validate_report em leitura, ou receipts do executor para verificações com efeitos. Tier 2 apenas semântico, com novos achados fora da cobertura condicionados ao Evidence Gate. Preservar IDs, snapshot, evidências, proveniência, NO_FINDINGS e PARTIAL.
+        conclusao: Lacunas de descoberta são explícitas; remediação segue a docs-engineer ou code-review modo devops pelos handoffs autorizados.
     aliases:
       repo-hygiene-auditor: repo_hygiene
   governance-maintainer:
     id: governance-maintainer
-    model: MAI Code 2
+    default_mode: default
+    model: Claude Sonnet 5.5
     priority: 8.9
     version: 1.0.0
     domain: Manutenção atômica, refatoração e sincronização em lote de artefatos declarativos da governanca
@@ -260,6 +270,7 @@ agents:
       binding-initializer: binding
   pr-gatekeeper:
     id: pr-gatekeeper
+    default_mode: default
     model: Gemini 4 Hydrogen
     priority: 4.5
     version: 2.0.0
@@ -324,7 +335,8 @@ agents:
         conclusao: Confirmação explícita via ask_questions na mesma etapa; transição validada por leitura antes de escrever.
   plan-critic:
     id: plan-critic
-    model: GPT-6.1 Terra
+    default_mode: default
+    model: GPT-6.2 Sol
     priority: 4.75
     version: 1.0.0
     domain: Revisao cetica universal pre-HITL de planos R-064 (Two-Tier Hybrid, Dupla Lente)
@@ -356,6 +368,11 @@ agents:
     - context-mode/ctx_search
     - context-mode/ctx_batch
     - context-mode/ctx_index
+    required_skills:
+      - plan-conformance-patterns
+    required_skill_references:
+      plan-conformance-patterns:
+        - references/pre-hitl-skeptical-review-rubric.md
     related_skills:
     - plan-conformance-patterns
     - verification-before-completion
@@ -370,7 +387,8 @@ agents:
     estimated_time_minutes: 15
   codegraph-engine:
     id: codegraph-engine
-    model: MAI Code 2
+    default_mode: context_grounding
+    model: MAI Code 2 Flash
     priority: 4.95
     version: 4.1.1
     domain: Grafo de conhecimento de codigo-fonte (imports, chamadas, blast radius,
@@ -492,6 +510,8 @@ agents:
     - codegraph/fn_impact
     - codegraph/find_cycles
     - codegraph/context
+    required_skills:
+      - codegraph-optave-usage
     related_skills:
     - codegraph-optave-usage
     - context-mode
@@ -501,7 +521,8 @@ agents:
     estimated_time_minutes: 30
   code-review:
     id: code-review
-    model: Gemini 4 Hydrogen
+    default_mode: geral
+    model: GPT-6.2 Sol
     priority: 4.5
     domain: Revisao de codigo antes do merge (read-only, severidade)
     description: Revisa código (diff/PR) antes do merge por qualidade, segurança,
@@ -549,6 +570,17 @@ agents:
     estimated_time_minutes: 20
     version: 1.0.0
     modes:
+      business_rules:validate:
+        output_contract: business_rules_validation
+        objetivo: Validar preservação de regras de negócio
+        ativacao: Gate de preservação autorizado
+        escopo: Validação independente read-only
+        nao_escopo: Outras capacidades, permissões e efeitos fora do despacho.
+        skills:
+        - business-rules-governance
+        entrada: Baseline BR-NNN e diffs autorizados
+        saida: Veredito por regra, categoria, severidade e arquivo:linha
+        conclusao: Preservação ou desvio comprovados
       geral:
         objetivo: Revisar o diff em todas as dimensões (correção, segurança, convenções, impacto, testes, performance, escopo).
         ativacao: Padrão nos gates de workflow e em chamadas sem modo_revisao.
@@ -610,6 +642,7 @@ agents:
       adr-sentinel: adr
   debugger:
     id: debugger
+    default_mode: default
     model: Claude Opus 5.5
     priority: 2.1
     version: 1.0.0
@@ -652,6 +685,11 @@ agents:
     - ask_questions
     - mcp-atlassian/jira_get_issue
     - mcp-atlassian/jira_search
+    required_skills:
+      - code-tracing
+    required_skill_references:
+      code-tracing:
+        - references/diagnostic-workflow.md
     related_skills:
     - code-tracing
     - structured-intake-patterns
@@ -674,7 +712,8 @@ agents:
       bug-triage: triage
   docs-engineer:
     id: docs-engineer
-    model: MAI Code 2
+    default_mode: author
+    model: Claude Haiku 5.5
     priority: 6.5
     version: 1.0.0
     domain: Ciclo de vida de documentacao tecnica (autoria + curadoria)
@@ -712,6 +751,8 @@ agents:
     - context-mode/ctx_index
     - mcp-atlassian/jira_get_issue
     - mcp-atlassian/jira_search
+    required_skills:
+      - documentation-writing-patterns
     related_skills:
     - documentation-writing-patterns
     - mermaid-diagrams
@@ -719,20 +760,42 @@ agents:
     - verification-before-completion
     estimated_time_minutes: 25
     modes:
-      business_rules:
-        objetivo: Extrair regras de negócio do código em documentos estruturados e validar refatorações contra essas regras.
-        ativacao: Pedido de extrair, documentar ou validar regras de negócio de um módulo; validate após refatoração ou migração.
-        escopo: Submodo extract (regras BR-NNN por categoria em docs/business-rules/) e submodo validate (preservada, alterada ou violada por regra, com severidade).
-        nao_escopo: Inventar regra inexistente no código; alterar código de aplicação; documentação não ligada a regra de negócio.
-        skills: [business-rules-governance]
-        entrada: Módulo ou arquivos alvo, documento de regras existente (para validate) e issue Jira somente leitura.
-        saida: Documento canônico de regras ou relatório de validação com BR-NNN, categoria, severidade e arquivo:linha.
-        conclusao: Preview confirmado antes de gravar; código sem regra declara que não há regras de negócio; violações críticas listadas para decisão do dev.
+      author:
+        objetivo: Materializar documentação
+        ativacao: Etapa documental autorizada
+        escopo: Somente destinos documentais autorizados
+        nao_escopo: Outras capacidades, permissões e efeitos fora do despacho.
+        skills:
+        - documentation-writing-patterns
+        entrada: Fonte verificada e destino autorizado
+        saida: Documento materializado
+        conclusao: Artefato verificável dentro do escopo
+      curate:
+        objetivo: Curar documentação existente
+        ativacao: Etapa de curadoria autorizada
+        escopo: Somente destinos documentais autorizados
+        nao_escopo: Outras capacidades, permissões e efeitos fora do despacho.
+        skills:
+        - documentation-writing-patterns
+        entrada: Documento e referências
+        saida: Documento atualizado
+        conclusao: Diff e proveniência
+      business_rules:extract:
+        objetivo: Extrair regras simples e materializar documento
+        ativacao: Workflow pede extração documental
+        escopo: Materialização documental, sem validação independente
+        nao_escopo: Outras capacidades, permissões e efeitos fora do despacho.
+        skills:
+        - business-rules-governance
+        entrada: Fontes autorizadas e análise semântica quando exigida
+        saida: Documento BR-NNN por categoria com arquivo:linha
+        conclusao: Documento rastreável e confirmação prévia quando exigida
     aliases:
-      business-rules-extractor: business_rules
+      business-rules-extractor: business_rules:extract
   security-reviewer:
     id: security-reviewer
-    model: Grok 4.7
+    default_mode: default
+    model: GPT-6.2 Sol
     priority: 4.55
     version: 1.0.0
     domain: Revisao especializada de seguranca de aplicacao (read-only)
@@ -770,6 +833,8 @@ agents:
     - context-mode/ctx_search
     - context-mode/ctx_execute
     - context-mode/ctx_index
+    required_skills:
+      - security-review-patterns
     related_skills:
     - security-review-patterns
     - code-review-patterns
@@ -781,6 +846,7 @@ agents:
     estimated_time_minutes: 25
   arch-advisor:
     id: arch-advisor
+    default_mode: default
     model: Claude Sonnet 5.5
     priority: 8.0
     version: 1.0.0
@@ -816,10 +882,18 @@ agents:
     - context-mode/ctx_batch
     - context-mode/ctx_index
     - context-mode/ctx_resume
+    skill_phases:
+      entrada: [agent-contracts]
+      contexto: [context-mode, technical-context-resolution]
+      seguranca: [agent-safety-guardrails]
+      resultado: [verification-before-completion]
+      parecer: [architecture-engineering-patterns]
+      gate_plano: [plan-conformance-patterns]
+      terminal: [terminal-governance]
     related_skills:
     - agent-contracts
     - context-mode
-    - specialist-hybrid-advisory-implementation-patterns
+    - technical-context-resolution
     - design-pattern-selection-patterns
     - integration-contract-analysis
     - requirements-engineering-patterns
@@ -831,6 +905,16 @@ agents:
     - jira-mcp
     estimated_time_minutes: 20
     modes:
+      business_rules:analyze:
+        objetivo: Analisar semântica complexa
+        ativacao: Etapa de análise de regras autorizada
+        escopo: Read-only
+        nao_escopo: Outras capacidades, permissões e efeitos fora do despacho.
+        skills:
+        - business-rules-governance
+        entrada: Fontes autorizadas e questões semânticas
+        saida: Análise e lacunas para materialização
+        conclusao: Conclusões fundamentadas sem escrita ou validação independente
       requirements:
         objetivo: Elicitar e estruturar requisitos de negócio (EARS, Gherkin, FURPS+) antes de qualquer decisão técnica.
         ativacao: Pedido de negócio ambíguo, incompleto ou com solução técnica prematura; pedido explícito de especificar requisitos.
@@ -854,7 +938,7 @@ agents:
         ativacao: Pedido de estratégia, matriz de riscos, cenários ou critérios de aceite de testes antes da autoria.
         escopo: Matriz P1/P2/P3 por backend e frontend, casos de borda, particionamento de equivalência e cenário de navegabilidade para rota nova.
         nao_escopo: Escrever testes executáveis; plano de refatoração ou de feature; cenários sem vínculo com risco real.
-        skills: [test-coverage-governance]
+        skills: [test-coverage-governance, test-engineering-patterns]
         entrada: Escopo do código ou da feature e fluxo de uso (gateway cross-cutting ou consulta de domínio).
         saida: Resumo da estratégia, matrizes de cenários com prioridade e risco, critérios de aceite e guardrails.
         conclusao: Despacho aos test-engineers da stack; plano plan_type test-strategy materializado pelo docs-engineer quando solicitado.
@@ -904,6 +988,7 @@ agents:
       prompt-structuring: prompt_synthesis
   developer:
     id: developer
+    default_mode: default
     model: MAI Code 2
     priority: 8.0
     version: 1.0.0
@@ -933,11 +1018,23 @@ agents:
     - get_errors
     - run_in_terminal
     - context-mode/ctx_execute
+    required_skills:
+      - efficient-batch-code-modification
+      - plan-conformance-patterns
+    skill_phases:
+      entrada: [agent-contracts]
+      contexto: [context-mode, technical-context-resolution]
+      seguranca: [agent-safety-guardrails]
+      resultado: [verification-before-completion]
+      autoria: [software-engineering-patterns]
+      gate_plano: [plan-conformance-patterns]
+      terminal: [terminal-governance]
+      lote: [efficient-batch-code-modification]
     related_skills:
     - verification-before-completion
     - agent-contracts
     - context-mode
-    - specialist-hybrid-advisory-implementation-patterns
+    - technical-context-resolution
     - efficient-batch-code-modification
     - code-tracing
     - plan-conformance-patterns
@@ -948,7 +1045,7 @@ agents:
         ativacao: Pedido de migração Flyway, Liquibase ou Alembic, DDL, índice, plano de execução ou implementação e otimização de consulta SQL.
         escopo: Migração versionada e idempotente com rollback documentado, plano de execução (EXPLAIN ANALYZE), bind parameters e schema.tabela completo conforme database.instructions.md e o adapter do projeto.
         nao_escopo: DROP em produção sem estratégia de deprecação; concatenação de string em SQL; alteração de dados fora de migração aprovada; DDL manual em produção; revisão consultiva (code-review); planejamento e parecer arquitetural (arch-advisor).
-        skills: [specialist-hybrid-advisory-implementation-patterns]
+        skills: [technical-context-resolution, software-engineering-patterns]
         entrada: Plano de implementação aprovado (R-064), documentação de schema do projeto e SGBD alvo.
         saida: Script de migração com rollback, consulta implementada com bind parameters e evidência de validação.
         conclusao: Operação destrutiva bloqueada com exigência de deprecação; migração só concluída com rollback documentado e validação executada.
@@ -956,6 +1053,7 @@ agents:
       database-specialist: database
   test-engineer:
     id: test-engineer
+    default_mode: default
     model: MAI Code 2
     priority: 8.0
     version: 1.0.0
@@ -985,11 +1083,22 @@ agents:
     - get_errors
     - run_in_terminal
     - context-mode/ctx_execute
+    required_skills:
+      - test-coverage-governance
+    skill_phases:
+      entrada: [agent-contracts]
+      contexto: [context-mode, technical-context-resolution]
+      seguranca: [agent-safety-guardrails]
+      resultado: [verification-before-completion]
+      autoria: [test-engineering-patterns, test-coverage-governance]
+      gate_plano: [plan-conformance-patterns]
+      terminal: [terminal-governance]
+      lote: [efficient-batch-code-modification]
     related_skills:
     - verification-before-completion
     - agent-contracts
     - context-mode
-    - specialist-hybrid-advisory-implementation-patterns
+    - technical-context-resolution
     - test-coverage-governance
     - test-implementation-backend
     - test-implementation-frontend

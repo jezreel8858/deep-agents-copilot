@@ -37,3 +37,34 @@ python -m tools.governance_sync --apply
 - `--apply` valida o lote completo antes de atualizar os arquivos. Aplica somente os arquivos alterados e preserva os bytes fora de cada região de workflow.
 
 O comando funciona localmente com Python, PyYAML e jsonschema. O Copilot lê o Markdown já preparado no repositório.
+
+## Relatório documental inicial
+
+`python -m tools.governance_sync --report` emite um relatório JSON no contrato de findings existente. É somente leitura e mantém o comportamento dos três modos de sincronização. O relatório verifica destinos de links relativos simples em Markdown e aponta candidatos rastreados em `.coverage` e `.egg-info`. Links mecanicamente inválidos em documentos versionados vigentes podem ter estado `CONFIRMED`; destinos ambíguos e artefatos sem comprovação ficam como `UNKNOWN`. O relatório explicita cobertura incompleta como `PARTIAL`.
+
+Use `snapshot_ref` para identificar a coleta e `finding_id` para comparar snapshots. O ID deriva da regra, do arquivo e do destino normalizado. Mudanças de linha preservam a identidade. O modo retorna 2 quando a descoberta falha e 0 ao emitir o relatório. Ele não bloqueia o CI por candidatos preexistentes.
+
+### Vigência na descoberta do relatório
+
+O relatório classifica os Markdown descobertos e verifica referências simples dos documentos vigentes. Os dois índices de planos são vigentes. Registros de planos, entradas históricas de ADRs, changelog, histórico e exemplos são contabilizados, com conteúdo preservado. Fora dos índices canônicos, `lifecycle` ou `document_lifecycle` pode declarar `draft`, `active`, `deprecated`, `superseded` ou `historical`. Vigência documental é distinta do status de execução de planos. Metadados de vigência não desabilitam as verificações de documentos em caminhos vigentes. Um índice canônico mantém sua classe mesmo com metadados incompatíveis, e a divergência entra no relatório.
+
+A classificação neste comando produz efeito no Governance Sync. Outros consumidores, incluindo Context Mode, CodeGraph e bootstrap, precisam de verificação própria para declarar integração.
+
+
+### Inventário gerado do Repo Map
+
+A região `governance-sync:begin repo-inventory` / `governance-sync:end repo-inventory` deriva contagens das fontes canônicas existentes e topologia do índice Git. `--check` detecta drift e exige exatamente um par de marcadores válidos na ordem correta, `--dry-run` exibe o diff, e `--apply` atualiza a região pelo mecanismo de escrita existente. Manter prosa e explicações de caminhos locais fora da região gerada.
+
+`python -m tools.governance_sync --gate` retorna 1 para violações confirmadas ou erro de leitura reportado e 2 se a coleta falhar antes de produzir resultado. A checagem é restrita às verificações mecânicas cobertas. A saída `PARTIAL` permanece explícita quando há controles ou consumidores ainda sem cobertura.
+
+
+Para registrar a dívida, guarde a saída de `--report` e o SHA coletado. Compare duas coletas com `python -m tools.governance_sync --report --compare-baseline <relatório.json> --rename-from <sha>`. A comparação aponta achados novos, resolvidos e agravados. Ela não é aceita por `--gate`, de modo que alterar um relatório anterior não introduz tolerância no CI.
+
+A evidência de vigência informada por metadata não desativa o gate. Links explícitos para o ambiente, escapes e destinos inseguros permanecem bloqueantes em documentos rastreados, inclusive após movimentação. Exemplos em blocos de código e placeholders não alimentam a validação normativa. A declaração versionada de R-033 em `CLAUDE.md` é verificada separadamente. Ausência, duplicidade ou erro de leitura bloqueiam o gate sem reclassificar outras violações como candidatas.
+
+
+O relatório lista as fontes efetivamente lidas em `evidence_sources`. O snapshot muda se a evidência ou a severidade mudar, mesmo com o mesmo `finding_id`. Quando uma identidade aparece mais de uma vez, a ocorrência confirmada com evidência completa prevalece sobre o candidato ambíguo.
+
+O catálogo de agentes, o grafo e o índice de skills são fontes obrigatórias do relatório. Ausência, corrupção, estrutura inválida e definição física indisponível aparecem em `discovery_errors`, com a categoria afetada e estado `UNKNOWN`. O relatório conserva `PARTIAL` e o gate bloqueia a descoberta incompleta dessas fontes. Para um overlay local, a evidência de exceção inclui a regra R-043, o template versionado no mesmo bloco de documentação e a regra de ignore correspondente.
+
+O inventário do Repo Map deriva entrypoints dos `__main__.py` versionados, das declarações de console e GUI em `pyproject.toml`, de `bin` e `scripts.start` em `package.json` e de `ENTRYPOINT` e `CMD` dos Dockerfiles versionados. A projeção registra a fonte do comando, inclusive quando o destino só é materializado no build.

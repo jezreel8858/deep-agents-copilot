@@ -430,44 +430,14 @@ def test_prompts_declare_context_mode_precedence_and_batching():
         assert "100% OBRIGATÓRIO" in c or "100% obrigatório" in c, f"[{name}] DEVE declarar context-mode 100% obrigatório"
 
 
-def test_all_non_router_agents_prohibit_mcp_tool_chaining():
-    """
-    Valida que 100% dos agentes não-roteadores contêm a proibição explícita
-    contra MCP Tool Chaining sequencial no chat (Smell 2.26).
-    """
-    all_agents = [
-        p for p in AGENTS_DIR.glob("**/*.agent.md")
-        if "templates" not in p.parts
-    ]
-    non_routers = [
-        p for p in all_agents
-        if not p.name.endswith("-router.agent.md") and p.name not in CONTEXT_MODE_NAME_EXEMPT_FILES
-    ]
-
-    violations = []
-    for af in non_routers:
-        rel = str(af.relative_to(REPO_ROOT))
-        content = af.read_text(encoding="utf-8")
-        has_chaining_prohibition = (
-            "NÃO encadear chamadas unitárias sequenciais de `ctx_execute`" in content
-            or "NÃO encadear chamadas unitárias sequenciais de ctx_execute" in content
-            or "NÃO encadear chamadas unitárias sequenciais de `ctx_batch`" in content
-            or "NÃO encadear chamadas unitárias sequenciais de ctx_batch" in content
-            or "TERMINANTEMENTE PROIBIDO disparar chamadas unitárias" in content
-        )
-        if not has_chaining_prohibition:
-            violations.append(f"[{rel}] ausência de proibição de MCP Tool Chaining sequencial")
-        if (
-            "Regra de Ouro do Single-Turn MCP" not in content
-            and "chamada única de `ctx_batch(commands, queries)`" not in content
-            and "lote consolidado" not in content
-        ):
-            violations.append(f"[{rel}] ausência da Regra de Ouro do Single-Turn MCP")
-
-    assert not violations, (
-        f"Violação de Smell 2.26 (MCP Tool Chaining) em {len(violations)} agentes:\n"
-        + "\n".join(violations)
-    )
+def test_non_router_agents_point_to_the_single_turn_rule():
+    skill = REPO_ROOT / ".github" / "skills" / "context-mode" / "SKILL.md"
+    text = skill.read_text(encoding="utf-8")
+    assert "terminantemente proibido encadear múltiplas chamadas unitárias" in text
+    assert "ctx_batch(commands, queries)" in text
+    for agent in sorted(AGENTS_DIR.glob("*.agent.md")):
+        if not agent.name.endswith("-router.agent.md") and agent.name not in CONTEXT_MODE_NAME_EXEMPT_FILES:
+            assert ".github/skills/context-mode/SKILL.md" in agent.read_text(encoding="utf-8"), agent.name
 
 
 def test_threshold_ge_2_and_plan_then_batch_declared_in_normative_docs():
@@ -573,34 +543,11 @@ def test_all_executor_agents_declare_all_ctx_tools():
     )
 
 
-def test_all_executor_agents_contain_execution_protocol_block():
-    """
-    Valida que 100% dos 50 agentes executores contêm o bloco canônico <execution_protocol>
-    referenciando o Protocolo Plan-Then-Batch e a Regra do Limiar >= 2 (Smell 2.26 / Smell 2.13 / R-059).
-    """
-    agent_files = [
-        p for p in AGENTS_DIR.glob("**/*.agent.md")
-        if p.name in EXECUTOR_AGENT_NAMES
-    ]
-    assert len(agent_files) == len(EXECUTOR_AGENT_NAMES)
-
-    violations = []
-    for af in agent_files:
-        c = af.read_text(encoding="utf-8")
-        if "<execution_protocol>" not in c or "</execution_protocol>" not in c:
-            violations.append(f"[{af.name}] ausência do bloco <execution_protocol>")
-            continue
-        if "Plan-Then-Batch" not in c:
-            violations.append(f"[{af.name}] <execution_protocol> não referencia 'Plan-Then-Batch'")
-        if "Limiar >= 2" not in c and "limiar >= 2" not in c:
-            violations.append(f"[{af.name}] <execution_protocol> não referencia 'Limiar >= 2'")
-        if "ENUMERAR" not in c:
-            violations.append(f"[{af.name}] <execution_protocol> não detalha a etapa 'ENUMERAR'")
-
-    assert not violations, (
-        f"Agentes executores sem bloco <execution_protocol> válido ({len(violations)}):\n"
-        + "\n".join(violations)
-    )
+def test_executors_link_to_canonical_context_mode_guidance():
+    for path in sorted(AGENTS_DIR.glob("*.agent.md")):
+        content = path.read_text(encoding="utf-8")
+        if "context-mode/ctx_execute" in content.split("---", 2)[1]:
+            assert ".github/skills/context-mode/SKILL.md" in content, path.name
 
 
 def test_all_non_router_agents_absence_of_native_editor_tools():
@@ -690,38 +637,16 @@ def test_all_non_router_agents_declare_all_ctx_tools():
     )
 
 
-def test_all_non_router_agents_contain_execution_protocol_block():
-    """
-    Valida que 100% de todos os agentes nao-roteadores (exceto arch-advisor e agent-root) contem o bloco canonico <execution_protocol>
-    referenciando o Protocolo Plan-Then-Batch e a Regra do Limiar >= 2 (Smell 2.26 / Smell 2.13 / R-059).
-    """
-    all_agents = [
-        p for p in AGENTS_DIR.glob("**/*.agent.md")
-        if "templates" not in p.parts
-    ]
-    non_routers = [
-        p for p in all_agents
-        if not p.name.endswith("-router.agent.md") and p.name not in CONTEXT_MODE_NAME_EXEMPT_FILES
-    ]
-    assert non_routers
-
-    violations = []
-    for af in non_routers:
-        c = af.read_text(encoding="utf-8")
-        if "<execution_protocol>" not in c or "</execution_protocol>" not in c:
-            violations.append(f"[{af.name}] ausencia do bloco <execution_protocol>")
-            continue
-        if "Plan-Then-Batch" not in c:
-            violations.append(f"[{af.name}] <execution_protocol> nao referencia 'Plan-Then-Batch'")
-        if "Limiar >= 2" not in c and "limiar >= 2" not in c:
-            violations.append(f"[{af.name}] <execution_protocol> nao referencia 'Limiar >= 2'")
-        if "ENUMERAR" not in c:
-            violations.append(f"[{af.name}] <execution_protocol> nao detalha a etapa 'ENUMERAR'")
-
-    assert not violations, (
-        f"Agentes nao-roteadores sem bloco <execution_protocol> valido ({len(violations)}):\n"
-        + "\n".join(violations)
-    )
+def test_active_prompts_link_to_context_mode_guidance():
+    prompts = REPO_ROOT / ".github" / "prompts"
+    for path in sorted(prompts.glob("*.prompt.md")):
+        body = path.read_text(encoding="utf-8").split("---", 2)[2]
+        if path.name == "agent-router.prompt.md":
+            assert "R-054" in body and "O Router não usa Context Mode" in body
+            assert "correlation_context" in body and "receptor" in body
+            assert ".github/skills/context-mode/SKILL.md" not in body
+        else:
+            assert ".github/skills/context-mode/SKILL.md" in body, path.name
 
 
 def test_codegraph_engine_specific_plan_then_batch_safeguard():
@@ -734,7 +659,7 @@ def test_codegraph_engine_specific_plan_then_batch_safeguard():
     content = ckg_file.read_text(encoding="utf-8")
 
     assert "ctx_batch" in content, "codegraph-engine deve referenciar ctx_batch"
-    assert "<execution_protocol>" in content, "codegraph-engine deve conter <execution_protocol>"
+    assert "Build-if-Missing" in content and "batch_query" in content
     assert "N chamadas" in content or "chamadas sequenciais unitárias" in content, (
         "codegraph-engine deve proibir explicitamente N chamadas unitarias de ctx_execute"
     )
@@ -858,7 +783,6 @@ def test_javascript_preferential_runtime_and_timeout_circuit_breaker_in_governan
     target_docs = [
         REPO_ROOT / ".github" / "skills" / "context-mode" / "SKILL.md",
         REPO_ROOT / ".github" / "skills" / "context-mode" / "examples" / "hierarquia-ferramentas.md",
-        REPO_ROOT / ".github" / "skills" / "efficient-batch-code-modification" / "SKILL.md",
         REPO_ROOT / "docs" / "agent-context" / "context-mode.md",
         REPO_ROOT / "CLAUDE.md",
         REPO_ROOT / ".github" / "copilot-instructions.md",
@@ -871,6 +795,9 @@ def test_javascript_preferential_runtime_and_timeout_circuit_breaker_in_governan
         assert "python -c" in text, f"Falta proibicao de python -c para I/O em {doc_path}"
         assert "Circuit Breaker Fail-Fast" in text, f"Falta Circuit Breaker Fail-Fast em {doc_path}"
         assert "1 retry" in text, f"Falta limite de 1 retry com troca de estrategia em {doc_path}"
+
+    batch = (REPO_ROOT / ".github/skills/efficient-batch-code-modification/SKILL.md").read_text(encoding="utf-8")
+    assert "context-mode/SKILL.md" in batch and "verifique seu efeito" in batch
 
 
 def _parse_frontmatter_dict(md_path: Path) -> dict:

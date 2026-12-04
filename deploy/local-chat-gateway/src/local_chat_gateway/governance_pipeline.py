@@ -17,18 +17,20 @@ compoem chamadas a `governance.rotear` / `governance.transicionar` /
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import lru_cache
+from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
 import governance_runner.routing as _routing_facade
 from governance_runner.execution_profile import RiskAssessment, RiskEvidence, assess_execution
-from governance_runner.routing.stack_context import StackContext
+from governance_runner.routing.stack_context import StackContext, render_technical_delivery
 
 from local_chat_gateway import governance
 from local_chat_gateway.knowledge import KnowledgeContext
@@ -188,6 +190,7 @@ class DecisaoTurno:
     handoff_motivo: str | None = None
     motivo_workflow: str | None = None
     """Motivo do handoff para exibicao transparente no chat (R-042)."""
+    agent_mode: str | None = None
     risk_assessment: RiskAssessment = field(
         default_factory=lambda: assess_execution(RiskEvidence()), compare=False
     )
@@ -366,6 +369,7 @@ def _resolver_decisao_rota(
         handoff_origem=handoff_origem,
         handoff_motivo=handoff_motivo,
         motivo_workflow=decisao_rota.motivo_workflow,
+        agent_mode=decisao_rota.agent_mode,
         risk_assessment=assessment,
     )
 
@@ -475,7 +479,8 @@ class ResultadoTransicao:
     erro_tipo: str | None = None
 
 
-def gateway_graph_dispatch(root, workflow, profile, scope, trace, saved=None, dispatch_id=None, impacts=()):
+def gateway_graph_dispatch(root, workflow, profile, scope, trace, saved=None, dispatch_id=None, impacts=(),
+                           *, requested_capability=None):
     from governance_runner.routing.graph_policy import PROFILES, compile_for_root
 
     history = saved if saved and saved["workflow"] == workflow and saved["scope"].get("project") == scope.get("project") else None
@@ -488,6 +493,7 @@ def gateway_graph_dispatch(root, workflow, profile, scope, trace, saved=None, di
         previous_pipeline=history["pipeline"] if history else None,
         completed=history["completed"] if history else None,
         locked=history.get("locked", False) if history else False,
+        requested_capability=requested_capability,
     )
     completed = compiled["completed"]
     pending = next((item for item in compiled["pipeline"]["etapas"] if item["step_id"] not in completed), None)
@@ -498,7 +504,7 @@ def gateway_graph_dispatch(root, workflow, profile, scope, trace, saved=None, di
     return state, pending
 
 
-def gateway_graph_receipt(root, state, stage, content):
+def gateway_graph_receipt(root, state, stage, content, *, technical_delivery=None):
     import re
 
     from yaml import YAMLError, load
@@ -516,23 +522,60 @@ def gateway_graph_receipt(root, state, stage, content):
     if len(receipts) != 1:
         return None
     receipt = receipts[0]
+    requirement = stage.get("technical_context", {}).get(receipt.get("agent"))
+    if requirement is not None and technical_delivery is None:
+        return None
+    if requirement is not None:
+        context = technical_delivery["context"]
+        if (technical_delivery["step_id"] != stage["step_id"] or technical_delivery["trace"] != state["trace"]
+            or context["project"] != requirement["project"] or "@" + context["role"] != receipt["agent"]
+            or context["mode"] != requirement["mode"] or context["operation_phases"] != requirement["phases"]):
+            return None
+    if technical_delivery is not None:
+        delta = receipt.get("step_delta")
+        if not isinstance(delta, dict) or delta.get("technical_context_digest") != technical_delivery["technical_context_digest"]:
+            return None
+    from governance_runner.routing.graph_policy import (
+        graph_json, receipt_dispatch_mode_reason, receipt_matches_dispatch, receipt_plan_conformance_reason,
+    )
+
+    recorded_stage = next((item for item in state["pipeline"]["etapas"]
+                           if item["step_id"] == stage["step_id"]), None)
+    if recorded_stage is None or not receipt_matches_dispatch(receipt, recorded_stage, state["trace"]):
+        return None
+    stage = recorded_stage
+    digest = None
+    if stage.get("agent_mode_contract") is not None:
+        try:
+            digest = sha256(graph_json(receipt).encode("ascii")).hexdigest()
+        except (TypeError, ValueError):
+            return None
+        previous = state["completed"].get(stage["step_id"])
+        if previous is not None:
+            return state if previous.get("receipt_digest") == digest else None
+        pending = next((item for item in state["pipeline"]["etapas"]
+                        if item["step_id"] not in state["completed"]), None)
+        if pending is None or pending["step_id"] != stage["step_id"]:
+            return None
+    if type(receipt.get("n")) is not int or type(receipt.get("handoff_seq")) is not int:
+        return None
     if receipt.get("n") != stage["n"] or receipt.get("handoff_seq") != stage["n"] or (
-        receipt.get("agent") != stage["agent"] or receipt.get("status") != "done"
+        receipt.get("agent") not in (stage["agent"], *stage.get("alternativas", ())) or receipt.get("status") != "done"
     ):
         return None
     delta = receipt.get("step_delta")
-    if not isinstance(delta, dict) or not isinstance(delta.get("plan_conformance"), dict):
+    if not isinstance(delta, dict):
         return None
-    if delta.get("mode") not in {"readonly_analysis", "mutation"} or (
-        delta["mode"] == "mutation" and not stage.get("mutates")
-    ):
+    if receipt_dispatch_mode_reason(delta.get("mode"), mutates=stage.get("mutates")) != "allowed":
         return None
-    conformance = delta["plan_conformance"]
-    if conformance.get("within_allowed_files") is not True or conformance.get("out_of_scope_files"):
+    if receipt_plan_conformance_reason(delta.get("plan_conformance")) != "allowed":
         return None
     accepted = accept_gateway_graph_step(root, state, stage, delta)
     if accepted is None:
         return None
+    if digest is not None:
+        accepted["completed"][stage["step_id"]]["receipt_digest"] = digest
+        accepted["completed"][stage["step_id"]]["agent_mode"] = receipt["agent_mode"]
     from governance_runner.routing.graph_policy import PLAN_REF, validate_scope
 
     observation = delta.get("structural_observation")
@@ -547,8 +590,13 @@ def gateway_graph_receipt(root, state, stage, content):
                 accepted["scope"] = scope
             except ValueError:
                 return None
-    plan_ref = receipt.get("plan_ref")
+    if stage.get("output_contracts", {}).get(receipt["agent"]) == "materialized_plan":
+        plan_ref = delta["materialized_plan_ref"]
+    else:
+        plan_ref = receipt.get("plan_ref")
     if stage["agent"] in {"@docs-engineer", "@plan-critic"} and isinstance(plan_ref, str) and PLAN_REF.fullmatch(plan_ref):
+        if stage["agent"] == "@plan-critic" and accepted.get("candidate_plan_ref") not in (None, plan_ref):
+            return None
         accepted["candidate_plan_ref"] = plan_ref
     return accepted
 
@@ -627,7 +675,9 @@ def gateway_graph_collect(root, requirement, roots):
 
 
 def gateway_graph_storage(state, session_id, claims):
-    """Keep accepted claims in process memory and persist only receipt metadata."""
+    """Keep accepted claim content in memory and persist its identity with the receipt."""
+    from governance_runner.routing.graph_policy import graph_json
+
     if state is None:
         return None
     completed = {}
@@ -638,12 +688,16 @@ def gateway_graph_storage(state, session_id, claims):
             continue
         parts = claim if isinstance(claim, list) else [claim]
         ids = [item["evidence_id"] for item in parts]
-        key = (session_id, state["trace"], step_id, tuple(ids))
-        claims[key] = claim
+        payload = graph_json(claim)
+        digest = sha256(payload.encode("utf-8")).hexdigest()
+        key = (session_id, state["trace"], step_id, tuple(ids), digest)
+        claims[key] = payload
         claims.move_to_end(key)
         if len(claims) > 256:
             claims.popitem(last=False)
-        completed[step_id] = {**receipt, "claim": None, "inline_evidence_ids": ids}
+        completed[step_id] = {
+            **receipt, "claim": None, "inline_evidence_ids": ids, "inline_evidence_digest": digest,
+        }
     return {**state, "completed": completed}
 
 
@@ -654,11 +708,15 @@ def gateway_graph_restore(state, session_id, claims):
     for step_id, receipt in state["completed"].items():
         ids = receipt.get("inline_evidence_ids")
         if ids:
-            key = (session_id, state["trace"], step_id, tuple(ids))
-            if key not in claims:
+            digest = receipt.get("inline_evidence_digest")
+            key = (session_id, state["trace"], step_id, tuple(ids), digest)
+            payload = claims.get(key)
+            if payload is None:
                 raise PermissionError("graph_session_evidence_expired")
+            if not isinstance(payload, str) or sha256(payload.encode("utf-8")).hexdigest() != digest:
+                raise PermissionError("graph_evidence_invalid")
             claims.move_to_end(key)
-            receipt = {**receipt, "claim": claims[key]}
+            receipt = {**receipt, "claim": json.loads(payload)}
         completed[step_id] = receipt
     return {**state, "completed": completed}
 
@@ -828,6 +886,7 @@ def compilar_contexto(
     require_core: bool = False,
     selected_skills: frozenset[str] = frozenset(),
     knowledge: KnowledgeContext | None = None,
+    technical_delivery: dict | None = None,
 ) -> CompiledContext:
     """Compile complete trusted blocks and keep omissions in separate metadata."""
     leitor = leitor_arquivo if leitor_arquivo is not None else _leitor_versionado
@@ -891,7 +950,14 @@ def compilar_contexto(
     if used > budget_bytes:
         raise ContextCompilationError("required_context_exceeds_budget")
 
-    if stack_context is not None:
+    if technical_delivery is not None:
+        block = render_technical_delivery(technical_delivery)
+        used += len(block.encode("utf-8"))
+        if used > budget_bytes:
+            raise ContextCompilationError("required_context_exceeds_budget")
+        partes.append(block)
+        sources.extend(row["path"] for rows in technical_delivery["artifacts"].values() for row in rows)
+    elif stack_context is not None:
         manifest = stack_context.manifest.resolve().relative_to(base_github).as_posix()
         sources.append(manifest)
         stack_block = (

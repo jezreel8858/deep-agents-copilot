@@ -16,12 +16,16 @@ const path = require('node:path');
 const readline = require('node:readline');
 const { spawnSync } = require('node:child_process');
 const { createHash, randomBytes } = require('node:crypto');
-const { validateDispatchReceipt, extractReceiptFromText } = require('./validate_step_receipt');
+const {
+  validateDispatchReceipt, extractReceiptFromText, matchesCapabilityReceipt,
+  receiptDispatchModeReason, receiptPlanConformanceReason,
+} = require('./validate_step_receipt');
 
 const VALIDATE = 'validate_advisory_receipt';
 const ASSESS = 'assess_execution_profile';
 const STEP = 'validate_step_receipt';
 const RESOLVE = 'resolve_target_project';
+const DELIVERY_ROLES = ['arch-advisor', 'developer', 'test-engineer'];
 const PROJECTS_FILE = process.env.DAC_PROJECTS_FILE
   || path.resolve(__dirname, '..', '..', '.github', 'projects.local.yaml');
 const RECEIPT_FIELDS = ['receipt_id', 'n', 'agent', 'banner_ref', 'handoff_seq', 'artefato',
@@ -35,6 +39,7 @@ const VERSIONS = new Set(['2024-11-05', '2025-03-26', '2025-06-18', '2025-11-25'
 const CLASSIFIER = path.resolve(
   __dirname, '..', 'headless-governance-runner', 'src', 'governance_runner', 'execution_profile.py',
 );
+const CONTEXT_RESOLVER = path.join(path.dirname(CLASSIFIER), 'routing', 'stack_context.py');
 const PIPELINE_TEMPLATES = path.resolve(
   __dirname, '..', '..', '.github', 'agents', 'workflows', 'pipeline-templates.json',
 );
@@ -44,6 +49,7 @@ function runtimeFingerprint() {
   try {
     const hash = createHash('sha256');
     for (const file of [__filename, CLASSIFIER, PIPELINE_TEMPLATES, GRAPH_POLICY,
+      path.resolve(GOVERNANCE_ROOT, '.github', 'agents', 'catalog.yaml'),
       path.resolve(GOVERNANCE_ROOT, 'tools', 'bootstrap', 'graph_evidence.py')]) {
       hash.update(fs.readFileSync(file));
     }
@@ -70,6 +76,7 @@ const EVIDENCE_FLAGS = [
 ];
 
 const token = { type: 'string', pattern: '^[a-zA-Z0-9._-]{1,128}$' };
+const revisionDigest = { type: 'string', pattern: '^[0-9a-f]{64}$' };
 const agent = { type: 'string', pattern: '^@[a-z0-9-]{1,100}$' };
 const integer = { type: 'integer', minimum: 1, maximum: Number.MAX_SAFE_INTEGER };
 const flag = { type: 'boolean' };
@@ -124,8 +131,13 @@ const structuralProperties = {
   target_hints: structuralList('^[A-Za-z0-9_./:@# -]{1,160}$'),
   allowed_files: structuralList('^[A-Za-z0-9_./?* -]{1,220}$'),
 };
+const capabilityProperties = { agent: { ...token, pattern: '^@?[a-zA-Z0-9._-]{1,128}$' }, mode: { type: 'string', pattern: '^[a-z][a-z0-9_:-]{0,79}$' },
+  step_id: token, legacy_submode: { type: 'string', enum: ['extract', 'validate'] } };
 const assessProperties = {
   trace: token,
+  requested_capability: {
+    type: 'object', additionalProperties: false, required: ['agent', 'mode'], properties: capabilityProperties,
+  },
   evidence: {
     type: 'object',
     additionalProperties: false,
@@ -151,6 +163,13 @@ const assessProperties = {
 
 const resolveProperties = {
   id: { type: 'string', pattern: '^[a-z0-9][a-z0-9._-]{0,99}$' },
+  module: { type: 'string', maxLength: 512, description: 'Caminho POSIX do módulo relativo ao projeto registrado.' },
+  role: { type: 'string', enum: DELIVERY_ROLES },
+  phase: { type: 'string', pattern: '^[a-z_]{1,32}$' },
+  mode: capabilityProperties.mode,
+  trace: token, step_id: token,
+  load_required: { type: 'boolean', description: 'Leitura explícita do conteúdo obrigatório somente para a fase atual.' },
+  contextual_skills: { type: 'array', maxItems: 8, uniqueItems: true, items: { type: 'string', pattern: '^[a-z0-9-]{1,100}$' } },
 };
 
 const evidencePageProperties = {
@@ -184,25 +203,33 @@ const TOOLS = [
   {
     name: STEP,
     description: 'Valida o recibo da etapa, devolve o veredito e o próximo despacho. '
-      + 'Com evidence_page, lê apenas uma página de prova já aceita para a etapa pendente do trace.',
+      + 'Com evidence_page, lê apenas uma página de prova. Com dispatch_query, consulta a etapa pendente sem autorizar execução.',
     annotations: { readOnlyHint: true, openWorldHint: false },
     inputSchema: {
       type: 'object', additionalProperties: false, required: ['trace'],
       properties: {
         ...validateProperties,
+        dispatch_query: { const: true },
+        expected_pipeline_revision: revisionDigest,
         evidence_page: {
           type: 'object', additionalProperties: false, required: Object.keys(evidencePageProperties),
           properties: evidencePageProperties,
         },
       },
-      oneOf: [{ required: ['n', 'agent', 'handoff_seq', 'text'] }, { required: ['evidence_page'] }],
+      oneOf: [
+        { required: ['n', 'agent', 'handoff_seq', 'text'], maxProperties: 5 },
+        { required: ['evidence_page'], maxProperties: 2 },
+        { required: ['dispatch_query'], maxProperties: 3,
+          propertyNames: { enum: ['trace', 'dispatch_query', 'expected_pipeline_revision'] } },
+      ],
     },
   },
   {
     name: RESOLVE,
     description: 'Lê o registro local de projetos (.github/projects.local.yaml). Sem id, lista os projetos '
       + 'para as opções da pergunta de alvo. Com id, devolve projeto_alvo {id, root_path, adapter_ref} '
-      + '(adapter_ref absoluto na raiz da governança, null sem adapter; registered false se o id não está registrado).',
+      + '(adapter_ref absoluto na raiz da governança, null sem adapter; registered false se o id não está registrado). '
+      + 'Com module, role e phase resolve referências técnicas do consumidor sem carregar skills.',
     annotations: { readOnlyHint: true, openWorldHint: false },
     inputSchema: { type: 'object', additionalProperties: false, properties: resolveProperties },
   },
@@ -263,6 +290,14 @@ function validAssessArguments(args) {
     && Object.keys(args).every((key) => Object.hasOwn(assessProperties, key))
     && (args.trace === undefined || matches(token, args.trace)) && validEvidence(args.evidence)
     && (args.structural === undefined || validStructural(args.structural))
+    && (args.requested_capability === undefined || (isRecord(args.requested_capability)
+      && Object.keys(args.requested_capability).every((key) => Object.hasOwn(capabilityProperties, key))
+      && matches(capabilityProperties.mode, args.requested_capability.mode)
+      && typeof args.requested_capability.agent === 'string'
+      && matches(token, args.requested_capability.agent.replace(/^@/, ''))
+      && (args.requested_capability.step_id === undefined || matches(token, args.requested_capability.step_id))
+      && (args.requested_capability.legacy_submode === undefined
+        || capabilityProperties.legacy_submode.enum.includes(args.requested_capability.legacy_submode))))
     && (args.locked === undefined || typeof args.locked === 'boolean')
     && (args.workflow === undefined || (typeof args.workflow === 'string'
       && new RegExp(assessProperties.workflow.pattern).test(args.workflow)));
@@ -351,7 +386,8 @@ function pythonJson(args, payload, timeout = 10000) {
   try { return JSON.parse(result.stdout); } catch { return null; }
 }
 
-function buildPipeline(workflow, assessment, evidence, structural, prior, locking = false, trace = prior?.trace, preflight = locking) {
+function buildPipeline(workflow, assessment, evidence, structural, prior, locking = false,
+  trace = prior?.trace, preflight = locking, requestedCapability) {
   if (runtimeFingerprint() !== RUNTIME_FINGERPRINT) {
     return { pipeline: null, pipeline_error: 'graph_runtime_restart_required' };
   }
@@ -368,12 +404,44 @@ function buildPipeline(workflow, assessment, evidence, structural, prior, lockin
     templates: loaded, workflow, profile: assessment.execution_profile, impacts: evidence.impacts || [],
     scope: structural, previous_scope: prior?.structural, locked: prior?.locked,
     previous_pipeline: prior?.lastPipeline, completed: Object.fromEntries(prior?.completed || []), locking,
-    workflow_trace_id: trace, preflight,
+    workflow_trace_id: trace, preflight, requested_capability: requestedCapability,
   }, preflight ? GRAPH_PREFLIGHT_TIMEOUT_MS : undefined) || { pipeline: null, pipeline_error: 'graph_policy_unavailable' };
 }
 
-function assess({ trace = newTrace(), evidence, locked = false, workflow, structural }) {
+function traceStartPath(trace) {
+  const digest = createHash('sha256').update(trace).digest('hex');
+  return path.join(AUDIT_DIR, 'trace-starts', digest);
+}
+
+function traceStarted(trace) {
+  try {
+    fs.lstatSync(traceStartPath(trace));
+    return true;
+  } catch (error) {
+    return error.code !== 'ENOENT';
+  }
+}
+
+function reserveTrace(trace) {
+  const target = traceStartPath(trace);
+  try {
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, '', { flag: 'wx' });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function assess({ trace: suppliedTrace, evidence, locked = false, workflow, structural,
+  requested_capability: requestedCapability }) {
+  const trace = suppliedTrace || newTrace();
   const previous = assessments.get(trace);
+  if (!previous && (locked || suppliedTrace && (
+    traceStarted(trace) || /^wf-[0-9]{8}-[0-9]{6}-[a-f0-9]{6}$/.test(trace)
+  ))) {
+    return { trace, pipeline: null, pipeline_error: 'trace_authority_unavailable' };
+  }
   const lockedNow = locked || Boolean(previous?.locked);
   const usable = previous && previous.assessment.policy_version !== 'unavailable';
   const assessment = runClassifier(usable
@@ -386,12 +454,20 @@ function assess({ trace = newTrace(), evidence, locked = false, workflow, struct
   const incompatibleWorkflow = workflow && effectiveWorkflow !== workflow;
   const { normalized_scope, completed, ...compiled } = incompatibleWorkflow
     ? { pipeline: null, pipeline_error: 'workflow_locked' }
-    : effectiveWorkflow ? buildPipeline(effectiveWorkflow, assessment, evidence, scope, prior, locked && !prior?.locked, trace, locked || Boolean(prior?.locked)) : {};
+    : effectiveWorkflow ? buildPipeline(effectiveWorkflow, assessment, evidence, scope, prior,
+      locked && !prior?.locked, trace, locked || Boolean(prior?.locked), requestedCapability) : {};
+  const versioned = compiled.pipeline?.agent_mode_contract !== undefined;
+  if (versioned && !previous?.traceReserved && !reserveTrace(trace)) {
+    return { trace, pipeline: null, pipeline_error: 'trace_authority_unavailable' };
+  }
   const lockAccepted = Boolean(previous?.locked) || locked && (!effectiveWorkflow || Boolean(compiled.pipeline));
+  const pipelineRevision = compiled.pipeline ? canonicalDigest(compiled.pipeline) : undefined;
   assessments.delete(trace);
   assessments.set(trace, {
     assessment, evidence, trace, locked: lockAccepted, workflow: effectiveWorkflow,
-    structural: normalized_scope ?? prior?.structural, pipeline: compiled.pipeline,
+    traceReserved: Boolean(previous?.traceReserved || versioned),
+    structural: normalized_scope ?? prior?.structural, pipeline: compiled.pipeline, pipelineRevision,
+    pipelineError: compiled.pipeline_error,
     lastPipeline: compiled.pipeline || prior?.lastPipeline,
     preparedStep: lockAccepted && compiled.pipeline?.etapas.find((item) =>
       !compiled.completed_step_ids?.includes(item.step_id))?.step_id,
@@ -407,13 +483,21 @@ function assess({ trace = newTrace(), evidence, locked = false, workflow, struct
   else if (after < before) change = 'lowered';
   const result = {
     trace, ...assessment, profile_note: profileNote(assessment), locked: lockAccepted, change,
+    ...(pipelineRevision ? { pipeline_revision: pipelineRevision } : {}),
     evidence_received: evidence, missing_evidence: missingEvidence(evidence),
     unverified_evidence: unverifiedEvidence(evidence),
     ...(effectiveWorkflow ? { workflow: effectiveWorkflow, runtime_fingerprint: RUNTIME_FINGERPRINT, ...compiled } : {}),
   };
   const { pipeline, ...diagnostics } = result;
-  audit({ ts: new Date().toISOString(), tool: ASSESS, ...diagnostics });
-  const projected = graphDispatch(assessments.get(trace));
+  const projected = effectiveWorkflow ? graphDispatch(assessments.get(trace)) : {};
+  audit({ ts: new Date().toISOString(), tool: ASSESS, ...diagnostics,
+    requested_agent_mode: requestedCapability?.mode,
+    routed_agent_mode: pipeline?.selected_capability?.mode,
+    dispatched_agent_mode: projected.next_dispatch?.agent_mode,
+    step_id: projected.next_dispatch?.step_id,
+    handoff_seq: projected.next_dispatch?.handoff_seq,
+    agent_mode_contract: projected.next_dispatch?.agent_mode_contract,
+  });
   return { ...result, ...(projected.next_dispatch ? { next_dispatch: projected.next_dispatch } : {}),
     ...(projected.reasonCode ? { graph_context_error: projected.reasonCode } : {}) };
 }
@@ -435,7 +519,85 @@ function loadProjects() {
 
 const MOTIVOS_BLOCKED = ['artefato_nao_gravado', 'aguarda_confirmacao', 'alvo_divergente'];
 
-function resolveProject({ id } = {}) {
+function resolveTechnicalContext(project, args) {
+  const stored = args.trace === undefined ? undefined : assessments.get(args.trace);
+  const dispatch = args.trace === undefined ? undefined : graphDispatch(stored).next_dispatch;
+  const rule = dispatch?.technical_context?.['@' + args.role];
+  if (args.trace !== undefined && (!stored || !dispatch || dispatch.step_id !== args.step_id
+    || ![dispatch.agent, ...dispatch.alternativas].includes('@' + args.role)
+    || dispatch.agent_modes?.['@' + args.role] !== args.mode
+    || (rule?.project ?? stored.structural?.project) !== args.id
+    || (rule
+      ? ![...rule.phases, 'entrada', 'contexto'].includes(args.phase)
+      : args.phase !== (args.role === 'arch-advisor' ? 'parecer' : 'autoria')))) {
+    return { context_status: 'blocked', reason: 'technical_dispatch_mismatch' };
+  }
+  if (rule && !(rule.target_files.length || rule.target_modules.length)) {
+    return { context_status: 'blocked', reason: 'technical_module_unbound' };
+  }
+  const recorded = stored?.technicalDelivery;
+  const prior = recorded?.step === args.step_id && recorded?.role === '@' + args.role
+    && recorded?.module === args.module && recorded?.mode === args.mode ? recorded : null;
+  if (rule && args.phase === 'resultado' && rule.phases.some((phase) => phase !== 'resultado' && !prior?.phases[phase])) {
+    return { context_status: 'blocked', reason: 'technical_phase_prerequisite_missing' };
+  }
+  if (rule && [rule.phase, 'contexto'].includes(args.phase) && !prior?.phases.seguranca) {
+    return { context_status: 'blocked', reason: 'technical_phase_prerequisite_missing' };
+  }
+  if (!project.path_externo || !path.isAbsolute(project.path_externo)) {
+    return { context_status: 'blocked', reason: 'registered_root_unavailable' };
+  }
+  const root = project.path_externo;
+  const python = process.env.DAC_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
+  const command = ['-I', '-B', CONTEXT_RESOLVER, '--github-dir', path.join(GOVERNANCE_ROOT, '.github'),
+    '--project-root', root, '--module', path.resolve(root, args.module), '--project', args.id,
+    '--role', args.role, '--phase', args.phase];
+  if (args.mode) command.push('--mode', args.mode);
+  if (project.stack && /^[a-z0-9-]{1,100}$/.test(project.stack)) command.push('--declared-stack', project.stack);
+  if (project.adapter_local) command.push('--bound-adapter', project.adapter_local);
+  for (const skill of args.contextual_skills || []) command.push('--contextual-skill', skill);
+  if (args.load_required) command.push('--load-required');
+  if (dispatch) command.push('--trace', args.trace, '--step-id', args.step_id);
+  if (rule) command.push('--dispatch-scope', JSON.stringify(rule));
+  const result = spawnSync(python, command, {
+    encoding: 'utf8', timeout: CLASSIFIER_TIMEOUT_MS, shell: false, windowsHide: true, maxBuffer: 65536,
+  });
+  if (result.error || ![0, 2].includes(result.status)) {
+    return { context_status: 'blocked', reason: 'context_resolver_unavailable' };
+  }
+  try {
+    const value = JSON.parse(result.stdout);
+    if (result.status === 2 && isRecord(value) && typeof value.context_status === 'string') return value;
+    if (result.status === 0 && value.project === args.id && value.role === args.role) {
+      if (dispatch) {
+        const targets = stored.structural?.target_files || [];
+        const prefix = value.module === '.' ? '' : value.module + '/';
+        if (targets.length && !targets.every((target) => target === value.module || target.startsWith(prefix))) {
+          return { context_status: 'blocked', reason: 'technical_module_mismatch' };
+        }
+        if (typeof value.technical_context_digest !== 'string') {
+          return { context_status: 'blocked', reason: 'technical_delivery_unavailable' };
+        }
+        if (rule && (value.module !== args.module || value.mode !== rule.mode || value.phase !== args.phase)) {
+          return { context_status: 'blocked', reason: 'technical_delivery_mismatch' };
+        }
+        stored.technicalDelivery = {
+          step: args.step_id, role: '@' + args.role, module: value.module, mode: value.mode,
+          project: args.id, phases: { ...prior?.phases, [args.phase]: value.technical_context_digest },
+          digest: args.phase === (rule?.phase ?? args.phase) ? value.technical_context_digest : prior?.digest,
+        };
+        audit({ ts: new Date().toISOString(), tool: RESOLVE, trace: args.trace,
+          step_id: args.step_id, agent: '@' + args.role, technical_context_digest: value.technical_context_digest,
+          context_status: 'prepared' });
+      }
+      return { context_status: 'resolved', ...value };
+    }
+  } catch { /* Saídas não estruturadas não são evidência. */ }
+  return { context_status: 'blocked', reason: 'context_resolver_invalid_output' };
+}
+
+function resolveProject(args = {}) {
+  const { id, module } = args;
   const projects = loadProjects();
   if (!projects) return { available: false, reasonCode: 'projects_file_unavailable', projects: [] };
   if (id === undefined) {
@@ -447,30 +609,110 @@ function resolveProject({ id } = {}) {
   if (!found) {
     return { available: true, registered: false, projeto_alvo: null, projects: projects.map((p) => p.id) };
   }
-  return { available: true, registered: true, projeto_alvo: {
+  const result = { available: true, registered: true, projeto_alvo: {
     id, root_path: found.path_externo ?? null,
     // Absoluto: o adapter vive na governança, não no projeto-alvo (caso B).
     adapter_ref: found.adapter_local ? path.resolve(GOVERNANCE_ROOT, found.adapter_local) : null,
   } };
+  if (module !== undefined) result.technical_context = resolveTechnicalContext(found, args);
+  return result;
 }
 
 function validResolveArguments(args) {
-  return isRecord(args) && Object.keys(args).every((key) => key === 'id')
-    && (args.id === undefined || matches(resolveProperties.id, args.id));
+  if (!isRecord(args) || !Object.keys(args).every((key) => Object.hasOwn(resolveProperties, key))) return false;
+  if (args.id !== undefined && !matches(resolveProperties.id, args.id)) return false;
+  if ((args.trace !== undefined || args.step_id !== undefined)
+    && (!matches(token, args.trace) || !matches(token, args.step_id) || args.load_required !== true)) return false;
+  if (args.module === undefined && args.role === undefined && args.phase === undefined && args.mode === undefined && args.contextual_skills === undefined && args.load_required === undefined) {
+    return true;
+  }
+  if (!args.id || !DELIVERY_ROLES.includes(args.role) || !matches(resolveProperties.phase, args.phase)
+    || (args.mode !== undefined && !matches(resolveProperties.mode, args.mode))) return false;
+  if (args.contextual_skills !== undefined && (!Array.isArray(args.contextual_skills)
+    || args.contextual_skills.length > 8 || new Set(args.contextual_skills).size !== args.contextual_skills.length
+    || !args.contextual_skills.every((skill) => matches(resolveProperties.contextual_skills.items, skill)))) return false;
+  if (args.load_required !== undefined && typeof args.load_required !== 'boolean') return false;
+  if (typeof args.module !== 'string' || args.module.length > 512) return false;
+  return args.module === '.' || args.module.split('/').every((part) => part
+    && part !== '..' && part !== '.' && !part.includes('\\') && !part.includes(':')
+    && !Array.from(part).some((char) => char.charCodeAt(0) < 32));
+
+}
+
+function normalizeGraphDispatch(result, stage, trace, page) {
+  if (!isRecord(result)) return { reasonCode: 'graph_context_unavailable' };
+  const next = result.next_dispatch;
+  for (const reason of [result.reasonCode, result.pipeline_error, next?.reasonCode]) {
+    if (reason !== undefined) {
+      return { reasonCode: typeof reason === 'string' && reason.trim() ? reason : 'graph_context_invalid' };
+    }
+  }
+  if (page) {
+    return result.evidence_id === page.evidence_id ? result : { reasonCode: 'graph_context_invalid' };
+  }
+  const alternatives = stage.alternativas ?? [];
+  if (!isRecord(next) || !matches(token, next.step_id) || next.step_id !== stage.step_id
+      || next.trace !== trace || !Number.isSafeInteger(next.n) || next.n < 1 || next.n !== stage.n
+      || !matches(validateProperties.agent, next.agent) || next.agent !== stage.agent
+      || typeof next.gate !== 'string' || !next.gate || next.gate !== stage.gate
+      || next.mutates !== (stage.mutates === true)
+      || !Array.isArray(alternatives) || !Array.isArray(next.alternativas)
+      || next.alternativas.length !== alternatives.length
+      || !next.alternativas.every((agent, i) => matches(validateProperties.agent, agent) && agent === alternatives[i])
+      || !isRecord(next.structural_context)) {
+    return { reasonCode: 'graph_context_invalid' };
+  }
+  if (stage.agent_mode_contract !== undefined
+      && (next.agent_mode_contract !== stage.agent_mode_contract || !matches(token, next.agent_mode)
+          || next.agent_mode !== stage.agent_mode || next.handoff_seq !== stage.n)) {
+    return { reasonCode: 'graph_context_invalid' };
+  }
+  return { next_dispatch: next };
 }
 
 function graphDispatch(stored, page) {
-  if (!stored?.pipeline || stored.pendingScope) return {};
+  if (!stored) return { reasonCode: page ? 'graph_evidence_not_dispatched' : 'trace_authority_unavailable' };
+  if (stored.pendingScope) return { reasonCode: 'structural_replan_required' };
+  if (!stored.pipeline) return { reasonCode: stored.pipelineError || 'trace_authority_unavailable' };
   if (runtimeFingerprint() !== RUNTIME_FINGERPRINT) return { reasonCode: 'graph_runtime_restart_required' };
   if (stored.pipeline.graph_revalidation_required) return { reasonCode: 'graph_revalidation_required' };
   const stages = stored.pipeline.etapas;
+  if (!Array.isArray(stages) || !stages.every((stage) => isRecord(stage)
+      && matches(token, stage.step_id) && Number.isSafeInteger(stage.n) && stage.n > 0)) {
+    return { reasonCode: 'graph_policy_invalid' };
+  }
   const last = stages.findLast((item) => stored.completed.has(item.step_id))?.n || 0;
   const stage = stages.find((item) => item.n > last && !stored.completed.has(item.step_id));
-  if (!stage || (page && page.step_id !== stage.step_id)) return {};
-  return pythonJson(['-I', '-B', GRAPH_POLICY], {
+  if (page && stage?.step_id !== page.step_id) return { reasonCode: 'graph_evidence_not_dispatched' };
+  if (!stage) return { noPendingStage: true };
+  const result = pythonJson(['-I', '-B', GRAPH_POLICY], {
     action: 'dispatch_context', pipeline: stored.pipeline, completed: Object.fromEntries(stored.completed),
     stage, trace: stored.trace, ...(page ? { evidence_id: page.evidence_id, offset: page.offset } : {}),
-  }, CLASSIFIER_TIMEOUT_MS) || { reasonCode: 'graph_context_unavailable' };
+  }, CLASSIFIER_TIMEOUT_MS);
+  return normalizeGraphDispatch(result, stage, stored.trace, page);
+}
+
+function readDispatchProjection(args) {
+  if (args.dispatch_query !== true || !matches(token, args.trace)
+      || Object.keys(args).some((key) => !['trace', 'dispatch_query', 'expected_pipeline_revision'].includes(key))
+      || (Object.hasOwn(args, 'expected_pipeline_revision')
+          && !matches(revisionDigest, args.expected_pipeline_revision))) {
+    return null;
+  }
+  const response = { trace: args.trace, can_invoke: false };
+  const stored = assessments.get(args.trace);
+  if (stored?.pipelineRevision) response.pipeline_revision = stored.pipelineRevision;
+  if (stored?.pipelineRevision && args.expected_pipeline_revision !== undefined
+      && args.expected_pipeline_revision !== stored.pipelineRevision) {
+    return { ...response, status: 'blocked', reasonCode: 'pipeline_revision_mismatch' };
+  }
+  const projected = graphDispatch(stored);
+  if (projected.reasonCode) return { ...response, status: 'blocked', reasonCode: projected.reasonCode };
+  const next = projected.next_dispatch;
+  if (projected.noPendingStage) return { ...response, status: 'no_pending_stage' };
+  const { step_id, n, agent, agent_mode, agent_mode_contract, handoff_seq, gate, mutates, alternativas } = next;
+  return { ...response, status: 'candidate',
+    next_dispatch: { step_id, n, agent, agent_mode, agent_mode_contract, handoff_seq, gate, mutates, alternativas } };
 }
 
 function readGraphEvidence(args) {
@@ -479,8 +721,7 @@ function readGraphEvidence(args) {
       || Object.keys(page).length !== Object.keys(evidencePageProperties).length
       || !Object.entries(evidencePageProperties).every(([key, spec]) => matches(spec, page[key]))
       || page.offset > evidencePageProperties.offset.maximum) return null;
-  const result = graphDispatch(assessments.get(args.trace), page);
-  return result.reasonCode || result.evidence_id ? result : { reasonCode: 'graph_evidence_not_dispatched' };
+  return graphDispatch(assessments.get(args.trace), page);
 }
 
 function validateGraphReceipt(stored, expected, delta) {
@@ -530,6 +771,15 @@ function validateGraphReceipt(stored, expected, delta) {
   return null;
 }
 
+function canonicalDigest(value) {
+  function canonical(value) {
+    if (Array.isArray(value)) return value.map(canonical);
+    if (!isRecord(value)) return value;
+    return Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonical(value[key])]));
+  }
+  return createHash('sha256').update(JSON.stringify(canonical(value))).digest('hex');
+}
+
 function checkStepReceipt({ text, ...expected }) {
   const fail = (reasonCode, extra = {}) => ({
     canAdvance: false, tracking_status: 'failed', reasonCode, ...extra,
@@ -549,6 +799,29 @@ function checkStepReceipt({ text, ...expected }) {
   }
   const stored = assessments.get(expected.trace);
   if (!stored) return fail('profile_not_assessed');
+  const stage = stored.pipeline?.etapas.find((item) => item.n === expected.n);
+  if (!matchesCapabilityReceipt(receipt, stage, expected.trace)) return fail('receipt_mode_mismatch');
+  const strict = stage?.agent_mode_contract !== undefined;
+  const digest = strict ? canonicalDigest(receipt) : null;
+  if (strict) {
+    const prior = stored.completed.get(stage.step_id);
+    if (prior) {
+      if (prior.receipt_digest !== digest) return fail('receipt_replay_conflict');
+      const projected = graphDispatch(stored);
+      return { canAdvance: true, tracking_status: 'done', reasonCode: 'allowed', replayed: true,
+        ...(projected.next_dispatch ? { next_dispatch: projected.next_dispatch } : {}),
+        ...(projected.reasonCode ? { graph_context_error: projected.reasonCode } : {}),
+        ...(stored.pendingScope ? { replan_required: true } : {}) };
+    }
+    const next = stored.pipeline.etapas.find((item) => !stored.completed.has(item.step_id));
+    if (expected.handoff_seq !== stage.n) return fail('receipt_dispatch_mismatch');
+    if (next?.step_id !== stage.step_id) {
+      const missingGraph = stored.pipeline.etapas.some((preceding) =>
+        preceding.n < stage.n && preceding.graph_requirement?.level === 'required'
+        && !stored.completed.has(preceding.step_id));
+      return fail(missingGraph ? 'graph_prerequisite_missing' : 'receipt_dispatch_mismatch');
+    }
+  }
   const note = profileNote(stored.assessment);
   const delta = isRecord(receipt.step_delta) ? receipt.step_delta : {};
   const notes = delta.notes_for_next_step;
@@ -564,19 +837,46 @@ function checkStepReceipt({ text, ...expected }) {
     }
     return { canAdvance: false, tracking_status: receipt.status, reasonCode: 'receipt_not_done', motivo };
   }
-  const conformance = delta.plan_conformance;
-  if (!['mutation', 'readonly_analysis'].includes(delta.mode) || !isRecord(conformance)) {
-    return fail('receipt_invalid', { invalid_fields: ['step_delta'] });
+  const rule = stage?.technical_context?.[expected.agent];
+  const technical = stored.technicalDelivery;
+  const matchesStage = technical?.step === stage?.step_id && technical?.role === expected.agent;
+  if (rule) {
+    if (!matchesStage || technical.mode !== rule.mode || technical.project !== rule.project) {
+      return fail('technical_delivery_required');
+    }
+    if (typeof delta.technical_context_digest !== 'string' || technical.digest !== delta.technical_context_digest) {
+      return fail('technical_delivery_mismatch');
+    }
+    if (rule.phases.some((phase) => !technical.phases[phase])) {
+      return fail('technical_phase_required');
+    }
+  } else if (delta.technical_context_digest !== undefined
+    && (!matchesStage || technical.digest !== delta.technical_context_digest)) {
+    return fail('technical_delivery_unobserved');
   }
-  if (conformance.within_allowed_files === false
-      || (Array.isArray(conformance.out_of_scope_files) && conformance.out_of_scope_files.length)) {
-    return { canAdvance: false, tracking_status: 'blocked', reasonCode: 'plan_drift_detected',
-      motivo: 'plan_drift_detected' };
+  const modeReason = receiptDispatchModeReason(delta.mode, stage ? stage.mutates === true : undefined);
+  if (modeReason !== 'allowed') return fail(modeReason, { invalid_fields: ['step_delta.mode'] });
+  const conformance = receiptPlanConformanceReason(delta.plan_conformance);
+  if (conformance === 'receipt_invalid') {
+    return fail(conformance, { invalid_fields: ['step_delta.plan_conformance'] });
+  }
+  if (conformance === 'plan_drift_detected') {
+    return { canAdvance: false, tracking_status: 'blocked', reasonCode: conformance,
+      motivo: conformance };
   }
   const graphError = validateGraphReceipt(stored, expected, delta);
   if (graphError) return fail(graphError);
-  const projected = graphDispatch(stored);
+  if (strict) {
+    const completed = stored.completed.get(stage.step_id);
+    if (!completed) return fail('graph_policy_unavailable');
+    completed.receipt_digest = digest;
+    completed.agent_mode = receipt.agent_mode;
+    if (matchesStage && technical.digest) completed.technical_context_digest = technical.digest;
+  }
+  const projected = stored.workflow ? graphDispatch(stored) : {};
   return { canAdvance: true, tracking_status: 'done', reasonCode: 'allowed',
+    ...(strict ? { reported_agent_mode: receipt.agent_mode, agent_mode_contract: stage.agent_mode_contract,
+      mode_provenance: 'contract_validated' } : {}),
     ...(projected.next_dispatch ? { next_dispatch: projected.next_dispatch } : {}),
     ...(projected.reasonCode ? { graph_context_error: projected.reasonCode } : {}),
     ...(stored.pendingScope ? { replan_required: true } : {}),
@@ -610,6 +910,10 @@ function dispatch(request) {
       const args = params?.arguments;
       if (params?.name === ASSESS && validAssessArguments(args)) return content(assess(args));
       if (params?.name === RESOLVE && validResolveArguments(args)) return content(resolveProject(args));
+      if (params?.name === STEP && isRecord(args) && Object.hasOwn(args, 'dispatch_query')) {
+        const projection = readDispatchProjection(args);
+        return projection ? content(projection) : error(-32602, 'Invalid dispatch query arguments.');
+      }
       if (params?.name === STEP && isRecord(args) && Object.hasOwn(args, 'evidence_page')) {
         const page = readGraphEvidence(args);
         return page ? content(page) : error(-32602, 'Invalid graph evidence page arguments.');
