@@ -357,7 +357,7 @@ def refresh(
             reason = "index_unavailable"
     impacted = _impact(active, delta, run_graph) if incremental and active else 0
 
-    with tempfile.TemporaryDirectory(prefix=".stage-", dir=index) as directory:
+    with tempfile.TemporaryDirectory(prefix="cg-") as directory:
         stage = Path(directory)
         source = snapshot_source(root, commit, stage, permit=permit, filter_blob=filter_blob)
         if incremental and active:
@@ -377,7 +377,13 @@ def refresh(
             revision = Revision(branch, commit, uuid.uuid4().hex)
             generation = generation_path(index, revision)
             generation.mkdir()
-            os.replace(stage / "graph.db", generation / "graph.db")
+            staged_db = index / f".graph-{revision.generation}.tmp"
+            try:
+                shutil.copy2(stage / "graph.db", staged_db)
+                os.replace(staged_db, generation / "graph.db")
+            except BaseException:
+                staged_db.unlink(missing_ok=True)
+                raise
             try:
                 _publish(index, Publication(revision, previous))
             except BaseException:

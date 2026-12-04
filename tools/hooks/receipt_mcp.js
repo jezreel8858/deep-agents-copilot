@@ -542,7 +542,7 @@ function loadProjects() {
   const python = process.env.DAC_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
   const reader = path.join(GOVERNANCE_ROOT, 'deploy', 'local-chat-gateway', 'src', 'local_chat_gateway', 'project_overlay.py');
   const result = spawnSync(python, ['-B', '-X', 'utf8', reader, PROJECTS_FILE], {
-    encoding: 'utf8', timeout: 5000, windowsHide: true,
+    encoding: 'utf8', timeout: 15000, windowsHide: true,
   });
   if (result.status !== 0) return null;
   try {
@@ -764,7 +764,28 @@ function readDispatchProjection(args) {
   if (projected.noPendingStage) return { ...response, status: 'no_pending_stage' };
   const { step_id, n, agent, agent_mode, agent_mode_contract, handoff_seq, gate, mutates, alternativas } = next;
   return { ...response, status: 'candidate',
-    next_dispatch: { step_id, n, agent, agent_mode, agent_mode_contract, handoff_seq, gate, mutates, alternativas } };
+    next_dispatch: { step_id, n, agent, agent_mode, agent_mode_contract, handoff_seq, gate, mutates, alternativas },
+    receipt_template: buildReceiptTemplate(stored, args.trace, next) };
+}
+
+// Molde pré-preenchido com os campos que o validador exige do recibo (copiar ao `task`).
+// O delegado preenche apenas receipt_id, banner_ref, artefato, verdict_from_agent e status.
+function buildReceiptTemplate(stored, trace, next) {
+  const note = stored?.assessment ? profileNote(stored.assessment) : undefined;
+  return {
+    workflow_trace_id: trace,
+    step_id: next.step_id,
+    n: next.n,
+    handoff_seq: next.handoff_seq,
+    agent: next.agent,
+    ...(next.agent_mode_contract !== undefined
+      ? { agent_mode: next.agent_mode, agent_mode_contract: next.agent_mode_contract } : {}),
+    plan_ref: 'N/A',
+    gate_resolucao: 'none',
+    step_delta_mode: next.mutates === true ? 'mutation' : 'readonly_analysis',
+    plan_conformance_required: true,
+    ...(note ? { notes_for_next_step_prefix: note } : {}),
+  };
 }
 
 function readGraphEvidence(args) {
@@ -847,7 +868,15 @@ function checkStepReceipt({ text, ...expected }) {
   if (!stored) return fail('profile_not_assessed');
   if (stored.projectBinding && !currentProjectBinding(stored.projectBinding)) return fail('project_binding_changed');
   const stage = stored.pipeline?.etapas.find((item) => item.n === expected.n);
-  if (!matchesCapabilityReceipt(receipt, stage, expected.trace)) return fail('receipt_mode_mismatch');
+  if (!matchesCapabilityReceipt(receipt, stage, expected.trace)) {
+    return fail('receipt_mode_mismatch', stage?.agent_mode_contract === undefined ? {} : {
+      expected_receipt_fields: {
+        workflow_trace_id: expected.trace, step_id: stage.step_id,
+        agent_mode: stage.agent_modes?.[receipt.agent] ?? stage.agent_mode,
+        agent_mode_contract: stage.agent_mode_contract,
+      },
+    });
+  }
   const strict = stage?.agent_mode_contract !== undefined;
   const digest = strict ? canonicalDigest(receipt) : null;
   if (strict) {
@@ -874,7 +903,10 @@ function checkStepReceipt({ text, ...expected }) {
   const notes = delta.notes_for_next_step;
   if (typeof notes !== 'string' || !(notes === note || notes.startsWith(`${note}\n`)
       || notes.startsWith(`${note} `))) {
-    return fail('receipt_profile_mismatch');
+    return fail('receipt_profile_mismatch', {
+      expected_notes_prefix: note,
+      hint: 'notes_for_next_step deve iniciar com o prefixo, seguido de espaço ou quebra de linha.',
+    });
   }
   if (receipt.status !== 'done') {
     const motivo = notes.slice(note.length).trim().split('\n')[0].trim();
@@ -902,7 +934,12 @@ function checkStepReceipt({ text, ...expected }) {
     return fail('technical_delivery_unobserved');
   }
   const modeReason = receiptDispatchModeReason(delta.mode, stage ? stage.mutates === true : undefined);
-  if (modeReason !== 'allowed') return fail(modeReason, { invalid_fields: ['step_delta.mode'] });
+  if (modeReason !== 'allowed') {
+    return fail(modeReason, {
+      invalid_fields: ['step_delta.mode'],
+      expected_step_delta_mode: stage?.mutates === true ? 'mutation' : 'readonly_analysis',
+    });
+  }
   const conformance = receiptPlanConformanceReason(delta.plan_conformance);
   if (conformance === 'receipt_invalid') {
     return fail(conformance, { invalid_fields: ['step_delta.plan_conformance'] });
