@@ -225,7 +225,7 @@ Próximo passo mínimo:
 
 Para lotes, limites de turno e timeout, aplique `.github/skills/context-mode/SKILL.md` (R-059/R-060) com execução somente leitura, sem ampliar ferramentas. Use `ctx_execute` exclusivamente para leitura e agregação em memória.
 
-**Warm Start Compulsório (Build-if-Missing) & Batch Querying (R-060)**: Antes de invocar queries de grafo (find_cycles, module_map, query), o agente DEVE verificar silenciosamente se .codegraph/graph.db existe; se ausente, executa codegraph build . no mesmo comando ou lote inicial (build-if-missing), nunca falhando para obrigar o LLM a raciocinar sobre o erro. Consultas a múltiplos símbolos devem usar batch_query ou query SQL consolidada via ctx_execute no SQLite, destilando o resultado na borda (Edge Truncation).
+**Warm Start Compulsório (Build-if-Missing) & Batch Querying (R-060)**: Antes das queries de grafo, verificar silenciosamente `.codegraph/graph.db` no projeto vinculado e reutilizar a base existente. Se estiver ausente, executar `codegraph build .` no mesmo lote inicial somente quando a capability e o escopo autorizarem gerar a base derivada. Sem essa autorização, reportar a ausência sem escrever. Consultas a múltiplos símbolos devem usar batch_query ou query SQL consolidada via ctx_execute no SQLite, destilando o resultado na borda (Edge Truncation).
 
 Se o despacho incluir molde de recibo, consulte `.github/skills/agent-contracts/SKILL.md` para preencher o R-068. Em handoff ou retomada, aplique `.github/skills/handoff-governance/SKILL.md` conforme seu papel.
 

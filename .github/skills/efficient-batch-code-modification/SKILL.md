@@ -45,7 +45,7 @@ O uso de `context-mode` (`ctx_execute`, `ctx_batch`, `ctx_index`, `ctx_search`) 
 
 | Nível de Precedência | Escopo / Cenário | Ferramenta Obrigatória | Mecanismo de Execução | Custo de Créditos |
 |---|---|---|---|:---:|
-| **Nível 1 (Primário / 100% Compulsório)** | **Qualquer leitura, busca, inspeção, modificação ou criação de arquivos** sempre que a ferramenta context-mode estiver disponível no ambiente | `ctx_execute`, `ctx_batch`, `ctx_index` ou `ctx_search` (Context-Mode) | Script inline (Node.js/Python) que lê, valida unicidade em memória e salva em processo único all-or-nothing no sandbox (R-051 / R-056) | **Mínimo (~1 única tool call, zero overhead de chat)** |
+| **Nível 1 (Primário / 100% Compulsório)** | **Qualquer leitura, busca, inspeção, modificação ou criação de arquivos** sempre que a ferramenta context-mode estiver disponível no ambiente | `ctx_execute`, `ctx_batch`, `ctx_index` ou `ctx_search` (Context-Mode) | I/O em sandbox segue JavaScript conforme [Context Mode](../context-mode/SKILL.md). Ferramentas CLI do ecossistema só podem ser invocadas quando autorizadas, sem substituir o runtime de I/O (R-051 / R-056) | **Mínimo (~1 única tool call, zero overhead de chat)** |
 | **Nível 2 (Fallback Exclusivo quando Context-Mode Indisponível)** | **Estritamente proibidas quando context-mode estiver disponível**. Permitidas única e exclusivamente como fallback quando o servidor MCP context-mode estiver comprovadamente indisponível ou desconectado | `read_file`, `replace_string_in_file`, `insert_edit_into_file`, `create_file` (Editor) | Single-Turn Batching cirúrgico com 2-3 linhas de contexto exclusivo. **Proibido encadear múltiplas chamadas em série no chat.** | Baixo (~1 tool call) |
 
 > ⚠️ **REGRA NORMATIVA INEGOCIÁVEL (R-008 / R-056)**: Ferramentas nativas de editor (`read_file`, `replace_string_in_file`, `insert_edit_into_file`, `create_file`) e terminal são **estritamente proibidas quando o context-mode estiver disponível no ambiente**, sendo rebaixadas a **fallback exclusivo** para quando o servidor MCP context-mode estiver comprovadamente indisponível ou desconectado. Executar chamadas manuais de editor reenvia histórico massivo e arrisca corrupção por truncamento/fuzzy match.
@@ -87,7 +87,7 @@ Antes de qualquer dry-run ou inspeção para batch edit, o agente NÃO DEVE ler 
    - ✅ **Padrão Canônico (Batch):** Emitir `replace_string_in_file(arquivo1)` E `replace_string_in_file(arquivo2)` E `replace_string_in_file(arquivo3)` na mesma mensagem.
 2. **Validação Agrupada (`get_errors` em lote):**
    - ❌ **Anti-padrão:** Chamar `get_errors(arquivo1)`, depois `get_errors(arquivo2)`, depois `get_errors(arquivo3)` em turnos separados.
-   - ✅ **Padrão Canônico:** Chamar `get_errors(filePaths: [arquivo1, arquivo2, arquivo3, ...])` **uma única vez** ao final de todo o lote.
+   - ✅ **Padrão Canônico:** Chamar `get_errors(filePaths: [arquivo1, arquivo2, arquivo3, ...])` **uma única vez** ao final de todo o lote autorizado. Se indisponível, usar o diagnóstico autorizado pelo plano e registrar a limitação.
 3. **Zero Releitura Redundante:**
    - Nunca use `read_file` imediatamente após um `replace_string_in_file` com o único intuito de "ver se ficou bom". O retorno da ferramenta de replace já confirma o sucesso ou falha da operação.
 

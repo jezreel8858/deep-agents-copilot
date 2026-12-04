@@ -174,7 +174,7 @@ A equivalência exige observar efeito permitido e bloqueado por host e caminho. 
 | R-027/R-020 | Intake e terminal | Formato canônico e diagnóstico compacto. Quando necessário, manter clarificação em separado da aprovação R-064. |
 | Warm Start/hidratação | CodeGraph e sessão/linhagem já existentes | Regras especializadas de build-if-missing, batch query e dados inertes permanecem nos destinos correspondentes. |
 
-A mesma coleção de 38 artefatos ativos passa de **5.937 para 5.422 linhas** e de **475.879 para 382.194 bytes UTF-8** com quebras normalizadas em LF. A diferença é de 515 linhas e 93.685 bytes. Não foram adicionados componentes de runtime. Essa é uma métrica estática do corpus.
+A mesma coleção de 38 artefatos ativos passa de **5.937 para 5.422 linhas** e de **475.879 para 382.460 bytes UTF-8** com quebras normalizadas em LF. A diferença é de 515 linhas e 93.419 bytes. Não foram adicionados componentes de runtime. Essa é uma métrica estática do corpus.
 
 ## Evidências de verificação
 
@@ -367,3 +367,9 @@ Allowlist: **87 caminhos**. O PR anterior alterava **79**. O diff acumulado alte
 | M-08 — Gates, dependências, papel e allowlist | T-11, T-17–T-19, T-22, T-23, T-31, T-36, T-47, T-48 | Parcial, com limites e checkpoints registrados |
 
 O corpus estático foi medido com os mesmos 38 arquivos ativos, UTF-8 e LF. Essas contagens podem estimar volume, mas tokens observados, tool calls, tool turns, requisições premium, latência, subprocessos e memória não foram medidos em sessão real. O roteiro acima requer esse registro do operador e compara as mesmas condições. Nenhum agente foi invocado nesta revisão.
+
+### Saneamento residual de capabilities
+
+A validação pós-mutação usa uma chamada de diagnóstico para todo o lote autorizado. O Warm Start inicializa apenas os recursos necessários no lote inicial, reutiliza estado válido e separa o contexto da sessão, do projeto e do plano. A geração de base derivada do CodeGraph continua condicionada à capability e ao território autorizados.
+
+No teste sintético do hook PowerShell, duas chamadas alternadas na mesma pasta com IDs de sessão distintos tiveram decisões `allow` e `deny`, respectivamente. O script atual compartilha o contador por pasta. Isso não homologa o IntelliJ nem confirma que o plugin envia identificador estável. No checkpoint real, verificar duas sessões concorrentes, o ID que o host fornece, e se lote ou reset de uma sessão interfere na outra. Sem ID estável ou sem prova de isolamento, registrar a limitação e manter a homologação pendente. O hook e as permissões não foram ampliados.

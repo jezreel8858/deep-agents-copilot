@@ -107,3 +107,14 @@ def test_native_prompt_handoff_declarations_follow_declared_capability():
         else:
             assert "receptor" in body and "correlation_context" in body, path
             assert "Em despacho real, registre" not in body, path
+
+
+def test_agent_contract_does_not_give_specialists_delegation_or_duplicate_handoffs():
+    contracts = CONTRACTS_SKILL.read_text(encoding="utf-8")
+    duty = next(line for line in contracts.splitlines() if line.startswith("Em cada despacho real observado"))
+    assert all(word in duty for word in ("uma única", "session_id", "sequence_index", "correlação intacta",
+                                         "handoff-governance § 2.4", "R-054", "reutiliza o evento existente",
+                                         "sem fabricar IDs ou evidências"))
+    assert "próprio dos papéis orquestradores autorizados" in contracts
+    assert "sem nova delegação" in contracts
+    assert "Se faltar uma capability obrigatória, interromper" in contracts

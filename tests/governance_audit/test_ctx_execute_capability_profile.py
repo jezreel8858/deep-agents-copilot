@@ -262,3 +262,24 @@ def test_analytical_prompts_do_not_inherit_write_guidance(name):
     assert ".github/skills/efficient-batch-code-modification/SKILL.md" not in text
     if "context-mode/ctx_execute" in _extract_tools(text):
         assert "apenas para leitura e agregação em memória" in text
+
+
+def _documented_advisor_tools(distribution):
+    declaration = distribution.split("arch-advisor", 1)[1].split("para análise", 1)[0]
+    names = re.findall(r"`(ctx_[a-z]+)`", declaration)
+    return {f"context-mode/{name}" for name in names}
+
+
+def test_documented_advisor_capabilities_match_editor_frontmatter(all_agent_files):
+    source = (BASE_DIR / ".github/skills/context-mode/SKILL.md").read_text(encoding="utf-8")
+    distribution = next(line for line in source.splitlines() if "distribuição por perfil" in line)
+    config = _extract_tools(all_agent_files["arch-advisor"].read_text(encoding="utf-8"))
+    actual = {name for name in config if name.startswith("context-mode/")}
+    assert actual == {"context-mode/ctx_search", "context-mode/ctx_batch",
+                      "context-mode/ctx_index", "context-mode/ctx_resume"}
+    assert _documented_advisor_tools(distribution) == actual
+    assert "sem execução ou edição de arquivos" in distribution
+    assert _documented_advisor_tools(distribution.replace("`ctx_batch`, ", "")) != actual
+    assert "sem discovery" in distribution
+    assert "não autoriza discovery" in distribution
+    assert not re.search(r"\d+\s+(?:agents?|routers?)\b", distribution)

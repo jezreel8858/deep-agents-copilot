@@ -110,7 +110,7 @@ Se instruído a executar múltiplas fases consecutivamente, pule a pausa até a 
 - **Sem loops de correção** — se algo falhar, PARE e explique (formato 3 linhas: Causa/Local/Ação)
 - **Sem commits/push autônomos** — gere apenas mensagem via `/commit`
 - **Um comando por vez** via `ctx_execute`
-- **`get_errors` UMA vez** por arquivo editado
+- **Validação agrupada (R-051 / R-059 / R-064)** — quando disponível, chame `get_errors` uma única vez com todos os arquivos do lote autorizado em `filePaths`. Se indisponível, use o diagnóstico permitido pelo plano e registre a limitação e a evidência obtida.
 - **Edições agrupadas** — todas as mudanças de um arquivo em uma chamada
 - **Token budget obrigatório** — agrupar perguntas em `queries: [...]`, usar `source` quando aplicável, evitar saída bruta
 - **Payload grande** — persistir em arquivo e processar por `ctx_execute` ou `ctx_index(path)`

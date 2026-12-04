@@ -94,14 +94,14 @@ Quando o usuário expressar desorientação explícita ("wait what", "peraí", "
 
 ### 0.3) Emissão Obrigatória de Telemetria de Handoff (R-042 / handoff-governance)
 
-Todo agent cujas `tools:` incluam `run_subagent` **DEVE emitir um evento `telemetry_entry` (tag `[HANDOFF]`)** a cada chamada real de subagent via `context-mode` (`ctx_index`), incluindo compulsoriamente os campos de rastreabilidade `session_id` e `sequence_index` (conforme especificado em `handoff-governance/SKILL.md` § 2.4). O payload indexado preserva a visibilidade e rastreabilidade da árvore de delegações sem poluir a janela de contexto conversacional do chat.
+Em cada despacho real observado, registrar uma única `telemetry_entry` `[HANDOFF]` com `session_id` e `sequence_index` observados e correlação intacta, conforme [handoff-governance § 2.4](../handoff-governance/SKILL.md). A responsabilidade segue as capabilities: o Router repassa a correlação (R-054); o responsável apto reutiliza o evento existente ou o registra, sem fabricar IDs ou evidências.
 
 #- **Regra Anti-Colapso CommonMark em `## Formato de Saída` (CommonMark-safe)**: Cabeçalhos e metadados consecutivos (`Agente Ativo:`, `[Se aplicável] Handoff:`, `Skills Carregadas:`, `[CURRENT_STATE_LOCK: ...]`, separadores `---` e pares `Campo: valor`) NUNCA podem ficar em linhas adjacentes de texto puro sem linha em branco (`\n\n`) ou prefixo de lista Markdown (`- `).
 
 ## Checklist de Conformidade
 
 - [ ] Em `## Formato de Saída`, cabeçalhos (`Agente Ativo:`, `Handoff:`, `Skills Carregadas:`, `[CURRENT_STATE_LOCK:]`) e metadados consecutivos (`Campo: valor`) são CommonMark-safe (nunca em linhas adjacentes de texto puro sem linha em branco ou prefixo `- `).
-- [ ] Todo agent com `run_subagent` emite `telemetry_entry` (tag `[HANDOFF]`) com `session_id` e `sequence_index` a cada chamada real.
+- [ ] Em cada despacho real, o responsável apto preserva um único evento `[HANDOFF]` conforme handoff-governance.
 - [ ] Toda resposta abre com `Agente Ativo: <name>` — sem exceção, mesmo sem handoff.
 - [ ] Handoff/re-triagem recebido neste turno → segunda linha `Handoff: <origem> → <destino> (motivo: ...)`.
 - [ ] Se vinculado a workflow canônico (R-050) → renderizar o bloco visual `### 🗺️ Pipeline de Execução: <WORKFLOW-ID>` com marcadores `[✅]`, `[▶]`, `[⏳]`.
@@ -249,13 +249,13 @@ Já normatizado por R-016/R-020 e pelas seções 1-4 desta skill: banner de iden
 
 ### Regra de Ouro
 
-**Todo agent do catálogo — sem exceção — DEVE declarar `run_subagent` no frontmatter `tools:`.** Sem essa tool, o agent não consegue **executar** o handoff de retorno exigido por R-042 (Anti Sticky-Session): descrever o handoff em texto/markdown **não é suficiente** — o retorno a `@agent-router` só é efetivo quando materializado via chamada real da tool `run_subagent(agentName: "agent-router", ...)`. Um agent sem `run_subagent` no frontmatter fica estruturalmente incapaz de cumprir R-042, mesmo declarando a seção "Retorno ao Router" em prosa.
+O [catálogo](../../agents/catalog.yaml), o modo e o frontmatter definem as ferramentas. `run_subagent` é próprio dos papéis orquestradores autorizados. Em Flat Delegation, o especialista devolve seu resultado ao Agent Root ou ao orquestrador responsável conforme o despacho, sem nova delegação.
 
 ### Tools Mínimas por Perfil (baseline obrigatório)
 
 | Perfil | Tools mínimas obrigatórias | Tools adicionais conforme necessidade |
 |---|---|---|
-| **Todos os perfis (baseline universal)** | `read_file`, `grep_search`, `file_search`, `run_subagent` | — |
+| Cada papel | Ferramentas declaradas e necessárias ao modo ativo | Escopo do despacho e gate aplicável |
 | Router/Triagem | baseline + `list_dir` | `ask_questions` |
 | Analista/Read-only (pesquisa) | baseline + `list_dir` | `context-mode/ctx_search`, `context-mode/ctx_batch` |
 | Analista / Híbrido Documental | baseline + `list_dir`, `create_file`, `insert_edit_into_file`, `get_errors` | `context-mode/*`, `ask_questions` |
@@ -264,10 +264,10 @@ Já normatizado por R-016/R-020 e pelas seções 1-4 desta skill: banner de iden
 
 ### Checklist de Conformidade (aplicar em toda criação/revisão de agent)
 
-- [ ] `run_subagent` presente no frontmatter `tools:` — **bloqueante**, sem exceção.
-- [ ] `read_file`, `grep_search`, `file_search` presentes (leitura mínima de contexto).
-- [ ] Se o agent cria/edita arquivos: `create_file`/`insert_edit_into_file` + `get_errors` presentes.
-- [ ] Seção "Retorno ao Router (R-042)" declarada em prosa **e** consistente com a presença de `run_subagent` no frontmatter, incluindo emissão de `telemetry_entry` a cada handoff.
+- [ ] `run_subagent` somente nos papéis e modos autorizados. Nos demais, devolver o resultado pelo contrato do despacho.
+- [ ] Usar somente a ferramenta de leitura declarada para o modo e a operação.
+- [ ] Escrita e validação pós-mutação exigem capacidade declarada e escopo aprovado. Se faltar uma capability obrigatória, interromper ou aplicar apenas o fallback autorizado pelo contrato.
+- [ ] Retorno ao Router (R-042) respeita Flat Delegation; a telemetria segue a responsabilidade e a idempotência do § 0.3.
 - [ ] Nenhuma tool supérflua fora do necessário para o perfil (menor privilégio, R-024).
 
 ### Anti-padrões

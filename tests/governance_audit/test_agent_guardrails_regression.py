@@ -148,8 +148,7 @@ def test_agency_score_matrix_and_cross_references_and_skill_line_budget():
         rows = [line for line in matrix_txt.splitlines() if line.startswith(prefix)]
         assert len(rows) == 1, f"Esperada uma linha para Score {score}"
         agents_column = rows[0].split("|")[3]
-        count = re.search(r"\*\*(\d+) agents?\*\*", agents_column)
-        assert count is not None and int(count[1]) == len(expected)
+        assert re.search(r"\d+\s+agents?", agents_column) is None
         active = re.findall(r"`([^`]+)`", agents_column)
         assert len(active) == len(expected)
         assert set(active) == expected
@@ -163,6 +162,8 @@ def test_agency_score_matrix_and_cross_references_and_skill_line_budget():
         line_count = len(skill_txt.splitlines())
         assert line_count <= 300, f"{skill_rel} excedeu o teto de 300 linhas: {line_count}"
         assert "agency-score-matrix.md" in skill_txt, f"{skill_rel} deve referenciar agency-score-matrix.md"
+        if skill_rel.startswith("agent-safety-guardrails/"):
+            assert not re.search(r"\d+\s+agents?", skill_txt)
 
     # Referências nos agents de governança e templates
     must_reference = [

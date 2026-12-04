@@ -163,3 +163,27 @@ def test_context_mode_normative_limits_detect_regression(name, expression, origi
     rules = [(name, expression)]
     assert not _missing_rules(text, rules)
     assert _missing_rules(text.replace(original, weakened), rules) == [name]
+
+
+def test_warm_start_is_scoped_reusable_and_preserves_state():
+    policy = CONTEXT_MODE_SKILL.read_text(encoding="utf-8")
+    line = next(item for item in policy.splitlines() if "**Warm Start**:" in item)
+    terms = ("inicialize silenciosamente", "lote de coleta inicial", "reutilize os existentes",
+             "build-if-missing somente se aplicável e autorizado", "projeto, sessão, workflow e plano",
+             "preserve as evidências", "estado isolado", "não autoriza mutação fora do despacho")
+    assert all(fragment in line for fragment in terms)
+    codegraph = CKG_AGENT.read_text(encoding="utf-8")
+    assert "reutilizar a base existente" in codegraph and "no mesmo lote inicial" in codegraph
+    assert "somente quando a capability e o escopo autorizarem" in codegraph and "sem escrever" in codegraph
+
+
+def test_post_write_diagnostics_are_grouped_and_authorized():
+    prompt = (REPO_ROOT / ".github/prompts/implement.prompt.md").read_text(encoding="utf-8")
+    rule = next(item for item in prompt.splitlines() if "Validação agrupada (R-051" in item)
+    assert "get_errors" in rule and "uma única vez" in rule and "filePaths" in rule
+    assert "todos os arquivos do lote autorizado" in rule
+    assert "por arquivo editado" not in prompt
+    assert "diagnóstico permitido pelo plano" in rule and "registre a limitação" in rule
+    batch = EFFICIENT_BATCH_SKILL.read_text(encoding="utf-8")
+    assert "Node.js/Python" not in batch and "I/O em sandbox segue JavaScript" in batch
+    assert "CLI do ecossistema só podem ser invocadas quando autorizadas" in batch
