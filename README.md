@@ -1,44 +1,52 @@
-# Deep Agents Copilot
+<h1 align="center">Deep Agents Copilot</h1>
 
-**Governança multiagente para engenharia de software assistida por IA.**
+<p align="center"><strong>Governança multiagente para engenharia de software assistida por IA.</strong><br>
+Agentes por capacidade, decisões com evidências e controles verificáveis.</p>
 
-Organize trabalho com agentes por capacidade, registre decisões com evidências e aplique gates nos pontos em que o runtime consegue verificá-los.
+<p align="center">
+  <a href="https://github.com/jezreel8858/deep-agents-copilot/actions/workflows/routing-quality-gate.yml?query=branch%3Adevelop"><img src="https://github.com/jezreel8858/deep-agents-copilot/actions/workflows/routing-quality-gate.yml/badge.svg?branch=develop" alt="CI de roteamento em develop"></a>
+  · <a href="LICENSE"><kbd>Licença MIT</kbd></a>
+</p>
 
-[![CI de roteamento em develop](https://github.com/jezreel8858/deep-agents-copilot/actions/workflows/routing-quality-gate.yml/badge.svg?branch=develop)](https://github.com/jezreel8858/deep-agents-copilot/actions/workflows/routing-quality-gate.yml?query=branch%3Adevelop) · [Licença MIT](LICENSE)
-
-[Quick Start](#quick-start) · [Arquitetura](#arquitetura) · [Workflows](#workflows) · [Hosts](#hosts-e-integrações) · [Documentação](#documentação)
+<p align="center">
+  <a href="#quick-start">Quick Start</a> · <a href="#arquitetura">Arquitetura</a> ·
+  <a href="#workflows">Workflows</a> · <a href="#hosts-e-integrações">Hosts</a> · <a href="#documentação">Documentação</a>
+</p>
 
 ## Visão geral
 
 O Deep Agents Copilot reúne definições de agentes, políticas de roteamento, workflows e ferramentas de validação. Equipes de desenvolvimento, arquitetura, qualidade e plataforma podem usá-lo para planejar, implementar e revisar mudanças com escopo explícito. A configuração atende ao GitHub Copilot em IDEs e tem componentes próprios para execução Headless e uso via Gateway.
 
-| Princípio | O que muda na prática |
+## Principais capacidades
+
+| Capacidade | Benefício e cobertura |
 |---|---|
-| **Capability-First** | O roteamento seleciona a capacidade necessária. Modo, skill e contexto técnico especializam o trabalho por projeto. |
-| **Evidence-First** | O retorno de uma etapa registra o artefato e as evidências que sustentam a decisão de avançar. |
-| **Graph-First** | Quando o fluxo requer análise estrutural e o grafo está disponível, dependências e alcance de impacto orientam o plano. |
+| **Flat Delegation e Capability-First** | A raiz coordena a execução direta. O catálogo e o grafo declaram capacidades; modos, skills e adapters especializam a tarefa sem criar agentes por stack. |
+| **Graph-First e Context Engineering** | Use o grafo para avaliar dependências e alcance de impacto quando o workflow o requer. O registro de projetos mantém o contexto por repositório e permite investigar integrações com evidências de origem. |
+| **Governance Kernel e Human-in-the-Loop** | Nos pontos integrados, a política avalia autorizações e ajusta a profundidade das verificações ao risco. Os gates humanos aplicáveis continuam exigidos. |
+| **Evidence-First e Two-Tier Hybrid** | Receipts estruturados vinculam etapa, artefato e evidência. Sensores determinísticos verificam propriedades mecânicas; a revisão semântica avalia adequação e impacto. |
+| **Living Documentation** | O Governance Sync verifica fontes e projeções versionadas no checkout e no CI, deixando explícito o escopo do relatório. |
+
+A [matriz de hosts](docs/reference/hosts-e-enforcement.md) identifica onde cada controle é documentado, testado ou efetivamente aplicado.
 
 ## Quick Start
 
-Use o fluxo abaixo para começar no **GitHub Copilot Chat**. Você precisa de Git, acesso ao Copilot e um host que descubra prompts e agentes do workspace. Para rodar as verificações locais, use Python 3.11 ou superior e as [dependências de testes](tests/README.md).
+Use **GitHub Copilot Chat** em um host que descubra os prompts e agentes do workspace.
 
-1. **Clone e abra o workspace.**
+1. **Prepare o ambiente.** O [Ecosystem Bootstrap](docs/agent-context/ecosystem-bootstrap.md) requer Git, Node.js e Python 3.12 com PyYAML. Use Node.js 22.5+ para o [Context Mode](docs/agent-context/context-mode.md). Instale o [CodeGraph](docs/agent-context/codegraph-guia-uso.md) para construir grafos. Recomenda-se rodar `node tools/bootstrap/cli.js status` antes de provisionar serviços. Playwright e Tavily são opcionais e dependem da tarefa.
 
    ```sh
    git clone https://github.com/jezreel8858/deep-agents-copilot.git
    cd deep-agents-copilot
    ```
 
-   Abra essa pasta na IDE e confirme que o Copilot Chat lista os [prompts do repositório](.github/prompts/README.md). Se o host exigir configuração manual, consulte o [guia de Context Mode](docs/agent-context/context-mode.md) e a [matriz de hosts](docs/reference/hosts-e-enforcement.md).
+2. **Configure o host.** Abra o repositório na IDE, instale e configure o Context Mode e confirme que `ctx stats` responde no chat antes de executar o bootstrap. Confira a configuração para [VS Code](docs/agent-context/codegraph-guia-uso.md#a-vs-code--github-copilot) ou [IntelliJ IDEA](docs/agent-context/codegraph-guia-uso.md#b-intellij-idea-jetbrains).
+3. **Inicialize a governança.** Execute [`/init-context`](.github/prompts/init-context.prompt.md) na raiz do workspace. Revise o diagnóstico e aprove instalações, escritas externas ou permissões extras quando solicitadas.
+4. **Registre o projeto com aprovação.** Use [`/add-project-context`](.github/prompts/add-project-context.prompt.md) para informar o projeto e as raízes autorizadas. Confira a proposta antes de aprová-la. O [guia de binding](.github/instructions/README.md) explica como o registro isola o contexto de cada projeto.
+5. **Verifique as capacidades.** Rode [`/health`](.github/prompts/health.prompt.md) e confirme uma resposta real, no cliente ativo, das ferramentas MCP (Model Context Protocol) exigidas pelo fluxo, como Context Mode, CodeGraph e Receipt.
+6. **Execute a primeira tarefa.** Peça: “Inspecione os pontos de entrada deste projeto em modo de leitura e cite os arquivos consultados.” Confira as fontes do diagnóstico.
 
-2. **Inicialize a governança.** No chat, execute [`/init-context`](.github/prompts/init-context.prompt.md) uma vez por sessão. Ele identifica o ambiente e orienta o provisionamento de servidores Model Context Protocol (MCP). Revise as pendências apontadas para sua IDE.
-
-3. **Registre o projeto-alvo.** Para trabalhar com outro repositório, use [`/add-project-context`](.github/prompts/add-project-context.prompt.md) com o caminho do projeto a registrar. O [template versionado](.github/projects.local.yaml.example) e o [guia de binding](.github/instructions/README.md) mostram como separar o contexto desse projeto do restante do workspace.
-
-4. **Verifique e faça a primeira solicitação.** Rode [`/health`](.github/prompts/health.prompt.md) e, se necessário, [`/ctx-doctor`](.github/prompts/ctx-doctor.prompt.md) no chat. Confirme que os MCPs exigidos pela tarefa estão disponíveis. Comece com: “Inspecione os pontos de entrada deste projeto, cite os arquivos consultados e mantenha o checkout em leitura.” O resultado esperado é um diagnóstico com fontes, que você possa conferir.
-
-> [!TIP]
-> [`/connect-integration-graphs`](.github/prompts/connect-integration-graphs.prompt.md) é uma etapa opcional para investigar integrações entre projetos já registrados. Para uso programático ou como serviço, siga o [guia do Runner](tools/headless-governance-runner/README.md) ou o [guia do Gateway](deploy/local-chat-gateway/README.md).
+Para integrações entre projetos já registrados, use [`/connect-integration-graphs`](.github/prompts/connect-integration-graphs.prompt.md). Para outros hosts, consulte os guias do [Runner Headless](tools/headless-governance-runner/README.md) e do [Local Chat Gateway](deploy/local-chat-gateway/README.md).
 
 ## Como funciona
 
@@ -62,14 +70,31 @@ No percurso com raiz declarada, o roteador decide a rota e a raiz coordena a del
 
 ## Arquitetura
 
-| Camada | Fontes e componentes | Responsabilidade |
-|---|---|---|
-| Orquestração | [Routing Graph](.github/agents/routing-graph.yaml), [Pipeline Templates](.github/agents/workflows/pipeline-templates.json) | Declarar rotas, etapas, modos e guardas. |
-| Capacidades e contexto | [Catálogo](.github/agents/catalog.yaml), [skills](.github/skills/README.md), [adapters](.github/instructions/README.md) | Associar responsabilidades ao contexto técnico da tarefa e carregar instruções conforme a necessidade. |
-| Ferramentas e runtime | [Context Mode](docs/agent-context/context-mode.md), [CodeGraph](docs/agent-context/codegraph-guia-uso.md), [Runner](tools/headless-governance-runner/README.md), [Gateway](deploy/local-chat-gateway/README.md) | Recuperar contexto, inspecionar dependências ou operar fluxos nas superfícies suportadas. |
-| Políticas e verificação | [Governance Kernel](docs/guides/governance-kernel.md), [contratos](docs/reference/contratos.md), [Governance Sync](tools/governance_sync/README.md) | Aplicar ou verificar os controles que cada ferramenta ou runtime integra. |
+O mapa mostra componentes e dependências. As ligações pontilhadas indicam controles acionados onde há integração.
 
-O [guia de arquitetura](docs/architecture/ARCHITECTURE_AND_GOVERNANCE_GUIDE.md) detalha as fronteiras. As [ferramentas do repositório](tools/README.md) também incluem exportação de definições, perfis de modelos e instrumentação de observabilidade.
+```mermaid
+flowchart TD
+    hosts["Copilot IDE · SDK<br/>Gateway/Web"]
+    routing["Agent Root<br/>Agent Router"]
+    policies["Routing Graph<br/>Pipeline Templates"]
+    agents["Agentes por<br/>capacidade"]
+    context["Skills e Adapters<br/>Context Mode · CodeGraph<br/>Bootstrap"]
+    kernel["Governance Kernel"]
+    receipts["Receipts<br/>e contratos"]
+    checks["Quality Gates"]
+    sync["Governance Sync"]
+
+    kernel -.-> hosts
+    hosts -.-> routing
+    policies --> routing
+    routing --> agents
+    context -.-> agents
+    agents --> receipts
+    receipts -.-> checks
+    sync --> checks
+```
+
+O [guia de arquitetura](docs/architecture/ARCHITECTURE_AND_GOVERNANCE_GUIDE.md) detalha as fronteiras. O [Governance Kernel](docs/guides/governance-kernel.md) verifica decisões nos hosts integrados; o Governance Sync verifica documentação no checkout e no CI. As [ferramentas do repositório](tools/README.md) incluem exportação de definições, perfis de modelos e observabilidade.
 
 ### Agentes e capacidades
 
@@ -139,7 +164,10 @@ python -m pip install -r tests/requirements.txt
 python -m tools.governance_sync --check
 python -m tools.governance_sync --dry-run
 python -m tools.governance_sync --report
+python -m tools.governance_sync --gate
 ```
+
+`--check` verifica drift e integridade das regiões; `--dry-run` mostra as diferenças sem gravá-las; `--report` emite os findings em JSON; `--gate` falha diante de violações confirmadas ou erros de coleta. `PARTIAL` delimita a cobertura mesmo quando o gate passa.
 
 ## Documentação
 
