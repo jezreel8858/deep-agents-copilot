@@ -816,6 +816,34 @@ def test_bound_gateway_dispatches_graph_then_rca_and_keeps_trace(tmp_path, fake_
         page = client.post("/v1/chat/completions", json=payload, headers=headers)
         page_data = json.loads(page.json()["choices"][0]["message"]["content"])
         assert page_data["evidence_id"] == evidence_id and page_data["next_offset"] == 2048
+
+        claims = application.state.graph_claims
+        (cache_key, accepted_content), = claims.items()
+        assert cache_key[-1] == stored["inline_evidence_digest"]
+        changed_content = accepted_content.replace("x" * 8000, "y" * 8000)
+        assert changed_content != accepted_content
+        claims[cache_key] = changed_content
+        payload["messages"][0]["content"] = f"/graph-evidence {pending['step_id']} {evidence_id} 2048"
+        changed_page = client.post("/v1/chat/completions", json=payload, headers=headers)
+        assert changed_page.status_code == 200
+        message = changed_page.json()["choices"][0]["message"]["content"]
+        assert "graph_evidence_invalid" in message
+        payload["messages"][0]["content"] = "continue"
+        changed_dispatch = client.post("/v1/chat/completions", json=payload, headers=headers)
+        assert changed_dispatch.status_code == 200
+        assert "graph_evidence_invalid" in changed_dispatch.json()["choices"][0]["message"]["content"]
+        sdk.assert_not_called()
+        assert collect.call_count == 1
+        assert store.get_session("bound-graph").graph_workflow == first_state
+        claims[cache_key] = accepted_content
+        payload["messages"][0]["content"] = f"/graph-evidence {pending['step_id']} {evidence_id} 2048"
+        restored_page = client.post("/v1/chat/completions", json=payload, headers=headers)
+        assert restored_page.status_code == 200
+        restored_page_data = json.loads(restored_page.json()["choices"][0]["message"]["content"])
+        assert restored_page_data["evidence_id"] == evidence_id
+        assert restored_page_data["json_fragment"] == accepted_content[2048:4096]
+
+        payload["messages"][0]["content"] = f"/graph-evidence {pending['step_id']} {evidence_id} 0"
         denied = client.post("/v1/chat/completions", json=payload, headers={**headers, "x-session-id": "unrelated"})
         assert "indisponível" in denied.json()["choices"][0]["message"]["content"]
         payload["messages"][0]["content"] = "continue"

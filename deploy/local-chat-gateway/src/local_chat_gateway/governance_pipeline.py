@@ -17,12 +17,14 @@ compoem chamadas a `governance.rotear` / `governance.transicionar` /
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import lru_cache
+from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
@@ -533,7 +535,6 @@ def gateway_graph_receipt(root, state, stage, content, *, technical_delivery=Non
         delta = receipt.get("step_delta")
         if not isinstance(delta, dict) or delta.get("technical_context_digest") != technical_delivery["technical_context_digest"]:
             return None
-    from hashlib import sha256
     from governance_runner.routing.graph_policy import (
         graph_json, receipt_dispatch_mode_reason, receipt_matches_dispatch, receipt_plan_conformance_reason,
     )
@@ -674,7 +675,9 @@ def gateway_graph_collect(root, requirement, roots):
 
 
 def gateway_graph_storage(state, session_id, claims):
-    """Keep accepted claims in process memory and persist only receipt metadata."""
+    """Keep accepted claim content in memory and persist its identity with the receipt."""
+    from governance_runner.routing.graph_policy import graph_json
+
     if state is None:
         return None
     completed = {}
@@ -685,12 +688,16 @@ def gateway_graph_storage(state, session_id, claims):
             continue
         parts = claim if isinstance(claim, list) else [claim]
         ids = [item["evidence_id"] for item in parts]
-        key = (session_id, state["trace"], step_id, tuple(ids))
-        claims[key] = claim
+        payload = graph_json(claim)
+        digest = sha256(payload.encode("utf-8")).hexdigest()
+        key = (session_id, state["trace"], step_id, tuple(ids), digest)
+        claims[key] = payload
         claims.move_to_end(key)
         if len(claims) > 256:
             claims.popitem(last=False)
-        completed[step_id] = {**receipt, "claim": None, "inline_evidence_ids": ids}
+        completed[step_id] = {
+            **receipt, "claim": None, "inline_evidence_ids": ids, "inline_evidence_digest": digest,
+        }
     return {**state, "completed": completed}
 
 
@@ -701,11 +708,15 @@ def gateway_graph_restore(state, session_id, claims):
     for step_id, receipt in state["completed"].items():
         ids = receipt.get("inline_evidence_ids")
         if ids:
-            key = (session_id, state["trace"], step_id, tuple(ids))
-            if key not in claims:
+            digest = receipt.get("inline_evidence_digest")
+            key = (session_id, state["trace"], step_id, tuple(ids), digest)
+            payload = claims.get(key)
+            if payload is None:
                 raise PermissionError("graph_session_evidence_expired")
+            if not isinstance(payload, str) or sha256(payload.encode("utf-8")).hexdigest() != digest:
+                raise PermissionError("graph_evidence_invalid")
             claims.move_to_end(key)
-            receipt = {**receipt, "claim": claims[key]}
+            receipt = {**receipt, "claim": json.loads(payload)}
         completed[step_id] = receipt
     return {**state, "completed": completed}
 
