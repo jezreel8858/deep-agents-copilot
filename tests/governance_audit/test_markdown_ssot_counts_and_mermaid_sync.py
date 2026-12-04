@@ -199,3 +199,128 @@ def test_plan_critic_routing_eval_cases_present() -> None:
         if isinstance(c, dict) and "plan-critic" in str(c)
     ]
     assert len(plan_critic_cases) >= 1, "Nenhum caso de teste de roteamento encontrado para plan-critic"
+
+def test_document_report_is_read_only_and_uses_stable_candidate_ids(tmp_path) -> None:
+    import hashlib
+    import json
+    import subprocess
+
+    from tools.governance_audit_findings.validate_findings import validate_report
+    from tools.governance_sync.sync_docs_counts_and_mermaid import document_audit_report
+
+    subprocess.run(["git", "init", "--quiet"], cwd=tmp_path, check=True)
+    source = tmp_path / "README.md"
+    source.write_text(
+        "[Missing](missing.md)\n[Existing](existing.md)\n"
+        "```md\n[Example](ignored.md)\n```\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "existing.md").write_text("", encoding="utf-8")
+    (tmp_path / ".coverage").write_bytes(b"fixture")
+    subprocess.run(["git", "add", "--", ".coverage"], cwd=tmp_path, check=True)
+    snapshot = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+                for p in (source, tmp_path / ".coverage", tmp_path / ".git/index")}
+
+    initial = document_audit_report(tmp_path)
+    assert initial["audit_status"] == "PARTIAL"
+    assert not validate_report(initial, tmp_path)
+    assert json.dumps(document_audit_report(tmp_path)) == json.dumps(initial)
+    assert {f["candidate"] for f in initial["findings"]} == {"missing.md", ".coverage"}
+    assert snapshot == {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+                        for p in (source, tmp_path / ".coverage", tmp_path / ".git/index")}
+
+    source.write_text("\n" + source.read_text(encoding="utf-8"), encoding="utf-8")
+    moved = document_audit_report(tmp_path)
+    assert moved["snapshot_ref"] != initial["snapshot_ref"]
+    assert {f["finding_id"] for f in moved["findings"]} == {
+        f["finding_id"] for f in initial["findings"]
+    }
+
+
+def test_document_report_uses_partial_for_unreadable_markdown(tmp_path) -> None:
+    import subprocess
+
+    from tools.governance_sync.sync_docs_counts_and_mermaid import document_audit_report
+
+    subprocess.run(["git", "init", "--quiet"], cwd=tmp_path, check=True)
+    (tmp_path / "README.md").write_bytes(b"\xff")
+    report = document_audit_report(tmp_path)
+    assert report["audit_status"] == "PARTIAL"
+    assert "leitura: README.md" in report["scope"]["not_verified"]
+    assert report["documents_scanned"] == 0
+
+@pytest.mark.parametrize("path,content,expected,has_problem", [
+    ("docs/plans/README.md", "", "active", False),
+    ("docs/plans/implementation/README.md", "", "active", False),
+    ("docs/adr/README.md", "", "active", False),
+    ("docs/plans/governance/example.md", "", "historical", False),
+    ("docs/guides/templates/demo.md", "", "example", False),
+    ("docs/guides/example.md", "---\nlifecycle: draft\n---\n", "draft", False),
+    ("docs/guides/example.md", "---\nlifecycle: superseded\n---\n", "superseded", True),
+    ("README.md", "---\nlifecycle: historical\n---\n", "active", True),
+])
+def test_document_lifecycle_protects_normative_sources(path, content, expected, has_problem) -> None:
+    from tools.governance_sync.sync_docs_counts_and_mermaid import document_lifecycle
+
+    lifecycle, problems = document_lifecycle(path, content)
+    assert lifecycle == expected
+    assert bool(problems) is has_problem
+
+
+def test_document_report_checks_plan_indexes_but_preserves_history(tmp_path) -> None:
+    import subprocess
+
+    from tools.governance_sync.sync_docs_counts_and_mermaid import document_audit_report
+
+    subprocess.run(["git", "init", "--quiet"], cwd=tmp_path, check=True)
+    plans = tmp_path / "docs/plans"
+    plans.mkdir(parents=True)
+    active = plans / "README.md"
+    history = plans / "prior.md"
+    active.write_text("[Missing](index-target.md)\n", encoding="utf-8")
+    history.write_text("[Historical](historical-target.md)\n", encoding="utf-8")
+    report = document_audit_report(tmp_path)
+
+    assert report["document_lifecycle"] == {"active": 1, "historical": 1}
+    assert {f["candidate"] for f in report["findings"]} == {"docs/plans/index-target.md"}
+
+def test_nonactive_metadata_cannot_disable_checks_on_a_live_path(tmp_path) -> None:
+    import subprocess
+
+    from tools.governance_sync.sync_docs_counts_and_mermaid import document_audit_report
+
+    subprocess.run(["git", "init", "--quiet"], cwd=tmp_path, check=True)
+    (tmp_path / "guide.md").write_text(
+        "---\nlifecycle: historical\n---\n[Missing](target.md)\n", encoding="utf-8"
+    )
+    report = document_audit_report(tmp_path)
+    assert report["document_lifecycle"] == {"historical": 1}
+    assert {finding["candidate"] for finding in report["findings"]} == {"target.md"}
+
+def test_repo_map_inventory_preserves_manual_content_and_is_idempotent(tmp_path) -> None:
+    import subprocess
+
+    from tools.governance_sync.sync_docs_counts_and_mermaid import (
+        INVENTORY_BEGIN, INVENTORY_END, _project_repo_inventory,
+    )
+
+    subprocess.run(["git", "init", "--quiet"], cwd=tmp_path, check=True)
+    src = tmp_path / "tools"
+    src.mkdir()
+    (src / "pyproject.toml").write_text("", encoding="utf-8")
+    subprocess.run(["git", "add", "--", "tools/pyproject.toml"], cwd=tmp_path, check=True)
+    original = (f"Manual before\r\n{INVENTORY_BEGIN}\r\n"
+                f"stale\r\n{INVENTORY_END}\r\nManual after\r\n").encode()
+    counts = collect_ssot_counts(REPO_ROOT)
+
+    result = _project_repo_inventory(tmp_path, original, counts)
+    assert result.startswith(b"Manual before\r\n")
+    assert result.endswith(b"Manual after\r\n")
+    assert b"| Manifestos de componentes | 1 |" in result
+    assert b"`tools/`" in result
+    assert b"stale" not in result
+    assert _project_repo_inventory(tmp_path, result, counts) == result
+
+    malformed = original + f"{INVENTORY_END}\r\n".encode()
+    with pytest.raises(ValueError, match="marcadores"):
+        _project_repo_inventory(tmp_path, malformed, counts)

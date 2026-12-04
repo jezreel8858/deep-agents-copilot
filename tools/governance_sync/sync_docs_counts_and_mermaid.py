@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import posixpath
 import re
 import stat
+import subprocess
 import sys
 import tempfile
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Sequence
+from urllib.parse import unquote, urlsplit
 
 import yaml
 
@@ -101,6 +105,8 @@ class SSOTCounts:
 def is_excluded_historical_path(rel_path: str) -> bool:
     """Verifica se o caminho relativo pertence a registros históricos imutáveis."""
     norm = rel_path.replace("\\", "/").lstrip("./")
+    if norm in ACTIVE_DOCUMENT_INDEXES:
+        return False
     for prefix in EXCLUDED_HISTORICAL_PATHS:
         clean_prefix = prefix.replace("\\", "/").lstrip("./")
         if norm == clean_prefix or norm.startswith(clean_prefix):
@@ -453,6 +459,53 @@ def check_workflow_mermaid_blocks(
     )
 
 
+REPO_MAP = "docs/repo-map.md"
+INVENTORY_BEGIN = "<!-- governance-sync:begin repo-inventory -->"
+INVENTORY_END = "<!-- governance-sync:end repo-inventory -->"
+
+
+def _repo_inventory(repo_root: Path, counts: SSOTCounts) -> list[str]:
+    files = _git_report_paths(repo_root, "--cached")
+    inventory = [
+        ("Agentes", counts.total_agent_files),
+        ("Skills", counts.total_skills),
+        ("Workflows canônicos", counts.total_canonical_workflows),
+        ("Instructions genéricas", counts.generic_instructions),
+        ("Prompts", sum(p.endswith(".prompt.md") for p in files)),
+        ("Schemas JSON", sum(p.endswith(".schema.json") for p in files)),
+        ("Manifestos de componentes", sum(Path(p).name in {"pyproject.toml", "package.json"}
+                                         for p in files)),
+    ]
+    paths = {Path(p).parts[0] for p in files if len(Path(p).parts) > 1}
+    return [
+        "| Inventário | Total |",
+        "|---|---:|",
+        *(f"| {category} | {count} |" for category, count in inventory),
+        "",
+        "Diretórios de primeiro nível no índice Git: " + ", ".join(f"`{p}/`" for p in sorted(paths)) + ".",
+        "",
+        "A lista cobre caminhos versionados. Configurações locais, saídas de runtime e caminhos",
+        "opcionais devem ser identificados por sua documentação ou regras de ignore.",
+    ]
+
+
+def _project_repo_inventory(
+    repo_root: Path, content: bytes, counts: SSOTCounts
+) -> bytes | None:
+    text = content.decode("utf-8")
+    lines = text.splitlines(keepends=True)
+    starts = [i for i, line in enumerate(lines) if line.rstrip("\r\n") == INVENTORY_BEGIN]
+    stops = [i for i, line in enumerate(lines) if line.rstrip("\r\n") == INVENTORY_END]
+    if not starts and not stops:
+        return None
+    if len(starts) != 1 or len(stops) != 1 or starts[0] >= stops[0]:
+        raise ValueError(f"{REPO_MAP}: marcadores de inventário inválidos ou duplicados")
+    start, stop = starts[0], stops[0]
+    eol = "\r\n" if lines[start].endswith("\r\n") else "\n"
+    inventory = eol.join(["", *_repo_inventory(repo_root, counts), ""]) + eol
+    return ("".join(lines[:start + 1]) + inventory + "".join(lines[stop:])).encode("utf-8")
+
+
 def run_sync(
     options: SyncOptions | None = None,
     repo_root: Path = REPO_ROOT,
@@ -476,6 +529,15 @@ def run_sync(
         checked, changes, corrigible, count_issues = _plan_markdown_counts(
             repo_root, counts, MONITORED_MARKDOWN_FILES
         )
+        repo_map = repo_root / REPO_MAP
+        if repo_map.is_file():
+            previous, planned = changes.get(REPO_MAP, (None, None))
+            if previous is None:
+                previous = planned = repo_map.read_bytes()
+            projection = _project_repo_inventory(repo_root, planned, counts)
+            if projection is not None and projection != planned:
+                changes[REPO_MAP] = (previous, projection)
+                corrigible.append(f"{REPO_MAP}: inventário gerado defasado.")
         drift.extend(count_issues)
         drift.extend(check_catalog_agent_coverage(repo_root))
         if documentation is not None:
@@ -489,7 +551,7 @@ def run_sync(
         else:
             checked.extend(R064_PRE_HITL_WORKFLOW_MERMAID_FILES)
             drift.extend(check_workflow_mermaid_blocks(repo_root, R064_PRE_HITL_WORKFLOW_MERMAID_FILES))
-    except (OSError, UnicodeError, WorkflowProjectionError, yaml.YAMLError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError, subprocess.CalledProcessError, WorkflowProjectionError, yaml.YAMLError) as exc:
         errors.append(str(exc))
 
     if options.is_apply and not errors:
@@ -521,12 +583,195 @@ def run_sync(
 sync_docs_counts_and_mermaid = run_sync
 
 
+ACTIVE_DOCUMENT_INDEXES = frozenset({
+    "docs/plans/README.md", "docs/plans/implementation/README.md", "docs/adr/README.md",
+})
+DOCUMENT_LIFECYCLES = frozenset({"draft", "active", "deprecated", "superseded", "historical"})
+
+
+def document_lifecycle(path: str, content: str = "") -> tuple[str, tuple[str, ...]]:
+    """Resolve a vigência e registra problemas sem promover metadados inválidos."""
+    path = path.replace("\\", "/").removeprefix("./")
+    parts = Path(path).parts
+    canonical = path in ACTIVE_DOCUMENT_INDEXES or path in MONITORED_MARKDOWN_FILES
+    if is_excluded_historical_path(path) or path.startswith("docs/archive/"):
+        default = "historical"
+    elif any(part.lower() in {"templates", "fixtures", "examples"} for part in parts[:-1]):
+        default = "example"
+    else:
+        default = "active"
+
+    lines = content.splitlines()
+    if not lines or lines[0] != "---":
+        return default, ()
+    try:
+        closing = lines.index("---", 1)
+        metadata = yaml.safe_load("\n".join(lines[1:closing]))
+    except (ValueError, yaml.YAMLError):
+        return default, ("frontmatter inválido",)
+    if not isinstance(metadata, dict):
+        return default, ()
+    lifecycle = metadata.get("document_lifecycle", metadata.get("lifecycle"))
+    if lifecycle is None:
+        return default, ()
+    if not isinstance(lifecycle, str) or lifecycle not in DOCUMENT_LIFECYCLES:
+        return default, ("vigência inválida",)
+    if canonical and lifecycle != "active":
+        return default, ("fonte vigente declarada com vigência incompatível",)
+    if default in {"historical", "example"}:
+        return default, ()
+    if lifecycle == "superseded" and not metadata.get("superseded_by"):
+        return lifecycle, ("documento substituído sem sucessor",)
+    return lifecycle, ()
+
+
+DOCUMENT_LINK = re.compile(r"(?<!!)\[[^\]\n]+\]\((?P<target><[^>\n]+>|[^\s()]+)")
+CODE_FENCE = re.compile(r"^ {0,3}(?P<fence>`{3,}|~{3,})")
+REPORT_LIMITS = [
+    "âncoras, links de referência e sintaxe Markdown complexa",
+    "classificação normativa, sucessão e cobertura de consumidores",
+    "regeneração e consumidores dos artefatos candidatos",
+]
+
+
+def _git_report_paths(repo_root: Path, *args: str) -> list[str]:
+    result = subprocess.run(
+        ["git", "ls-files", "-z", *args],
+        cwd=repo_root,
+        check=True,
+        capture_output=True,
+    )
+    return sorted(set(result.stdout.decode("utf-8").split("\0")) - {""})
+
+
+def _document_link_candidates(repo_root: Path, path: str, text: str):
+    fence = ""
+    source = repo_root / path
+    for line_number, line in enumerate(text.splitlines(), 1):
+        marker = CODE_FENCE.match(line)
+        if marker:
+            run = marker["fence"]
+            if not fence:
+                fence = run
+            elif run.startswith(fence) and not line[marker.end():].strip():
+                fence = ""
+            continue
+        if fence or line.startswith(("    ", "\t")):
+            continue
+        for match in DOCUMENT_LINK.finditer(line):
+            target = match["target"].strip("<>")
+            if not target or target.startswith(("/", "#")) or "\\" in target:
+                continue
+            parsed = urlsplit(target)
+            if parsed.scheme or not parsed.path:
+                continue
+            relative = unquote(parsed.path)
+            if not relative or relative.startswith(("/", "\\")) or "\\" in relative:
+                continue
+            destination = (source.parent / relative).resolve()
+            if destination.is_relative_to(repo_root) and destination.exists():
+                continue
+            detail = posixpath.normpath(posixpath.join(posixpath.dirname(path), relative))
+            yield line_number, match["target"], detail
+
+
+def document_audit_report(repo_root: Path = REPO_ROOT) -> dict:
+    """Coleta candidatos documentais do checkout sem alterar arquivos ou o índice."""
+    repo_root = repo_root.resolve()
+    tracked = _git_report_paths(repo_root, "--cached")
+    paths = _git_report_paths(repo_root, "--cached", "--others", "--exclude-standard")
+    findings = {}
+    documents = []
+    lifecycles: dict[str, int] = {}
+    unreadable = []
+    inputs = []
+
+    def record(kind: str, path: str, detail: str, **evidence) -> None:
+        identity = "\0".join((kind, path, detail))
+        fid = hashlib.sha256(identity.encode("utf-8")).hexdigest()
+        findings.setdefault(fid, {
+            "finding_id": fid,
+            "finding_type": kind,
+            "status": "UNKNOWN",
+            "affected_artifact": path,
+            "candidate": detail,
+            **evidence,
+        })
+
+    for path in paths:
+        if not path.lower().endswith(".md"):
+            continue
+        document = repo_root / path
+        try:
+            if not document.resolve().is_relative_to(repo_root):
+                unreadable.append(path)
+                continue
+            data = document.read_bytes()
+            content = data.decode("utf-8-sig")
+            digest = hashlib.sha256(data).hexdigest()
+            inputs.append((path, digest))
+            lifecycle, problems = document_lifecycle(path, content)
+            lifecycles[lifecycle] = lifecycles.get(lifecycle, 0) + 1
+            for problem in problems:
+                record("document_lifecycle", path, problem, evidence_sha256=digest)
+            if lifecycle != "active" and document_lifecycle(path)[0] != "active":
+                continue
+            documents.append(path)
+            for line, excerpt, destination in _document_link_candidates(repo_root, path, content):
+                record("unresolved_relative_link", path, destination,
+                       evidence_location=f"{path}:{line}",
+                       evidence_excerpt=excerpt, evidence_sha256=digest)
+        except (OSError, UnicodeError, ValueError):
+            unreadable.append(path)
+
+    for path in tracked:
+        parts = Path(path).parts
+        if parts[-1] == ".coverage" or any(part.endswith(".egg-info") for part in parts[:-1]):
+            record("tracked_generated_artifact", path, path)
+
+    fingerprint = json.dumps([inputs, tracked, sorted(findings), unreadable],
+                             ensure_ascii=False, separators=(",", ":"))
+    snapshot = hashlib.sha256(fingerprint.encode("utf-8")).hexdigest()
+    report = {
+        "audit_status": "PARTIAL",
+        "snapshot_ref": snapshot,
+        "scope": {
+            "verified": ["links Markdown relativos simples", "candidatos rastreados .coverage e .egg-info"],
+            "not_verified": REPORT_LIMITS + [f"leitura: {path}" for path in unreadable],
+        },
+        "documents_scanned": len(documents),
+        "document_lifecycle": dict(sorted(lifecycles.items())),
+        "findings": [
+            {**finding, "snapshot_ref": snapshot}
+            for _, finding in sorted(findings.items())
+        ],
+        "summary": {"UNKNOWN": len(findings)},
+    }
+    return report
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Ponto de entrada CLI para python -m tools.governance_sync."""
     parser = create_sync_parser(
         "Sincroniza e valida contagens SSOT em Markdown e diagramas Mermaid de workflows."
     )
-    options = parse_sync_options(parser, argv)
+    parser.add_argument(
+        "--report", action="store_true",
+        help="Emite relatório JSON somente leitura com candidatos documentais.",
+    )
+    arguments = list(sys.argv[1:] if argv is None else argv)
+    if "--report" in arguments:
+        parsed = parser.parse_args(arguments)
+        if parsed.apply or parsed.dry_run or parsed.check:
+            parser.error("--report é exclusivo dos modos de sincronização")
+        try:
+            report = document_audit_report(REPO_ROOT)
+        except (OSError, subprocess.CalledProcessError, UnicodeError) as exc:
+            print(f"Falha na descoberta documental: {exc}", file=sys.stderr)
+            return 2
+        print(json.dumps(report, ensure_ascii=True, sort_keys=True, indent=2))
+        return 0
+    options = parse_sync_options(parser, arguments)
     report = run_sync(options=options, repo_root=REPO_ROOT)
     report.print_summary("Governance Docs Counts & Mermaid Sync", options.mode)
     return report.compute_exit_code(options.mode)

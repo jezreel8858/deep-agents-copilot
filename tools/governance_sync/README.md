@@ -37,3 +37,20 @@ python -m tools.governance_sync --apply
 - `--apply` valida o lote completo antes de atualizar os arquivos. Aplica somente os arquivos alterados e preserva os bytes fora de cada região de workflow.
 
 O comando funciona localmente com Python, PyYAML e jsonschema. O Copilot lê o Markdown já preparado no repositório.
+
+## Relatório documental inicial
+
+`python -m tools.governance_sync --report` emite um relatório JSON no contrato de findings existente. É somente leitura e mantém o comportamento dos três modos de sincronização. O relatório verifica destinos de links relativos simples em Markdown e aponta candidatos rastreados em `.coverage` e `.egg-info`. Candidatos são `UNKNOWN` até classificação e evidência de impacto. O relatório explicita cobertura incompleta como `PARTIAL`.
+
+Use `snapshot_ref` para identificar a coleta e `finding_id` para comparar snapshots. O ID deriva da regra, do arquivo e do destino normalizado. Mudanças de linha preservam a identidade. O modo retorna 2 quando a descoberta falha e 0 ao emitir o relatório. Ele não bloqueia o CI por candidatos preexistentes.
+
+### Vigência na descoberta do relatório
+
+O relatório classifica os Markdown descobertos e verifica referências simples dos documentos vigentes. Os dois índices de planos são vigentes. Registros de planos, entradas históricas de ADRs, changelog, histórico e exemplos são contabilizados, com conteúdo preservado. Fora dos índices canônicos, `lifecycle` ou `document_lifecycle` pode declarar `draft`, `active`, `deprecated`, `superseded` ou `historical`. Vigência documental é distinta do status de execução de planos. Metadados de vigência não desabilitam as verificações de documentos em caminhos vigentes. Um índice canônico mantém sua classe mesmo com metadados incompatíveis, e a divergência entra no relatório.
+
+A classificação neste comando produz efeito no Governance Sync. Outros consumidores, incluindo Context Mode, CodeGraph e bootstrap, precisam de verificação própria para declarar integração.
+
+
+### Inventário gerado do Repo Map
+
+A região `governance-sync:begin repo-inventory` / `governance-sync:end repo-inventory` deriva contagens das fontes canônicas existentes e topologia do índice Git. `--check` detecta drift e marcadores inválidos, `--dry-run` exibe o diff, e `--apply` atualiza a região pelo mecanismo de escrita existente. Manter prosa e explicações de caminhos locais fora da região gerada.

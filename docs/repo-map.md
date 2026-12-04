@@ -59,6 +59,27 @@ Quando for estritamente necessário buscar por padrão:
 
 ---
 
+### Inventário gerado
+
+<!-- governance-sync:begin repo-inventory -->
+
+| Inventário | Total |
+|---|---:|
+| Agentes | 15 |
+| Skills | 62 |
+| Workflows canônicos | 10 |
+| Instructions genéricas | 6 |
+| Prompts | 24 |
+| Schemas JSON | 10 |
+| Manifestos de componentes | 5 |
+
+Diretórios de primeiro nível no índice Git: `.a2a/`, `.aiassistant/`, `.clinerules/`, `.config/`, `.githooks/`, `.github/`, `apps/`, `deploy/`, `docs/`, `scripts/`, `templates/`, `tests/`, `tools/`.
+
+A lista cobre caminhos versionados. Configurações locais, saídas de runtime e caminhos
+opcionais devem ser identificados por sua documentação ou regras de ignore.
+
+<!-- governance-sync:end repo-inventory -->
+
 ## 4) Estrutura Física de Diretórios
 
 ```

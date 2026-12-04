@@ -90,6 +90,13 @@ APRENDIZADO ────────────────────┼─�
 
 ---
 
+## Catálogos de governança
+
+- [Ferramentas e entrypoints](../tools/README.md)
+- [Contratos compartilhados](reference/contratos.md)
+- [Capacidades por host e enforcement](reference/hosts-e-enforcement.md)
+- [Decisões arquiteturais](adr/README.md)
+
 ## 📋 Diretrizes para Contribuição e Manutenção de Docs
 
 Ao adicionar ou editar documentação neste repositório:

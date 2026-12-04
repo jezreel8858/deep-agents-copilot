@@ -10,19 +10,7 @@ Diretório canônico para persistência versionada dos **Planos de Implementaç�
 docs/plans/implementation/<AAAAMMDD-HHMMSS>-<workflow>-<identificador-curto>.md
 ```
 
-- `<AAAAMMDD-HHMMSS>`: Timestamp de elaboração no formato ISO compacto `AAAAMMDD-HHMMSS` (ex.: `20261113-120000`, regex `^\d{8}-\d{6}-[a-z0-9]+(-[a-z0-9]+)*\.md# Planos de Implementação Técnica (`docs/plans/implementation/` — R-064)
-
-Diretório canônico para persistência versionada dos **Planos de Implementação Técnica Detalhada** (`plan_type: "implementation"`) gerados no Gate 2 (R-064) imediatamente antes de qualquer mutação de código, respeitando o teto de concisão **R-066** (≤ 300 linhas).
-
----
-
-## 1. Convenção de Nomenclatura
-
-```text
-docs/plans/implementation/<AAAAMMDD-HHMMSS>-<workflow>-<identificador-curto>.md
-```
-
-; proibidos prefixos `PLAN-`, `REQ-` ou nomes sem timestamp).
+- `<AAAAMMDD-HHMMSS>`: Timestamp de elaboração no formato ISO compacto `AAAAMMDD-HHMMSS` (ex.: `20261113-120000`, regex `^\d{8}-\d{6}-[a-z0-9]+(-[a-z0-9]+)*\.md$`; proibidos prefixos `PLAN-`, `REQ-` ou nomes sem timestamp).
 - `<workflow>`: Identificador do workflow canônico em minúsculas sem prefixo `workflow-` (ex.: `feature-development`, `bug-fix`, `code-refactoring`, `governance-maintenance`, `dependency-vulnerability-remediation`, `framework-migration`).
 - `<identificador-curto>`: Slug kebab-case correspondente ao Plano de Planejamento aprovado em `docs/plans/<tipo>/`.
 

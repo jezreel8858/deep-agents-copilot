@@ -115,3 +115,7 @@ Planos emitidos a partir de `created_at >= "2026-11-15"` (ou com opt-in v2) incl
 - **Correlação OTel e Linhagem**: `session_id` (`gen_ai.conversation.id`), `workflow_id`, `workflow_trace_id` e `parent_plan_ref` (`"N/A — plano raiz"` ou caminho do plano pai).
 - **Telemetria do Revisor Cético (`@plan-critic`)**: `critic_rubric_gaps` (lista de códigos `T1-1..T1-8`, `T2-1..T2-7` / `T2-SCOPE..T2-SEC`) e `critic_findings_summary` (`{ rounds, blockers, majors, minors, nits, last_verdict, author_ref }`).
 - **Consulta CLI Canônica**: utilize `python -m tools.plan_lineage_query` para filtrar planos por `--session-id`, `--workflow-trace-id` ou `--author`, auditar estatísticas de rubrica (`--rubric-stats`) e validar conformidade determinística (`--validate-v2`).
+
+### Vigência na auditoria documental
+
+Este índice e o índice de implementação são referências vigentes. Os arquivos de plano registram planejamento, aprovações e execução. A vigência de um plano como referência documental é distinta de seu status de execução. O relatório do Governance Sync inclui os índices nas checagens documentais e preserva os registros de plano no histórico.
