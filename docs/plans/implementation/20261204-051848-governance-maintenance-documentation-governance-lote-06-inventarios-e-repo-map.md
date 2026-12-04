@@ -1,7 +1,10 @@
 ---
 title: Inventários gerados e Repo Map
-status: REVIEW_PENDING
+status: COMPLETED
 approved: true
+post_exec_review_verdict: PASS
+post_exec_reviewer: '@code-review'
+post_exec_reviewed_at: '2026-12-04'
 author: '@codex'
 plan_type: implementation
 tier: full
@@ -95,3 +98,7 @@ O parecer real de `@agent-auditor` sobre `70d56d4` permanece no corpo como evid�
 ### Parecer canônico F23, rodada 1
 
 `@code-review` emitiu `FAIL` sobre `c4a42a46b882f8547bd9117e4c8bee9e5048c9aa` em N2/N3. O inventário confundia o `CMD` de continuação de `HEALTHCHECK` com o comando de inicialização. A correção interpreta a instrução completa e o caso entrou na fixture Docker do Sync. O parecer final depende de nova revisão.
+
+### Parecer canônico F23, rodada 2
+
+`@code-review`, instância independente `/root/canonical_code_review`, emitiu `PASS` sobre `45a549b98c69383a55d622fe4a5a1d40be24d377`. N1 confirmou Sync, Repo Map e teste literais. N2 confirmou o tratamento de HEALTHCHECK e CMD continuados, a retirada da sonda da projeção e a preservação dos lançamentos do Gateway e Web. N3 confirmou o contrato de marcadores, zero drift, zero bloqueios, 11 UNKNOWN e linhagem sem erros.

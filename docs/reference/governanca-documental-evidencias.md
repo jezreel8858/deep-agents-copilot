@@ -224,6 +224,12 @@ O aceite de CA-11 foi preservado. Os onze candidatos contextualizados permanecer
 
 O CI do SHA técnico `c4a42a46b882f8547bd9117e4c8bee9e5048c9aa` concluiu 15 checks com sucesso. A revisão read-only confirmou 14 planos válidos, zero drift, zero violações bloqueantes e 11 UNKNOWN, com snapshot `3ee226ff1022dd6a35171dc9cc1dfdd7a2e23b40a2ec5c9a346084cdf78cd7b8`. [Roteamento](https://github.com/jezreel8858/deep-agents-copilot/actions/runs/47364127824) · [Subprojetos](https://github.com/jezreel8858/deep-agents-copilot/actions/runs/47364127831).
 
+### Continuação após o merge do PR 108
+
+O GitHub registrou a integração de `c4a42a4` no merge `e5326fac35ed343c162f24cdb011b0fb176a06bb`. A correção da interpretação de instruções Docker e os pareceres canônicos ficaram fora desse merge. O solicitante autorizou um PR complementar em Draft para `develop`.
+
+O parecer canônico da rodada 2 do Lote 6 foi `PASS` no SHA `45a549b98c69383a55d622fe4a5a1d40be24d377`. O teste passou a distinguir o comando da sonda continuada do comando de inicialização real. No SHA corrigido, passaram 197 testes locais; os cinco modos do Governance Sync preservaram os onze IDs e hashes de evidência, com zero drift, zero violações bloqueantes e snapshot `6bd03af3a323513ad5c06b82f51fffe646ecb8e5fe3757ce1f40c75995b36e81`. A linhagem estrita validou 14 planos. O Lote 12 aguarda os recibos do CI complementar e parecer canônico final.
+
 ## Triagem reproduzível sobre o baseline `eeacd52`
 
 Os 66 candidatos estão listados abaixo. A triagem separa evidência lexical e contextual do status formal do Evidence Gate. O status emitido permanece `UNKNOWN` para estes candidatos. Reproduza a coleta em `python -m tools.governance_sync --report` e compare arquivo, linha e candidato. A identidade antiga do overlay usava o tipo opcional. Na versão atual, a prova de opcionalidade fica na evidência da mesma identidade lógica que permite promoção de uma ocorrência requerida.
