@@ -98,8 +98,8 @@ def test_runtime_protocol_retirement_rejects_reinjection(tmp_path, path, content
     assert _violations(tmp_path) == [path]
 
 
-@pytest.mark.parametrize("tool_name", ["ctx_execute", "ctx_execute_file"])
-def test_sequence_guard_blocks_duplicate_calls_and_allows_batch(tmp_path, tool_name):
+@pytest.fixture
+def sequence_hook(tmp_path):
     import json
     import os
     import shutil
@@ -110,27 +110,119 @@ def test_sequence_guard_blocks_duplicate_calls_and_allows_batch(tmp_path, tool_n
         shell = shutil.which("pwsh") or shutil.which("powershell")
         if shell is None:
             pytest.skip("PowerShell indisponível")
-        script = tmp_path / "ctx-sequence-guard.ps1"
-        argv = [shell, "-NoLogo", "-NoProfile", "-NonInteractive", "-File", str(script)]
+        options = [shell, "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"]
+        extension = "ps1"
     else:
         shell = shutil.which("bash")
         if shell is None or shutil.which("jq") is None:
             pytest.skip("Bash ou jq indisponível")
-        script = tmp_path / "ctx-sequence-guard.sh"
-        argv = [shell, str(script)]
-    shutil.copyfile(hooks / script.name, script)
+        options = [shell]
+        extension = "sh"
 
-    def decision(tool):
+    scripts = {}
+    for action in ("guard", "reset"):
+        name = f"ctx-sequence-{action}.{extension}"
+        scripts[action] = tmp_path / name
+        shutil.copyfile(hooks / name, scripts[action])
+
+    def invoke(payload, action="guard", env=None):
+        if isinstance(payload, dict):
+            payload = json.dumps(payload)
         result = subprocess.run(
-            argv, cwd=tmp_path, input=json.dumps({"toolName": tool}), text=True,
-            capture_output=True, check=True, timeout=15,
+            [*options, str(scripts[action])], cwd=tmp_path, input=payload,
+            text=True, capture_output=True, check=True, timeout=15, env=env,
         )
-        return json.loads(result.stdout)["permissionDecision"]
+        return json.loads(result.stdout), result.stderr
 
-    assert decision(tool_name) == "allow"
-    assert decision(tool_name) == "deny"
-    assert decision("ctx_batch") == "allow"
-    assert decision(tool_name) == "allow"
+    return invoke
+
+
+@pytest.mark.parametrize("tool_name", ["ctx_execute", "ctx_execute_file"])
+def test_sequence_guard_blocks_duplicate_calls_and_allows_batch(sequence_hook, tool_name):
+    assert sequence_hook({"sessionId": "A", "toolName": tool_name})[0] == {}
+    assert sequence_hook({"session_id": "A", "tool_name": tool_name})[0]["permissionDecision"] == "deny"
+    assert sequence_hook({"sessionId": "A", "toolName": "ctx_batch"})[0] == {}
+    assert sequence_hook({"sessionId": "A", "toolName": tool_name})[0] == {}
+    assert sequence_hook({"sessionId": "A", "toolName": "intermediate"})[0] == {}
+    assert sequence_hook({"sessionId": "A", "toolName": tool_name})[0] == {}
+
+
+def test_sequence_guard_reset_only_affects_its_session(sequence_hook):
+    first = {"sessionId": "A", "toolName": "ctx_execute"}
+    second = {"sessionId": "B", "toolName": "ctx_execute"}
+    assert sequence_hook(first)[0] == {}
+    assert sequence_hook(second)[0] == {}
+    assert sequence_hook({"sessionId": "B"}, "reset")[0] == {}
+    assert sequence_hook(first)[0]["permissionDecision"] == "deny"
+    assert sequence_hook(second)[0] == {}
+
+
+def test_sequence_guard_uses_one_atomic_marker_per_session(sequence_hook):
+    from concurrent.futures import ThreadPoolExecutor
+
+    event = {"sessionId": "concurrent", "toolName": "ctx_execute"}
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        decisions = [decision.get("permissionDecision") for decision, _ in pool.map(sequence_hook, [event] * 4)]
+    assert decisions.count(None) == 1
+    assert decisions.count("deny") == 3
+
+
+@pytest.mark.parametrize(
+    ("event", "reason"),
+    [
+        ({"toolName": "ctx_execute", "toolArgs": "secret-fixture-marker"}, "session_id_unavailable"),
+        ('{"secret-fixture-marker":', "invalid_event"),
+        ({"sessionId": "../secret-fixture-marker", "toolName": "ctx_execute"}, "invalid_event"),
+        ({"sessionId": "A", "session_id": "B", "toolName": "ctx_execute"}, "invalid_event"),
+    ],
+)
+def test_sequence_guard_degradation_does_not_grant_permission_or_log_payload(sequence_hook, tmp_path, event, reason):
+    decision, stderr = sequence_hook(event)
+    assert decision == {}
+    assert f"ctx-sequence: {reason}" in stderr
+    assert "secret-fixture-marker" not in stderr
+    assert not (tmp_path / ".state").exists()
+
+
+def test_sequence_guard_persists_only_an_empty_marker(sequence_hook, tmp_path):
+    event = {"sessionId": "fixture-session", "toolName": "ctx_execute", "toolArgs": "secret-fixture-marker"}
+    decision, stderr = sequence_hook(event)
+    assert decision == {}
+    assert "secret-fixture-marker" not in stderr
+    files = [file for file in (tmp_path / ".state").rglob("*") if file.is_file()]
+    assert len(files) == 1
+    assert files[0].read_bytes() == b""
+    assert "fixture-session" not in files[0].name
+
+
+def test_sequence_guard_state_failure_is_observable(sequence_hook, tmp_path):
+    (tmp_path / ".state").write_text("not a directory", encoding="utf-8")
+    decision, stderr = sequence_hook({"sessionId": "A", "toolName": "ctx_execute"})
+    assert decision == {}
+    assert "ctx-sequence: state_unavailable" in stderr
+
+
+def test_sequence_hook_bootstrap_reports_missing_scripts(tmp_path):
+    import json
+    import os
+    import shutil
+    import subprocess
+
+    config = json.loads((ROOT / ".github/hooks/context-mode.json").read_text(encoding="utf-8"))
+    shell_key = "powershell" if os.name == "nt" else "bash"
+    shell = shutil.which(shell_key)
+    if shell is None:
+        pytest.skip(f"{shell_key} indisponível")
+    payload = json.dumps({"cwd": str(tmp_path), "sessionId": "A", "toolName": "ctx_execute"})
+
+    for name, reason in (("PreToolUse", "guard_unavailable"), ("SessionStart", "reset_unavailable")):
+        command = config["hooks"][name][0][shell_key]
+        argv = [shell, *command.split()[1:]] if os.name == "nt" else [shell, "-c", command]
+        result = subprocess.run(
+            argv, cwd=tmp_path, input=payload, text=True, capture_output=True, check=True, timeout=15,
+        )
+        assert f"ctx-sequence: {reason}" in result.stderr
+        assert result.stdout.strip() == ("{}" if name == "PreToolUse" else "")
 
 
 def test_runtime_protocol_retirement_preserves_historical_records(tmp_path):

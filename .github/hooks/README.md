@@ -69,7 +69,7 @@ paridade com a CLI.
 **Teste decisivo para confirmar/descartar**: repetir o mesmo prompt de teste, mas instruindo
 explicitamente o `agent-router` a **não delegar a nenhum subagent** e executar as chamadas
 `ctx_execute` diretamente ele mesmo. Resultado esperado por hipótese:
-- Se o hook disparar (debug.log populado, 2ª chamada bloqueada) quando só o agente raiz chama a tool
+- Se o hook disparar (marcador da sessão criado, 2ª chamada bloqueada) quando só o agente raiz chama a tool
   → confirma que o bypass é específico de subagents.
 - Se o hook continuar sem disparar mesmo com o agente raiz → o problema é mais amplo (schema, versão
   do plugin, ou outro fator ainda não identificado) e a hipótese de subagent-bypass deve ser descartada
@@ -100,27 +100,21 @@ reportar este achado como issue em `microsoft/copilot-intellij-feedback` referen
     foi incorporada dentro do próprio script, em vez de uma 2ª entrada no array, após confirmarmos
     empiricamente que o host JetBrains Copilot não garante execução de múltiplas entradas por
     evento no mesmo array).
-  - **Fecha o gap documentado em `.github/skills/context-mode/SKILL.md` § 4.1**: o Circuit
-    Breaker ali descrito era puramente comportamental (prompt-only), sem enforcement real —
-    o que permitia a LLMs fortes (incl. Claude Sonnet) ignorá-lo sob pressão de tarefa.
-  - **Mecanismo**: mantém um contador de sessão em `.github/hooks/.state/ctx-sequence-guard.json`
-    (gitignored). Toda chamada de `ctx_execute` (com `file`) incrementa o contador; toda
-    chamada de `ctx_batch` (ou qualquer outra ferramenta) zera o contador. Ao atingir
-    `counter >= 2` (2ª chamada consecutiva sem lote interposto), o hook retorna
-    `{"permissionDecision":"deny", "permissionDecisionReason": "..."}`.
-  - **Log de diagnóstico incondicional**: `.github/hooks/.state/ctx-sequence-guard.debug.log`
-    registra toda invocação do hook (timestamp, PID, tamanho do stdin, preview), **independente
-    da decisão tomada**. Use este arquivo para provar empiricamente se o host está de fato
-    invocando o hook — se o arquivo não existir após uma tarefa com múltiplas chamadas de tool,
-    siga o checklist de diagnóstico abaixo antes de suspeitar do script em si.
-  - **Reação esperada do agente a um `deny`**: tratar a mensagem como feedback automatizado
-    corrigível (equivalente a um erro de lint/CI), nunca como uma negação de permissão do
-    usuário — isto é, replanejar imediatamente com `ctx_batch` e prosseguir, sem parar
-    nem pedir confirmação ao usuário.
-  - `ctx-sequence-reset.ps1` / `.sh` (`SessionStart`, 1 entrada por evento, telemetria embutida)
-    limpa o contador no início de cada sessão para não herdar estado `OPEN` de uma anterior.
-  - **Fail-open absoluto**: qualquer erro interno do script (JSON inválido, `jq` ausente, falha
-    de I/O) sempre resulta em `allow` — o guard nunca pode ser a causa de um bloqueio indevido.
+  - **Estado de sequência** em `.github/hooks/.state/sequence-v2/`. O marcador tem escopo de
+    workspace e de identidade de sessão recebida no evento. O nome do arquivo deriva de um hash.
+    Uma criação exclusiva registra a primeira chamada de `ctx_execute` ou `ctx_execute_file`.
+    A próxima chamada consecutiva recebe `deny`. Outra ferramenta, inclusive `ctx_batch`, encerra
+    a sequência da própria sessão. `SessionStart` encaminha a identidade ao reset, que remove
+    somente seu marcador. O contador compartilhado do formato legado fica fora desse fluxo.
+  - **Falhas observáveis**: dados ausentes ou inválidos, dependência ou script indisponível e
+    erros de estado produzem um código fixo em stderr. A resposta `{}` deixa a permissão nas
+    mãos do host e dos gates de autorização. O guard deixa o batching comportamental como
+    fallback quando falta identidade confiável. O logger do guard não persiste payloads.
+  - **Escopo da prova**: fixtures cobrem os dois formatos de evento e a concorrência no componente.
+    Cobertura e aplicação preventiva no IntelliJ, incluindo slash prompts e execução delegada,
+    dependem de homologação por versão e fluxo. Use `hookExecutions` e os códigos sanitizados
+    para diagnóstico. A telemetria já existente de Context Mode continua best effort.
+
 
 ## Checklist de Diagnóstico — Hook Registrado mas Nunca Produz Efeito Observável
 

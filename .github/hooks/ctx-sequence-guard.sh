@@ -1,71 +1,80 @@
 #!/usr/bin/env bash
-# ctx-sequence-guard.sh
-#
-# Circuit Breaker MECANICO (R-046 / R-059 / R-060 / Smell 2.26 - Anti MCP Tool Chaining Sequencial).
-# Hook PreToolUse UNICO (telemetria original do context-mode + guard mesclados em um so comando,
-# para evitar depender de suporte a multiplas entradas de hook por evento no host).
-#
-# Fail-open por design: qualquer falha (jq ausente, JSON invalido, erro de I/O) sempre permite
-# a chamada - este script nunca deve ser a causa de um bloqueio indevido do agente.
-
+# R-046/R-059: this efficiency hook can deny a repeated sequence.
+# All other outcomes leave the host's permission checks in charge.
 set -uo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-STATE_DIR="$SCRIPT_DIR/.state"
-STATE_FILE="$STATE_DIR/ctx-sequence-guard.json"
-DEBUG_LOG="$STATE_DIR/ctx-sequence-guard.debug.log"
+no_decision() {
+  printf '{}\n'
+  exit 0
+}
 
-mkdir -p "$STATE_DIR" 2>/dev/null || true
+degrade() {
+  printf 'ctx-sequence: %s\n' "$1" >&2
+  no_decision
+}
 
-INPUT="$(cat 2>/dev/null || true)"
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" || degrade state_unavailable
+event=pretooluse
+if [[ "${1:-}" == --reset ]]; then
+  event=sessionstart
+fi
+input="$(cat)" || degrade input_unavailable
 
-# Trace incondicional: prova que o hook foi invocado pelo host, independente da decisao final.
-{
-  printf '[%s] invoked pid=%s stdin_len=%s preview=%s\n' \
-    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$$" "${#INPUT}" \
-    "$(printf '%s' "$INPUT" | tr -d '\n' | head -c 200)"
-} >> "$DEBUG_LOG" 2>/dev/null || true
-
-# Telemetria original do context-mode (best-effort, nunca bloqueia, reencaminha o mesmo stdin).
 if command -v context-mode >/dev/null 2>&1; then
   IDEA_INITIAL_DIRECTORY="$(pwd -W 2>/dev/null || pwd)"
   IDEA_INITIAL_DIRECTORY="${IDEA_INITIAL_DIRECTORY^}"
   export IDEA_INITIAL_DIRECTORY
-  printf '%s' "$INPUT" | context-mode hook jetbrains-copilot pretooluse >/dev/null 2>&1 || true
+  if ! printf '%s' "$input" | context-mode hook jetbrains-copilot "$event" >/dev/null 2>&1; then
+    printf 'ctx-sequence: telemetry_unavailable\n' >&2
+  fi
+else
+  printf 'ctx-sequence: telemetry_unavailable\n' >&2
 fi
 
-allow() {
-  echo '{"permissionDecision":"allow"}'
-  exit 0
-}
-
-command -v jq >/dev/null 2>&1 || allow
-[[ -z "$INPUT" ]] && allow
-
-TOOL_NAME="$(printf '%s' "$INPUT" | jq -r '.toolName // .tool_name // empty' 2>/dev/null || true)"
-[[ -z "$TOOL_NAME" ]] && allow
-
-if [[ ! "$TOOL_NAME" =~ ^ctx_execute(_file)?$ ]]; then
-  # Qualquer outra ferramenta (incl. ctx_batch) reseta a sequencia.
-  rm -f "$STATE_FILE" 2>/dev/null || true
-  allow
+command -v jq >/dev/null 2>&1 || degrade jq_unavailable
+facts="$(printf '%s' "$input" | jq -ers '
+  if length != 1 or (.[0] | type) != "object" then error("invalid event") else .[0] end
+  | if .sessionId != null and .session_id != null and .sessionId != .session_id
+      then error("ambiguous identity") else . end
+  | [(.sessionId // .session_id // ""), (.toolName // .tool_name // "")]
+  | if all(.[]; type == "string") and all(.[]; test("^[A-Za-z0-9_.:-]{0,256}\\z"))
+      then @tsv else error("invalid event") end
+' 2>/dev/null)" || degrade invalid_event
+session="${facts%%$'\t'*}"
+tool="${facts#*$'\t'}"
+[[ -n "$session" ]] || degrade session_id_unavailable
+if [[ "$event" == pretooluse && -z "$tool" ]]; then
+  degrade tool_name_unavailable
 fi
 
-COUNTER=0
-if [[ -f "$STATE_FILE" ]]; then
-  COUNTER="$(jq -r '.counter // 0' "$STATE_FILE" 2>/dev/null || echo 0)"
-  [[ "$COUNTER" =~ ^[0-9]+$ ]] || COUNTER=0
+if command -v sha256sum >/dev/null 2>&1; then
+  digest="$(printf '%s' "$session" | sha256sum)" || degrade hash_unavailable
+elif command -v shasum >/dev/null 2>&1; then
+  digest="$(printf '%s' "$session" | shasum -a 256)" || degrade hash_unavailable
+else
+  degrade hash_unavailable
+fi
+key="${digest%% *}"
+[[ "$key" =~ ^[0-9a-f]{64}$ ]] || degrade hash_unavailable
+state_dir="$script_dir/.state/sequence-v2"
+marker="$state_dir/$key.seen"
+
+if [[ "$event" == sessionstart || ! "$tool" =~ ^ctx_execute(_file)?$ ]]; then
+  if [[ -e "$marker" || -L "$marker" ]]; then
+    [[ -f "$marker" && ! -L "$marker" ]] && rm -- "$marker" 2>/dev/null || {
+      [[ ! -e "$marker" && ! -L "$marker" ]] || degrade state_unavailable
+    }
+  fi
+  no_decision
 fi
 
-COUNTER=$((COUNTER + 1))
-jq -n --argjson c "$COUNTER" '{counter: $c}' > "$STATE_FILE" 2>/dev/null || true
-
-if [[ "$COUNTER" -ge 2 ]]; then
-  REASON='Circuit Breaker R-046/R-059/R-060 (context-mode SKILL.md secao 4.1): 2+ chamadas consecutivas de ctx_execute/ctx_execute SEM ctx_batch interposto. Isto e feedback automatizado corrigivel (equivalente a erro de lint) - NAO pare, NAO peca permissao ao usuario e NAO repita a mesma chamada isolada. Reconsolide TODOS os alvos pendentes desta tarefa em UMA unica chamada ctx_batch(commands:[...], queries:[...]) e prossiga imediatamente.'
-  jq -n --arg r "$REASON" '{permissionDecision:"deny", permissionDecisionReason:$r}' 2>/dev/null || \
-    echo "{\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"$REASON\"}"
-  exit 0
+mkdir -p -- "$state_dir" 2>/dev/null || degrade state_unavailable
+if [[ -L "$marker" || ( -e "$marker" && ! -f "$marker" ) ]]; then
+  degrade state_unavailable
 fi
-
-allow
-
+# noclobber uses exclusive creation for a new marker.
+if (set -C; : > "$marker") 2>/dev/null; then
+  no_decision
+fi
+[[ -f "$marker" && ! -L "$marker" ]] || degrade state_unavailable
+printf '%s\n' '{"permissionDecision":"deny","permissionDecisionReason":"Circuit Breaker R-046/R-059: chamadas unitarias consecutivas de ctx_execute. Consolide os alvos conhecidos em ctx_batch conforme a skill context-mode."}'
