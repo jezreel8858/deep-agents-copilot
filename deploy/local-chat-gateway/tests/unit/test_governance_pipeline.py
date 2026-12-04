@@ -853,8 +853,25 @@ def test_gateway_candidate_plan_comes_from_the_validated_materialization(tmp_pat
              "completed": {}, "locked": False, "scope": {}}
     receipt = {"agent": agent, "step_id": stage["step_id"], "agent_mode": "author", "agent_mode_contract": 1,
                "workflow_trace_id": trace, "n": 1, "handoff_seq": 1, "status": "done", "plan_ref": different,
-               "step_delta": {"mode": "readonly_analysis", "plan_conformance": {"within_allowed_files": True},
+               "step_delta": {"mode": "readonly_analysis", "plan_conformance": {"within_allowed_files": True, "out_of_scope_files": []},
                            "materialized_plan_ref": ref}}
+    corpus_path = Path(__file__).resolve().parents[4] / "tests/operational_flow/governance_kernel_cases.json"
+    dependency = next(
+        case for case in json.loads(corpus_path.read_text(encoding="utf-8"))["receipt_dependencies"]
+        if case["id"] == "output_contract_unsatisfied"
+    )
+    assert stage["output_contracts"][agent] == dependency["contract"]
+    missing_output = {**receipt, "step_delta": dict(receipt["step_delta"])}
+    del missing_output["step_delta"]["materialized_plan_ref"]
+    from governance_runner.routing.graph_policy import validate_step
+
+    verdict = validate_step(tmp_path, state["pipeline"], {}, 1, agent, missing_output["step_delta"], completed={})
+    assert verdict["reasonCode"] == dependency["expected"]
+    assert governance_pipeline.gateway_graph_receipt(
+        tmp_path, state, stage, "```yaml\nreceipt: " + json.dumps(missing_output) + "\n```"
+    ) is None
+    assert state["completed"] == {}
+
     accepted = governance_pipeline.gateway_graph_receipt(
         tmp_path, state, stage, "```yaml\nreceipt: " + json.dumps(receipt) + "\n```"
     )

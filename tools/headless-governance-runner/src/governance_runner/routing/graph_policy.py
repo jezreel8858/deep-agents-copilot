@@ -306,6 +306,26 @@ def validate_output_contract(root, stage, agent, delta):
     return False
 
 
+def receipt_dispatch_mode_reason(mode, *, mutates):
+    if mode not in ("readonly_analysis", "mutation"):
+        return "receipt_invalid"
+    if mode == "mutation" and mutates is not True:
+        return "read_only"
+    return "allowed"
+
+
+def receipt_plan_conformance_reason(conformance):
+    if not isinstance(conformance, dict):
+        return "receipt_invalid"
+    allowed = conformance.get("within_allowed_files")
+    outside = conformance.get("out_of_scope_files")
+    if not isinstance(allowed, bool) or not isinstance(outside, list):
+        return "receipt_invalid"
+    if any(not isinstance(path, str) or not path.strip() for path in outside):
+        return "receipt_invalid"
+    return "allowed" if allowed and not outside else "plan_drift_detected"
+
+
 def receipt_matches_dispatch(receipt, stage, trace):
     """The required mode comes from the compiled, recorded stage, never the receipt."""
     version = stage.get("agent_mode_contract")
@@ -1139,6 +1159,17 @@ def _validate_step(root, pipeline, receipts, number, agent, delta, verify, compl
                                             for item in stages if item["n"] < number)
     ):
         return {"reasonCode": "receipt_out_of_order"}
+
+    # Full receipts and graph evidence share this entry point. Validate receipt fields when
+    # present on a completion, while leaving preflight and trusted collection structural.
+    has_receipt_fields = isinstance(delta, dict) and ("mode" in delta or "plan_conformance" in delta)
+    if has_receipt_fields and not preflight and not trusted_collector:
+        reason = receipt_dispatch_mode_reason(delta.get("mode"), mutates=stage.get("mutates"))
+        if reason != "allowed":
+            return {"reasonCode": reason}
+        reason = receipt_plan_conformance_reason(delta.get("plan_conformance"))
+        if reason != "allowed":
+            return {"reasonCode": reason}
 
     accepted = {"reasonCode": "allowed"}
     if completed is not None:

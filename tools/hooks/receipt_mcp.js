@@ -16,7 +16,10 @@ const path = require('node:path');
 const readline = require('node:readline');
 const { spawnSync } = require('node:child_process');
 const { createHash, randomBytes } = require('node:crypto');
-const { validateDispatchReceipt, extractReceiptFromText, matchesCapabilityReceipt } = require('./validate_step_receipt');
+const {
+  validateDispatchReceipt, extractReceiptFromText, matchesCapabilityReceipt,
+  receiptDispatchModeReason, receiptPlanConformanceReason,
+} = require('./validate_step_receipt');
 
 const VALIDATE = 'validate_advisory_receipt';
 const ASSESS = 'assess_execution_profile';
@@ -778,14 +781,15 @@ function checkStepReceipt({ text, ...expected }) {
     && (!matchesStage || technical.digest !== delta.technical_context_digest)) {
     return fail('technical_delivery_unobserved');
   }
-  const conformance = delta.plan_conformance;
-  if (!['mutation', 'readonly_analysis'].includes(delta.mode) || !isRecord(conformance)) {
-    return fail('receipt_invalid', { invalid_fields: ['step_delta'] });
+  const modeReason = receiptDispatchModeReason(delta.mode, stage ? stage.mutates === true : undefined);
+  if (modeReason !== 'allowed') return fail(modeReason, { invalid_fields: ['step_delta.mode'] });
+  const conformance = receiptPlanConformanceReason(delta.plan_conformance);
+  if (conformance === 'receipt_invalid') {
+    return fail(conformance, { invalid_fields: ['step_delta.plan_conformance'] });
   }
-  if (conformance.within_allowed_files === false
-      || (Array.isArray(conformance.out_of_scope_files) && conformance.out_of_scope_files.length)) {
-    return { canAdvance: false, tracking_status: 'blocked', reasonCode: 'plan_drift_detected',
-      motivo: 'plan_drift_detected' };
+  if (conformance === 'plan_drift_detected') {
+    return { canAdvance: false, tracking_status: 'blocked', reasonCode: conformance,
+      motivo: conformance };
   }
   const graphError = validateGraphReceipt(stored, expected, delta);
   if (graphError) return fail(graphError);
