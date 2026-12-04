@@ -33,12 +33,14 @@ A [matriz de hosts](docs/reference/hosts-e-enforcement.md) identifica onde cada 
 
 Use **GitHub Copilot Chat** em um host que descubra os prompts e agentes do workspace.
 
-1. **Prepare o ambiente.** O [Ecosystem Bootstrap](docs/agent-context/ecosystem-bootstrap.md) requer Git, Node.js e Python 3.12 com PyYAML. Use Node.js 22.5+ para o [Context Mode](docs/agent-context/context-mode.md). Instale o [CodeGraph](docs/agent-context/codegraph-guia-uso.md) para construir grafos. Recomenda-se rodar `node tools/bootstrap/cli.js status` antes de provisionar serviços. Playwright e Tavily são opcionais e dependem da tarefa.
+1. **Prepare o ambiente.** O [Ecosystem Bootstrap](docs/agent-context/ecosystem-bootstrap.md) requer Git, Node.js e Python 3.12 com PyYAML. Use Node.js 22.5+ para o [Context Mode](docs/agent-context/context-mode.md). Instale o [CodeGraph](docs/agent-context/codegraph-guia-uso.md) para construir grafos. Playwright e Tavily são opcionais e dependem da tarefa.
 
    ```sh
    git clone https://github.com/jezreel8858/deep-agents-copilot.git
    cd deep-agents-copilot
    ```
+
+   Na pasta clonada, recomenda-se rodar `node tools/bootstrap/cli.js status` antes de provisionar serviços.
 
 2. **Configure o host.** Abra o repositório na IDE, instale e configure o Context Mode e confirme que `ctx stats` responde no chat antes de executar o bootstrap. Confira a configuração para [VS Code](docs/agent-context/codegraph-guia-uso.md#a-vs-code--github-copilot) ou [IntelliJ IDEA](docs/agent-context/codegraph-guia-uso.md#b-intellij-idea-jetbrains).
 3. **Inicialize a governança.** Execute [`/init-context`](.github/prompts/init-context.prompt.md) na raiz do workspace. Revise o diagnóstico e aprove instalações, escritas externas ou permissões extras quando solicitadas.
@@ -57,10 +59,6 @@ flowchart TD
     accTitle: Fluxo operacional
     accDescr {
         O agent-root coordena a decisão do agent-router e delega cada etapa conforme a capacidade.
-        Planejamento e investigação podem envolver arch-advisor, deep-search, codegraph-engine e debugger.
-        Execução e testes cabem a developer e test-engineer.
-        A revisão pode envolver plan-critic, code-review e security-reviewer.
-        Documentação, governança, auditoria e prontidão cabem a docs-engineer, governance-maintainer, agent-auditor e pr-gatekeeper, respectivamente.
         A raiz recebe as evidências e valida a etapa antes de avançar.
     }
     request["Solicitação"] --> root["Agent Root"]
@@ -87,9 +85,7 @@ flowchart TB
     accDescr {
         Os hosts integram agent-root e agent-router conforme suas capacidades.
         O Routing Graph e os Pipeline Templates orientam a seleção de agentes.
-        Os grupos incluem arch-advisor, deep-search, codegraph-engine e debugger para planejamento e investigação;
-        developer e test-engineer para execução e testes; plan-critic, code-review e security-reviewer para revisão;
-        docs-engineer, governance-maintainer, agent-auditor e pr-gatekeeper para documentação, governança, auditoria e prontidão.
+        Skills, adapters e ferramentas fornecem contexto para os agentes selecionados.
         Receipts apoiam os gates, e o Governance Sync verifica documentação separadamente.
     }
     hosts["Copilot IDE · SDK<br/>Gateway/Web"]

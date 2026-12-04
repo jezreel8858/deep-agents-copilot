@@ -3,7 +3,7 @@ test_operational_workflows.py — Suíte determinística para validar o fluxo op
 a integridade de transição entre agents (Operational Dynamic Compliance).
 
 Cobre:
-1. Validação estática e semântica dos diagramas Mermaid no README.md (Fluxo Operacional e Mapa de Perfis).
+1. Validação estática e semântica dos diagramas Mermaid no README.md (fluxo operacional e arquitetura).
 2. Consistência e alcançabilidade dos alvos declarados na seção 'Quando Delegar' de cada agent.
 3. Conformidade dos 'Golden Paths' operacionais (R-041, R-045, R-047 e pesquisa prévia de governança).
 4. Isolamento operacional de agents Read-Only / Advisory (prevenção de mutação direta).
@@ -16,7 +16,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from tests.governance_audit._helpers import read_workflows_full_content
+from tests.governance_audit._helpers import catalog_agent_ids, read_workflows_full_content
+from tools.governance_sync.sync_docs_counts_and_mermaid import validate_mermaid_block_syntax
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 AGENTS_DIR = REPO_ROOT / ".github" / "agents"
@@ -83,65 +84,131 @@ def test_explicit_style_request_routes_to_code_review(routing_graph):
     assert [(edge["para"], edge.get("modo_revisao")) for edge in routes] == [("code-review", "somente_estilo")]
 
 
+def _readme_section(content: str, heading: str, level: int) -> str:
+    section = re.search(
+        rf"(?ms)^#{{{level}}} {re.escape(heading)}[ \t]*\n(.*?)(?=^#{{1,{level}}} |\Z)",
+        content,
+    )
+    assert section, f"Seção ausente no README: {heading}"
+    return section[1]
+
+
 def test_readme_mermaid_syntax_and_integrity(all_existing_agents):
-    """Valida se os blocos Mermaid em README.md possuem sintaxe válida e referenciam agents reais"""
-    assert README_PATH.exists()
-    content = README_PATH.read_text(encoding="utf-8")
-    blocks = re.findall(r'```mermaid[\r\n]+(.*?)[\r\n]+```', content, re.DOTALL)
-    assert len(blocks) >= 2, "README.md deve conter ao menos 2 diagramas Mermaid (Fluxo e Perfis)"
+    """Valida os diagramas conceituais em suas respectivas seções."""
+    content = re.sub(r"<!--.*?-->", "", README_PATH.read_text(encoding="utf-8"), flags=re.S)
+    fence = r"```mermaid[ \t]*\n(.*?)\n```[ \t]*(?=\n|$)"
+    blocks = re.findall(fence, content, re.S)
+    assert len(blocks) >= 2, "README deve conter os diagramas de fluxo e arquitetura"
+    for heading, title in (
+        ("Como funciona", "Fluxo operacional"),
+        ("Arquitetura", "Componentes e controles de governança"),
+    ):
+        section = _readme_section(content, heading, level=2)
+        diagram = re.search(fence, section, re.S)
+        assert diagram, f"Diagrama Mermaid ausente em {heading}"
+        assert re.search(rf"(?m)^ *accTitle: {re.escape(title)}[ \t]*$", diagram[1]), (
+            f"Título acessível incorreto em {heading}"
+        )
 
-    # Diagrama 0: Fluxo operacional
-    fluxo_op = blocks[0]
-    assert "flowchart TD" in fluxo_op or "graph TD" in fluxo_op
-
-    # Diagrama 1: Mapa de agents por perfil
-    mapa_perfis = blocks[1]
-    assert "graph TB" in mapa_perfis or "flowchart TB" in mapa_perfis
-
+    known_agents = catalog_agent_ids() & all_existing_agents.keys()
+    agent_suffixes = (
+        "router", "engineer", "specialist", "mapper", "sentinel", "auditor",
+        "planner", "reviewer", "verifier", "triage", "extractor", "summarizer",
+        "gatekeeper", "structuring",
+    )
     for idx, block in enumerate(blocks):
+        errors = validate_mermaid_block_syntax(block)
+        assert not errors, f"Diagrama #{idx}: {errors}"
+        header = next(
+            line.strip() for line in block.splitlines()
+            if line.strip() and not line.lstrip().startswith("%%")
+        )
+        assert re.fullmatch(r"(?:flowchart|graph) (?:TB|TD|BT|RL|LR)", header), header
         assert block.count("[") == block.count("]"), f"Diagrama #{idx}: colchetes desbalanceados"
         assert block.count("{") == block.count("}"), f"Diagrama #{idx}: chaves desbalanceadas"
 
         for legacy in LEGACY_DEPRECATED_AGENTS:
             assert legacy not in block, f"Diagrama #{idx} cita agent obsoleto '{legacy}'"
 
-        normalized_block = block.replace("\\n", " ")
-        words = re.findall(r'\b[a-z][a-z0-9]+-[a-z0-9-]+\b', normalized_block)
-        for w in words:
-            if w.startswith("init-") or w.startswith("add-") or w in {"sub-rotina", "rule-based", "full-text", "deep-search"}:
-                continue
-            if w in all_existing_agents:
-                continue
-            agent_suffixes = ["router", "engineer", "specialist", "mapper", "sentinel", "auditor", "planner", "reviewer", "verifier", "triage", "extractor", "summarizer", "gatekeeper", "structuring"]
-            if any(part in w for part in agent_suffixes):
-                assert w in all_existing_agents, f"Diagrama #{idx} em README.md cita agent desconhecido: '{w}'"
+        explicit_agents = set(re.findall(r"@([a-z][a-z0-9]*(?:-[a-z0-9]+)*)", block))
+        words = set(re.findall(r"\b[a-z][a-z0-9]+-[a-z0-9-]+\b", block))
+        inferred_agents = {word for word in words if any(suffix in word for suffix in agent_suffixes)}
+        unknown = (explicit_agents | inferred_agents) - known_agents
+        assert not unknown, f"Diagrama #{idx} cita agents desconhecidos: {sorted(unknown)}"
 
 
-def test_readme_diagrams_cover_all_routing_graph_agents(routing_graph):
-    """Garante que 100% dos agents downstream e fallback declarados no routing-graph.yaml
-    estão devidamente representados nos diagramas do README.md (Fluxo Operacional e Mapa de Perfis)."""
-    content = README_PATH.read_text(encoding="utf-8")
-    blocks = re.findall(r'```mermaid[\r\n]+(.*?)[\r\n]+```', content, re.DOTALL)
-    assert len(blocks) >= 2, "README.md deve conter ao menos 2 diagramas Mermaid"
-    fluxo_op = blocks[0]
-    mapa_perfis = blocks[1]
+def _assert_readme_agent_table(content: str, expected: set[str]) -> None:
+    content = re.sub(r"<!--.*?-->", "", content, flags=re.S)
+    content = re.sub(r"(?ms)^`{3,}[^\n]*\n.*?^`{3,}[ \t]*$", "", content)
+    section = _readme_section(content, "Agentes e capacidades", level=3)
+    table = re.search(
+        r"(?m)^\| Papel \| Agentes \| Responsabilidade \|[ \t]*\n"
+        r"^\|(?:[ \t]*:?-+:?[ \t]*\|){3}[ \t]*\n"
+        r"((?:^\|[^\n]+\|[ \t]*(?:\n|$))+)",
+        section,
+    )
+    assert table, "Tabela de agentes e capacidades ausente ou inválida"
 
-    # Coleta todos os nós downstream e fallback que devem constar na visão arquitetural
-    graph_agents = [
-        node["id"]
-        for node in routing_graph.get("nos", [])
-        if node.get("tipo") in {"downstream", "fallback"}
-    ]
+    listed = set()
+    agent_ref = r"`[a-z][a-z0-9]*(?:-[a-z0-9]+)*`"
+    for row in table[1].splitlines():
+        cells = row.strip().strip("|").split("|")
+        assert len(cells) == 3, f"Linha inválida da tabela de agentes: {row}"
+        agents = cells[1].strip()
+        assert re.fullmatch(rf"{agent_ref}(?:,\s*{agent_ref})*", agents), (
+            f"Referências inválidas na coluna Agentes: {agents}"
+        )
+        listed.update(re.findall(r"`([^`]+)`", agents))
 
-    missing_in_fluxo = [a for a in graph_agents if a not in fluxo_op]
-    assert not missing_in_fluxo, (
-        f"Diagrama 'Fluxo operacional' no README.md não cobre os seguintes agents do grafo: {missing_in_fluxo}"
+    obsolete = listed & LEGACY_DEPRECATED_AGENTS
+    unknown = listed - expected - obsolete
+    missing = expected - listed
+    assert not (obsolete or unknown or missing), (
+        f"Agents ausentes: {sorted(missing)}; desconhecidos: {sorted(unknown)}; "
+        f"obsoletos: {sorted(obsolete)}"
     )
 
-    missing_in_mapa = [a for a in graph_agents if a not in mapa_perfis]
-    assert not missing_in_mapa, (
-        f"Diagrama 'Mapa de Perfis' no README.md não cobre os seguintes agents do grafo: {missing_in_mapa}"
+
+def test_readme_agent_table_covers_all_canonical_agents(routing_graph, all_existing_agents):
+    expected = catalog_agent_ids()
+    routed = {node["id"] for node in routing_graph["nos"] if node.get("tipo") in {"downstream", "fallback"}}
+    assert routed <= expected, f"Agents do grafo fora do catálogo: {sorted(routed - expected)}"
+    assert expected <= all_existing_agents.keys(), (
+        f"Agents do catálogo sem definição física: {sorted(expected - all_existing_agents.keys())}"
     )
+    _assert_readme_agent_table(README_PATH.read_text(encoding="utf-8"), expected)
+
+
+@pytest.mark.parametrize(
+    ("agents", "diagnostic"),
+    [
+        ("`agent-root`", r"ausentes: \['agent-router'\]"),
+        ("`agent-root`, `agent-router`, `unknown-agent`", r"desconhecidos: \['unknown-agent'\]"),
+        ("`agent-root`, `agent-router`, `docs-writer`", r"obsoletos: \['docs-writer'\]"),
+    ],
+)
+def test_readme_agent_table_rejects_missing_unknown_and_obsolete_agents(agents, diagnostic):
+    content = f"""### Agentes e capacidades
+
+| Papel | Agentes | Responsabilidade |
+|---|---|---|
+| Coordenação | {agents} | Coordenar o fluxo. |
+
+<!-- `agent-router` -->
+Outro texto cita `agent-router`.
+
+```md
+| Histórico | `agent-router` | Exemplo antigo. |
+```
+
+### Histórico
+
+| Papel | Agentes | Responsabilidade |
+|---|---|---|
+| Coordenação | `agent-router` | Coordenar o fluxo. |
+"""
+    with pytest.raises(AssertionError, match=diagnostic):
+        _assert_readme_agent_table(content, {"agent-root", "agent-router"})
 
 
 def test_when_delegating_targets_are_real_agents(all_existing_agents):
