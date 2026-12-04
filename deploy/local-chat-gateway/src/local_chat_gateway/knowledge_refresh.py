@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import json
 import logging
 import os
@@ -216,34 +217,52 @@ def codegraph(cwd: Path, *args: str, timeout: float = 4) -> bytes:
     return result.stdout
 
 
+def _win_long_path(path: Path) -> Path:
+    if os.name == "nt":
+        resolved = str(path.resolve())
+        if not resolved.startswith("\\\\?\\"):
+            if resolved.startswith("\\\\"):
+                return Path("\\\\?\\UNC\\" + resolved[2:])
+            return Path("\\\\?\\" + resolved)
+    return path
+
+
 def snapshot_source(
     root: Path, commit: str, stage: Path, *, permit: Callable[[str], bool] = permitted_path,
     filter_blob: Callable[[bytes], bool] | None = None,
 ) -> Path:
     source = stage / "source"
     source.mkdir()
-    archive_path = stage / "source.tar"
-    git(root, "archive", "--format=tar", f"--output={archive_path}", commit, timeout=90)
-    try:
-        with tarfile.open(archive_path) as archive:
-            for entry in archive:
-                if not entry.isfile() or not permit(entry.name):
-                    continue
-                destination = source.joinpath(*PurePosixPath(entry.name).parts)
-                destination.parent.mkdir(parents=True, exist_ok=True)
+    tar_bytes = git(root, "archive", "--format=tar", commit, timeout=90)
+    created_dirs: set[Path] = set()
+    with tarfile.open(fileobj=io.BytesIO(tar_bytes)) as archive:
+        for entry in archive:
+            if not entry.isfile() or not permit(entry.name):
+                continue
+            if filter_blob is None:
+                destination = _win_long_path(source.joinpath(*PurePosixPath(entry.name).parts))
+                parent = destination.parent
+                if parent not in created_dirs:
+                    parent.mkdir(parents=True, exist_ok=True)
+                    created_dirs.add(parent)
+                blob = archive.extractfile(entry)
+                if blob is None:
+                    raise KnowledgeRefreshError("invalid_archive")
+                with blob, destination.open("xb") as output:
+                    shutil.copyfileobj(blob, output)
+            else:
                 blob = archive.extractfile(entry)
                 if blob is None:
                     raise KnowledgeRefreshError("invalid_archive")
                 with blob:
-                    if filter_blob is None:
-                        with destination.open("xb") as output:
-                            shutil.copyfileobj(blob, output)
-                    else:
-                        content = blob.read(2_097_153)
-                        if filter_blob(content):
-                            destination.write_bytes(content)
-    finally:
-        archive_path.unlink(missing_ok=True)
+                    content = blob.read(2_097_153)
+                if filter_blob(content):
+                    destination = _win_long_path(source.joinpath(*PurePosixPath(entry.name).parts))
+                    parent = destination.parent
+                    if parent not in created_dirs:
+                        parent.mkdir(parents=True, exist_ok=True)
+                        created_dirs.add(parent)
+                    destination.write_bytes(content)
     return source
 
 
@@ -357,7 +376,7 @@ def refresh(
             reason = "index_unavailable"
     impacted = _impact(active, delta, run_graph) if incremental and active else 0
 
-    with tempfile.TemporaryDirectory(prefix="cg-") as directory:
+    with tempfile.TemporaryDirectory(prefix="cg-", ignore_cleanup_errors=True) as directory:
         stage = Path(directory)
         source = snapshot_source(root, commit, stage, permit=permit, filter_blob=filter_blob)
         if incremental and active:

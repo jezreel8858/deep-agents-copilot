@@ -48,6 +48,42 @@ class OpenApiParser:
     """Parser de especificações OpenAPI 3.x e Swagger 2.0."""
 
     @staticmethod
+    def parse_spec_content(raw_text: str, suffix: str, file_label: str) -> List[Dict[str, Any]]:
+        endpoints = []
+        try:
+            if suffix.lower() == ".json":
+                spec = json.loads(raw_text)
+            else:
+                spec = yaml.safe_load(raw_text)
+        except Exception:
+            return endpoints
+
+        if not isinstance(spec, dict) or "paths" not in spec:
+            return endpoints
+
+        paths = spec.get("paths", {})
+        if not isinstance(paths, dict):
+            return endpoints
+
+        http_methods = {"get", "post", "put", "delete", "patch", "options", "head"}
+        for raw_path, path_item in paths.items():
+            if not isinstance(path_item, dict):
+                continue
+            for method, operation in path_item.items():
+                if method.lower() not in http_methods or not isinstance(operation, dict):
+                    continue
+                op_id = operation.get("operationId") or f"{method.upper()}_{raw_path}"
+                endpoints.append({
+                    "method": method.upper(),
+                    "raw_path": raw_path,
+                    "normalized_path": normalize_route_path(raw_path),
+                    "operation_id": op_id,
+                    "summary": operation.get("summary", ""),
+                    "file": file_label,
+                })
+        return endpoints
+
+    @staticmethod
     def parse_spec_file(file_path: Path) -> List[Dict[str, Any]]:
         """Lê arquivo OpenAPI/Swagger e extrai lista de endpoints e schemas."""
         if not file_path.exists():
@@ -179,28 +215,141 @@ class ContractCorrelator:
     """Correlaciona endpoints expostos e clientes consumidores cross-repo."""
 
     @staticmethod
+    def _clean_route_candidate(route: str) -> str:
+        route = route.strip()
+        # Strip leading base-url placeholders like ${this.baseUrl}/v1/... or %s/v1/...
+        route = re.sub(r"^(?:\$\{[^}]+\}|%s)+", "", route)
+        return route
+
+    @staticmethod
+    def _resolve_var_route(content: str, var_name: str, before_pos: int) -> Optional[str]:
+        snippet = content[max(0, before_pos - 2500):before_pos]
+        assign_re = re.compile(
+            r"""(?:\bString\s+|\bvar\s+|\bconst\s+|\blet\s+)?\b""" + re.escape(var_name)
+            + r"""\s*=\s*[^;\n]*?["'\x60]((?:https?://|\$\{[^}]+\}|%s)?/[^"'\x60\s)]+)["'\x60]"""
+        )
+        matches = list(assign_re.finditer(snippet))
+        if matches:
+            return ContractCorrelator._clean_route_candidate(matches[-1].group(1))
+        return None
+
+    _HTTP_METHODS_RE = re.compile(
+        r"""\b(?:[\w.]*(?:http(?:Client|Service)?|axios|restTemplate|webClient))\."""
+        r"""(?P<method>getForObject|postForObject|get|post|put|delete|patch|head|options)"""
+        r"""\s*(?:<[^>]+>)?\s*\(\s*["'\x60](?P<route>[^"'\x60]+)["'\x60]""",
+        re.IGNORECASE,
+    )
+    _FLUENT_URI_LITERAL_RE = re.compile(
+        r"""\b(?:[\w.]*(?:restClient|webClient))\s*\.\s*(?P<method>get|post|put|delete|patch|head|options)\s*\(\s*\)"""
+        r"""\s*\.uri\s*\(\s*(?:String\.format\s*\(\s*)?(?:[^()"\n]*\+\s*)?["'](?P<route>(?:https?://|%s)?/[^"'\s)]+)["']""",
+        re.IGNORECASE,
+    )
+    _FLUENT_URI_VAR_RE = re.compile(
+        r"""\b(?:[\w.]*(?:restClient|webClient))\s*\.\s*(?P<method>get|post|put|delete|patch|head|options)\s*\(\s*\)"""
+        r"""\s*\.uri\s*\(\s*(?P<var>[A-Za-z_]\w*)\s*\)""",
+        re.IGNORECASE,
+    )
+    _FEIGN_METHODS_RE = re.compile(
+        r"""@(?P<method>Get|Post|Put|Delete|Patch)Mapping\s*\("""
+        r"""\s*(?:(?:value|path)\s*=\s*)?["'](?P<route>[^"']+)["']""",
+        re.IGNORECASE,
+    )
+    _EXCHANGE_METHODS_RE = re.compile(
+        r"""\brestTemplate\.exchange\(\s*(?:["'](?P<route>[^"']+)["']|(?P<var>[A-Za-z_]\w*))"""
+        r"""\s*,\s*HttpMethod\.(?P<method>GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS)\b"""
+    )
+    _ANGULAR_BASE_SERVICE_URL_RE = re.compile(
+        r"""get\s+apiUrl\s*\(\s*\)[^{]*\{[^}]*return\s+["'\x60](?:\$\{[^}]+\})?(?P<base>/[^"'\x60]+)["'\x60]"""
+    )
+    _ANGULAR_BASE_API_SUPER_RE = re.compile(
+        r"""super\s*\(\s*["'][^"']+["']\s*,\s*["'](?P<base>/[^"']+)["']"""
+    )
+    _ANGULAR_THIS_HTTP_RE = re.compile(
+        r"""\bthis\.(?P<method>get|post|put|delete|patch|find|create|update)\s*(?:<[^>]+>)?\s*\(\s*["'\x60](?P<subpath>[^"'\x60]*)["'\x60]"""
+    )
+    _SPRING_CLASS_MAPPING_RE = re.compile(r"""@RequestMapping\s*\(\s*(?:value\s*=\s*)?["']([^"']+)["']""", re.IGNORECASE)
+    _SPRING_METHOD_MAPPING_RE = re.compile(r"""@(GetMapping|PostMapping|PutMapping|DeleteMapping|PatchMapping)(?:\s*\(\s*(?:(?:value|path)\s*=\s*)?["']([^"']*)["']\s*\))?""", re.IGNORECASE)
+
+    @staticmethod
+    def extract_http_calls_from_text(content: str, file_path: Path) -> List[Dict[str, Any]]:
+        calls = []
+        if not any(k in content for k in ("http", "fetch", "get", "post", "put", "delete", "patch", "Url", "url", "Mapping", "exchange", "uri(", "find(", "create(", "update(")):
+            return calls
+
+        def _append_call(route: str, verb: str, line_no: int) -> None:
+            route = ContractCorrelator._clean_route_candidate(route)
+            if not route.startswith(("/", "https://", "http://")) or route.startswith("//"):
+                return
+            try:
+                parsed = urlsplit(route)
+                parsed.port
+            except ValueError:
+                return
+            if parsed.netloc and ("$" in parsed.netloc or not parsed.hostname or parsed.username is not None):
+                return
+            if not valid_route(parsed.path or "/"):
+                return
+            calls.append({
+                "verb": verb,
+                "origin": f"{parsed.scheme}://{parsed.netloc.lower()}" if parsed.netloc else None,
+                "raw_route": parsed.path,
+                "normalized_route": normalize_route_path(parsed.path),
+                "file": str(file_path),
+                "line": line_no,
+                "symbol": file_path.stem,
+            })
+
+        patterns = [
+            ContractCorrelator._HTTP_METHODS_RE,
+            ContractCorrelator._EXCHANGE_METHODS_RE,
+            ContractCorrelator._FLUENT_URI_LITERAL_RE,
+            ContractCorrelator._FLUENT_URI_VAR_RE,
+        ]
+        feign_url = ""
+        annotation = re.search(r"@FeignClient\s*\(([^)]*)\)", content) if file_path.suffix == ".java" else None
+        if annotation:
+            patterns.append(ContractCorrelator._FEIGN_METHODS_RE)
+            url = re.search(r"""\burl\s*=\s*["'](https?://[^"']+)["']""", annotation[1])
+            if url:
+                feign_url = url[1].rstrip("/")
+
+        for pattern in patterns:
+            for match in pattern.finditer(content):
+                gd = match.groupdict()
+                route = gd.get("route")
+                if not route and gd.get("var"):
+                    route = ContractCorrelator._resolve_var_route(content, gd["var"], match.start())
+                if not route:
+                    continue
+                if pattern == ContractCorrelator._FEIGN_METHODS_RE and route.startswith("/"):
+                    route = feign_url + route
+                verb = match["method"].upper().removesuffix("FOROBJECT")
+                line_no = content.count("\n", 0, match.start()) + 1
+                _append_call(route, verb, line_no)
+
+        if file_path.suffix == ".ts" and ("extends BaseService" in content or "extends BaseApiService" in content):
+            base_match = ContractCorrelator._ANGULAR_BASE_SERVICE_URL_RE.search(content) or ContractCorrelator._ANGULAR_BASE_API_SUPER_RE.search(content)
+            if base_match:
+                base_route = base_match.group("base").rstrip("/")
+                verb_map = {"FIND": "GET", "CREATE": "POST", "UPDATE": "PUT"}
+                for match in ContractCorrelator._ANGULAR_THIS_HTTP_RE.finditer(content):
+                    sub = match.group("subpath").strip()
+                    if sub and not sub.startswith("/"):
+                        sub = "/" + sub
+                    full_route = base_route + sub
+                    raw_verb = match.group("method").upper()
+                    verb = verb_map.get(raw_verb, raw_verb)
+                    line_no = content.count("\n", 0, match.start()) + 1
+                    _append_call(full_route, verb, line_no)
+
+        return calls
+
+    @staticmethod
     def extract_http_calls_from_source(source_dir: Path) -> List[Dict[str, Any]]:
         """Varre arquivos de código do projeto em busca de endpoints chamados via HTTP Client."""
         calls = []
         if not source_dir.exists():
             return calls
-
-        http_methods = re.compile(
-            r"""\b(?:[\w.]*(?:http(?:Client|Service)?|axios|restTemplate|webClient))\."""
-            r"""(?P<method>getForObject|postForObject|get|post|put|delete|patch|head|options)"""
-            r"""\s*(?:<[^>]+>)?\s*\(\s*["'\x60](?P<route>[^"'\x60]+)["'\x60]""",
-            re.IGNORECASE,
-        )
-        feign_methods = re.compile(
-            r"""@(?P<method>Get|Post|Put|Delete|Patch)Mapping\s*\("""
-            r"""\s*(?:(?:value|path)\s*=\s*)?["'](?P<route>[^"']+)["']""",
-            re.IGNORECASE,
-        )
-        exchange_methods = re.compile(
-            r"""\brestTemplate\.exchange\(\s*["'](?P<route>[^"']+)["']"""
-            r"""\s*,\s*HttpMethod\.(?P<method>GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS)\b"""
-        )
-
         confined_root = source_dir.resolve()
         for root, dirs, files in os.walk(source_dir):
             dirs[:] = sorted(d for d in dirs if d not in EXCLUDED_SCAN_DIRS and not d.startswith("."))
@@ -212,50 +361,36 @@ class ContractCorrelator:
                             continue
                         with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
                             content = f.read()
-
-                        # Filtro rápido em memória para evitar regex se não houver termos relevantes
-                        if not any(k in content for k in ("http", "fetch", "get", "post", "put", "delete", "patch", "Url", "url", "Mapping", "exchange")):
-                            continue
-
-                        patterns = [http_methods, exchange_methods]
-                        feign_url = ""
-                        annotation = re.search(r"@FeignClient\s*\(([^)]*)\)", content)
-                        if file_path.suffix == ".java" and annotation:
-                            patterns.append(feign_methods)
-                            url = re.search(r"""\burl\s*=\s*["'](https?://[^"']+)["']""", annotation[1])
-                            if url:
-                                feign_url = url[1].rstrip("/")
-                        for pattern in patterns:
-                            for match in pattern.finditer(content):
-                                route = match["route"]
-                                if pattern == feign_methods and route.startswith("/"):
-                                    route = feign_url + route
-                                if not route.startswith(("/", "https://", "http://")) or route.startswith("//"):
-                                    continue
-                                try:
-                                    parsed = urlsplit(route)
-                                    parsed.port
-                                except ValueError:
-                                    continue
-                                # URLs que interpolam a origem exigem evid?ncia de destino.
-                                if parsed.netloc and ("$" in parsed.netloc or not parsed.hostname or parsed.username is not None):
-                                    continue
-                                if not valid_route(parsed.path or "/"):
-                                    continue
-                                verb = match["method"].upper().removesuffix("FOROBJECT")
-                                calls.append({
-                                    "verb": verb,
-                                    "origin": f"{parsed.scheme}://{parsed.netloc.lower()}" if parsed.netloc else None,
-                                    "raw_route": parsed.path,
-                                    "normalized_route": normalize_route_path(parsed.path),
-                                    "file": str(file_path),
-                                    "line": content.count("\n", 0, match.start()) + 1,
-                                    "symbol": file_path.stem,
-                                })
+                        calls.extend(ContractCorrelator.extract_http_calls_from_text(content, file_path))
                     except OSError:
                         continue
-
         return calls
+
+    @staticmethod
+    def extract_server_endpoints_from_text(content: str, file_path: Path) -> List[Dict[str, Any]]:
+        endpoints = []
+        if "@FeignClient" in content or not re.search(r"@(?:RestController|Controller|RequestMapping)\b", content):
+            return endpoints
+        class_prefix = ""
+        c_match = ContractCorrelator._SPRING_CLASS_MAPPING_RE.search(content)
+        if c_match:
+            class_prefix = c_match.group(1)
+        for m_match in ContractCorrelator._SPRING_METHOD_MAPPING_RE.finditer(content):
+            http_verb = m_match.group(1).replace("Mapping", "").upper()
+            m_path = m_match.group(2) or ""
+            full_route = (class_prefix + ("/" if not class_prefix.endswith("/") and not m_path.startswith("/") and m_path else "") + m_path).rstrip("/")
+            if not valid_route(full_route or "/"):
+                continue
+            norm = normalize_route_path(full_route)
+            endpoints.append({
+                "verb": http_verb,
+                "raw_route": full_route,
+                "normalized_route": norm,
+                "file": str(file_path),
+                "line": content.count("\n", 0, m_match.start()) + 1,
+                "symbol": file_path.stem
+            })
+        return endpoints
 
     @staticmethod
     def extract_server_endpoints_from_source(source_dir: Path) -> List[Dict[str, Any]]:
@@ -263,11 +398,6 @@ class ContractCorrelator:
         endpoints = []
         if not source_dir.exists():
             return endpoints
-
-        # Padrões Spring Boot / Express / NestJS / FastAPI
-        spring_class_mapping = re.compile(r"""@RequestMapping\s*\(\s*(?:value\s*=\s*)?["']([^"']+)["']""", re.IGNORECASE)
-        spring_method_mapping = re.compile(r"""@(GetMapping|PostMapping|PutMapping|DeleteMapping|PatchMapping)(?:\s*\(\s*(?:(?:value|path)\s*=\s*)?["']([^"']*)["']\s*\))?""", re.IGNORECASE)
-
         confined_root = source_dir.resolve()
         for root, dirs, files in os.walk(source_dir):
             dirs[:] = sorted(d for d in dirs if d not in EXCLUDED_SCAN_DIRS and not d.startswith("."))
@@ -279,34 +409,9 @@ class ContractCorrelator:
                             continue
                         with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
                             content = f.read()
-
-                        # Filtro rápido para ignorar arquivos que não definem mappings
-                        if "@FeignClient" in content or not re.search(r"@(?:RestController|Controller|RequestMapping)\b", content):
-                            continue
-
-                        class_prefix = ""
-                        c_match = spring_class_mapping.search(content)
-                        if c_match:
-                            class_prefix = c_match.group(1)
-
-                        for m_match in spring_method_mapping.finditer(content):
-                            http_verb = m_match.group(1).replace("Mapping", "").upper()
-                            m_path = m_match.group(2) or ""
-                            full_route = (class_prefix + ("/" if not class_prefix.endswith("/") and not m_path.startswith("/") and m_path else "") + m_path).rstrip("/")
-                            if not valid_route(full_route or "/"):
-                                continue
-                            norm = normalize_route_path(full_route)
-                            endpoints.append({
-                                "verb": http_verb,
-                                "raw_route": full_route,
-                                "normalized_route": norm,
-                                "file": str(file_path),
-                                "line": content.count("\n", 0, m_match.start()) + 1,
-                                "symbol": file_path.stem
-                            })
+                        endpoints.extend(ContractCorrelator.extract_server_endpoints_from_text(content, file_path))
                     except (OSError, ValueError):
                         continue
-
         return endpoints
 
     @staticmethod

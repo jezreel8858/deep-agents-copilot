@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
+import io
 import json
+import os
+from pathlib import Path, PurePosixPath
+import subprocess
 import sys
-from pathlib import Path
-from tempfile import TemporaryDirectory
+import tarfile
 
-from local_chat_gateway.knowledge_refresh import snapshot_source
+from local_chat_gateway.knowledge_refresh import KnowledgeRefreshError, _GIT_ENV
 
 from .projects import indexable_blob, snapshot_path
 from . import protocols
@@ -16,6 +20,9 @@ from . import protocols
 
 PARSER = Path("tools/codegraph-visualizer/generator/contract_parser.py")
 SPEC_FILES = {f"{kind}{suffix}" for kind in ("openapi", "swagger") for suffix in (".json", ".yaml", ".yml")}
+PROTOCOL_SPEC_FILES = protocols.ASYNC_FILES | {protocols.GRPC_BINDINGS}
+CODE_EXTS = (".ts", ".js", ".java", ".py")
+EXCLUDED_PARTS = {"node_modules", ".git", "target", "dist", "build", "__pycache__", ".venv", "venv"}
 
 
 def parser_stamp(root: Path) -> str:
@@ -35,26 +42,66 @@ def make_edge(protocol, consumer, provider, src_symbol, tgt_symbol, address, evi
 
 
 def observe(parser, openapi, record: dict) -> dict:
-    with TemporaryDirectory(prefix="dac-source-") as directory:
-        source = snapshot_source(
-            Path(record["path"]), record["commit"], Path(directory), permit=snapshot_path, filter_blob=indexable_blob,
-        )
-        calls = parser.extract_http_calls_from_source(source)
-        endpoints = parser.extract_server_endpoints_from_source(source)
-        for path in sorted(source.rglob("*")):
-            name = path.name.casefold()
-            if name not in SPEC_FILES or not path.is_file():
+    proc = subprocess.run(
+        ["git", "-C", str(record["path"]), "archive", "--format=tar", record["commit"]],
+        capture_output=True, timeout=90, env=_GIT_ENV,
+    )
+    if proc.returncode != 0:
+        raise KnowledgeRefreshError("git_archive_failed")
+
+    calls, endpoints = [], []
+    java_entries, protocol_specs, proto_texts = [], [], {}
+
+    with tarfile.open(fileobj=io.BytesIO(proc.stdout)) as archive:
+        for entry in archive:
+            if not entry.isfile():
                 continue
-            for operation in openapi.parse_spec_file(path):
-                endpoints.append({
-                    "verb": operation["method"], "raw_route": operation["raw_path"],
-                    "normalized_route": operation["normalized_path"], "file": str(path),
-                    "symbol": operation.get("operation_id") or "OpenAPIEndpoint",
-                })
-        for item in (*calls, *endpoints):
-            item["file"] = Path(item["file"]).relative_to(source).as_posix()
-        rows, issues = protocols.extract(source)
-        return {"calls": calls, "endpoints": endpoints, "protocols": rows, "issues": issues}
+            rel = entry.name
+            if not snapshot_path(rel):
+                continue
+            parts = PurePosixPath(rel).parts
+            if any(p in EXCLUDED_PARTS or p.startswith(".") for p in parts[:-1]):
+                continue
+            name_lower = parts[-1].casefold()
+            is_code = name_lower.endswith(CODE_EXTS) or name_lower.endswith(".kt")
+            is_openapi = name_lower in SPEC_FILES
+            is_proto_spec = name_lower in PROTOCOL_SPEC_FILES
+            is_proto = name_lower.endswith(".proto")
+            if not (is_code or is_openapi or is_proto_spec or is_proto):
+                continue
+
+            blob = archive.extractfile(entry)
+            if blob is None:
+                continue
+            with blob:
+                raw = blob.read(2_097_153)
+            if not indexable_blob(raw):
+                continue
+            text = raw.decode("utf-8", errors="ignore")
+            rel_path = Path(rel)
+
+            if name_lower.endswith(CODE_EXTS):
+                calls.extend(parser.extract_http_calls_from_text(text, rel_path))
+                endpoints.extend(parser.extract_server_endpoints_from_text(text, rel_path))
+            if name_lower.endswith((".java", ".kt")):
+                java_entries.append((rel, text))
+            if is_openapi:
+                for operation in openapi.parse_spec_content(text, rel_path.suffix, rel):
+                    endpoints.append({
+                        "verb": operation["method"], "raw_route": operation["raw_path"],
+                        "normalized_route": operation["normalized_path"], "file": rel,
+                        "line": None,
+                        "symbol": operation.get("operation_id") or "OpenAPIEndpoint",
+                    })
+            if is_proto_spec:
+                protocol_specs.append((rel, text))
+            if is_proto:
+                proto_texts[rel] = text
+
+    for item in (*calls, *endpoints):
+        item["file"] = Path(item["file"]).as_posix()
+    rows, issues = protocols.extract_from_texts(java_entries, protocol_specs, proto_texts)
+    return {"calls": calls, "endpoints": endpoints, "protocols": rows, "issues": issues}
 
 
 def catalog(root: Path, records: dict, old: dict, cache: dict) -> tuple[dict, dict, int]:
@@ -65,14 +112,28 @@ def catalog(root: Path, records: dict, old: dict, cache: dict) -> tuple[dict, di
     observations = {}
     rescanned = 0
     stamp = parser_stamp(root)
+
+    to_scan = []
+    cached_obs = {}
     for name, record in sorted(records.items()):
         key = hashlib.sha256(json.dumps([record["path"], record["commit"], stamp, 2]).encode()).hexdigest()
         saved = cache.get(name, {})
         if saved.get("key") == key:
-            observed = saved["data"]
+            cached_obs[name] = (key, saved["data"])
         else:
-            observed = observe(ContractCorrelator, OpenApiParser, record)
-            rescanned += 1
+            to_scan.append((name, record, key))
+
+    if to_scan:
+        workers = min(len(to_scan), max(2, os.cpu_count() or 4), 8)
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futures = {name: (key, pool.submit(observe, ContractCorrelator, OpenApiParser, record))
+                       for name, record, key in to_scan}
+            for name, (key, fut) in futures.items():
+                cached_obs[name] = (key, fut.result())
+                rescanned += 1
+
+    for name, record in sorted(records.items()):
+        key, observed = cached_obs[name]
         observations[name] = {"key": key, "data": observed}
         projects.append({"name": name, "origins": record["origins"], "http_rewrites": record["http_rewrites"],
                          "observations": observed})

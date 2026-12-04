@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 import queue
@@ -36,17 +37,17 @@ def inspect_mcps(root: Path, client: str, *, verify: bool, full: bool = False) -
         config = servers.get(name)
         result[name] = inspect_server(name, config)
     receipt = result["governance-receipt"]
-    if verify and receipt["status"] == "CONFIGURED":
-        receipt.update(probe(
-            ["node", str(root / "tools/hooks/receipt_mcp.js")], root, RECEIPT_TOOLS,
-            smoke_tool="resolve_target_project",
-            environment={"DAC_PROJECTS_FILE": str(root / ".github/projects.local.yaml")},
-        ))
-    if full:
-        from .projects import graph_command
-        from .provision import local_command
-        with tempfile.TemporaryDirectory(prefix="dac-mcp-") as temporary:
-            local = Path(temporary)
+    tasks = []
+    temp_ctx = tempfile.TemporaryDirectory(prefix="dac-mcp-") if full else None
+    try:
+        if verify and receipt["status"] == "CONFIGURED":
+            tasks.append((receipt, (
+                ["node", str(root / "tools/hooks/receipt_mcp.js")], root, RECEIPT_TOOLS,
+            ), {"smoke_tool": "resolve_target_project", "environment": {"DAC_PROJECTS_FILE": str(root / ".github/projects.local.yaml")}}))
+        if full and temp_ctx is not None:
+            from .projects import graph_command
+            from .provision import local_command
+            local = Path(temp_ctx.name)
             graph = graph_command(root)
             context = local_command(root, "context-mode") or context_mode_command()
             disposable = {
@@ -54,14 +55,20 @@ def inspect_mcps(root: Path, client: str, *, verify: bool, full: bool = False) -
                 "CONTEXT_MODE_DATA_DIR": str(local / "context-mode"),
             }
             if graph and result["codegraph"]["status"] == "CONFIGURED":
-                result["codegraph"].update(probe(
-                    [*graph, "mcp", "--multi-repo"], local, {"query"}, environment=disposable,
-                ))
+                tasks.append((result["codegraph"], ([*graph, "mcp", "--multi-repo"], local, {"query"}), {"environment": disposable}))
             if context and result["context-mode"]["status"] == "CONFIGURED":
-                result["context-mode"].update(probe(
-                    [*context, "server", "--agent", "copilot-cli"], local,
-                    {"ctx_index", "ctx_search"}, environment=disposable,
-                ))
+                tasks.append((result["context-mode"], ([*context, "server", "--agent", "copilot-cli"], local, {"ctx_index", "ctx_search"}), {"environment": disposable}))
+        if len(tasks) > 1:
+            with ThreadPoolExecutor(max_workers=len(tasks)) as pool:
+                futs = [(target, pool.submit(probe, *pargs, **pkwargs)) for target, pargs, pkwargs in tasks]
+                for target, fut in futs:
+                    target.update(fut.result())
+        elif len(tasks) == 1:
+            target, pargs, pkwargs = tasks[0]
+            target.update(probe(*pargs, **pkwargs))
+    finally:
+        if temp_ctx is not None:
+            temp_ctx.cleanup()
     return result
 
 

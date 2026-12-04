@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+import os
 import hashlib
 import json
 import platform
@@ -113,12 +115,29 @@ def validate_project(root: Path, entry: dict, roots: tuple[Path, ...]) -> dict:
 
 
 def check_projects(root, entries, roots, issues):
-    projects = {}
-    for entry in entries:
+    if len(entries) <= 1:
+        projects = {}
+        for entry in entries:
+            try:
+                projects[entry["id"]] = validate_project(root, entry, roots)
+            except (OSError, ValueError, KnowledgeRefreshError, TypeError):
+                issues.append({"code": "PROJECT_UNAVAILABLE", "project": entry["id"]})
+        return projects
+
+    def _check_one(entry):
         try:
-            projects[entry["id"]] = validate_project(root, entry, roots)
+            return entry["id"], validate_project(root, entry, roots), None
         except (OSError, ValueError, KnowledgeRefreshError, TypeError):
-            issues.append({"code": "PROJECT_UNAVAILABLE", "project": entry["id"]})
+            return entry["id"], None, {"code": "PROJECT_UNAVAILABLE", "project": entry["id"]}
+
+    projects = {}
+    workers = min(len(entries), max(2, os.cpu_count() or 4), 8)
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for pid, proj, issue in pool.map(_check_one, entries):
+            if issue is not None:
+                issues.append(issue)
+            else:
+                projects[pid] = proj
     return projects
 
 
@@ -334,6 +353,7 @@ def perform(root: Path, args, result, roots):
             version = previous_runtime.get("version")
         if not version:
             version = graph_version(command, root)
+    to_reconcile = []
     for entry in data["projetos"]:
         name = entry["id"]
         if name not in projects:
@@ -341,30 +361,44 @@ def perform(root: Path, args, result, roots):
         if not version:
             result["issues"].append({"code": "CODEGRAPH_UNAVAILABLE", "project": name})
             continue
-        try:
-            saved = state.get("projects", {}).get(name, {})
-            current = projects[name]
-            if (
-                args.mode not in {"repair", "full"}
-                and (runtime, settings, version) == (
-                    previous_runtime.get("stamp"), previous_runtime.get("settings"), saved.get("graph_version"),
-                )
-                and all(saved.get(key) == current[key] for key in ("path", "branch", "commit", "stack"))
-                and usable_graph(root, saved.get("graph"))
-            ):
-                current.update(graph=saved["graph"], graph_version=version)
-                result["projects"]["graphs_ready"] += 1
-                continue
-            project = project_model(entry, roots)
-            outcome = reconcile_graph(root, project, version, command, clear=args.mode in {"full", "repair"})
-            if project_revision(project)[2] != projects[name]["commit"]:
-                raise KnowledgeRefreshError("revision_changed_during_reconciliation")
-            result["execution"]["graphs_rebuilt"] += int(outcome.pop("strategy") != "unchanged")
-            projects[name].update(outcome)
+        saved = state.get("projects", {}).get(name, {})
+        current = projects[name]
+        if (
+            args.mode not in {"repair", "full"}
+            and (runtime, settings, version) == (
+                previous_runtime.get("stamp"), previous_runtime.get("settings"), saved.get("graph_version"),
+            )
+            and all(saved.get(key) == current[key] for key in ("path", "branch", "commit", "stack"))
+            and usable_graph(root, saved.get("graph"))
+        ):
+            current.update(graph=saved["graph"], graph_version=version)
             result["projects"]["graphs_ready"] += 1
-        except (OSError, ValueError, KnowledgeRefreshError) as exc:
-            reason = str(exc) if isinstance(exc, KnowledgeRefreshError) else type(exc).__name__
-            result["issues"].append({"code": "GRAPH_RECONCILIATION_FAILED", "project": name, "reason": reason})
+        else:
+            to_reconcile.append(entry)
+
+    if to_reconcile:
+        clear_flag = args.mode in {"full", "repair"}
+        def _reconcile_one(entry):
+            name = entry["id"]
+            try:
+                project = project_model(entry, roots)
+                outcome = reconcile_graph(root, project, version, command, clear=clear_flag)
+                if project_revision(project)[2] != projects[name]["commit"]:
+                    raise KnowledgeRefreshError("revision_changed_during_reconciliation")
+                return name, outcome, None
+            except (OSError, ValueError, KnowledgeRefreshError) as exc:
+                reason = str(exc) if isinstance(exc, KnowledgeRefreshError) else type(exc).__name__
+                return name, None, {"code": "GRAPH_RECONCILIATION_FAILED", "project": name, "reason": reason}
+
+        workers = min(len(to_reconcile), max(2, (os.cpu_count() or 4) // 2), 4)
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            for name, outcome, issue in pool.map(_reconcile_one, to_reconcile):
+                if issue is not None:
+                    result["issues"].append(issue)
+                else:
+                    result["execution"]["graphs_rebuilt"] += int(outcome.pop("strategy") != "unchanged")
+                    projects[name].update(outcome)
+                    result["projects"]["graphs_ready"] += 1
 
     if binding and args.mode == "add" and not projects.get(args.id, {}).get("graph"):
         result["status"] = "BLOCKED"

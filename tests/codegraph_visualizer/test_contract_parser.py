@@ -156,3 +156,49 @@ def test_malformed_contract_is_ignored_without_echoing_content(tmp_path, capsys)
     path.write_text("paths: [unterminated\n")
     assert OpenApiParser.parse_spec_file(path) == []
     assert capsys.readouterr().out == ""
+
+
+def test_extract_http_calls_spring_restclient_and_angular_base_service(tmp_path):
+    java_dir = tmp_path / "backend" / "src" / "main" / "java"
+    java_dir.mkdir(parents=True)
+    (java_dir / "AnotacaoIntegradorServiceImpl.java").write_text(
+        '''
+        public class AnotacaoIntegradorServiceImpl {
+            public void listar(String id) {
+                String url = String.format("%s/v1/anotacoes?idSinistro=%s", properties.getUrl(), id);
+                restClient.get().uri(url).retrieve().body(Object[].class);
+                webClient.post().uri("/v1/fornecimento/orcamento-vistoria").retrieve();
+            }
+        }
+        ''',
+        encoding="utf-8",
+    )
+
+    ts_dir = tmp_path / "frontend" / "src" / "app"
+    ts_dir.mkdir(parents=True)
+    (ts_dir / "anotacao-api.service.ts").write_text(
+        '''
+        export class AnotacaoApiService extends BaseService {
+            get apiUrl(): string {
+                return `${super.apiUrl}/v1/anotacoes`;
+            }
+            getAnotacoes() {
+                return this.get<any, any[]>('', {});
+            }
+            saveAnotacao(body: any) {
+                return this.post<any, void>('', body);
+            }
+        }
+        ''',
+        encoding="utf-8",
+    )
+
+    java_calls = ContractCorrelator.extract_http_calls_from_source(tmp_path / "backend")
+    assert {("GET", "/v1/anotacoes"), ("POST", "/v1/fornecimento/orcamento-vistoria")} <= {
+        (c["verb"], c["normalized_route"]) for c in java_calls
+    }
+
+    ts_calls = ContractCorrelator.extract_http_calls_from_source(tmp_path / "frontend")
+    assert {("GET", "/v1/anotacoes"), ("POST", "/v1/anotacoes")} <= {
+        (c["verb"], c["normalized_route"]) for c in ts_calls
+    }

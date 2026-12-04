@@ -227,3 +227,78 @@ def test_nullable_and_length_contract_direction():
     assert compatibility.schema_subset({"type": ["string", "null"]}, {"type": "string"}) is False
     assert compatibility.schema_subset({"type": "string", "minLength": 3}, {"type": "string", "minLength": 2}) is True
     assert compatibility.schema_subset({"type": "string"}, {"type": "string", "maxLength": 12}) is False
+
+
+def test_spring_amqp_extract_and_correlate(tmp_path):
+    from tools.bootstrap.protocols import extract, correlate
+
+    prod = tmp_path / "prod"
+    (prod / "src" / "main" / "java").mkdir(parents=True)
+    (prod / "src" / "main" / "java" / "RabbitConfig.java").write_text(
+        'public class RabbitConfig { public static final String EXCHANGE = "soma.ex"; public static final String QUEUE_X = "soma.x.queue"; }',
+        encoding="utf-8",
+    )
+    (prod / "src" / "main" / "java" / "Sender.java").write_text(
+        'public class Sender { void send(Object dto) { rabbitTemplate.convertAndSend(RabbitConfig.EXCHANGE, RabbitConfig.QUEUE_X, dto); } }',
+        encoding="utf-8",
+    )
+
+    cons = tmp_path / "cons"
+    (cons / "src" / "main" / "java").mkdir(parents=True)
+    (cons / "src" / "main" / "java" / "RabbitConfig.java").write_text(
+        'public class RabbitConfig { public static final String QUEUE_X = "soma.x.queue"; }',
+        encoding="utf-8",
+    )
+    (cons / "src" / "main" / "java" / "Listener.java").write_text(
+        'public class Listener { @RabbitListener(queues = RabbitConfig.QUEUE_X) public void onMsg(Object dto) {} }',
+        encoding="utf-8",
+    )
+
+    prod_rows, _ = extract(prod)
+    cons_rows, _ = extract(cons)
+    observations = {
+        "prod": {"data": {"protocols": prod_rows}},
+        "cons": {"data": {"protocols": cons_rows}},
+    }
+    records = {"prod": {"commit": "a" * 40}, "cons": {"commit": "b" * 40}}
+    edges = list(correlate(observations, records, make_edge))
+    assert len(edges) == 1
+    assert edges[0]["protocol"] == "messaging"
+    assert edges[0]["transport"] == "amqp"
+    assert edges[0]["route"] == "soma.x.queue"
+    assert edges[0]["consumer"]["project"] == "cons"
+    assert edges[0]["provider"]["project"] == "prod"
+
+
+def test_soap_jaxws_extract_and_correlate(tmp_path):
+    from tools.bootstrap.protocols import extract, correlate
+
+    client_proj = tmp_path / "transmissao"
+    (client_proj / "src" / "main" / "java").mkdir(parents=True)
+    (client_proj / "src" / "main" / "java" / "ObterVistoriaWebService.java").write_text(
+        '@WebServiceClient(name = "ObterVistoriaWebService", targetNamespace = "http://ws.example.invalid/")\n'
+        'public class ObterVistoriaWebService {}',
+        encoding="utf-8",
+    )
+
+    server_proj = tmp_path / "soma"
+    (server_proj / "ws" / "src" / "main" / "java").mkdir(parents=True)
+    (server_proj / "ws" / "src" / "main" / "java" / "ObterVistoriaWeb.java").write_text(
+        '@WebService(targetNamespace = "http://ws.example.invalid/")\n'
+        'public class ObterVistoriaWeb {}',
+        encoding="utf-8",
+    )
+
+    c_rows, _ = extract(client_proj)
+    s_rows, _ = extract(server_proj)
+    observations = {
+        "transmissao": {"data": {"protocols": c_rows}},
+        "soma": {"data": {"protocols": s_rows}},
+    }
+    records = {"transmissao": {"commit": "a" * 40}, "soma": {"commit": "b" * 40}}
+    edges = list(correlate(observations, records, make_edge))
+    assert len(edges) == 1
+    assert edges[0]["protocol"] == "soap"
+    assert edges[0]["route"] == "ObterVistoriaWeb"
+    assert edges[0]["consumer"]["project"] == "transmissao"
+    assert edges[0]["provider"]["project"] == "soma"
