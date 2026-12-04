@@ -1117,7 +1117,7 @@ async def _preparar_turno_de_governanca(
     ):
         try:
             if not registered:
-                raise ValueError("project graph unavailable")
+                return "[GRAPH-FIRST] CodeGraph indisponível para o projeto vinculado (project_graph_unavailable)."
             project_id = binding[0].id
             saved = None if decisao.drift_detectado else restore_graph(estado_esperado.graph_workflow)
             if Path(registered["path"]).resolve() != Path(binding[0].path_container).resolve():

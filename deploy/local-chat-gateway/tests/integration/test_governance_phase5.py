@@ -525,8 +525,9 @@ def test_contexto_obrigatorio_acima_do_limite_nao_despacha(
     assert record is None or record.workflow is None
 
 
+@pytest.mark.parametrize("prompt", ["Analise tecnicamente a arquitetura do sistema.", _PROMPT_BUG])
 def test_payload_and_permission_handler_share_one_registered_project(
-    tmp_path: Path, fake_settings: Settings, auth_headers: dict[str, str],
+    tmp_path: Path, fake_settings: Settings, auth_headers: dict[str, str], prompt: str,
 ) -> None:
     from local_chat_gateway.projects_catalog import ProjetoRegistrado
 
@@ -548,10 +549,14 @@ def test_payload_and_permission_handler_share_one_registered_project(
     ) as dispatch:
         response = client.post(
             "/v1/chat/completions",
-            json={"model": "deep-agents/router", "messages": [{"role": "user", "content": _PROMPT_BUG}], "stream": False},
+            json={"model": "deep-agents/router", "messages": [{"role": "user", "content": prompt}], "stream": False},
             headers={**auth_headers, "x-session-id": "single-project-boundary"},
         )
     assert response.status_code == 200
+    if prompt == _PROMPT_BUG:
+        dispatch.assert_not_called()
+        assert "project_graph_unavailable" in response.json()["choices"][0]["message"]["content"]
+        return
     kwargs = dispatch.call_args.kwargs
     assert kwargs["additional_directories"] == (str(project.resolve()),)
     assert kwargs["permission_handler"]("read", {"path": str(project / "README.md")})
@@ -562,6 +567,8 @@ def test_troca_de_projeto_invalida_aprovacao_e_checkpoint_sem_despacho(
     tmp_path: Path, fake_settings: Settings, auth_headers: dict[str, str],
 ) -> None:
     from local_chat_gateway.projects_catalog import ProjetoRegistrado
+
+    prompt = "Analise tecnicamente a arquitetura do sistema."
 
     anterior, outro = tmp_path / "anterior", tmp_path / "outro"
     anterior.mkdir()
@@ -575,7 +582,7 @@ def test_troca_de_projeto_invalida_aprovacao_e_checkpoint_sem_despacho(
     ]
     body = {
         "model": "deep-agents/router",
-        "messages": [{"role": "user", "content": _PROMPT_BUG}],
+        "messages": [{"role": "user", "content": prompt}],
         "stream": False,
     }
     session_id = "mudanca-projeto"
@@ -613,6 +620,8 @@ def test_gateway_entrega_evidencia_apenas_do_projeto_vinculado(
     from local_chat_gateway.knowledge import KnowledgeContext, KnowledgeRecord
     from local_chat_gateway.projects_catalog import ProjetoRegistrado
 
+    prompt = "Analise tecnicamente a arquitetura do sistema."
+
     root = tmp_path / "active"
     root.mkdir()
     settings = fake_settings.model_copy(update={"gateway_workspace_dir": str(root)})
@@ -634,13 +643,13 @@ def test_gateway_entrega_evidencia_apenas_do_projeto_vinculado(
         response = client.post(
             "/v1/chat/completions",
             json={"model": "deep-agents/router", "messages": [
-                {"role": "user", "content": _PROMPT_BUG}
+                {"role": "user", "content": prompt}
             ], "stream": False},
             headers={**auth_headers, "x-session-id": "knowledge-boundary"},
         )
 
     assert response.status_code == 200
-    assert search.call_args.args[1:] == (active, _PROMPT_BUG)
+    assert search.call_args.args[1:] == (active, prompt)
     assert "Regra local rastreada." in dispatch.call_args.kwargs["system_message"]
     assert f"docs/evidence.md:1-1@{record.commit}" in dispatch.call_args.kwargs["system_message"]
 

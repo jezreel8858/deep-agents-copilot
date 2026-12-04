@@ -11,6 +11,8 @@ requires-python = ">=3.11"
 license = "LicenseRef-Proprietary"
 dependencies = [
     "fastapi>=0.110",
+    # FastAPI's telemetry middleware uses the pre-1.46 get_logger signature.
+    "opentelemetry-api<1.46",
     "uvicorn[standard]>=0.29",
     "pydantic>=2.5",
     "pydantic-settings>=2.2",

@@ -137,7 +137,10 @@ def test_scope_normalization_preserves_target_and_expands_verified_impact():
     bug = compile_pipeline(templates, "WORKFLOW-BUG-FIX", "FAST", [],
                            {"kind": "unknown", "project": "api"})["pipeline"]
     assert bug["etapas"][0]["agent"] == "@codegraph-engine"
-    assert compile_for("BUG-FIX", "runtime", project="api")["etapas"][0]["agent"] == "@debugger"
+    assert compile_for("BUG-FIX", "runtime", project="api")["etapas"][0]["agent"] == "@codegraph-engine"
+    assert compile_for("BUG-FIX", "runtime", project="api", non_code_basis="environment_only")[
+        "etapas"
+    ][0]["agent"] == "@debugger"
     for kind, workflow, file in [
         ("documentary", "GOVERNANCE-MAINTENANCE", "README.md"),
         ("cosmetic", "UI-LAYOUT", "button.component.scss"),
