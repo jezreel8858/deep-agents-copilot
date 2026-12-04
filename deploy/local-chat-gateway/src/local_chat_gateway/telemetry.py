@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import time
 import urllib.error
 import urllib.request
@@ -19,6 +20,8 @@ from typing import Any
 from governance_runner.execution_profile import RiskAssessment
 
 logger = logging.getLogger(__name__)
+
+_REPORTED_TOOL_NAME = re.compile(r"(?:subagent:)?[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}")
 
 
 def _build_otlp_payload(
@@ -83,44 +86,17 @@ def _build_otlp_payload(
         "status": {"code": 1},  # STATUS_CODE_OK
     }
 
-    spans = [root_span]
-    span_offset_ns = 50_000_000  # 50ms offset sintético para spans de tool
-    for i, tool_name in enumerate(tools_executed):
-        tool_span_id = uuid.uuid4().hex[:16]
-        t_start = start_time_ns + (i + 1) * span_offset_ns
-        t_end = min(t_start + span_offset_ns, end_time_ns)
-        spans.append(
-            {
-                "traceId": trace_id,
-                "spanId": tool_span_id,
-                "parentSpanId": root_span_id,
-                "name": f"execute_tool: {tool_name}",
-                "kind": 1,
-                "startTimeUnixNano": str(t_start),
-                "endTimeUnixNano": str(t_end),
-                "attributes": [
-                    {
-                        "key": "gen_ai.operation.name",
-                        "value": {"stringValue": "execute_tool"},
-                    },
-                    {"key": "gen_ai.tool.name", "value": {"stringValue": tool_name}},
-                    {"key": "gen_ai.tool.type", "value": {"stringValue": "mcp"}},
-                    {
-                        "key": "langfuse.observation.type",
-                        "value": {"stringValue": "tool"},
-                    },
-                    {
-                        "key": "tool.execution.status",
-                        "value": {"stringValue": "success"},
-                    },
-                    {
-                        "key": "gen_ai.conversation.id",
-                        "value": {"stringValue": session_id},
-                    },
-                ],
-                "status": {"code": 1},
-            }
-        )
+    # Os deltas de chat só fornecem nomes que foram reportados no turno.
+    reported_tools = [
+        {"stringValue": name}
+        for name in tools_executed
+        if _REPORTED_TOOL_NAME.fullmatch(name)
+    ]
+    if reported_tools:
+        root_span["attributes"].append({
+            "key": "deep_agents.chat.reported_tool_names",
+            "value": {"arrayValue": {"values": reported_tools}},
+        })
 
     return {
         "resourceSpans": [
@@ -140,7 +116,7 @@ def _build_otlp_payload(
                 "scopeSpans": [
                     {
                         "scope": {"name": "local_chat_gateway", "version": "0.1.0"},
-                        "spans": spans,
+                        "spans": [root_span],
                     }
                 ],
             }
@@ -340,8 +316,8 @@ def _build_custom_span_payload(
     (`operation.name=custom`).
 
     Reaproveita a mesma estrutura `resourceSpans`/`scopeSpans` de
-    `_build_otlp_payload`, mas com um unico span (sem spans filhos de tool)
-    carregando `deep_agents.*` + `gen_ai.conversation.id`.
+    `_build_otlp_payload`, com atributos `deep_agents.*` e
+    `gen_ai.conversation.id`.
     """
     span: dict[str, Any] = {
         "traceId": trace_id,

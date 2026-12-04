@@ -34,28 +34,16 @@ def test_build_otlp_payload_estrutura_semconv() -> None:
     assert len(resource_spans) == 1
     spans = resource_spans[0]["scopeSpans"][0]["spans"]
 
-    # 1 root span (chat) + 2 child spans (view, grep) = 3 spans
-    assert len(spans) == 3
-
-    # Root span
-    root = spans[0]
+    root, = spans
     assert root["name"] == "chat: deep-agents/router"
-    attrs = {a["key"]: a["value"]["stringValue"] for a in root["attributes"]}
-    assert attrs["gen_ai.operation.name"] == "chat"
-    assert attrs["gen_ai.conversation.id"] == "session-test"
-    assert attrs["gen_ai.agent.name"] == "agent-router"
-    assert attrs["gen_ai.provider.name"] == "github-copilot"
-
-    # Child spans de tool
-    tool_view = spans[1]
-    assert tool_view["name"] == "execute_tool: view"
-    assert tool_view["parentSpanId"] == "span123"
-    view_attrs = {a["key"]: a["value"]["stringValue"] for a in tool_view["attributes"]}
-    assert view_attrs["gen_ai.tool.name"] == "view"
-
-    tool_grep = spans[2]
-    assert tool_grep["name"] == "execute_tool: grep"
-    assert tool_grep["parentSpanId"] == "span123"
+    attrs = {a["key"]: a["value"] for a in root["attributes"]}
+    assert attrs["gen_ai.operation.name"] == {"stringValue": "chat"}
+    assert attrs["gen_ai.conversation.id"] == {"stringValue": "session-test"}
+    assert attrs["gen_ai.agent.name"] == {"stringValue": "agent-router"}
+    assert attrs["gen_ai.provider.name"] == {"stringValue": "github-copilot"}
+    assert attrs["deep_agents.chat.reported_tool_names"] == {
+        "arrayValue": {"values": [{"stringValue": "view"}, {"stringValue": "grep"}]}
+    }
 
 
 @pytest.mark.asyncio
@@ -392,21 +380,26 @@ def test_build_otlp_payload_model_default_quando_nao_informado() -> None:
     assert attrs["gen_ai.request.model"] == {"stringValue": "auto"}
 
 
-def test_build_otlp_payload_tool_spans_marcados_como_tool_type() -> None:
-    """Spans filhos de tool recebem `langfuse.observation.type=tool`."""
+def test_build_otlp_payload_preserva_indicios_sem_inventar_execucao() -> None:
     payload = _build_otlp_payload(
         trace_id="trace123",
         root_span_id="span123",
         session_id="session-test",
         prompt="oi",
         response_text="ola",
-        tools_executed=["view"],
+        tools_executed=["view", "subagent:developer", "Authorization: Bearer fixture-secret", "/private/file"],
         start_time_ns=1000,
         end_time_ns=2000,
     )
-    tool_span = payload["resourceSpans"][0]["scopeSpans"][0]["spans"][1]
-    attrs = {a["key"]: a["value"] for a in tool_span["attributes"]}
-    assert attrs["langfuse.observation.type"] == {"stringValue": "tool"}
+    spans = payload["resourceSpans"][0]["scopeSpans"][0]["spans"]
+    root, = spans
+    attrs = {a["key"]: a["value"] for a in root["attributes"]}
+    assert attrs["deep_agents.chat.reported_tool_names"] == {
+        "arrayValue": {"values": [{"stringValue": "view"}, {"stringValue": "subagent:developer"}]}
+    }
+    assert "tool.execution.status" not in attrs
+    assert root["startTimeUnixNano"] == "1000"
+    assert root["endTimeUnixNano"] == "2000"
 
 
 @pytest.mark.asyncio
