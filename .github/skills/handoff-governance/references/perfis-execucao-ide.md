@@ -29,6 +29,15 @@ escopo do router: o `profile_note` exato retornado pela ferramenta
 o molde de recibo abaixo. Um resumo no chat ou a sugestão do router não substitui
 esse argumento.
 
+Para pipeline registrado, consulte `governance-receipt/validate_step_receipt`
+com `trace`, `dispatch_query: true` e `expected_pipeline_revision` emitida na
+avaliação. Confira a etapa e o modo antes de montar o `task`. A projeção
+identifica a etapa candidata. Gates e permissões vigentes continuam obrigatórios.
+Se a revisão divergir ou a autoridade estiver indisponível, suspenda o despacho
+dependente. Use o despacho vigente para copiar modo, molde de recibo, `target_files`,
+`verification_command`, `graph_requirement` e `next_dispatch.structural_context`
+quando aplicáveis.
+
 ## Profundidade por perfil (delegado)
 
 - **FAST confirmado:** encerre quando a evidência direta responder à pergunta ou
