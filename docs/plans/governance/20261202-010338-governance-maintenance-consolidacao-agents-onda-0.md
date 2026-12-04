@@ -7,7 +7,7 @@ approval_note: Aprovação explícita no chat ("aprovado"); sem @plan-critic e s
 author: '@copilot'
 plan_type: governance
 created_at: '2026-12-02'
-related-planning-doc: consolidar-agents-14.enxuto.md
+related-planning-doc: N/A — documento de origem removido
 baseline_commit: 5095bbc82916ef75c78ab66beaf5c244e2297f21
 baseline_worktree: "?? consolidar-agents-14.md, ?? consolidar-agents-14.enxuto.md (prompts do usuário, fora de escopo)"
 review_verdict: PENDING
