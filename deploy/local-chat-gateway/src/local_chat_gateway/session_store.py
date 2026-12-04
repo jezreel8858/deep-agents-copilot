@@ -475,6 +475,7 @@ class SessionStore:
         projeto_escopo: str | None = None,
         write_revision: str | None = None,
         graph_workflow: dict[str, Any] | None = None,
+        new_checkpoint: tuple[str, str] | None = None,
     ) -> bool:
         """Persiste o turno se a sessão e o checkpoint ainda forem os esperados."""
         session_id = esperado.session_id
@@ -516,6 +517,11 @@ class SessionStore:
                     projeto_escopo=projeto_escopo, write_revision=write_revision, graph_workflow=graph_workflow,
                 )
             )
+            if new_checkpoint is not None:
+                new_id, question = new_checkpoint
+                conn.execute(insert(checkpoints_table).values(
+                    checkpoint_id=new_id, session_id=session_id, question=question, resolved=0,
+                ))
         return True
 
     def persist_graph_receipt(

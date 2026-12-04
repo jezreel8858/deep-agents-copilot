@@ -207,7 +207,8 @@ def test_s13_pipeline_uma_etapa_um_agent_do_catalogo_e_alvo_antes_da_emissao() -
     router = _read(AGENTS_DIR / "agent-router.agent.md")
     assert "Pipeline sem molde" not in router and "pipeline_error" in router
     assert 'agent: "@<um slug do catálogo>"' in router
-    assert "sem `trace` (use o `trace` devolvido" in router and "trace gerado pelo MCP" in router
+    assert "envie juntos `trace` e `project_binding`" in router
+    assert "`structural: {kind: unknown}` sem `trace`" in router and "trace gerado pelo MCP" in router
     assert "copie `ordem_execucao` e `etapas` sem editar" in router and "só com `Confiança: alta`" in router
     assert "nunca repita perguntas da triagem" in _read(AGENT_ROOT_FILE)
     assert "`alternativas`" in router and "Etapa 5: `<Nome" not in router

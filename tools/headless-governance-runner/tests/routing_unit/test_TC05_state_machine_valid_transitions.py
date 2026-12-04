@@ -319,35 +319,62 @@ def test_headless_compiles_and_replans_from_the_checkout(tabela_real):
         ), tabela_real)
     started = transicionar(session, Evento(
         origem="usuario", tipo=TipoEvento.DECISAO_ROTEAMENTO, workflow_solicitado=Workflow.BUG_FIX,
-        agente_solicitado="debugger", workflow_root=root, execution_profile="FAST",
+        agente_solicitado="debugger", workflow_root=root, execution_profile="FAST", workflow_trace_id="headless-rediscovery",
     ), tabela_real)
     assert started.graph_dispatch.pipeline["etapas"][0]["nome"] == "triagem_rca"
     assert started.graph_dispatch.pipeline["template_version"] == 3
     with pytest.raises(TransicaoInvalidaError, match="graph_step_out_of_order"):
         transicionar(started, Evento(origem="usuario", agente_solicitado="debugger"), tabela_real)
-    def receipt(current, number):
+    def receipt(current, number, delta=None):
         stage = current.graph_dispatch.pipeline["etapas"][number - 1]
-        return GraphCompletion(number, stage["agent"], {}, handoff_seq=number,
+        return GraphCompletion(number, stage["agent"], delta or {}, handoff_seq=number,
                                agent_mode=stage["agent_mode"], agent_mode_contract=stage["agent_mode_contract"],
                                step_id=stage["step_id"], workflow_trace_id=current.graph_dispatch.trace)
 
-    completed = transicionar(started, Evento(
-        origem="usuario", agente_solicitado="debugger", graph_completion=receipt(started, 1),
-    ), tabela_real)
-    replanned = transicionar(completed, Evento(
-        origem="usuario", tipo=TipoEvento.REPLANEJAMENTO_ESTRUTURAL,
-        structural={"kind": "structural", "project": "api", "endpoints": ["GET /orders"]},
+    replanned = transicionar(started, Evento(
+        origem="usuario", agente_solicitado="debugger", graph_completion=receipt(started, 1, {
+            "structural_observation": {"project": "api", "endpoints": ["GET /orders"]},
+        }),
     ), tabela_real)
     assert replanned.graph_progress == 1
     assert replanned.agente_ativo == "codegraph-engine"
     assert replanned.graph_dispatch.profile == "FAST"
     stages = replanned.graph_dispatch.pipeline["etapas"]
-    assert [stage["step_id"] for stage in stages[:2]] == ["triagem_rca", "graph_grounding"]
+    assert replanned.agent_mode == "architecture_analysis"
+    assert replanned.graph_dispatch.trace == "headless-rediscovery"
+    assert [stage["step_id"] for stage in stages[:3]] == [
+        "triagem_rca.pre_grounding", "graph_grounding", "triagem_rca",
+    ]
     with pytest.raises(TransicaoInvalidaError, match="graph_evidence_required"):
         transicionar(replanned, Evento(
             origem="usuario", agente_solicitado="codegraph-engine",
             graph_completion=receipt(replanned, 2),
         ), tabela_real)
+
+
+def test_headless_uses_host_project_and_verifies_non_code_basis(tabela_real):
+    from dataclasses import replace
+    from pathlib import Path
+
+    from governance_runner.routing.state_machine import TransicaoInvalidaError
+
+    root = next(parent for parent in Path(__file__).resolve().parents if (parent / ".github/agents/workflows").is_dir())
+    session = Sessao(fase=Fase.ROUTER, workflow=None, etapa=0, agente_ativo="agent-router")
+    request = Evento(origem="host", tipo=TipoEvento.DECISAO_ROTEAMENTO, workflow_solicitado=Workflow.BUG_FIX,
+                     workflow_root=root, execution_profile="STANDARD", authorized_project="api",
+                     structural={"kind": "unknown"})
+    known = transicionar(session, request, tabela_real)
+    assert known.agente_ativo == "codegraph-engine"
+    assert known.graph_dispatch.scope["project"] == "api"
+
+    declared = replace(request, structural={"kind": "runtime", "non_code_basis": "environment_only"})
+    scoped = transicionar(session, declared, tabela_real)
+    assert scoped.agente_ativo == "codegraph-engine"
+    confirmed = transicionar(session, replace(declared, verified_non_code_basis="environment_only"), tabela_real)
+    assert confirmed.agente_ativo == "debugger"
+    with pytest.raises(TransicaoInvalidaError, match="structural_project_changed"):
+        transicionar(confirmed, Evento(origem="host", tipo=TipoEvento.REPLANEJAMENTO_ESTRUTURAL,
+                                      authorized_project="other"), tabela_real)
 
 
 def test_capability_completion_is_bound_to_headless_dispatch(tmp_path, monkeypatch):

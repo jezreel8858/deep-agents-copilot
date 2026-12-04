@@ -24,9 +24,10 @@ from governance_runner.routing.model import Fase, GraphDispatch, Sessao, Workflo
 TEMPLATES = ROOT / ".github/agents/workflows/pipeline-templates.json"
 
 
-def compile_for(workflow, kind, **fields):
+def compile_for(workflow, kind, *, verified_non_code_basis=None, **fields):
     return compile_pipeline(json.loads(TEMPLATES.read_text(encoding="utf-8")), f"WORKFLOW-{workflow}",
-                            "STANDARD", [], {"kind": kind, **fields})["pipeline"]
+                            "STANDARD", [], {"kind": kind, **fields},
+                            verified_non_code_basis=verified_non_code_basis)["pipeline"]
 
 
 def test_graph_policy_orders_first_and_last_and_leaves_runtime_debug_first():
@@ -39,7 +40,7 @@ def test_graph_policy_orders_first_and_last_and_leaves_runtime_debug_first():
     assert gate["n"] < review["n"] and gate["graph_requirement"]["mode"] == "structural_delta"
     assert [row["nome"] for row in stages if row["gate"] == "human_explicit"] == ["red_test_caracterizacao"]
     assert compile_for("BUG-FIX", "runtime")["etapas"][0]["agent"] == "@debugger"
-    cosmetic = compile_for("BUG-FIX", "cosmetic")
+    cosmetic = compile_for("BUG-FIX", "cosmetic", non_code_basis="visual_only", verified_non_code_basis="visual_only")
     assert cosmetic["operational_workflow"] == "WORKFLOW-UI-LAYOUT"
     assert any(item["nome"] == "loop_vfl" for item in cosmetic["etapas"])
     assert not any(item.get("graph_requirement") for item in cosmetic["etapas"])
@@ -137,7 +138,9 @@ def test_scope_normalization_preserves_target_and_expands_verified_impact():
     bug = compile_pipeline(templates, "WORKFLOW-BUG-FIX", "FAST", [],
                            {"kind": "unknown", "project": "api"})["pipeline"]
     assert bug["etapas"][0]["agent"] == "@codegraph-engine"
-    assert compile_for("BUG-FIX", "runtime", project="api")["etapas"][0]["agent"] == "@debugger"
+    assert compile_for("BUG-FIX", "runtime", project="api")["etapas"][0]["agent"] == "@codegraph-engine"
+    assert compile_for("BUG-FIX", "runtime", project="api", non_code_basis="environment_only",
+                       verified_non_code_basis="environment_only")["etapas"][0]["agent"] == "@debugger"
     for kind, workflow, file in [
         ("documentary", "GOVERNANCE-MAINTENANCE", "README.md"),
         ("cosmetic", "UI-LAYOUT", "button.component.scss"),
@@ -696,6 +699,7 @@ def test_native_evidence_tracks_baseline_consent_and_dirty_tree(tmp_path, capsys
     warm = result_for(root, "api", "context_grounding", ["add"], roots=roots)
     elapsed = perf_counter() - start
     assert warm["cache_hit"] and warm["evidence_id"] == stored["evidence_id"]
+    assert verify(root, warm, {**expect, "selector_status": "pending_graph_confirmation", "replay": True}) == "allowed"
     with capsys.disabled():
         print(f"graph evidence native_ms={cold * 1000:.0f} cached_ms={elapsed * 1000:.0f}")
     assert verify(root, warm, {**expect, "project": "other"}) == "graph_evidence_scope_mismatch"
@@ -710,6 +714,12 @@ def test_native_evidence_tracks_baseline_consent_and_dirty_tree(tmp_path, capsys
     targeted = result_for(root, "api", "architecture_analysis", (), roots=roots, workflow_trace_id="native-mcp",
                           selectors={"target_files": ["main.ts"]})
     assert targeted["status"] == "complete", targeted
+    false_file = result_for(root, "api", "architecture_analysis", (), roots=roots,
+                            selectors={"target_files": ["definitely-absent.ts"]})
+    assert false_file["status"] == "partial"
+    assert verify(root, false_file, {"project": "api", "mode": "architecture_analysis",
+                                    "target_files": ["definitely-absent.ts"],
+                                    "selector_status": "pending_graph_confirmation"}) == "graph_evidence_unavailable"
     jsonschema.validate(targeted, schema)
     assert verify(root, targeted, {"project": "api", "mode": "architecture_analysis",
                                    "target_files": ["main.ts"], "replay": True}) == "allowed"
@@ -1055,3 +1065,191 @@ def test_business_rules_snapshot_checks_baseline_coverage_and_scoped_source_line
     )
     rows[0]["evidence_refs"] = ["other.py:1"]
     assert not graph_evidence.validate_business_rules_snapshot(tmp_path, scope, receipt, validate_business_rules_result)
+
+
+@pytest.mark.parametrize("profile", ["FAST", "STANDARD", "STRICT"])
+@pytest.mark.parametrize(("fields", "mode"), [
+    ({}, "architecture_analysis"),
+    ({"kind": "unknown"}, "architecture_analysis"),
+    ({"kind": "runtime"}, "architecture_analysis"),
+    ({"kind": "runtime", "non_code_basis": "environment_only"}, "architecture_analysis"),
+    ({"kind": "documentary", "non_code_basis": "documentation_only"}, "architecture_analysis"),
+    ({"kind": "cosmetic", "non_code_basis": "visual_only"}, "architecture_analysis"),
+    ({"kind": "conceptual", "non_code_basis": "conceptual_only"}, "architecture_analysis"),
+    ({"kind": "runtime", "non_code_basis": "environment_only", "symbols": ["loadConfig"]}, "context_grounding"),
+    ({"kind": "runtime", "endpoints": ["/api/orders"]}, "architecture_analysis"),
+    ({"kind": "local", "target_files": ["src/orders.py"]}, "architecture_analysis"),
+])
+def test_bug_fix_known_project_enforces_grounding_in_all_profiles(profile, fields, mode):
+    from governance_runner.routing.graph_policy import compile_for_root
+
+    result = compile_for_root(ROOT, "WORKFLOW-BUG-FIX", profile, [], {"project": "api", **fields})
+    first, triage, *_ = result["pipeline"]["etapas"]
+    assert first["step_id"] == "graph_grounding"
+    assert first["agent_modes"]["@codegraph-engine"] == first["graph_requirement"]["mode"] == mode
+    assert "codegraph-optave-usage" in first["agent_skills"]["@codegraph-engine"]
+    assert triage["graph_inputs"] == ["graph_grounding"]
+
+
+@pytest.mark.parametrize(("kind", "basis", "first"), [
+    ("runtime", "environment_only", "triagem_rca"),
+    ("documentary", "documentation_only", "triagem_rca"),
+    ("cosmetic", "visual_only", "loop_vfl"),
+    ("conceptual", "conceptual_only", "triagem_rca"),
+])
+def test_bug_fix_verified_non_code_scope_preserves_exception(kind, basis, first):
+    from governance_runner.routing.graph_policy import compile_for_root
+
+    scope = {"kind": kind, "non_code_basis": basis}
+    result = compile_for_root(ROOT, "WORKFLOW-BUG-FIX", "STANDARD", [], scope,
+                              authorized_project="api", verified_non_code_basis=basis, workflow_trace_id="trusted")
+    stages = result["pipeline"]["etapas"]
+    assert stages[0]["step_id"] == first or kind == "cosmetic" and any(s["step_id"] == first for s in stages)
+    assert result["structural_decision"]["non_code_authority"] == "host_confirmed"
+    assert result["structural_decision"]["project_authority"] == "host_binding"
+    assert not any("graph_requirement" in stage for stage in stages)
+
+    replayed = compile_for_root(ROOT, "WORKFLOW-BUG-FIX", "STANDARD", [], scope, authorized_project="api",
+                                workflow_trace_id="independent", previous_scope=result["normalized_scope"],
+                                previous_pipeline=result["pipeline"])
+    assert replayed["pipeline"]["etapas"][0]["step_id"] == "graph_grounding"
+    assert replayed["structural_decision"]["scope_reason"] == "non_code_scope_unverified"
+
+    expanded = compile_for_root(
+        ROOT, "WORKFLOW-BUG-FIX", "STANDARD", [], {**scope, "allowed_files": ["src/*.ts"]},
+        authorized_project="api", workflow_trace_id="trusted", previous_scope=result["normalized_scope"],
+        previous_pipeline=result["pipeline"],
+    )
+    assert expanded["pipeline"]["etapas"][0]["step_id"] == "graph_grounding"
+    assert expanded["structural_decision"]["scope_reason"] == "non_code_scope_conflicts_with_code"
+
+
+def test_provisional_symbol_requires_exact_graph_fact(monkeypatch):
+    snapshot = {"commit_sha": "a" * 40}
+    monkeypatch.setattr(graph_evidence, "snapshot_state", lambda *_: (snapshot, None))
+    expected = {"mode": "context_grounding", "project": "api", "symbols": ["missing"],
+                "selector_status": "pending_graph_confirmation", "replay": True}
+    claim = {"schema_version": "1.0", "status": "complete", "snapshot": snapshot, "mode": "context_grounding",
+             "scope": {"project": "api", "symbols": ["missing"]}, "coverage": {"supported": True},
+             "provenance": {"producer_hash": graph_evidence.producer_hash()}}
+    for name, verdict in [("missingHandler", "graph_observed_symbol_unconfirmed"), ("missing", "allowed")]:
+        claim["facts"] = {"missing": {"name": "missing", "results": [{"name": name, "file": "src/orders.ts"}]}}
+        claim["evidence_id"] = graph_evidence.result_id(claim)
+        monkeypatch.setattr(graph_evidence, "result_for", lambda *args, **kwargs: claim)
+        assert verify(ROOT, claim, expected) == verdict
+
+
+def test_codegraph_dependency_path_does_not_prove_file_exists(tmp_path, monkeypatch):
+    project = repo(tmp_path / "api", {"main.ts": "export const answer = 42;\n"})
+    commit = graph_evidence.git(project, "rev-parse", "HEAD").decode().strip()
+    snapshot = {"snapshot_kind": "published", "commit_sha": commit}
+    context = ({}, project, tmp_path / "graph.db", None, [])
+    monkeypatch.setattr(graph_evidence, "graph_call",
+                        lambda root, command, db, operation, targets: {"file": targets[0]})
+
+    (project / "main.ts").unlink()
+    facts = graph_evidence.architecture(ROOT, context, snapshot, {"target_files": ["main.ts"]}, [])
+    assert facts["main.ts"]["file"] == "main.ts"
+    with pytest.raises(graph_evidence.EvidenceUnavailable, match="FILE_TARGET_UNRESOLVED"):
+        graph_evidence.architecture(ROOT, context, snapshot, {"target_files": ["absent.ts"]}, [])
+
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "added.ts").write_text("export const added = true;\n", encoding="utf-8")
+    (project / "added.ts").write_text("export const added = true;\n", encoding="utf-8")
+    (source / ".codegraphrc.json").write_text("{}", encoding="utf-8")
+    tree = {**snapshot, "snapshot_kind": "working_tree"}
+    assert "added.ts" in graph_evidence.architecture(ROOT, context, tree, {"target_files": ["added.ts"]}, [])
+    with pytest.raises(graph_evidence.EvidenceUnavailable, match="FILE_TARGET_UNRESOLVED"):
+        graph_evidence.architecture(ROOT, context, tree, {"target_files": ["main.ts"]}, [])
+    with pytest.raises(graph_evidence.EvidenceUnavailable, match="FILE_TARGET_UNRESOLVED"):
+        graph_evidence.architecture(ROOT, context, tree, {"target_files": [".codegraphrc.json"]}, [])
+
+
+@pytest.mark.parametrize("architecture_mode", [False, True])
+def test_fuzzy_symbol_attempt_allows_read_only_recovery(monkeypatch, tmp_path, architecture_mode):
+    from governance_runner.routing.graph_policy import compile_for_root, structural_observation
+
+    trace = "bug-fuzzy-symbol-recovery"
+    workflow = "WORKFLOW-BUG-FIX"
+    project = repo(tmp_path / "api", {"main.ts": "export const answer = 42;\n"})
+    commit = graph_evidence.git(project, "rev-parse", "HEAD").decode().strip()
+    snapshot = {"snapshot_kind": "published", "commit_sha": commit}
+    monkeypatch.setattr(graph_evidence, "snapshot_state",
+                        lambda *args, **kwargs: (snapshot, ({}, project, tmp_path / "graph.db", None, [])))
+
+    def query_result(root, command, db, operation, targets):
+        if operation == "deps":
+            return {"file": targets[0]}
+        assert operation == "query"
+        symbol = targets[0]
+        match = "saveOrderHandler" if symbol == "saveOrder" else symbol
+        return {"name": symbol, "results": [{"name": match, "file": "main.ts", "callers": [{"name": symbol}]}]}
+
+    monkeypatch.setattr(graph_evidence, "graph_call", query_result)
+    scope = {"project": "api", "kind": "structural", "source": "step_observed", "symbols": ["loadOrder", "saveOrder"]}
+    if architecture_mode:
+        scope["target_files"] = ["main.ts"]
+
+    def collect(producer):
+        policy = producer["graph_requirement"]
+        return result_for(ROOT, "api", policy["mode"], policy["symbols"], selectors=policy,
+                          workflow_trace_id=trace, read_cache=False)
+
+    initial = compile_for_root(ROOT, workflow, "STANDARD", [], scope, workflow_trace_id=trace)
+    pipeline = initial["pipeline"]
+    producer, triage, planning = pipeline["etapas"][:3]
+    attempt = collect(producer)
+    assert attempt["status"] == "partial" and attempt["facts"] is None
+    assert "SYMBOL_NOT_FOUND_IN_SCOPE:saveOrder" in attempt["coverage"]["limitations"]
+    assert verify(ROOT, attempt, producer["graph_requirement"]) == "graph_evidence_unavailable"
+    receipt = validate_step(ROOT, pipeline, {}, producer["n"], producer["agent"],
+                            {"graph_evidence": attempt}, completed={})
+    assert receipt["reasonCode"] == "allowed"
+    assert receipt["inconclusive_evidence_ids"] == [attempt["evidence_id"]]
+    completed = {producer["step_id"]: receipt}
+    claims = {producer["step_id"]: attempt}
+    dispatch, _ = graph_dispatch_context(pipeline, completed, triage, trace)
+    assert dispatch["mutates"] is False
+    assert dispatch["structural_context"]["required_evidence_ids"] == []
+    assert dispatch["structural_context"]["evidence"][0]["inconclusive"] is True
+
+    observation = {"symbols": ["saveOrderHandler"]}
+    accepted = validate_step(ROOT, pipeline, claims, triage["n"], triage["agent"],
+                             {"structural_observation": observation}, completed=completed)
+    assert accepted["reasonCode"] == "allowed"
+    completed[triage["step_id"]] = accepted
+    assert validate_step(ROOT, pipeline, claims, planning["n"], planning["agent"], {},
+                         completed=completed)["reasonCode"] == "graph_evidence_inconclusive"
+    mutation = next(stage for stage in pipeline["etapas"] if stage.get("mutates"))
+    assert validate_step(ROOT, pipeline, claims, mutation["n"], mutation["agent"], {},
+                         completed=completed)["reasonCode"] != "allowed"
+
+    unverified = structural_observation(scope, observation, triage["agent"])
+    assert unverified["symbols"] == ["loadOrder", "saveOrder", "saveOrderHandler"]
+    update = structural_observation(scope, observation, triage["agent"], completed=completed,
+                                    graph_inputs=triage["graph_inputs"])
+    assert update["symbols"] == ["loadOrder", "saveOrderHandler"]
+    recovery = compile_for_root(ROOT, workflow, "STANDARD", [], update, workflow_trace_id=trace,
+                                previous_scope=initial["normalized_scope"], previous_pipeline=pipeline,
+                                completed=completed)
+    assert recovery["replan_required"] and not recovery["completed"]
+    pipeline = recovery["pipeline"]
+    producer, triage, planning = pipeline["etapas"][:3]
+    assert producer["graph_requirement"]["workflow_trace_id"] == trace
+    assert next(stage for stage in pipeline["etapas"] if stage.get("mutates"))["gate"] == "human_explicit"
+    proof = collect(producer)
+    assert proof["status"] == "complete"
+    assert set(proof["scope"]["symbols"]) == {"loadOrder", "saveOrderHandler"}
+    accepted = validate_step(ROOT, pipeline, {}, producer["n"], producer["agent"],
+                             {"graph_evidence": proof}, completed={})
+    assert accepted["reasonCode"] == "allowed" and not accepted.get("inconclusive")
+    completed = {producer["step_id"]: accepted}
+    claims = {producer["step_id"]: proof}
+    dispatch, _ = graph_dispatch_context(pipeline, completed, triage, trace)
+    fresh_rca = validate_step(ROOT, pipeline, claims, triage["n"], triage["agent"],
+                              acknowledgement(dispatch), completed=completed)
+    assert fresh_rca["reasonCode"] == "allowed"
+    completed[triage["step_id"]] = fresh_rca
+    dispatch, _ = graph_dispatch_context(pipeline, completed, planning, trace)
+    assert dispatch["structural_context"]["required_evidence_ids"] == [proof["evidence_id"]]

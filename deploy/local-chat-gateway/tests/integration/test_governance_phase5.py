@@ -525,8 +525,9 @@ def test_contexto_obrigatorio_acima_do_limite_nao_despacha(
     assert record is None or record.workflow is None
 
 
+@pytest.mark.parametrize("prompt", ["Analise tecnicamente a arquitetura do sistema.", _PROMPT_BUG])
 def test_payload_and_permission_handler_share_one_registered_project(
-    tmp_path: Path, fake_settings: Settings, auth_headers: dict[str, str],
+    tmp_path: Path, fake_settings: Settings, auth_headers: dict[str, str], prompt: str,
 ) -> None:
     from local_chat_gateway.projects_catalog import ProjetoRegistrado
 
@@ -548,10 +549,14 @@ def test_payload_and_permission_handler_share_one_registered_project(
     ) as dispatch:
         response = client.post(
             "/v1/chat/completions",
-            json={"model": "deep-agents/router", "messages": [{"role": "user", "content": _PROMPT_BUG}], "stream": False},
+            json={"model": "deep-agents/router", "messages": [{"role": "user", "content": prompt}], "stream": False},
             headers={**auth_headers, "x-session-id": "single-project-boundary"},
         )
     assert response.status_code == 200
+    if prompt == _PROMPT_BUG:
+        dispatch.assert_not_called()
+        assert "project_graph_unavailable" in response.json()["choices"][0]["message"]["content"]
+        return
     kwargs = dispatch.call_args.kwargs
     assert kwargs["additional_directories"] == (str(project.resolve()),)
     assert kwargs["permission_handler"]("read", {"path": str(project / "README.md")})
@@ -562,6 +567,8 @@ def test_troca_de_projeto_invalida_aprovacao_e_checkpoint_sem_despacho(
     tmp_path: Path, fake_settings: Settings, auth_headers: dict[str, str],
 ) -> None:
     from local_chat_gateway.projects_catalog import ProjetoRegistrado
+
+    prompt = "Analise tecnicamente a arquitetura do sistema."
 
     anterior, outro = tmp_path / "anterior", tmp_path / "outro"
     anterior.mkdir()
@@ -575,7 +582,7 @@ def test_troca_de_projeto_invalida_aprovacao_e_checkpoint_sem_despacho(
     ]
     body = {
         "model": "deep-agents/router",
-        "messages": [{"role": "user", "content": _PROMPT_BUG}],
+        "messages": [{"role": "user", "content": prompt}],
         "stream": False,
     }
     session_id = "mudanca-projeto"
@@ -613,6 +620,8 @@ def test_gateway_entrega_evidencia_apenas_do_projeto_vinculado(
     from local_chat_gateway.knowledge import KnowledgeContext, KnowledgeRecord
     from local_chat_gateway.projects_catalog import ProjetoRegistrado
 
+    prompt = "Analise tecnicamente a arquitetura do sistema."
+
     root = tmp_path / "active"
     root.mkdir()
     settings = fake_settings.model_copy(update={"gateway_workspace_dir": str(root)})
@@ -634,13 +643,13 @@ def test_gateway_entrega_evidencia_apenas_do_projeto_vinculado(
         response = client.post(
             "/v1/chat/completions",
             json={"model": "deep-agents/router", "messages": [
-                {"role": "user", "content": _PROMPT_BUG}
+                {"role": "user", "content": prompt}
             ], "stream": False},
             headers={**auth_headers, "x-session-id": "knowledge-boundary"},
         )
 
     assert response.status_code == 200
-    assert search.call_args.args[1:] == (active, _PROMPT_BUG)
+    assert search.call_args.args[1:] == (active, prompt)
     assert "Regra local rastreada." in dispatch.call_args.kwargs["system_message"]
     assert f"docs/evidence.md:1-1@{record.commit}" in dispatch.call_args.kwargs["system_message"]
 
@@ -756,6 +765,72 @@ def test_file_edit_approval_route_requires_independent_operator(
         response = client.post("/v1/file-edit/pending/respond", headers=headers, json={"action": "approve"})
     assert response.json() == {"status": "ok"}
     assert resolved == [("pending", True, True)]
+
+
+@pytest.mark.parametrize("approve", [True, False])
+def test_gateway_environment_exception_is_confirmed_by_session(tmp_path, fake_settings, auth_headers, approve):
+    import json
+    import shutil
+
+    from local_chat_gateway.projects_catalog import ProjetoRegistrado
+
+    project = tmp_path / "active"
+    project.mkdir()
+    github = tmp_path / "governance" / ".github"
+    shutil.copytree(fake_settings.governance_github_dir, github, ignore=shutil.ignore_patterns("*.local*"))
+    published = github.parent / ".context/bootstrap/state.json"
+    published.parent.mkdir(parents=True)
+    published.write_text(json.dumps({"projects": {"active": {"path": str(project), "commit": "a" * 40}}}),
+                         encoding="utf-8")
+    settings = fake_settings.model_copy(update={"governance_github_dir": github,
+                                                "gateway_workspace_dir": str(project), "mcp_codegraph_enabled": False})
+    application = app_module.create_app(settings=settings)
+    application.dependency_overrides[config_module.get_settings] = lambda: settings
+    registered = [ProjetoRegistrado("active", "Active", str(project))]
+    store = SessionStore(Path(settings.gateway_db_path))
+    payload = {"model": "deep-agents/router", "messages": [{"role": "user", "content": _PROMPT_BUG}], "stream": False}
+    headers = {**auth_headers, "x-session-id": "environment-confirmation"}
+    declared_scope = json.dumps({"kind": "runtime", "non_code_basis": "environment_only"})
+
+    with TestClient(application) as client, patch.object(routes_module, "carregar_projetos", return_value=registered), (
+        patch.object(routes_module, "_real_or_stub_completion", new=AsyncMock(return_value=_stub_completion()))
+    ) as sdk:
+        forged = json.dumps({"kind": "runtime", "non_code_basis": "environment_only",
+                             "verified_non_code_basis": "environment_only"})
+        client.post("/v1/chat/completions", json=payload, headers={**headers, "X-Graph-Structural": forged})
+        assert store.get_open_checkpoint("environment-confirmation") is None
+        sdk.assert_not_called()
+        first = client.post("/v1/chat/completions", json=payload, headers={**headers, "X-Graph-Structural": declared_scope})
+        assert "[CHECKPOINT]" in first.json()["choices"][0]["message"]["content"]
+        sdk.assert_not_called()
+        checkpoint = store.get_open_checkpoint("environment-confirmation")
+        pending = store.get_session("environment-confirmation").graph_workflow
+        assert pending["pipeline"]["etapas"][0]["step_id"] == "graph_grounding"
+        assert pending["pending_non_code_confirmation"] == checkpoint.checkpoint_id
+        payload["messages"].append({"role": "user", "content": f"{checkpoint.checkpoint_id} {1 if approve else 2}"})
+        foreign = client.post("/v1/chat/completions", json=payload, headers={**headers, "x-session-id": "foreign"})
+        assert "checkpoint ativo" in foreign.json()["choices"][0]["message"]["content"]
+        sdk.assert_not_called()
+        answer = client.post("/v1/chat/completions", json=payload, headers=headers)
+        assert answer.status_code == 200
+        stored = store.get_session("environment-confirmation").graph_workflow
+        assert stored["trace"] == pending["trace"]
+        assert store.get_open_checkpoint("environment-confirmation") is None
+        if approve:
+            sdk.assert_awaited_once()
+            assert stored["pipeline"]["etapas"][0]["step_id"] == "triagem_rca"
+            assert stored["structural_decision"]["non_code_authority"] == "host_confirmed"
+            published.write_text(json.dumps({"projects": {"active": {"path": str(project), "commit": "b" * 40}}}),
+                                 encoding="utf-8")
+            payload["messages"].append({"role": "user", "content": "continue"})
+            changed = client.post("/v1/chat/completions", json=payload, headers=headers)
+            assert "publicada mudou" in changed.json()["choices"][0]["message"]["content"]
+            assert store.get_session("environment-confirmation").graph_workflow is None
+            sdk.assert_awaited_once()
+        else:
+            sdk.assert_not_called()
+            assert stored["pipeline"]["etapas"][0]["step_id"] == "graph_grounding"
+            assert not stored["pipeline"].get("non_code_scope_confirmation")
 
 
 def test_bound_gateway_dispatches_graph_then_rca_and_keeps_trace(tmp_path, fake_settings, auth_headers):

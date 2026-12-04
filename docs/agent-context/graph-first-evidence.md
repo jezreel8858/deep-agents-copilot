@@ -37,7 +37,7 @@ O checkout executou os casos abaixo com `scope_verified: true`, `high_confidence
 
 ## Replanejamento
 
-`tools/list` publica origem, projeto, seletores, baseline e allowlist em `structural`. O retorno traz `structural_decision`, `graph_skips`, `pipeline_version` e `runtime_fingerprint`. Um especialista pode informar `step_delta.structural_observation` para registrar alvo verificado. `replan_required` exige nova avaliação com o mesmo trace mesmo se o perfil permanecer igual. A raiz preserva recibos e inicia na primeira etapa pendente. O compilador retém passos compatíveis por `step_id`. Após o lock, alterações de projeto, baseline, allowlist e gate humano são rejeitadas.
+`tools/list` publica origem, projeto, seletores, baseline e allowlist em `structural`. O retorno traz `structural_decision`, `graph_skips`, `pipeline_version` e `runtime_fingerprint`. Um especialista pode informar `step_delta.structural_observation` para registrar um alvo preliminar para verificação. `replan_required` exige nova avaliação com o mesmo trace mesmo se o perfil permanecer igual. A raiz preserva recibos e inicia na primeira etapa pendente. O compilador retém passos compatíveis por `step_id`. Após o lock, alterações de projeto, baseline, allowlist e gate humano são rejeitadas.
 
 No headless, o evento de roteamento com `workflow_root` compila um `GraphDispatch` pela mesma política. Cada avanço exige `GraphCompletion`. `REPLANEJAMENTO_ESTRUTURAL` recompila o escopo da sessão. O construtor sem checkout continua disponível para consumidores da projeção canônica de fases.
 
@@ -128,3 +128,26 @@ O contrato MCP fornece ao orquestrador a entrega a copiar para o task de
 pré-execução do host exige validação direta da IDE. No headless,
 `SDKRequest.graph_session` integra o despacho ao transporte SDK de leitura
 existente, com as permissões do caso de uso preservadas.
+
+## Binding e replanejamento de Bug Fix
+
+Na primeira avaliação, passe `trace` e `project_binding` do objeto devolvido por `resolve_target_project(id)`. O token vale por dez minutos, é consumido quando a pipeline é criada e nunca entra no log. A avaliação verifica o registro de projeto e conserva o binding do trace nas chamadas seguintes. Se o alvo for desconhecido, informe `structural: {kind: unknown}`. No Gateway o projeto vem do vínculo validado para a sessão. Um evento headless pode carregar `authorized_project` fora do escopo declarado. Em ambos, `structural.kind: unknown` sem projeto conserva o projeto que o host conhece. O MCP stdio nativo só pode correlacionar chamadas com seu binding explícito. Quando ambos os identificadores são omitidos, a triagem limitada pode começar, mas a primeira etapa dependente fica bloqueada com `structural_reassessment_required`.
+
+| Primeiro despacho | Condição |
+| --- | --- |
+| `graph_grounding` em `architecture_analysis` | Projeto conhecido e símbolo ausente, ou seletor por arquivo, módulo ou endpoint |
+| `graph_grounding` em `context_grounding` | Símbolo conhecido sem outro seletor |
+| `triagem_rca` | Alvo desconhecido ou escopo comprovadamente não estrutural |
+| VFL | Escopo exclusivamente visual conforme o contrato |
+
+Em Bug Fix, `non_code_basis` declara uma intenção. Sem confirmação do host, um projeto conhecido exige grounding, mesmo quando não há seletores. O diagnóstico expõe `scope_reason: non_code_scope_unverified`. Símbolos, módulos, endpoints, pistas, arquivos incompatíveis ou impacto estrutural impedem a exceção. No Gateway, uma declaração compatível em `X-Graph-Structural` pode solicitar confirmação da pessoa no checkpoint da sessão. Aceitar a opção 1 confirma o escopo armazenado e a revisão publicada, quando houver. Recusar usa a pipeline conservadora. No headless, somente o chamador confiável pode preencher `verified_non_code_basis` no evento. O MCP stdio nativo não recebe confirmação autenticada da exceção e mantém a política conservadora. Os workflows canônicos de documentação, análise conceitual e layout mantêm seus próprios critérios.
+
+O recibo de triagem pode introduzir `structural_observation`. O novo escopo aparece como `step_observed` e os seletores ficam em `pending_graph_confirmation`. O provedor Graph-First existente confirma a presença dos alvos na revisão e verifica a evidência entregue. Uma busca que só encontra correspondências aproximadas produz tentativa inconclusiva, sem fatos sobre o símbolo. Na contingência de leitura, o debugger pode informar um seletor corrigido. A recompilação substitui apenas os símbolos marcados como ausentes na tentativa validada, preserva os demais seletores e exige nova prova e nova triagem no mesmo trace. Tentativas inconclusivas permitem somente a contingência de leitura autorizada. Planejamento e mutação continuam bloqueados até que recebam evidência suficiente. O recibo preliminar fica sob `triagem_rca.pre_grounding` e a triagem volta a ficar pendente após grounding. Operações federadas preservam os modos de evidência adicionais.
+
+### Homologação no Copilot IntelliJ
+
+1. Instale o bundle Copilot do PR, reinicie o servidor e compare `initialize.serverInfo.runtimeFingerprint` com `runtime_fingerprint` da avaliação. Registre versões da IDE e do plugin, commit do bundle e fingerprint.
+2. Selecione um projeto publicado e solicite um Bug Fix delimitado com mutação, escopo verificável e confiança alta. Capture os campos do caso `STANDARD / MODERATE / CONFIRMED / BOUNDED_MUTATION`, o mesmo trace no MCP e a sequência do despacho. Omita `structural.project`, preservando `trace` e `project_binding` devolvidos. Sem símbolo, verifique `graph_grounding` em `architecture_analysis` antes de `triagem_rca`.
+3. Em execuções separadas, repita omitindo ambos os identificadores e indicando `structural: {kind: unknown}`, depois faça o mesmo com um alvo genuinamente desconhecido. No stdio nativo os casos são indistinguíveis. Registre a triagem preliminar e o bloqueio de avanço sem evidência de escopo. No Gateway e no headless, repita com o projeto fornecido pela identidade do host e confira que o grounding continua obrigatório.
+4. Envie uma declaração de ambiente exclusiva sem confirmação do host. Verifique que o projeto conhecido mantém grounding. No Gateway, teste confirmação e recusa no checkpoint da sessão, incluindo resposta em outra sessão. Exercite um alvo descoberto verdadeiro e um falso, preserve o trace e registre se o provedor verificou ou recusou o alvo antes de uma decisão dependente.
+5. Guarde as evidências de `next_dispatch`, do recibo, da validação Graph-First e dos gates. O teste do bundle via stdio é validação de contrato. Os testes de host com coletores simulados são simulações. Registre homologação real somente após executar o plugin na IDE.

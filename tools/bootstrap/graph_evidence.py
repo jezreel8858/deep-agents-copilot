@@ -78,9 +78,10 @@ SAFE_FACT_KEYS = {
 
 
 class EvidenceUnavailable(ValueError):
-    def __init__(self, code, status="unavailable"):
+    def __init__(self, code, status="unavailable", *, symbol=None):
         super().__init__(code)
         self.status = status
+        self.symbol = symbol
 
 
 def digest(value):
@@ -535,7 +536,7 @@ def safe_fact(value, depth=0):
     return value if type(value) in (int, bool) else None
 
 
-def read_committed_source(repo, commit, path):
+def committed_blob(repo, commit, path):
     if not SHA.fullmatch(commit) or not permitted_path(path):
         return None
     record = git(repo, "ls-tree", "-z", commit, "--", path)
@@ -544,8 +545,12 @@ def read_committed_source(repo, commit, path):
     object_id, _, entry = record.partition(b"\t")
     if entry != path.encode("utf-8") + b"\0":
         return None
-    blob = object_id.split()[-1].decode("ascii")
-    if int(git(repo, "cat-file", "-s", blob)) > 512 * 1024:
+    return object_id.split()[-1].decode("ascii")
+
+
+def read_committed_source(repo, commit, path):
+    blob = committed_blob(repo, commit, path)
+    if blob is None or int(git(repo, "cat-file", "-s", blob)) > 512 * 1024:
         return None
     raw = git(repo, "cat-file", "blob", blob)
     if b"\0" in raw:
@@ -848,7 +853,7 @@ def federated_grounding(root, origin, roots, links, revisions, stack):
         if len(files) + len(symbols) > 12:
             raise EvidenceUnavailable("FEDERATION_EXCEEDS_TARGET_BUDGET", "partial")
         commands = []
-        structural = architecture(root, context, {"project": project, "target_files": files}, commands)
+        structural = architecture(root, context, snapshot, {"project": project, "target_files": files}, commands)
         impacts = {}
         for symbol in symbols:
             raw = graph_call(root, context[4], context[2], "query", [symbol])
@@ -879,7 +884,7 @@ def fact_paths(value):
             yield from fact_paths(child)
 
 
-def architecture(root, context, scope, queries):
+def architecture(root, context, snapshot, scope, queries):
     from .integrations import parser_stamp
 
     state, repo, db, publication, command = context
@@ -918,6 +923,14 @@ def architecture(root, context, scope, queries):
     for target in sorted(targets):
         if not permitted_path(target):
             raise EvidenceUnavailable("FILE_TARGET_INVALID")
+        if snapshot["snapshot_kind"] == "published":
+            present = committed_blob(repo, snapshot["commit_sha"], target) is not None
+        else:
+            listed = git(repo, "ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", target)
+            present = (target.encode("utf-8") in listed.split(b"\0") and (repo / target).is_file()
+                       and (db.parent / "source" / target).is_file())
+        if not present:
+            raise EvidenceUnavailable("FILE_TARGET_UNRESOLVED", "partial")
         queries.append("deps")
         dependencies = graph_call(root, command, db, "deps", [target])
         # CodeGraph can return an empty result for an unknown path.
@@ -927,7 +940,14 @@ def architecture(root, context, scope, queries):
     for hint in sorted(set(scope.get("target_hints", [])) | set(scope.get("symbols", []))):
         queries.append("query")
         match = graph_call(root, command, db, "query", [hint])
-        if not isinstance(match, dict) or not match.get("results"):
+        matches = match.get("results") if isinstance(match, dict) else None
+        if hint in scope.get("symbols", ()):
+            exact = ([item for item in matches if has_exact_symbol(item, hint, query_result=True)]
+                     if isinstance(matches, list) else [])
+            if not exact:
+                raise EvidenceUnavailable("SYMBOL_NOT_FOUND_IN_SCOPE", "partial", symbol=hint)
+            match = {**match, "results": exact}
+        elif not matches:
             raise EvidenceUnavailable("HINT_TARGET_UNRESOLVED", "partial")
         if targets and not targets.intersection(fact_paths(match["results"])):
             raise EvidenceUnavailable("SYMBOL_OUTSIDE_TARGET_FILES", "partial")
@@ -1005,7 +1025,7 @@ def result_for(root, project, mode, targets, baseline=None, persist=False, roots
                 "no_claim_about_unobserved_or_undeclared_links", "blast_radius_only_for_resolved_symbols",
             ]
         elif mode == "architecture_analysis":
-            facts = architecture(root, context, scope, queries)
+            facts = architecture(root, context, snapshot, scope, queries)
             capabilities = [mode]
         elif mode in SYMBOL_MODES:
             if not targets:
@@ -1020,8 +1040,13 @@ def result_for(root, project, mode, targets, baseline=None, persist=False, roots
             facts = {}
             for symbol in scope["symbols"]:
                 raw = graph_call(root, command, db, MODES[mode], [symbol])
-                if MODES[mode] == "query" and (not isinstance(raw, dict) or not raw.get("results")):
-                    raise EvidenceUnavailable("SYMBOL_NOT_FOUND_IN_SCOPE", "partial")
+                if MODES[mode] == "query":
+                    matches = raw.get("results") if isinstance(raw, dict) else None
+                    exact = ([item for item in matches if has_exact_symbol(item, symbol, query_result=True)]
+                             if isinstance(matches, list) else [])
+                    if not exact:
+                        raise EvidenceUnavailable("SYMBOL_NOT_FOUND_IN_SCOPE", "partial", symbol=symbol)
+                    raw = {**raw, "results": exact}
                 facts[symbol] = safe_fact(raw)
             if not all(value for value in facts.values()):
                 raise EvidenceUnavailable("SYMBOL_OR_RESULT_UNRESOLVED", "partial")
@@ -1044,7 +1069,10 @@ def result_for(root, project, mode, targets, baseline=None, persist=False, roots
             persist_claim(root, ref, result)
     except EvidenceUnavailable as error:
         result["status"] = error.status
-        result["coverage"]["limitations"].append(str(error))
+        limitations = result["coverage"]["limitations"]
+        limitations.append(str(error))
+        if error.symbol is not None:
+            limitations.append(f"{error}:{error.symbol}")
     except (OSError, ValueError, KnowledgeRefreshError, OverlayError, KeyError, TypeError):
         result["status"] = "failed"
         result["coverage"]["limitations"].append("EVIDENCE_PROVIDER_FAILED")
@@ -1111,6 +1139,21 @@ def verification_budget():
         finally:
             _verification_indexes.reset(index_token)
             _deadline.reset(token)
+
+
+def has_exact_symbol(value, symbol, *, query_result=False):
+    if query_result:
+        return isinstance(value, dict) and any(
+            value.get(key) == symbol for key in ("name", "symbol", "qualified_name", "qualifiedName")
+        )
+    if isinstance(value, dict):
+        if "results" in value:
+            matches = value["results"]
+            return isinstance(matches, list) and any(has_exact_symbol(item, symbol, query_result=True) for item in matches)
+        return has_exact_symbol(value, symbol, query_result=True) or any(
+            has_exact_symbol(item, symbol) for item in value.values() if isinstance(item, (dict, list))
+        )
+    return isinstance(value, list) and any(has_exact_symbol(item, symbol) for item in value)
 
 
 def verify(root, claim, expected, *, snapshots=None):
@@ -1189,6 +1232,15 @@ def _verify(root, claim, expected, *, snapshots=None):
                                   selectors=scope, read_cache=False, working_tree=from_worktree)
             if observed["status"] != "complete" or digest(observed["facts"]) != digest(evidence["facts"]):
                 return "graph_evidence_integrity_mismatch"
+        if evidence["mode"] != "cross_repo" and (
+            expected.get("selector_status") == "pending_graph_confirmation"
+            or expected.get("symbols") and evidence["mode"] in {"context_grounding", "call_chain", "architecture_analysis"}
+        ):
+            facts = evidence["facts"]
+            if not isinstance(facts, dict) or any(
+                not has_exact_symbol(facts.get(symbol), symbol) for symbol in expected.get("symbols", ())
+            ):
+                return "graph_observed_symbol_unconfirmed"
         if evidence["mode"] in DELTA_MODES:
             if expected.get("origin_project"):
                 initial = expected.get("federation_start")

@@ -106,7 +106,8 @@ const structuralProperties = {
   project: { type: 'string', maxLength: 100, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' },
   plan_ref: { type: 'string', maxLength: 240, pattern: '^docs/plans/(?:implementation|governance)/[A-Za-z0-9._-]+[.]md$' },
   baseline: { type: ['string', 'null'], pattern: '^[a-f0-9]{40}(?:[a-f0-9]{24})?$' },
-  source: { type: 'string', enum: ['declared', 'binding', 'step_verified', 'unknown'] },
+  source: { type: 'string', enum: ['declared', 'binding', 'step_observed', 'step_verified', 'unknown'] },
+  non_code_basis: { type: 'string', enum: ['environment_only', 'documentation_only', 'visual_only', 'conceptual_only'] },
   facts_only: { type: 'boolean', description: 'Technical Analysis restrita a fatos estruturais.' },
   affected_projects: {
     type: 'object', maxProperties: 8, additionalProperties: {
@@ -135,6 +136,7 @@ const capabilityProperties = { agent: { ...token, pattern: '^@?[a-zA-Z0-9._-]{1,
   step_id: token, legacy_submode: { type: 'string', enum: ['extract', 'validate'] } };
 const assessProperties = {
   trace: token,
+  project_binding: revisionDigest,
   requested_capability: {
     type: 'object', additionalProperties: false, required: ['agent', 'mode'], properties: capabilityProperties,
   },
@@ -153,7 +155,7 @@ const assessProperties = {
   structural: {
     type: 'object', additionalProperties: false, properties: structuralProperties,
     description: 'Escopo estrutural parcial. A omissao usa a politica do workflow. '
-      + 'Informe somente alvos declarados, binding ou fatos verificados por etapa.',
+      + 'Informe alvos declarados ou vinculados. Observacoes de etapa sao preliminares ate a validacao Graph-First.',
   },
   workflow: {
     type: 'string', pattern: '^WORKFLOW-[A-Z-]{1,60}$',
@@ -237,6 +239,8 @@ const TOOLS = [
 
 // Estado em memória do processo: trace -> { assessment, locked }, limitado em tamanho.
 const assessments = new Map();
+const pendingProjectBindings = new Map();
+const PROJECT_BINDING_TTL_MS = 10 * 60 * 1000;
 
 const isRecord = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 const matches = (spec, value) => (spec.type === 'integer'
@@ -289,6 +293,7 @@ function validAssessArguments(args) {
   return isRecord(args)
     && Object.keys(args).every((key) => Object.hasOwn(assessProperties, key))
     && (args.trace === undefined || matches(token, args.trace)) && validEvidence(args.evidence)
+    && (args.project_binding === undefined || (args.trace && matches(revisionDigest, args.project_binding)))
     && (args.structural === undefined || validStructural(args.structural))
     && (args.requested_capability === undefined || (isRecord(args.requested_capability)
       && Object.keys(args.requested_capability).every((key) => Object.hasOwn(capabilityProperties, key))
@@ -387,7 +392,7 @@ function pythonJson(args, payload, timeout = 10000) {
 }
 
 function buildPipeline(workflow, assessment, evidence, structural, prior, locking = false,
-  trace = prior?.trace, preflight = locking, requestedCapability) {
+  trace = prior?.trace, preflight = locking, requestedCapability, authorizedProject = prior?.projectBinding?.id) {
   if (runtimeFingerprint() !== RUNTIME_FINGERPRINT) {
     return { pipeline: null, pipeline_error: 'graph_runtime_restart_required' };
   }
@@ -404,7 +409,7 @@ function buildPipeline(workflow, assessment, evidence, structural, prior, lockin
     templates: loaded, workflow, profile: assessment.execution_profile, impacts: evidence.impacts || [],
     scope: structural, previous_scope: prior?.structural, locked: prior?.locked,
     previous_pipeline: prior?.lastPipeline, completed: Object.fromEntries(prior?.completed || []), locking,
-    workflow_trace_id: trace, preflight, requested_capability: requestedCapability,
+    workflow_trace_id: trace, preflight, requested_capability: requestedCapability, authorized_project: authorizedProject,
   }, preflight ? GRAPH_PREFLIGHT_TIMEOUT_MS : undefined) || { pipeline: null, pipeline_error: 'graph_policy_unavailable' };
 }
 
@@ -434,10 +439,29 @@ function reserveTrace(trace) {
 }
 
 function assess({ trace: suppliedTrace, evidence, locked = false, workflow, structural,
-  requested_capability: requestedCapability }) {
+  project_binding: proof, requested_capability: requestedCapability }) {
   const trace = suppliedTrace || newTrace();
   const previous = assessments.get(trace);
-  if (!previous && (locked || suppliedTrace && (
+  const pending = pendingProjectBindings.get(trace);
+  if (proof !== undefined || pending) {
+    if (!workflow || previous || !pending || proof !== pending.proof) {
+      return { trace, pipeline: null, pipeline_error: 'project_binding_invalid' };
+    }
+    if (pending.expires <= Date.now()) {
+      pendingProjectBindings.delete(trace);
+      return { trace, pipeline: null, pipeline_error: 'project_binding_expired' };
+    }
+  }
+  const binding = previous?.projectBinding || pending;
+  if (binding && !currentProjectBinding(binding)) {
+    return { trace, pipeline: null, pipeline_error: 'project_binding_changed' };
+  }
+  if ((binding && structural?.project && structural.project !== binding.id)
+      || (previous?.pendingScope?.project && structural?.project
+          && previous.pendingScope.project !== structural.project)) {
+    return { trace, pipeline: null, pipeline_error: 'structural_project_changed' };
+  }
+  if (!previous && !pending && (locked || suppliedTrace && (
     traceStarted(trace) || /^wf-[0-9]{8}-[0-9]{6}-[a-f0-9]{6}$/.test(trace)
   ))) {
     return { trace, pipeline: null, pipeline_error: 'trace_authority_unavailable' };
@@ -450,22 +474,33 @@ function assess({ trace: suppliedTrace, evidence, locked = false, workflow, stru
   const effectiveWorkflow = previous?.workflow && (previous.locked || previous.completed.size)
     ? previous.workflow : workflow || previous?.workflow;
   const prior = previous?.workflow === effectiveWorkflow ? previous : undefined;
-  const scope = prior?.pendingScope ? { ...structural, ...prior.pendingScope } : structural;
+  const scope = binding || prior?.pendingScope ? { ...structural, ...prior?.pendingScope } : structural;
+  if (binding) {
+    scope.project = binding.id;
+    scope.source = prior?.pendingScope?.source || prior?.structural?.source || 'binding';
+  }
+  if (prior?.pendingScope?.kind && structural?.kind !== prior.pendingScope.kind) delete scope.non_code_basis;
+  if (effectiveWorkflow === 'WORKFLOW-BUG-FIX' && !prior?.structural && !scope?.project && !scope?.kind) {
+    return { trace, pipeline: null, pipeline_error: 'structural_scope_required' };
+  }
   const incompatibleWorkflow = workflow && effectiveWorkflow !== workflow;
   const { normalized_scope, completed, ...compiled } = incompatibleWorkflow
     ? { pipeline: null, pipeline_error: 'workflow_locked' }
     : effectiveWorkflow ? buildPipeline(effectiveWorkflow, assessment, evidence, scope, prior,
-      locked && !prior?.locked, trace, locked || Boolean(prior?.locked), requestedCapability) : {};
+      locked && !prior?.locked, trace, locked || Boolean(prior?.locked), requestedCapability, binding?.id) : {};
   const versioned = compiled.pipeline?.agent_mode_contract !== undefined;
   if (versioned && !previous?.traceReserved && !reserveTrace(trace)) {
     return { trace, pipeline: null, pipeline_error: 'trace_authority_unavailable' };
   }
+  if (pending && !compiled.pipeline) return { trace, ...assessment, ...compiled };
+  if (pending) pendingProjectBindings.delete(trace);
   const lockAccepted = Boolean(previous?.locked) || locked && (!effectiveWorkflow || Boolean(compiled.pipeline));
   const pipelineRevision = compiled.pipeline ? canonicalDigest(compiled.pipeline) : undefined;
   assessments.delete(trace);
   assessments.set(trace, {
     assessment, evidence, trace, locked: lockAccepted, workflow: effectiveWorkflow,
     traceReserved: Boolean(previous?.traceReserved || versioned),
+    ...(binding ? { projectBinding: { id: binding.id, fingerprint: binding.fingerprint } } : {}),
     structural: normalized_scope ?? prior?.structural, pipeline: compiled.pipeline, pipelineRevision,
     pipelineError: compiled.pipeline_error,
     lastPipeline: compiled.pipeline || prior?.lastPipeline,
@@ -484,6 +519,7 @@ function assess({ trace: suppliedTrace, evidence, locked = false, workflow, stru
   const result = {
     trace, ...assessment, profile_note: profileNote(assessment), locked: lockAccepted, change,
     ...(pipelineRevision ? { pipeline_revision: pipelineRevision } : {}),
+    ...(binding ? { project_binding_source: 'registered_project', target_project: binding.id } : {}),
     evidence_received: evidence, missing_evidence: missingEvidence(evidence),
     unverified_evidence: unverifiedEvidence(evidence),
     ...(effectiveWorkflow ? { workflow: effectiveWorkflow, runtime_fingerprint: RUNTIME_FINGERPRINT, ...compiled } : {}),
@@ -596,7 +632,11 @@ function resolveTechnicalContext(project, args) {
   return { context_status: 'blocked', reason: 'context_resolver_invalid_output' };
 }
 
-function resolveProject(args = {}) {
+function currentProjectBinding(binding) {
+  const registered = loadProjects()?.find((project) => project.id === binding.id);
+  return Boolean(registered && canonicalDigest(registered) === binding.fingerprint);
+}
+function resolveProject(args = {}, issueBinding = false) {
   const { id, module } = args;
   const projects = loadProjects();
   if (!projects) return { available: false, reasonCode: 'projects_file_unavailable', projects: [] };
@@ -614,7 +654,18 @@ function resolveProject(args = {}) {
     // Absoluto: o adapter vive na governança, não no projeto-alvo (caso B).
     adapter_ref: found.adapter_local ? path.resolve(GOVERNANCE_ROOT, found.adapter_local) : null,
   } };
-  if (module !== undefined) result.technical_context = resolveTechnicalContext(found, args);
+  if (module !== undefined) {
+    result.technical_context = resolveTechnicalContext(found, args);
+  } else if (issueBinding) {
+    let trace = newTrace();
+    while (pendingProjectBindings.has(trace) || assessments.has(trace)) trace = newTrace();
+    const proof = randomBytes(32).toString('hex');
+    pendingProjectBindings.set(trace, {
+      id, proof, expires: Date.now() + PROJECT_BINDING_TTL_MS, fingerprint: canonicalDigest(found),
+    });
+    while (pendingProjectBindings.size > MAX_TRACES) pendingProjectBindings.delete(pendingProjectBindings.keys().next().value);
+    result.project_binding = { trace, project_binding: proof };
+  }
   return result;
 }
 
@@ -672,6 +723,7 @@ function normalizeGraphDispatch(result, stage, trace, page) {
 
 function graphDispatch(stored, page) {
   if (!stored) return { reasonCode: page ? 'graph_evidence_not_dispatched' : 'trace_authority_unavailable' };
+  if (stored.projectBinding && !currentProjectBinding(stored.projectBinding)) return { reasonCode: 'project_binding_changed' };
   if (stored.pendingScope) return { reasonCode: 'structural_replan_required' };
   if (!stored.pipeline) return { reasonCode: stored.pipelineError || 'trace_authority_unavailable' };
   if (runtimeFingerprint() !== RUNTIME_FINGERPRINT) return { reasonCode: 'graph_runtime_restart_required' };
@@ -743,21 +795,15 @@ function validateGraphReceipt(stored, expected, delta) {
     [...stored.completed].filter(([, value]) => value.claim).map(([id, value]) => [id, value.claim]),
   );
   const verdict = pythonJson(['-I', '-B', GRAPH_POLICY], {
-    action: 'validate_step', pipeline: stored.pipeline, receipts, completed,
+    action: 'validate_step', pipeline: stored.pipeline, receipts, completed, previous_scope: stored.structural,
     number: expected.n, agent: expected.agent, handoff_seq: expected.handoff_seq, delta,
   }, GRAPH_RECEIPT_TIMEOUT_MS);
   if (verdict?.reasonCode !== 'allowed') return verdict?.reasonCode || 'graph_evidence_unavailable';
   const stage = stored.pipeline.etapas.find((item) => item.n === expected.n);
-  const observation = delta.structural_observation;
-  if (observation !== undefined) {
-    if (!validStructural(observation) || !['@debugger', '@arch-advisor', '@agent-auditor', '@codegraph-engine',
-      '@security-reviewer', '@test-engineer'].includes(expected.agent)
-      || ['baseline', 'plan_ref', 'allowed_files', 'source', 'facts_only', 'affected_projects', 'migration_batches'].some((field) => Object.hasOwn(observation, field))) {
-      return 'structural_observation_invalid';
-    }
-    const update = { kind: 'structural', ...observation, source: 'step_verified' };
-    for (const key of ['symbols', 'target_files', 'target_modules', 'endpoints', 'target_hints']) {
-      if (update[key]) update[key] = [...new Set([...(stored.structural?.[key] || []), ...update[key]])];
+  const update = verdict.observed_scope;
+  if (update) {
+    if (update.project && !stored.structural?.project && !resolveProject({ id: update.project }).registered) {
+      return 'structural_project_not_registered';
     }
     const check = buildPipeline(stored.workflow, stored.assessment, stored.evidence, update, stored);
     if (!check.pipeline) return check.pipeline_error || 'graph_policy_unavailable';
@@ -799,6 +845,7 @@ function checkStepReceipt({ text, ...expected }) {
   }
   const stored = assessments.get(expected.trace);
   if (!stored) return fail('profile_not_assessed');
+  if (stored.projectBinding && !currentProjectBinding(stored.projectBinding)) return fail('project_binding_changed');
   const stage = stored.pipeline?.etapas.find((item) => item.n === expected.n);
   if (!matchesCapabilityReceipt(receipt, stage, expected.trace)) return fail('receipt_mode_mismatch');
   const strict = stage?.agent_mode_contract !== undefined;
@@ -909,7 +956,7 @@ function dispatch(request) {
     case 'tools/call': {
       const args = params?.arguments;
       if (params?.name === ASSESS && validAssessArguments(args)) return content(assess(args));
-      if (params?.name === RESOLVE && validResolveArguments(args)) return content(resolveProject(args));
+      if (params?.name === RESOLVE && validResolveArguments(args)) return content(resolveProject(args, true));
       if (params?.name === STEP && isRecord(args) && Object.hasOwn(args, 'dispatch_query')) {
         const projection = readDispatchProjection(args);
         return projection ? content(projection) : error(-32602, 'Invalid dispatch query arguments.');
