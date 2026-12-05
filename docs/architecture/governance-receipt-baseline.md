@@ -120,3 +120,24 @@ Em avaliações vinculadas por fixture, usar `assessments --fixture bug_fast|bug
 O teste Graph-First publica grafo nativo em projeto com 25 arquivos TypeScript, verifica uma referência persistida, rejeita outra prova válida para o escopo errado e conclui com a prova esperada após nova invocação do MCP. Ele demonstra preservação de prova e não fornece amostra de carga do grafo. O teste do Stop hook verifica mudança real e aprovada em manifesto e lockfile e rejeita alteração adicional fora do plano. O teste de contexto v1 verifica reidratação na mesma tentativa após alteração de lockfile. O teste de recuperação usa backup e restauração SQLite compatíveis com o estado corrente, verifica CAS obsoleto e replay diagnóstico e permite concluir com a tentativa restaurada. Os resultados locais não cobrem interoperabilidade do cliente real, recuperação de perda de energia nem a série sustentada de RSS e retenção.
 
 O cutover permanece pendente enquanto houver teto excedido, séries obrigatórias incompletas ou evidência de host indisponível. Para rollout, reaplicar os critérios do plano integralmente, incluindo 30 min de RSS agregado, budgets de consulta e preparação, cauda por classe, throughput, sucesso e redução de tokens onde observáveis.
+
+### Primeiro lote ordinário e rechecagem fria
+
+O primeiro par ordinário completou 100 workflows válidos por versão, após um aquecimento excluído por lado. O teste rodou em série com probe e RSS agregado no mesmo Windows. Cada workflow termina duas etapas de Prompt Synthesis. O original foi executado primeiro. O candidato em `3ef53df31b3def1f87465d701da2fb3aa1ab503c` conserva o código da implementação revisada. O hash do servidor é `589e4b13ef74426843c7503bdbac1e27c91285da959e40dc0b39918e274f8a6a`.
+
+| Operação | Original p50 / p95 / p99 (ms) | Candidato p50 / p95 / p99 (ms) |
+| --- | ---: | ---: |
+| Assess, com primeira reserva quando elegível no v1 | 1102,5 / 2270,6 / 3329,0 | 504,6 / 870,8 / 1508,3 |
+| Complete inicial, com preparo seguinte no v1 | 800,1 / 1948,1 / 2532,3 | 363,6 / 660,8 / 808,6 |
+| Complete final | 537,7 / 1158,5 / 1706,3 | 371,0 / 617,2 / 936,0 |
+| Workflow inteiro pelo protocolo | 3114,9 / 5821,2 / 6631,7 | 1259,3 / 2189,5 / 2960,7 |
+| Rechecagem de `initialize` sem probe, 100 novos processos por lado | 116,7 / 235,7 / 472,2 | 129,6 / 235,0 / 382,8 |
+
+O par ordinário totalizou **341,15 → 136,81 s** de latência somada do protocolo (0,293 → 0,731 workflows/s no recorte) e **350,84 → 139,55 s** decorridos por comando, incluindo criação do fixture e aquecimento. Houve 100% de sucesso e zero timeouts. Foram **500 → 300 chamadas MCP** e **800 → 300 invocações síncronas** capturadas pelo probe. A redução de chamadas é de 40% neste workflow inteiro, que também conta o Assess inicial. As duas etapas passaram de quatro chamadas separadas para duas conclusões encadeadas após o Assess. Em Complete final, a contagem síncrona ficou em 100 por lado. O custo instrumentado de SQLite do candidato foi 3.885,2 ms no lote ordinário, dos quais 1.327,6 ms no Complete final. O pico da soma amostrada de Node e filhos nas janelas RPC foi **102,0 → 104,8 MiB**. Faltam os demais lotes, os hooks coexistentes e a série sustentada para avaliar o orçamento de RSS. Este par informa a investigação de Assess e Complete final, com uma observação por lado do efeito de ordem e sem amostra suficiente para encerrar H01.
+
+A rechecagem fria inverteu a ordem e omitiu `--instrument` e `--aggregate-rss`. Registrou 100% de sucesso e zero timeouts. O p99 mais alto do candidato na coleta instrumentada não se repetiu. A troca de ordem e a retirada do probe coincidiram, o que deixa separação causal pendente. Conservar os resultados de cada regime e repetir aos pares com instrumentação e ordem controladas antes de julgar o teto de cauda.
+
+| SHA-256 dos JSONL | Referência | Candidato |
+| --- | --- | --- |
+| Lote ordinário 1 | `1cc03fd5882bd59775952f0d932925018211be860d5b90f8ceaabd02cdc38238` | `23c198e4a0427332b630d29dddc1138f2343095774b9f78b9d29649f5658bbd9` |
+| Rechecagem fria sem probe | `5d62e911c3c59d21debfdddf3e3464d68201e86553b768f32fb19630fa001d7e` | `f8f5c00fad36d22a9328dcdae855e77b94f7a59882a6f385ae41171d8a6d4018` |

@@ -53,7 +53,7 @@ Se o lockfile ou manifesto mudou dentro da etapa, revalide os manifests. Reidrat
 | Finding residual | Microtarefa | Evidência | Estado |
 | --- | --- | --- | --- |
 | B01, reserva FAST | T-03, T-05a/b e T-10 | `test_fast_mutative_profile_is_rechecked_before_initial_reservation`, parametrização FAST consultivo, STANDARD e STRICT; promoção com risco novo | Corrigido no contrato e nos testes |
-| H01, latência de conclusão | T-02, T-06 e T-08 | A/B com a referência original e o candidato. Consultivo aquecido atingiu throughput, p95 frio dentro do teto e p99 frio fora dele. Smoke ordinário registrou 5 → 3 chamadas | Parcial. Complete final e cauda fria requerem uma comparação controlada, além dos budgets ainda sem evidência |
+| H01, latência de conclusão | T-02, T-06 e T-08 | A/B com a referência original e o candidato. Consultivo aquecido atingiu throughput, p95 frio dentro do teto e p99 frio fora dele. Primeiro par ordinário de 100 workflows registrou 5 → 3 chamadas por workflow e p95 de Complete final de 1158,5 → 617,2 ms | Parcial. Faltam repetições do ordinário, controle separado de probe e ordem na cauda fria e outros budgets |
 | H02, alteração sem reversão | T-09 e T-10 | Contexto v1 reidrata na mesma tentativa com o lockfile alterado. Stop hook aprova as duas mudanças no escopo e bloqueia com alteração adicional fora do plano | Correção homologada no fixture v1 e no hook isolado em Windows. Homologação integrada nos clientes reais pendente |
 | H03, isolamento de versão | T-05c e T-11 | Legado em restart sem SQLite e trace v1 registrado após nova invocação. Snapshot compatível mantém revisão, CAS e replay de conclusão histórica | Corrigido nos contratos exercitados. Rollback nos outros hosts pendente |
 
