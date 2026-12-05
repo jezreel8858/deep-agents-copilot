@@ -59,7 +59,7 @@ function stripInlineComment(line) {
   return line;
 }
 
-function parseSimpleYaml(yamlText, { rejectDuplicateKeys = false } = {}) {
+function parseSimpleYaml(yamlText, { rejectDuplicateKeys = false, decodeUnicode = false } = {}) {
   const lines = yamlText.replace(/\r\n/g, '\n').split('\n');
   const root = Object.create(null);
   const stack = [{ indent: -1, container: root, key: null }];
@@ -129,7 +129,12 @@ function parseSimpleYaml(yamlText, { rejectDuplicateKeys = false } = {}) {
         (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
         (trimmed.startsWith("'") && trimmed.endsWith("'"))
     ) {
-      return trimmed.slice(1, -1);
+      const value = trimmed.slice(1, -1);
+      if (!decodeUnicode || trimmed[0] !== '"') return value;
+      return value.replace(/(\\+)u([a-fA-F0-9]{4})/g, (_, slashes, hex) => {
+        const tail = slashes.length % 2 ? String.fromCharCode(Number.parseInt(hex, 16)) : 'u' + hex;
+        return '\\'.repeat(Math.floor(slashes.length / 2)) + tail;
+      });
     }
     if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
       const inner = trimmed.slice(1, -1).trim();
@@ -212,7 +217,7 @@ function parseSimpleYaml(yamlText, { rejectDuplicateKeys = false } = {}) {
   return root;
 }
 
-function extractReceiptFromText(text) {
+function extractReceiptFromText(text, { decodeUnicode = false } = {}) {
   if (!text || typeof text !== 'string') return null;
   const fenceRegex = /```(?:ya?ml)?\s*\n([\s\S]*?)```/gi;
   let match;
@@ -239,7 +244,7 @@ function extractReceiptFromText(text) {
     lastYaml = block.join('\n');
   }
   if (!lastYaml) return null;
-  const parsed = parseSimpleYaml(lastYaml, { rejectDuplicateKeys: true });
+  const parsed = parseSimpleYaml(lastYaml, { rejectDuplicateKeys: true, decodeUnicode });
   if (!isRecord(parsed.receipt)) throw new SyntaxError('Recibo YAML não é um mapa.');
   return parsed.receipt;
 }

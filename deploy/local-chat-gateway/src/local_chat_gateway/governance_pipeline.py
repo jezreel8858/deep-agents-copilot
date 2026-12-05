@@ -557,14 +557,14 @@ def gateway_graph_receipt(root, state, stage, content, *, technical_delivery=Non
 
     from yaml import YAMLError, load
 
-    from local_chat_gateway.project_overlay import UniqueKeysLoader
+    from local_chat_gateway.project_overlay import OverlayError, UniqueKeysLoader
 
     if len(content) > 65536:
         return None
     blocks = re.findall(r"```(?:yaml|yml)\s*\n(.*?)\n```", content, re.DOTALL)
     try:
         rows = [load(block, Loader=UniqueKeysLoader) for block in blocks]
-    except YAMLError:
+    except (YAMLError, OverlayError):
         return None
     receipts = [row["receipt"] for row in rows if isinstance(row, dict) and isinstance(row.get("receipt"), dict)]
     if len(receipts) != 1:

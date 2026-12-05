@@ -633,7 +633,7 @@ def test_gateway_entrega_evidencia_apenas_do_projeto_vinculado(
         None, "documentation", "Regra local rastreada.", "git_document", 1, 1,
     )
 
-    with TestClient(application) as client, patch.object(
+    with TestClient(application, raise_server_exceptions=False) as client, patch.object(
         routes_module, "carregar_projetos", return_value=[active]
     ), patch.object(
         routes_module, "retrieve", return_value=KnowledgeContext((record,))
@@ -962,6 +962,25 @@ def test_bound_gateway_dispatches_graph_then_rca_and_keeps_trace(tmp_path, fake_
             row["step_delta"]["plan_conformance"]["out_of_scope_files"] = []
             await callback("```yaml\nreceipt: " + json.dumps(row) + "\n```")
             return _stub_completion()
+
+        projections = []
+
+        async def submit_malformed_receipt(*args, **kwargs):
+            projections.append(store.get_session("bound-graph").graph_workflow)
+            await kwargs["graph_receipt"](raw_receipt)
+            return _stub_completion()
+
+        sdk.side_effect = submit_malformed_receipt
+        for raw_receipt, expected_status in [
+            ("```yaml\nreceipt: [unclosed\n```", 200),
+            ("```yaml\nreceipt:\n  verdict_from_agent: PASS\n  verdict_from_agent: FAIL\n```", 200),
+        ]:
+            response = client.post("/v1/chat/completions", json=payload, headers=headers)
+            assert response.status_code == expected_status, response.text
+            before_receipt = projections[-1]
+            assert before_receipt["trace"] == first_state["trace"]
+            assert before_receipt["completed"] == first_state["completed"]
+            assert store.get_session("bound-graph").graph_workflow == before_receipt
 
         projections = []
 
