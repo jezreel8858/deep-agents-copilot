@@ -3804,15 +3804,9 @@ require(process.argv[1]);
                 })
                 assert assessment.get("pipeline_error") is None and assessment["locked"], assessment
             candidate = call("validate_step_receipt", query | {"requested_agent": stage["agent"]})
-            if stage["step_id"] in {"ground_truth_rules_extraction", "extracao_regras"}:
-                # Baseline GR-11: the compiled capability permits this mode, but the
-                # current MCP projection rejects the colon in the canonical name.
-                assert stage["agent_mode"] == "business_rules:extract"
-                assert candidate["status"] == "blocked"
-                assert candidate["reasonCode"] == "graph_context_invalid"
-                return
             assert candidate["status"] == "candidate", (stage["step_id"], candidate.get("reasonCode"))
             assert candidate["next_dispatch"]["step_id"] == stage["step_id"]
+            assert candidate["next_dispatch"]["agent_mode"] == stage["agent_mode"]
             receipt = _filled_readonly_receipt(candidate, assessment["profile_note"])
             delta = receipt["step_delta"]
             contract = stage.get("output_contracts", {}).get(receipt["agent"])
@@ -3877,8 +3871,8 @@ require(process.argv[1]);
 
 @pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
 @pytest.mark.parametrize("lifecycle", [False, True], ids=["legacy", "v1"])
-@pytest.mark.parametrize("change", ["keys", "unicode", "crlf"])
-def test_receipt_replay_encoding_baseline(change, lifecycle, mcp_session, tmp_path):
+@pytest.mark.parametrize("change", ["keys", "unicode", "stored-unicode-escape", "literal-escape", "crlf"])
+def test_receipt_replay_encoding(change, lifecycle, mcp_session, tmp_path):
     from hashlib import sha256
 
     args = {
@@ -3896,21 +3890,18 @@ def test_receipt_replay_encoding_baseline(change, lifecycle, mcp_session, tmp_pa
     dispatch = assessment if lifecycle else mcp_session("validate_step_receipt", query)
     receipt = _filled_readonly_receipt(dispatch, assessment["profile_note"])
 
-    def render(*, sort_keys=False, ensure_ascii=False):
-        document = json.dumps(receipt, sort_keys=sort_keys, ensure_ascii=ensure_ascii)
+    def render(row, *, sort_keys=False, ensure_ascii=False):
+        document = json.dumps(row, sort_keys=sort_keys, ensure_ascii=ensure_ascii)
         return "```yaml\nreceipt: " + document + "\n```"
 
-    original = render()
+    if change == "literal-escape":
+        receipt["verdict_from_agent"] = r"Revis\u00e3o conclu\u00edda"
+    original = render(receipt, ensure_ascii=change == "stored-unicode-escape")
     encoded = original.replace("\n", "\r\n") if change == "crlf" else render(
-        sort_keys=change == "keys", ensure_ascii=change == "unicode",
+        receipt, sort_keys=change in {"keys", "literal-escape"}, ensure_ascii=change == "unicode",
     )
     assert encoded != original
     left = _parsed_receipt_observation(original)["receipt"]
-    right = _parsed_receipt_observation(encoded)["receipt"]
-    assert left == receipt
-    assert (left == right) is (change != "unicode")
-    if change == "unicode":
-        assert right["verdict_from_agent"] == r"Revis\u00e3o conclu\u00edda"
     step = dispatch["next_dispatch"]
     completion = {
         "trace": trace, "n": step["n"], "agent": step["agent"], "handoff_seq": step["handoff_seq"],
@@ -3922,10 +3913,12 @@ def test_receipt_replay_encoding_baseline(change, lifecycle, mcp_session, tmp_pa
     stored = _receipt_db_row(tmp_path, trace) if lifecycle else None
     projected = mcp_session("validate_step_receipt", query)
     outcome = mcp_session("validate_step_receipt", completion | {"text": encoded})
-    if change == "unicode":
-        assert outcome["reasonCode"] == "receipt_replay_conflict"
-    else:
-        assert outcome["replayed"] is True
+    assert outcome["replayed"] is True
+    different = "Revisão concluída" if change == "literal-escape" else "Resultado diferente"
+    conflict_text = render(receipt | {"verdict_from_agent": different}, ensure_ascii=True)
+    assert mcp_session("validate_step_receipt", completion | {"text": conflict_text})[
+        "reasonCode"
+    ] == "receipt_replay_conflict"
     assert mcp_session("validate_step_receipt", query) == projected
     if lifecycle:
         assert _receipt_db_row(tmp_path, trace) == stored
@@ -4045,3 +4038,54 @@ def test_new_compiled_effect_cannot_inherit_readonly_dispatch_authority(tmp_path
         })
         assert refused["reasonCode"] == "host_effect_authority_required"
         assert "step_attempt_id" not in refused
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
+def test_mcp_locked_risk_survives_classifier_outage(tmp_path):
+    classifier_outage = r"""
+const child = require('node:child_process');
+const spawn = child.spawnSync;
+let assessments = 0;
+child.spawnSync = (exe, args, options) => {
+  if (args.at(-1).endsWith('execution_profile.py') && ++assessments === 2) {
+    return { status: 2, stdout: '' };
+  }
+  return spawn(exe, args, options);
+};
+require(process.argv[1]);
+"""
+    with _mcp_stdio(tmp_path, node_setup=classifier_outage) as call:
+        high = call("assess_execution_profile", {"evidence": LEITURA_VERIFICADA | {"impacts": ["SECURITY"]}})
+        args = {"trace": high["trace"], "evidence": LEITURA_VERIFICADA}
+        outage = call("assess_execution_profile", args | {"locked": True})
+        recovered = call("assess_execution_profile", args)
+        assert (high["risk_level"], high["execution_profile"]) == ("HIGH", "STRICT")
+        assert outage["locked"] and outage["risk_level"] == "UNKNOWN"
+        assert outage["reason_codes"] == ["CLASSIFIER_UNAVAILABLE"]
+        assert (recovered["risk_level"], recovered["execution_profile"]) == ("HIGH", "STRICT")
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
+@pytest.mark.parametrize(("workflow", "stage", "mode"), [
+    ("WORKFLOW-REFACTORING", "ground_truth_rules_extraction", "business_rules:extract"),
+    ("WORKFLOW-REFACTORING", "ground_truth_validation", "business_rules:validate"),
+    ("WORKFLOW-FRAMEWORK-MIGRATION", "extracao_regras", "business_rules:extract"),
+])
+@pytest.mark.parametrize("lifecycle", [False, True], ids=["legacy", "v1"])
+def test_compiled_business_rules_mode_is_dispatchable(tmp_path, workflow, stage, mode, lifecycle):
+    with _mcp_stdio(tmp_path, node_setup=_canonical_stages_only(stage, preceding_scope_verified=True)) as call:
+        options = {"lifecycle_version": 1} if lifecycle else {}
+        assessment = call("assess_execution_profile", {
+            "workflow": workflow, "structural": {"kind": "documentary"},
+            "evidence": LEITURA_VERIFICADA | {"mutates": True, "impacts": ["SECURITY"]}, **options,
+        })
+        if assessment.get("pipeline_error") == "lifecycle_store_unavailable":
+            pytest.skip("node:sqlite indisponível")
+        assert assessment["pipeline"]["etapas"][0]["agent_mode"] == mode
+        trace = assessment["trace"]
+        query = {"trace": trace, "dispatch_query": True}
+        reply = call("validate_step_receipt", query)
+        assert reply["status"] == "candidate", reply
+        assert reply["next_dispatch"]["agent_mode"] == mode
+        refused = call("validate_step_receipt", query | {"requested_agent": "@developer"})
+        assert refused["reasonCode"] == "dispatch_agent_not_authorized"

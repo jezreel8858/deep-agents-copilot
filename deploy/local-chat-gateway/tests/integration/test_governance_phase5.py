@@ -973,7 +973,7 @@ def test_bound_gateway_dispatches_graph_then_rca_and_keeps_trace(tmp_path, fake_
         sdk.side_effect = submit_malformed_receipt
         for raw_receipt, expected_status in [
             ("```yaml\nreceipt: [unclosed\n```", 200),
-            ("```yaml\nreceipt:\n  verdict_from_agent: PASS\n  verdict_from_agent: FAIL\n```", 500),
+            ("```yaml\nreceipt:\n  verdict_from_agent: PASS\n  verdict_from_agent: FAIL\n```", 200),
         ]:
             response = client.post("/v1/chat/completions", json=payload, headers=headers)
             assert response.status_code == expected_status, response.text

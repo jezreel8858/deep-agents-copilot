@@ -671,10 +671,11 @@ function assess({ trace: suppliedTrace, evidence, locked = false, workflow, stru
       scope: structural, workflow_trace_id: trace, requested_capability: requestedCapability,
     }, GRAPH_COMPILE_TIMEOUT_MS) : null;
   const lockedNow = locked || Boolean(previous?.riskLocked || previous?.locked);
-  const usable = previous && previous.assessment.policy_version !== 'unavailable';
+  const lastUsable = previous?.assessment.policy_version === 'unavailable'
+    ? previous.retainedRiskAssessment : previous?.assessment;
   const bundleValid = validAssessment(bundled?.assessment) && isRecord(bundled.compiled);
-  const assessment = bundleValid ? bundled.assessment : runClassifier(usable
-    ? { evidence, previous: previous.assessment, operation_locked: lockedNow }
+  const assessment = bundleValid ? bundled.assessment : runClassifier(lastUsable
+    ? { evidence, previous: lastUsable, operation_locked: lockedNow }
     : { evidence });
   const effectiveWorkflow = previous?.workflow && (previous.locked || previous.replanRequired || previous.completed.size)
     ? previous.workflow : workflow || previous?.workflow;
@@ -709,6 +710,8 @@ function assess({ trace: suppliedTrace, evidence, locked = false, workflow, stru
   const pipelineRevision = compiled.pipeline ? canonicalDigest(compiled.pipeline) : undefined;
   const stored = {
     assessment, evidence, trace, locked: lockAccepted, workflow: effectiveWorkflow,
+    ...(lockedNow && lastUsable && assessment.policy_version === 'unavailable'
+      ? { retainedRiskAssessment: lastUsable } : {}),
     traceReserved: Boolean(previous?.traceReserved || versioned),
     ...(binding ? { projectBinding: { id: binding.id, fingerprint: binding.fingerprint } } : {}),
     structural: normalized_scope ?? prior?.structural, pipeline: compiled.pipeline, pipelineRevision,
@@ -1064,7 +1067,7 @@ function normalizeGraphDispatch(result, stage, trace, page) {
     return { reasonCode: 'graph_context_invalid' };
   }
   if (stage.agent_mode_contract !== undefined
-      && (next.agent_mode_contract !== stage.agent_mode_contract || !matches(token, next.agent_mode)
+      && (next.agent_mode_contract !== stage.agent_mode_contract || !matches(capabilityProperties.mode, next.agent_mode)
           || next.agent_mode !== stage.agent_mode || next.handoff_seq !== stage.n)) {
     return { reasonCode: 'graph_context_invalid' };
   }
@@ -1134,7 +1137,7 @@ function graphDispatch(stored, page, precomputed) {
 
 function selectDispatchAgent(next, requestedAgent) {
   if (!next || requestedAgent === undefined || requestedAgent === next.agent) return next;
-  if (!next.alternativas.includes(requestedAgent) || !matches(token, next.agent_modes?.[requestedAgent])) {
+  if (!next.alternativas.includes(requestedAgent) || !matches(capabilityProperties.mode, next.agent_modes?.[requestedAgent])) {
     return undefined;
   }
   return { ...next, agent: requestedAgent, agent_mode: next.agent_modes[requestedAgent] };
@@ -1532,21 +1535,25 @@ function completeLifecycleStep(args) {
   const stored = loadWorkflowState(args.trace, true);
   if (stored?.lifecycleVersion !== LIFECYCLE_VERSION) return lifecycleFailure('lifecycle_trace_required');
   const prior = Object.hasOwn(stored.history, id) ? stored.history[id] : undefined;
-  const receiptDigest = stepReceiptDigest(receiptArgs.text);
-  if (!receiptDigest) return lifecycleFailure('receipt_invalid');
+  let digests;
+  try { digests = receiptDigests(receiptArgs.text); } catch {
+    return lifecycleFailure('receipt_invalid');
+  }
+  if (!digests) return lifecycleFailure('receipt_invalid');
   if (prior) {
     if (prior.reconciliation) return lifecycleFailure('step_attempt_reconciled');
-    if (prior.receiptDigest !== receiptDigest || prior.agent !== args.agent
-        || prior.number !== args.n || prior.handoffSeq !== args.handoff_seq) {
+    if (!matchesReceiptDigest(digests, prior.receiptDigest, prior.semanticReceiptDigest)
+        || prior.agent !== args.agent || prior.number !== args.n || prior.handoffSeq !== args.handoff_seq) {
       return lifecycleFailure('receipt_replay_conflict');
     }
     return historicalReplay(stored, prior);
   }
-  if (stored.attempt?.id === id && stored.attempt.suspension?.receiptDigest === receiptDigest
-      && stored.attempt.suspension.agent === args.agent
-      && stored.attempt.suspension.number === args.n
-      && stored.attempt.suspension.handoffSeq === args.handoff_seq) {
-    return historicalReplay(stored, stored.attempt.suspension);
+  const suspension = stored.attempt?.suspension;
+  if (stored.attempt?.id === id && suspension
+      && matchesReceiptDigest(digests, suspension.receiptDigest, suspension.semanticReceiptDigest)
+      && suspension.agent === args.agent && suspension.number === args.n
+      && suspension.handoffSeq === args.handoff_seq) {
+    return historicalReplay(stored, suspension);
   }
   const hydrationOnly = stored.attempt?.id === id && stored.attempt.status !== 'suspended'
     && stored.attempt.hydratedThrough === stored.stateRevision
@@ -1565,14 +1572,15 @@ function completeLifecycleStep(args) {
   if (!live || canonicalDigest(live) !== stored.attempt.dispatchId) {
     return lifecycleFailure(reasonCode || 'dispatch_revalidation_required');
   }
-  const verdict = checkStepReceipt(receiptArgs, stored);
+  const verdict = checkStepReceipt(receiptArgs, stored, digests);
   const next = verdict.next_dispatch;
   const result = historicalResult(verdict);
   const drift = result.reasonCode === 'plan_drift_detected';
   if (!result.canAdvance && !drift && result.reasonCode !== 'receipt_not_done') return result;
 
   const updatedRevision = currentRevision + 1;
-  const record = { receiptDigest, step: stored.attempt.step, agent: args.agent, number: args.n,
+  const record = { receiptDigest: digests.raw, step: stored.attempt.step, agent: args.agent, number: args.n,
+    ...(digests.semantic !== undefined ? { semanticReceiptDigest: digests.semantic } : {}),
     ...(live.effect_class ? { effect_class: live.effect_class } : {}),
     handoffSeq: args.handoff_seq, result, stateRevision: updatedRevision,
     ...(stored.technicalDelivery ? { technicalEvidence: {
@@ -1611,13 +1619,26 @@ function completeLifecycleStep(args) {
   };
 }
 
-function stepReceiptDigest(text) {
-  try {
-    const receipt = extractReceiptFromText(text);
-    return isRecord(receipt) ? canonicalDigest(receipt) : null;
-  } catch {
-    return null;
+function receiptDigests(text, receipt = extractReceiptFromText(text)) {
+  if (!isRecord(receipt)) return null;
+  const raw = canonicalDigest(receipt);
+  // Canonicalize only the prose covered by the replay contract. Identity,
+  // authority and artifact fields retain their original interpretation.
+  const unicodeEscape = /\\u[0-9a-fA-F]{4}/;
+  if (typeof receipt.verdict_from_agent !== 'string' || !unicodeEscape.test(receipt.verdict_from_agent)) {
+    return { raw };
   }
+  const { verdict_from_agent } = extractReceiptFromText(text, { decodeUnicode: true });
+  const semantic = canonicalDigest({ ...receipt, verdict_from_agent });
+  // An unmarked historical digest cannot distinguish a literal escape from
+  // an escaped character under the old parser. Require its original form.
+  return { raw, semantic, legacyAlias: unicodeEscape.test(verdict_from_agent) ? undefined : semantic };
+}
+
+function matchesReceiptDigest(digests, raw, semantic) {
+  return semantic === undefined
+    ? raw === digests.raw || raw === digests.legacyAlias
+    : semantic === (digests.semantic ?? digests.raw);
 }
 
 function checkNegativeReceipt(receipt, notes, note, stored, stage) {
@@ -1654,7 +1675,7 @@ function checkNegativeReceipt(receipt, notes, note, stored, stage) {
   return { motivo: detail.trim(), block_reason_code: code, block_reason_source: 'delegate_declared' };
 }
 
-function checkStepReceipt({ text, ...expected }, lifecycleState) {
+function checkStepReceipt({ text, ...expected }, lifecycleState, receiptHashes) {
   const fail = (reasonCode, extra = {}) => ({
     canAdvance: false, tracking_status: 'failed', reasonCode, ...extra,
   });
@@ -1704,11 +1725,13 @@ function checkStepReceipt({ text, ...expected }, lifecycleState) {
     });
   }
   const strict = stage?.agent_mode_contract !== undefined;
-  const digest = strict ? canonicalDigest(receipt) : null;
+  const digests = strict ? (receiptHashes || receiptDigests(text, receipt)) : null;
   if (strict) {
     const prior = stored.completed.get(stage.step_id);
     if (prior) {
-      if (prior.receipt_digest !== digest) return fail('receipt_replay_conflict');
+      if (!matchesReceiptDigest(digests, prior.receipt_digest, prior.semantic_receipt_digest)) {
+        return fail('receipt_replay_conflict');
+      }
       const projected = graphDispatch(stored);
       return { canAdvance: true, tracking_status: 'done', reasonCode: 'allowed', replayed: true,
         ...(projected.next_dispatch ? { next_dispatch: projected.next_dispatch } : {}),
@@ -1822,7 +1845,8 @@ function checkStepReceipt({ text, ...expected }, lifecycleState) {
   if (strict) {
     const completed = stored.completed.get(stage.step_id);
     if (!completed) return fail('graph_policy_unavailable');
-    completed.receipt_digest = digest;
+    completed.receipt_digest = digests.raw;
+    if (digests.semantic !== undefined) completed.semantic_receipt_digest = digests.semantic;
     completed.agent_mode = receipt.agent_mode;
     if (matchesStage && technical.digest) completed.technical_context_digest = technical.digest;
   }

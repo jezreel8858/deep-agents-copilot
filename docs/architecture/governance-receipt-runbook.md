@@ -17,6 +17,17 @@ O estado fica em `.context/governance-receipt/state.sqlite3` por padrão. Para l
 
 Em rollback, parar a adesão de traces novos, drenar as tentativas conhecidas e preservar o estado e os recibos auditados. Traces já optados exigem servidor que honre o contrato fixado. Manter esses traces sem progressão se for preciso voltar a um binário incompatível. O caminho legado continua atendendo os traces legados. A autorização de escrita do Gateway e os hooks existentes permanecem com suas respectivas fronteiras.
 
+
+### Recuperar uma conclusão após perda de resposta
+
+No lifecycle v1, consulte o trace e mantenha o `step_attempt_id` original. Se o host já enviou a conclusão, reenvie o receipt original com a identidade da etapa e a revisão usada na submissão. Um replay histórico retorna `replayed: true` e deixa a revisão, a tentativa e o histórico intactos. Consulte a projeção atual antes de pedir a próxima reserva. O legado mantém replay no contexto do próprio processo e segue o envelope legado.
+
+Use o texto original de receipts históricos cujo veredito continha escapes Unicode. A normalização cobre escapes Unicode no veredito em prosa e conserva barras literais. Identidade, modo, território e demais campos do receipt conservam sua interpretação. Em `receipt_replay_conflict`, recupere o conteúdo original. A rejeição de um replay não autoriza repetir a ferramenta.
+
+Se a consulta devolver `reconciliation_required` e o efeito continuar incerto, conserve a tentativa suspensa. Confirme no host responsável se a ferramenta chegou a executar. Somente uma confirmação de que a ação não rodou autoriza a transição `confirmed_not_run`, conforme o procedimento acima. Um relatório do delegado pode orientar a investigação nos limites da autoridade do host.
+
+Quando o Gateway recebe YAML de receipt com veredito duplicado, ele descarta o receipt e mantém a etapa. Corrija o envelope antes de reenviar. Se a escrita foi recusada pelo Gateway padrão, siga o diagnóstico do próprio host e a limitação de escrita registrada na Entrega 1.
+
 ## Rastreabilidade da revisão do PR #114
 
 Os testes abaixo são evidência de comportamento nos caminhos exercitados. Os itens parciais mantêm os critérios do plano aprovado.

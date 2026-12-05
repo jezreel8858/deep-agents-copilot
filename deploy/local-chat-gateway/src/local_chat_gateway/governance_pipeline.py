@@ -557,7 +557,7 @@ def gateway_graph_receipt(root, state, stage, content, *, technical_delivery=Non
 
     from yaml import YAMLError, load
 
-    from local_chat_gateway.project_overlay import UniqueKeysLoader
+    from local_chat_gateway.project_overlay import OverlayError, UniqueKeysLoader
 
     if len(content) > 65536:
         return None
@@ -565,6 +565,12 @@ def gateway_graph_receipt(root, state, stage, content, *, technical_delivery=Non
     try:
         rows = [load(block, Loader=UniqueKeysLoader) for block in blocks]
     except YAMLError:
+        return None
+    except OverlayError:
+        # A bound dispatch consumes malformed output as a rejected receipt.
+        # Direct parsing callers still receive the loader diagnostic.
+        if state.get("dispatch_id") is None:
+            raise
         return None
     receipts = [row["receipt"] for row in rows if isinstance(row, dict) and isinstance(row.get("receipt"), dict)]
     if len(receipts) != 1:
