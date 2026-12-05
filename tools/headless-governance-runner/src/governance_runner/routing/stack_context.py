@@ -45,6 +45,7 @@ class StackContext:
     phase: str | None = None
     mode: str | None = None
     versions: dict[str, str] = field(default_factory=dict)
+    watched: tuple[Path, ...] = ()
 
     def handoff(self, github_dir: Path, project_root: Path) -> dict:
         """Context references for the destination. Selected does not imply loaded."""
@@ -114,7 +115,8 @@ class StackContext:
         return artifacts
 
     def delivery(self, github_dir: Path, project_root: Path, *, trace: str | None, step_id: str | None,
-                 phases: Collection[str] = (), budget: int = MAX_MODE_BYTES) -> dict:
+                 phases: Collection[str] = (), budget: int = MAX_MODE_BYTES,
+                 attempt_id: str | None = None) -> dict:
         """Prepare recipient input. This proves preparation, not consumption."""
         extras = {}
         loaded = {}
@@ -138,8 +140,45 @@ class StackContext:
         metadata = {key: [{k: v for k, v in row.items() if k != "content"} for row in rows]
                     for key, rows in artifacts.items()}
         identity = {"trace": trace, "step_id": step_id, "context": refs, "artifacts": metadata}
+        if attempt_id is not None:
+            identity["step_attempt_id"] = attempt_id
+            identity["dependency_manifest"] = _dependency_manifest(self, github_dir, project_root, artifacts)
         digest = hashlib.sha256(json.dumps(identity, sort_keys=True, ensure_ascii=True).encode("ascii")).hexdigest()
         return {**identity, "technical_context_digest": digest, "content": artifacts}
+
+
+def _dependency_manifest(context, github_dir, project_root, artifacts):
+    github = github_dir.resolve()
+    root = project_root.resolve()
+    files = {"governance": {github / "agents/catalog.yaml", context.manifest},
+             "project": {*context.evidence, *context.watched}}
+    artifact_digests = {github.parent / entry["path"]: entry["sha256"]
+                        for entries in artifacts.values() for entry in entries}
+    files["governance"].update(artifact_digests)
+    manifests = github / "instructions/stack-contexts"
+    files["governance"].update(manifests.glob("*.yaml"))
+    roots = {"governance": github.parent, "project": root}
+    rows = []
+    for scope, names in files.items():
+        for name in sorted(names):
+            source = _contained(name, roots[scope])
+            if name.is_symlink():
+                raise StackContextError("technical_dependency_alias_unsupported")
+            if source.is_file():
+                with source.open("rb") as stream:
+                    data = stream.read(8_000_001)
+                if len(data) > 8_000_000:
+                    raise StackContextError("module_evidence_budget_exceeded")
+                digest = hashlib.sha256(data).hexdigest()
+            else:
+                digest = None
+            if scope == "governance" and name in artifact_digests and digest != artifact_digests[name]:
+                raise StackContextError("technical_dependencies_changed")
+            rows.append({"scope": scope, "path": name.relative_to(roots[scope]).as_posix(), "sha256": digest})
+    if len(rows) > 160:
+        raise StackContextError("technical_dependency_budget_exceeded")
+    directory = sorted((name.name for name in manifests.glob("*.yaml")), key=lambda name: name.encode("utf-8"))
+    return {"version": 1, "files": rows, "stack_manifests": directory}
 
 
 def operation_phase(role: str) -> str:
@@ -196,6 +235,7 @@ def scoped_dispatch_context(github_dir: Path, project_root: Path, scope: dict,
     return context.delivery(
         github_dir, project_root, trace=dispatch["trace"], step_id=dispatch["step_id"],
         phases=() if phase is not None else requirement.get("phases", ()), budget=budget,
+        attempt_id=dispatch.get("step_attempt_id"),
     )
 
 
@@ -301,13 +341,15 @@ def _maven(source: str):
     return tree
 
 
-def _project_evidence(module: Path, root: Path, stack: str) -> tuple[dict[str, str], tuple[Path, ...]]:
+def _project_evidence(module: Path, root: Path, stack: str, watched: set[Path] | None = None) -> tuple[dict[str, str], tuple[Path, ...]]:
     versions: dict[str, str] = {}
     evidence: list[Path] = []
 
     def found(directory, *names):
         for name in names:
             path = _contained(directory / name, root)
+            if watched is not None:
+                watched.add(directory / name)
             if path.is_file():
                 evidence.append(path)
                 return path
@@ -569,9 +611,19 @@ def resolve_stack_context(
     stack = declared_stack
     instructions = github_dir.resolve() / "instructions"
     manifest_root = _contained(instructions / "stack-contexts", github_dir)
+    watched = set()
+    marker_names = {"pyproject.toml", "requirements.txt", "setup.py", "angular.json", "package.json",
+                    "pom.xml", "build.gradle.kts", "build.gradle", "flyway.toml", "liquibase.properties",
+                    "alembic.ini", "Dockerfile", "docker-compose.yml", "go.mod", "Cargo.toml"}
+    for manifest_file in manifest_root.glob("*.yaml"):
+        marker_data = yaml.safe_load(manifest_file.read_text(encoding="utf-8"))
+        if isinstance(marker_data, dict):
+            marker_names.update(name for name in marker_data.get("detection_files", ()) if isinstance(name, str)
+                                and re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", name))
     for directory in (current, *current.parents):
         if not directory.is_relative_to(root):
             break
+        watched.update(directory / name for name in marker_names)
         try:
             candidates = _markers(directory) | _manifest_markers(manifest_root, directory)
         except (OSError, UnicodeError, yaml.YAMLError) as exc:
@@ -648,13 +700,13 @@ def resolve_stack_context(
         raise StackContextError("invalid_required_tools")
     unavailable = tuple(sorted(set(names) - set(available_tools))) if available_tools is not None else ()
     try:
-        versions, evidence = _project_evidence(current, root, stack)
+        versions, evidence = _project_evidence(current, root, stack, watched)
     except (OSError, ValueError, TypeError, AttributeError, ElementTree.ParseError, yaml.YAMLError) as exc:
         raise StackContextError("invalid_module_evidence") from exc
     return StackContext(
         project, current, stack, role, order, manifest, skills, adapters,
         unavailable, required, evidence, versions.get("framework_version"), versions.get("declared_version"),
-        versions.get("test_runner"), phase, mode, versions,
+        versions.get("test_runner"), phase, mode, versions, tuple(sorted(watched)),
     )
 
 
@@ -674,6 +726,7 @@ def main() -> int:
     parser.add_argument("--load-required", action="store_true")
     parser.add_argument("--trace")
     parser.add_argument("--step-id")
+    parser.add_argument("--attempt-id")
     parser.add_argument("--dispatch-scope")
     args = parser.parse_args()
     try:
@@ -681,7 +734,8 @@ def main() -> int:
             rule = json.loads(args.dispatch_scope)
             scoped = scoped_dispatch_context(
                 args.github_dir, args.project_root.resolve(), {**rule, "source": "binding"},
-                {"trace": args.trace, "step_id": args.step_id, "agent_modes": {"@" + args.role: args.mode}},
+                {"trace": args.trace, "step_id": args.step_id, "step_attempt_id": args.attempt_id,
+                 "agent_modes": {"@" + args.role: args.mode}},
                 args.role, phase=args.phase, module=args.module, declared_stack=args.declared_stack,
                 contextual_skills=args.contextual_skill, bound_adapter=args.bound_adapter,
             )
@@ -689,6 +743,9 @@ def main() -> int:
                 raise StackContextError("technical_delivery_unavailable")
             payload = {**scoped["context"], **scoped["content"],
                        "technical_context_digest": scoped["technical_context_digest"]}
+            if args.attempt_id:
+                payload["step_attempt_id"] = scoped["step_attempt_id"]
+                payload["dependency_manifest"] = scoped["dependency_manifest"]
             print(json.dumps(payload, ensure_ascii=False))
             return 0
         context = resolve_stack_context(
@@ -711,8 +768,12 @@ def main() -> int:
             if args.trace and args.step_id:
                 delivery = context.delivery(
                     args.github_dir, args.project_root, trace=args.trace, step_id=args.step_id,
+                    attempt_id=args.attempt_id,
                 )
                 payload.update(delivery["content"], technical_context_digest=delivery["technical_context_digest"])
+                if args.attempt_id:
+                    payload["step_attempt_id"] = delivery["step_attempt_id"]
+                    payload["dependency_manifest"] = delivery["dependency_manifest"]
             else:
                 payload.update(context.operation_artifacts(args.github_dir))
         except (StackContextError, OSError, UnicodeError):

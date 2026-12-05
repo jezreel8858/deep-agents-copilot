@@ -22,6 +22,10 @@ properties:
   can_invoke: {const: false}
   completion_state_revision: {type: integer, minimum: 1}
   replayed: {type: boolean}
+  advance_status: {enum: [prepared, candidate, revalidation_required, reconciliation_required, replan_required]}
+  attempt_state:
+    description: Estado diagnóstico. Não é um envelope nem libera nova delegação.
+    type: [object, "null"]
 dependentRequired:
   step_attempt_id: [dispatch_id, next_dispatch]
   dispatch_id: [step_attempt_id]

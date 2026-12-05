@@ -226,6 +226,7 @@ class SDKResponse:
     tool_events: tuple[dict[str, Any], ...] = ()
     requested_model: str | None = None
     model_calls: tuple[ModelCall, ...] = ()
+    technical_delivery: Mapping[str, Any] | None = field(default=None, kw_only=True)
     _delegation_decision: GovernanceDecision | None = field(
         default=None, kw_only=True, repr=False, compare=False
     )
@@ -578,7 +579,8 @@ class _ClienteSDKReal:
         model_calls: list[ModelCall],
         falhas_sessao: list[tuple[str, int | None]],
     ) -> SDKResponse:
-        prompt = _compor_prompt(request)
+        delivery = {}
+        prompt = _compor_prompt(request, delivery_metadata=delivery)
         opcoes_cliente: dict[str, Any] = {"github_token": self._token}
         if request.sessao_isolada:
             opcoes_cliente["working_directory"] = dir_isolado
@@ -636,6 +638,7 @@ class _ClienteSDKReal:
             tool_events=tuple(eventos_ferramenta),
             requested_model=request.modelo or self._modelo,
             model_calls=tuple(model_calls),
+            technical_delivery={**delivery, "provenance": "sdk_session_send"} if delivery else None,
             _delegation_decision=delegacao_indisponivel,
         )
 
@@ -759,7 +762,7 @@ def _require_registered_project(governance_root: Path, project: str | None, cand
     raise PermissionError("technical_project_binding_required")
 
 
-def _compor_prompt(request: SDKRequest) -> str:
+def _compor_prompt(request: SDKRequest, *, delivery_metadata: dict | None = None) -> str:
     """Compoe o prompt enviado a sessao.
 
     Fallback documentado: a API `system_message` da sessao nao esta confirmada
@@ -801,6 +804,10 @@ def _compor_prompt(request: SDKRequest) -> str:
                 if technical is None:
                     raise PermissionError("technical_delivery_required")
                 prompt += render_technical_delivery(technical)
+                if delivery_metadata is not None:
+                    delivery_metadata.update({key: technical[key] for key in (
+                        "trace", "step_id", "step_attempt_id", "technical_context_digest",
+                    ) if key in technical})
     if not request.system_prompt or request.sessao_isolada:
         return prompt
     return f"{_DELIM_SYSTEM_INICIO}\n{request.system_prompt}\n{_DELIM_SYSTEM_FIM}\n\n{prompt}"

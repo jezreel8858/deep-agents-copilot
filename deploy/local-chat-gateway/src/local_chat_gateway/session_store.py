@@ -533,9 +533,11 @@ class SessionStore:
             current = conn.execute(
                 select(sessions_table.c.graph_workflow).where(sessions_table.c.session_id == session_id)
             ).scalar()
-            if not isinstance(current, dict) or current.get("dispatch_id") != dispatch_id:
+            if (not isinstance(current, dict) or current.get("dispatch_id") != dispatch_id
+                    or current.get("trace") != workflow.get("trace")
+                    or current.get("workflow") != workflow.get("workflow")):
                 return False
-            updated = {"graph_workflow": {**workflow, "dispatch_id": None}}
+            updated = {"graph_workflow": {**workflow, "dispatch_id": None}, "write_revision": None}
             next_step = next((stage for stage in workflow.get("pipeline", {}).get("etapas", [])
                               if stage["step_id"] not in workflow["completed"]), None)
             if next_step:

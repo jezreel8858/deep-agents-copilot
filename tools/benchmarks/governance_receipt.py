@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from datetime import datetime, timezone
 import hashlib
@@ -26,18 +27,43 @@ EVIDENCE = {"mutates": False, "scope_verified": True, "high_confidence": True, "
 PROBE = """
 const fs = require('node:fs');
 const cp = require('node:child_process');
-const original = cp.spawnSync;
-cp.spawnSync = (...args) => {
+const Module = require('node:module');
+const emit = (type, value) => fs.appendFileSync(process.argv[2], JSON.stringify([type, value]) + '\\n');
+const timed = (type, fn) => {
   const start = performance.now();
-  try { return original(...args); }
-  finally { fs.appendFileSync(process.argv[2], String(performance.now() - start) + '\\n'); }
+  try { return fn(); }
+  finally { emit(type, performance.now() - start); }
+};
+const original = cp.spawnSync;
+cp.spawnSync = (...args) => timed('python', () => original(...args));
+const load = Module._load;
+Module._load = function (name, ...args) {
+  const result = load.call(this, name, ...args);
+  if (name !== 'node:sqlite') return result;
+  return { ...result, DatabaseSync: class extends result.DatabaseSync {
+    exec(sql) { return timed('sqlite', () => super.exec(sql)); }
+    prepare(sql) {
+      const statement = super.prepare(sql);
+      const operations = ['get', 'run'];
+      for (const method of operations) {
+        const delegated = statement[method].bind(statement);
+        statement[method] = (...values) => timed('sqlite', () => delegated(...values));
+      }
+      return statement;
+    }
+  } };
+};
+const write = process.stdout.write;
+process.stdout.write = function (...args) {
+  emit('rss', process.memoryUsage.rss());
+  return write.apply(this, args);
 };
 require(process.argv[1]);
 """
 
 
 def benchmark_record(*, fixture, operation, repetition, sample, elapsed_ms,
-                     outcome, request_bytes, response_bytes, spawns=()):
+                     outcome, request_bytes, response_bytes, spawns=(), sqlite_ms=None, rss=None):
     """Build the allowlisted record. Request/response payloads never reach this boundary."""
     return {
         "schema_version": 1, "fixture": fixture, "operation": operation,
@@ -45,6 +71,7 @@ def benchmark_record(*, fixture, operation, repetition, sample, elapsed_ms,
         "outcome": outcome, "request_bytes": request_bytes, "response_bytes": response_bytes,
         "python_spawns": len(spawns) if spawns is not None else None,
         "python_sync_ms": round(sum(spawns), 4) if spawns is not None else None,
+        "sqlite_ms": sqlite_ms, "node_rss_bytes": rss,
     }
 
 
@@ -94,16 +121,19 @@ class Stdio:
         except (OSError, ValueError, KeyError, IndexError, TypeError):
             outcome = "protocol_error"
         elapsed = (time.perf_counter_ns() - start) / 1e6
-        spawns = None
+        spawns = sqlite_ms = rss = None
         if self.probe is not None:
             with self.probe.open("rb") as probe:
                 probe.seek(self.instrument_offset)
-                spawns = [float(value) for value in probe]
+                events = [json.loads(value) for value in probe]
                 self.instrument_offset = probe.tell()
+            spawns = [value for event, value in events if event == "python"]
+            sqlite_ms = round(sum(value for event, value in events if event == "sqlite"), 4)
+            rss = max((value for event, value in events if event == "rss"), default=None)
         self.records.append(benchmark_record(
             fixture=fixture, operation=operation, repetition=self.repetition, sample=sample,
             elapsed_ms=elapsed, outcome=outcome, request_bytes=len(wire),
-            response_bytes=len(reply), spawns=spawns,
+            response_bytes=len(reply), spawns=spawns, sqlite_ms=sqlite_ms, rss=rss,
         ))
         if outcome != "ok":
             raise RuntimeError(f"{fixture}/{operation}: {outcome}")
@@ -115,19 +145,29 @@ class Stdio:
 
 
 @contextmanager
-def run_server(node, root, records, repetition, timeout, instrument):
+def run_server(node, root, records, repetition, timeout, instrument, *, shared=None, fixture_register=False):
     with TemporaryDirectory(prefix="dac-receipt-bench-") as directory:
         isolated = Path(directory)
+        shared = shared or isolated
         probe = isolated / "probe" if instrument else None
+        registry = shared / "projects.yaml"
+        if fixture_register and not registry.exists():
+            for name in ("api", "ui"):
+                module = shared / name
+                module.mkdir()
+                (module / "pyproject.toml").write_text("[tool.pytest.ini_options]\n", encoding="utf-8")
+                (module / "service.py").touch()
+            registry.write_text("projetos:\n  - id: fixture\n    path_externo: "
+                                + json.dumps(str(shared)) + "\n", encoding="utf-8")
         server = str(root / SERVER)
         command = [node, server]
         if probe is not None:
             probe.touch()
             command = [node, "-e", PROBE, server, str(probe)]
         env = os.environ | {
-            "DAC_PYTHON": sys.executable, "DAC_AUDIT_DIR": str(isolated / "audit"),
-            "DAC_PROJECTS_FILE": str(isolated / "projects.yaml"),
-            "DAC_RECEIPT_STATE_DIR": str(isolated / "state"),
+            "DAC_PYTHON": sys.executable, "DAC_AUDIT_DIR": str(shared / "audit"),
+            "DAC_PROJECTS_FILE": str(registry),
+            "DAC_RECEIPT_STATE_DIR": str(shared / "state"),
         }
         start = time.perf_counter_ns()
         with subprocess.Popen(command, cwd=isolated, env=env, stdin=subprocess.PIPE,
@@ -137,9 +177,13 @@ def run_server(node, root, records, repetition, timeout, instrument):
                 client.call("cold", "initialize", repetition, "initialize",
                             {"protocolVersion": "2025-03-26"}, start=start,
                             check=lambda r: r.get("protocolVersion") == "2025-03-26")
-                client.call("cold", "tools/list", repetition, "tools/list",
+                listed = client.call("cold", "tools/list", repetition, "tools/list",
                             check=lambda r: {t["name"] for t in r["tools"]} >= {
                                 "assess_execution_profile", "validate_step_receipt"})
+                client.assessment_schema = next(t["inputSchema"]["properties"] for t in listed["tools"]
+                                                if t["name"] == "assess_execution_profile")
+                client.resolution_schema = next(t["inputSchema"]["properties"] for t in listed["tools"]
+                                                if t["name"] == "resolve_target_project")
                 yield client
             finally:
                 process.stdin.close()
@@ -174,6 +218,164 @@ def benchmark_stdio(node, root, records, *, samples, repetitions, timeout, instr
                 )
 
 
+def _safe_receipt(envelope, *, drift=False):
+    template = envelope["receipt_yaml"]
+    text = template.replace("<id_emitido_pelo_delegado>", "benchmark-receipt")
+    text = text.replace("<valor_exato_do_banner_do_delegado>", "benchmark")
+    text = text.replace("<veredito_real_do_delegado>", "done").replace("<done | failed | blocked>", "done")
+    if drift:
+        text = text.replace("within_allowed_files: true", "within_allowed_files: false")
+    step = envelope["next_dispatch"]
+    return {"n": step["n"], "agent": step["agent"], "handoff_seq": step["handoff_seq"], "text": text}
+
+
+LIFECYCLE_FIXTURES = {
+    "bug_fast": ("WORKFLOW-BUG-FIX", {**EVIDENCE, "mutates": True, "light_eligible": True}, "unknown"),
+    "bug_standard": ("WORKFLOW-BUG-FIX", {**EVIDENCE, "mutates": True}, "unknown"),
+    "bug_strict": ("WORKFLOW-BUG-FIX", {**EVIDENCE, "mutates": True, "impacts": ["SECURITY"]}, "unknown"),
+    "feature": ("WORKFLOW-FEATURE-DEVELOPMENT", {**EVIDENCE, "mutates": True}, "unknown"),
+    "governance": ("WORKFLOW-GOVERNANCE-MAINTENANCE", {**EVIDENCE, "mutates": True}, "documentary"),
+    "technical_analysis": ("WORKFLOW-TECHNICAL-ANALYSIS", EVIDENCE, "conceptual"),
+}
+
+
+def _lifecycle_assessment(client, fixture, sample, *, workflow="WORKFLOW-PROMPT-SYNTHESIS",
+                          evidence=EVIDENCE, scope=None, prepare_first=False, **extra):
+    args = {"workflow": workflow, "evidence": evidence, "structural": scope or {"kind": "conceptual"},
+            "lifecycle_version": 1, **extra}
+    if prepare_first and "prepare_first" in client.assessment_schema:
+        args["prepare_first"] = True
+    return client.tool(fixture, "assess", sample, "assess_execution_profile", args,
+                       lambda r: bool(r.get("pipeline") and r.get("trace") and r.get("lifecycle_version") == 1))
+
+
+def _lifecycle_prepare(client, fixture, sample, trace, assessment):
+    return client.tool(fixture, "prepare", sample, "validate_step_receipt",
+                       {"trace": trace, "prepare_step": True,
+                        "expected_state_revision": assessment["state_revision"]},
+                       lambda r: bool(r.get("step_attempt_id") and r.get("status") == "prepared"))
+
+
+def _lifecycle_complete(client, fixture, sample, trace, envelope, *, drift=False):
+    args = {"trace": trace, **_safe_receipt(envelope, drift=drift),
+            "step_attempt_id": envelope["step_attempt_id"],
+            "expected_state_revision": envelope["state_revision"]}
+    result = client.tool(fixture, "drift_receipt" if drift else "complete", sample, "validate_step_receipt",
+                         args, lambda r: r.get("reasonCode") == ("plan_drift_detected" if drift else "allowed"))
+    return result, args
+
+
+def _technical_sample(client, sample):
+    def registered():
+        return client.tool("registered_project", "resolve_project", sample, "resolve_target_project",
+                           {"id": "fixture"}, lambda r: bool(r.get("project_binding")))["project_binding"]
+
+    bound = registered()
+    resolved = _lifecycle_assessment(
+        client, "registered_project", sample, workflow="WORKFLOW-TECHNICAL-ANALYSIS",
+        scope={"project": "fixture", "kind": "runtime", "source": "binding",
+               "target_files": ["api/service.py"]}, **bound,
+    )
+    trace = resolved["trace"]
+    prepared = _lifecycle_prepare(client, "registered_project", sample, trace, resolved)
+    stage = prepared["next_dispatch"]
+    technical = stage.get("technical_context", {}).get(stage["agent"])
+    if technical:
+        args = {"id": "fixture", "trace": trace, "step_id": stage["step_id"], "load_required": True,
+                "module": "api", "role": stage["agent"].removeprefix("@"), "mode": stage["agent_mode"]}
+        if "step_attempt_id" in client.resolution_schema:
+            args["step_attempt_id"] = prepared["step_attempt_id"]
+        for phase in technical["phases"]:
+            client.tool("skill_phases", phase, sample, "resolve_target_project", {**args, "phase": phase},
+                        lambda r: r.get("technical_context", {}).get("context_status") == "resolved")
+
+    bound = registered()
+    _lifecycle_assessment(
+        client, "multi_module_graph_scope", sample, workflow="WORKFLOW-TECHNICAL-ANALYSIS",
+        scope={"project": "fixture", "kind": "structural", "source": "binding",
+               "target_files": ["api/service.py", "ui/service.py"]}, **bound,
+    )
+
+
+def _concurrent_sample(node, root, records, repetition, timeout, instrument):
+    with TemporaryDirectory(prefix="dac-receipt-shared-") as directory:
+        shared = Path(directory)
+        options = {"repetition": repetition, "timeout": timeout, "instrument": instrument,
+                   "shared": shared, "fixture_register": False}
+        with run_server(node, root, records, **options) as worker, run_server(node, root, records, **options) as peer:
+            one = _lifecycle_assessment(worker, "cross_process", 0)
+            two = _lifecycle_assessment(peer, "cross_process", 1)
+            with ThreadPoolExecutor(max_workers=2) as executor:
+                parallel = list(executor.map(
+                    lambda item: _lifecycle_prepare(item[0], "independent_traces", item[1],
+                                                    item[2]["trace"], item[2]),
+                    [(worker, 0, one), (peer, 1, two)],
+                ))
+            assert parallel[0]["step_attempt_id"] != parallel[1]["step_attempt_id"]
+            third = _lifecycle_assessment(worker, "contended_trace", 0)
+            args = {"trace": third["trace"], "prepare_step": True,
+                    "expected_state_revision": third["state_revision"]}
+            with ThreadPoolExecutor(max_workers=2) as executor:
+                contenders = list(executor.map(
+                    lambda c: c.tool("contended_trace", "prepare", 0, "validate_step_receipt", args,
+                                     lambda r: bool(r.get("step_attempt_id")
+                                                    or r.get("reasonCode") == "state_revision_mismatch")),
+                    [worker, peer],
+                ))
+            if sum(bool(r.get("step_attempt_id")) for r in contenders) != 1:
+                raise RuntimeError("contended_trace: exactly one reservation expected")
+        with run_server(node, root, records, **options) as restarted:
+            restarted.tool("restart_active_trace", "query", 0, "validate_step_receipt",
+                           {"trace": third["trace"], "dispatch_query": True},
+                           lambda r: r.get("status") in ("candidate", "reconciliation_required")
+                           and r.get("can_invoke") is False)
+
+
+def benchmark_lifecycle(node, root, records, *, samples, repetitions, timeout, instrument):
+    """Exercise equal lifecycle operations; distinguish coverage of assessment from completion."""
+    for repetition in range(repetitions):
+        with run_server(node, root, records, repetition, timeout, instrument, fixture_register=True) as client:
+            for sample in range(samples):
+                start = len(records)
+                first = _lifecycle_assessment(client, "prompt_lifecycle", sample)
+                trace = first["trace"]
+                prepared = _lifecycle_prepare(client, "prompt_lifecycle", sample, trace, first)
+                result, original = _lifecycle_complete(client, "prompt_lifecycle", sample, trace, prepared)
+                client.tool("prompt_lifecycle", "replay", sample, "validate_step_receipt", original,
+                            lambda r: r.get("replayed") is True and r.get("tracking_status") == "done")
+                second = result if result.get("step_attempt_id") else _lifecycle_prepare(
+                    client, "prompt_lifecycle", sample, trace, result)
+                _lifecycle_complete(client, "prompt_lifecycle", sample, trace, second)
+                calls = records[start:]
+                records.append({**benchmark_record(
+                    fixture="prompt_lifecycle", operation="workflow_total", repetition=repetition,
+                    sample=sample, elapsed_ms=sum(row["elapsed_ms"] for row in calls), outcome="ok",
+                    request_bytes=sum(row["request_bytes"] for row in calls),
+                    response_bytes=sum(row["response_bytes"] for row in calls), spawns=None,
+                ), "calls": len(calls)})
+
+                for fixture, (workflow, evidence, kind) in LIFECYCLE_FIXTURES.items():
+                    _lifecycle_assessment(client, fixture, sample, workflow=workflow,
+                                          evidence=evidence, scope={"kind": kind})
+            # The reviewed implementation reports drift but cannot replan an active attempt;
+            # measure the differing outcome as such rather than comparing successful latencies.
+            _technical_sample(client, 0)
+            first = _lifecycle_assessment(client, "drift_replanning", 0)
+            trace = first["trace"]
+            prepared = _lifecycle_prepare(client, "drift_replanning", 0, trace, first)
+            result, _ = _lifecycle_complete(client, "drift_replanning", 0, trace, prepared, drift=True)
+            supported = "expected_state_revision" in client.assessment_schema
+            arguments = {"trace": trace, "workflow": "WORKFLOW-PROMPT-SYNTHESIS", "evidence": EVIDENCE,
+                         "structural": {"kind": "conceptual"}, "lifecycle_version": 1}
+            if supported:
+                arguments["expected_state_revision"] = result["state_revision"]
+            client.tool("drift_replanning", "replan" if supported else "replan_rejected", 0,
+                        "assess_execution_profile", arguments,
+                        lambda r: bool(r.get("pipeline")) if supported
+                        else r.get("pipeline_error") == "step_attempt_active")
+        _concurrent_sample(node, root, records, repetition, timeout, instrument)
+
+
 def summarize(records):
     groups = {}
     for record in records:
@@ -186,6 +388,11 @@ def summarize(records):
                          for outcome in sorted({r["outcome"] for r in rows})},
             **{f"p{percent}": round(ordered[math.ceil(len(ordered) * percent / 100) - 1], 3)
                for percent in (50, 95, 99)},
+            "sqlite_ms": round(sum(r["sqlite_ms"] or 0 for r in rows), 3) if rows[0]["sqlite_ms"] is not None else None,
+            "calls": sum(r.get("calls", 1) for r in rows),
+            "node_rss_max_bytes": max((r["node_rss_bytes"] for r in rows if r["node_rss_bytes"]), default=None),
+            "request_bytes": sum(r["request_bytes"] for r in rows),
+            "response_bytes": sum(r["response_bytes"] for r in rows),
             "python_spawns": (sum(r["python_spawns"] for r in rows)
                               if rows[0]["python_spawns"] is not None else None),
         }
@@ -203,6 +410,7 @@ def main():
     parser.add_argument("--timeout", type=float, default=195)
     parser.add_argument("--instrument", action="store_true")
     parser.add_argument("--lifecycle-version", type=int)
+    parser.add_argument("--corpus", choices=("stdio", "lifecycle"), default="stdio")
     args = parser.parse_args()
     if not (1 <= args.samples <= 120 and 1 <= args.repetitions <= 500 and args.timeout > 0):
         parser.error("invalid sample, repetition or timeout budget")
@@ -217,7 +425,7 @@ def main():
         parser.error("Node.js is not available")
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
     manifest = {
-        "schema_version": 1, "commit": revision, "corpus": CORPUS,
+        "schema_version": 1, "commit": revision, "corpus": CORPUS if args.corpus == "stdio" else "receipt-lifecycle-v1",
         "server_sha256": hashlib.sha256((root / SERVER).read_bytes()).hexdigest(),
         "tracked_diff_sha256": hashlib.sha256(
             subprocess.check_output(["git", "diff", "--binary", "HEAD"], cwd=root)
@@ -233,9 +441,12 @@ def main():
     (output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     records = []
     try:
-        benchmark_stdio(node, root, records, samples=args.samples, repetitions=args.repetitions,
-                        timeout=args.timeout, instrument=args.instrument,
-                        lifecycle_version=args.lifecycle_version)
+        if args.corpus == "lifecycle":
+            benchmark_lifecycle(node, root, records, samples=args.samples, repetitions=args.repetitions,
+                                timeout=args.timeout, instrument=args.instrument)
+        else:
+            benchmark_stdio(node, root, records, samples=args.samples, repetitions=args.repetitions,
+                            timeout=args.timeout, instrument=args.instrument, lifecycle_version=args.lifecycle_version)
     finally:
         (output / "samples.jsonl").write_text(
             "".join(json.dumps(row) + "\n" for row in records), encoding="utf-8")
