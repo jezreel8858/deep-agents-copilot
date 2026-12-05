@@ -34,6 +34,7 @@ const MAX_TEXT = 32768;
 const MAX_TRACES = 256;
 const CLASSIFIER_TIMEOUT_MS = 15000;
 const GRAPH_RECEIPT_TIMEOUT_MS = 180000;
+const GRAPH_COMPILE_TIMEOUT_MS = 30000;
 const GRAPH_PREFLIGHT_TIMEOUT_MS = 45000;
 const VERSIONS = new Set(['2024-11-05', '2025-03-26', '2025-06-18', '2025-11-25']);
 const CLASSIFIER = path.resolve(
@@ -410,7 +411,7 @@ function buildPipeline(workflow, assessment, evidence, structural, prior, lockin
     scope: structural, previous_scope: prior?.structural, locked: prior?.locked,
     previous_pipeline: prior?.lastPipeline, completed: Object.fromEntries(prior?.completed || []), locking,
     workflow_trace_id: trace, preflight, requested_capability: requestedCapability, authorized_project: authorizedProject,
-  }, preflight ? GRAPH_PREFLIGHT_TIMEOUT_MS : undefined) || { pipeline: null, pipeline_error: 'graph_policy_unavailable' };
+  }, preflight ? GRAPH_PREFLIGHT_TIMEOUT_MS : GRAPH_COMPILE_TIMEOUT_MS) || { pipeline: null, pipeline_error: 'graph_policy_unavailable' };
 }
 
 function traceStartPath(trace) {
@@ -763,12 +764,14 @@ function readDispatchProjection(args) {
   const next = projected.next_dispatch;
   if (projected.noPendingStage) return { ...response, status: 'no_pending_stage' };
   const { step_id, n, agent, agent_mode, agent_mode_contract, handoff_seq, gate, mutates, alternativas } = next;
+  const receipt_template = buildReceiptTemplate(stored, args.trace, next);
   return { ...response, status: 'candidate',
     next_dispatch: { step_id, n, agent, agent_mode, agent_mode_contract, handoff_seq, gate, mutates, alternativas },
-    receipt_template: buildReceiptTemplate(stored, args.trace, next) };
+    receipt_template,
+    receipt_yaml: formatReceiptYamlTemplate(receipt_template) };
 }
 
-// Molde pré-preenchido com os campos que o validador exige do recibo (copiar ao `task`).
+// Molde pré-preenchido com os campos que o validador exige do recibo.
 // O delegado preenche apenas receipt_id, banner_ref, artefato, verdict_from_agent e status.
 function buildReceiptTemplate(stored, trace, next) {
   const note = stored?.assessment ? profileNote(stored.assessment) : undefined;
@@ -780,12 +783,58 @@ function buildReceiptTemplate(stored, trace, next) {
     agent: next.agent,
     ...(next.agent_mode_contract !== undefined
       ? { agent_mode: next.agent_mode, agent_mode_contract: next.agent_mode_contract } : {}),
+    receipt_id: '<id_emitido_pelo_delegado>',
+    banner_ref: '<valor_exato_do_banner_do_delegado>',
+    artefato: 'N/A',
     plan_ref: 'N/A',
     gate_resolucao: 'none',
-    step_delta_mode: next.mutates === true ? 'mutation' : 'readonly_analysis',
-    plan_conformance_required: true,
-    ...(note ? { notes_for_next_step_prefix: note } : {}),
+    verdict_from_agent: '<veredito_real_do_delegado>',
+    status: '<done | failed | blocked>',
+    step_delta: {
+      mode: next.mutates === true ? 'mutation' : 'readonly_analysis',
+      files_modified: [],
+      files_created: [],
+      plan_conformance: { within_allowed_files: true, out_of_scope_files: [] },
+      ...(note ? { notes_for_next_step: `${note} <observações do delegado>` } : {}),
+    },
   };
+}
+
+function formatReceiptYamlTemplate(tpl) {
+  const lines = [
+    '```yaml',
+    'receipt:',
+    `  workflow_trace_id: "${tpl.workflow_trace_id}"`,
+    `  step_id: "${tpl.step_id}"`,
+    `  n: ${tpl.n}`,
+    `  handoff_seq: ${tpl.handoff_seq}`,
+    `  agent: "${tpl.agent}"`,
+  ];
+  if (tpl.agent_mode !== undefined) {
+    lines.push(`  agent_mode: "${tpl.agent_mode}"`);
+    lines.push(`  agent_mode_contract: ${tpl.agent_mode_contract}`);
+  }
+  lines.push(
+    `  receipt_id: "${tpl.receipt_id}"`,
+    `  banner_ref: "${tpl.banner_ref}"`,
+    `  artefato: "${tpl.artefato}"`,
+    `  plan_ref: "${tpl.plan_ref}"`,
+    `  gate_resolucao: "${tpl.gate_resolucao}"`,
+    `  verdict_from_agent: "${tpl.verdict_from_agent}"`,
+    `  status: "${tpl.status}"`,
+    '  step_delta:',
+    `    mode: "${tpl.step_delta.mode}"`,
+    '    files_modified: []',
+    '    files_created: []',
+    '    plan_conformance:',
+    '      within_allowed_files: true',
+    '      out_of_scope_files: []',
+  );
+  if (tpl.step_delta.notes_for_next_step) {
+    lines.push(`    notes_for_next_step: "${tpl.step_delta.notes_for_next_step}"`);
+  }
+  lines.push('```');
+  return lines.join('\n');
 }
 
 function readGraphEvidence(args) {
@@ -852,8 +901,16 @@ function checkStepReceipt({ text, ...expected }) {
     canAdvance: false, tracking_status: 'failed', reasonCode, ...extra,
   });
   let receipt;
-  try { receipt = extractReceiptFromText(text); } catch { return fail('receipt_invalid'); }
-  if (!isRecord(receipt)) return fail('receipt_required');
+  try { receipt = extractReceiptFromText(text); } catch {
+    return fail('receipt_invalid', {
+      hint: 'Envie exatamente um bloco YAML cercado (```yaml) com mapa raiz `receipt:` sem chaves duplicadas.',
+    });
+  }
+  if (!isRecord(receipt)) {
+    return fail('receipt_required', {
+      hint: 'Esperado um bloco YAML cercado (```yaml) com mapa raiz `receipt:` e `step_delta.notes_for_next_step` (JSON puro não é aceito).',
+    });
+  }
   const invalid = RECEIPT_FIELDS.filter((key) => (key === 'n' || key === 'handoff_seq'
     ? !Number.isSafeInteger(receipt[key])
     : typeof receipt[key] !== 'string' || !receipt[key].trim()));
@@ -905,7 +962,7 @@ function checkStepReceipt({ text, ...expected }) {
       || notes.startsWith(`${note} `))) {
     return fail('receipt_profile_mismatch', {
       expected_notes_prefix: note,
-      hint: 'notes_for_next_step deve iniciar com o prefixo, seguido de espaço ou quebra de linha.',
+      hint: 'receipt.step_delta.notes_for_next_step deve iniciar com o prefixo, seguido de espaço ASCII ou quebra de linha.',
     });
   }
   if (receipt.status !== 'done') {

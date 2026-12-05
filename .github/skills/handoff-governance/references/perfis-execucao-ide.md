@@ -31,7 +31,11 @@ esse argumento.
 
 Para pipeline registrado, consulte `governance-receipt/validate_step_receipt`
 com `trace`, `dispatch_query: true` e `expected_pipeline_revision` emitida na
-avaliação. `pipeline_revision` é o digest do conteúdo compilado. O avanço pode
+avaliação. A resposta `candidate` já fornece `receipt_yaml` (bloco YAML `receipt:`
+pronto com `step_delta` e `step_delta.notes_for_next_step` aninhados) e
+`receipt_template` para copiar ao `task` antes de invocar `run_subagent`. Se a
+consulta não retornar molde utilizável, **não delegue**: diagnostique a ausência
+antes de `run_subagent`, registre `failed` e pare. `pipeline_revision` é o digest do conteúdo compilado. O avanço pode
 mudar a etapa pendente sem alterar esse digest. Ele não identifica revisão
 monotônica do estado, tentativa, autorização nem a política inteira. A futura
 reserva deve verificar sua própria revisão de estado e identidade via CAS.

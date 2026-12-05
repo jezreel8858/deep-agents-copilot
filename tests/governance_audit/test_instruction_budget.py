@@ -104,3 +104,18 @@ def test_clausula_de_recibo_so_em_artefatos_de_pipeline() -> None:
         content = prompt.read_text(encoding="utf-8")
         exempt = prompt.name == "agent-router.prompt.md" or _frontmatter(prompt).get("router_bypass") == "utility"
         assert (RECEIPT_CLAUSE in content) is not exempt, prompt.name
+
+
+def test_coerencia_fontes_contrato_recibo() -> None:
+    skill = (SKILLS_DIR / "agent-contracts/SKILL.md").read_text(encoding="utf-8")
+    perfis = (SKILLS_DIR / "handoff-governance/references/perfis-execucao-ide.md").read_text(encoding="utf-8")
+    root = (AGENTS_DIR / "agent-root.agent.md").read_text(encoding="utf-8")
+
+    assert "Sem molde, o fluxo é externo ao pipeline" not in skill
+    assert "step_delta.notes_for_next_step" in skill
+    assert "receipt_yaml" in perfis
+    assert "não delegue" in perfis
+    assert "dispatch_query: true" in root
+    assert "receipt_yaml" in root
+    assert "não delegue" in root
+

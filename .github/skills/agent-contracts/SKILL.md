@@ -28,7 +28,7 @@ tools: []
 
 ## Recibo de etapa (R-068)
 
-Com molde `receipt` no despacho, emitir um único recibo YAML conforme [schema de step delta](references/receipt-step-delta-schema.yaml). Preservar a identidade do despacho e o status real (`done`, `failed` ou `blocked`). Iniciar `notes_for_next_step` com o `profile_note` recebido, sem recalculá-lo. Na linha seguinte, registrar divergência verificada como `Evidência verificada: <JSON de risk_evidence>`. Em escrita, informar `files_modified`, `files_created` e `plan_conformance` frente a `allowed_files` do plano ativo. Sem molde, o fluxo é externo ao pipeline e não emite recibo de etapa.
+Com molde `receipt` no despacho, emitir um único recibo YAML conforme [schema de step delta](references/receipt-step-delta-schema.yaml). Preservar a identidade do despacho e o status real (`done`, `failed` ou `blocked`). Iniciar `step_delta.notes_for_next_step` com o `profile_note` recebido, sem recalculá-lo. Na linha seguinte, registrar divergência verificada como `Evidência verificada: <JSON de risk_evidence>`. Em escrita, informar `files_modified`, `files_created` e `plan_conformance` frente a `allowed_files` do plano ativo. Sem molde, apenas execução externa explicitamente fora de pipeline dispensa recibo de etapa; em despacho de pipeline registrado, ausência de molde é falha de composição do `task` antes da delegação.
 
 ## 0) Banner Universal de Identidade (Visibilidade de Fluxo — R-042)
 

@@ -1918,3 +1918,74 @@ def test_mcp_project_binding_survives_omitted_structural_scope_and_isolates_sess
             second.stdin.close()
             first.wait(timeout=12)
             second.wait(timeout=12)
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível no ambiente")
+def test_mcp_roundtrip_receipt_yaml_e_dicas_de_formato(tmp_path: Path) -> None:
+    trace = "wf-roundtrip-yaml"
+    assess = {
+        "trace": trace,
+        "workflow": "WORKFLOW-CONSULTA-RAPIDA",
+        "evidence": LEITURA_VERIFICADA,
+        "structural": {"kind": "conceptual"},
+    }
+    query = {"trace": trace, "dispatch_query": True}
+    replies, _ = _mcp(tmp_path, [
+        ("assess_execution_profile", assess),
+        ("validate_step_receipt", query),
+    ])
+    assessment, candidate = map(_tool_result, replies)
+    tpl = candidate["receipt_template"]
+    assert tpl["step_delta"]["mode"] == "readonly_analysis"
+    assert tpl["step_delta"]["plan_conformance"] == {"within_allowed_files": True, "out_of_scope_files": []}
+    assert tpl["step_delta"]["notes_for_next_step"].startswith(assessment["profile_note"])
+    yaml_block = candidate["receipt_yaml"]
+    assert yaml_block.startswith("```yaml\nreceipt:\n")
+    assert "  step_delta:\n" in yaml_block
+    assert "    notes_for_next_step:" in yaml_block
+
+    filled = (
+        yaml_block
+        .replace("<id_emitido_pelo_delegado>", "rcpt-rt-1")
+        .replace("<valor_exato_do_banner_do_delegado>", "Agente Ativo: arch-advisor")
+        .replace("<veredito_real_do_delegado>", "Requisitos mapeados")
+        .replace("<done | failed | blocked>", "done")
+        .replace("<observações do delegado>", "concluído")
+    )
+    json_payload = '{"workflow_trace_id":"wf-roundtrip-yaml","status":"completed","secret_marker":"nao-ecoar"}'
+    flat_notes = filled.replace("    notes_for_next_step:", "  notes_for_next_step:")
+    nbsp_notes = filled.replace(f"{assessment['profile_note']} concluído", f"{assessment['profile_note']}\u00a0concluído")
+    dup_yaml = filled.replace("  status: \"done\"", "  status: \"done\"\n  status: \"done\"")
+
+    step_req = {
+        "trace": trace,
+        "n": candidate["next_dispatch"]["n"],
+        "agent": candidate["next_dispatch"]["agent"],
+        "handoff_seq": candidate["next_dispatch"]["handoff_seq"],
+    }
+    replies2, _ = _mcp(tmp_path, [
+        ("assess_execution_profile", assess),
+        ("validate_step_receipt", step_req | {"text": json_payload}),
+        ("validate_step_receipt", step_req | {"text": dup_yaml}),
+        ("validate_step_receipt", step_req | {"text": flat_notes}),
+        ("validate_step_receipt", step_req | {"text": nbsp_notes}),
+        ("validate_step_receipt", step_req | {"text": filled}),
+        ("validate_step_receipt", query),
+    ])
+    _, r_json, r_dup, r_flat, r_nbsp, r_ok, r_next = map(_tool_result, replies2)
+
+    assert r_json["canAdvance"] is False and r_json["reasonCode"] == "receipt_required"
+    assert "hint" in r_json and "YAML" in r_json["hint"]
+    assert "secret_marker" not in r_json["hint"]
+
+    assert r_dup["canAdvance"] is False and r_dup["reasonCode"] == "receipt_invalid"
+    assert "hint" in r_dup and "receipt:" in r_dup["hint"]
+
+    assert r_flat["canAdvance"] is False and r_flat["reasonCode"] == "receipt_profile_mismatch"
+    assert "receipt.step_delta.notes_for_next_step" in r_flat["hint"]
+
+    assert r_nbsp["canAdvance"] is False and r_nbsp["reasonCode"] == "receipt_profile_mismatch"
+
+    assert r_ok["canAdvance"] is True and r_ok["tracking_status"] == "done" and r_ok["reasonCode"] == "allowed"
+    assert r_next["status"] == "no_pending_stage" or r_next["next_dispatch"]["n"] > candidate["next_dispatch"]["n"]
+
