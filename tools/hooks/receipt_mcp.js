@@ -1565,7 +1565,9 @@ function checkStepReceipt({ text, ...expected }, lifecycleState) {
   if (!stored) return fail('profile_not_assessed');
   if (stored.lifecycleVersion && !lifecycleState) return fail('step_attempt_required');
   if (stored.projectBinding && !currentProjectBinding(stored.projectBinding)) return fail('project_binding_changed');
-  if (!stored.workflow || !Array.isArray(stored.pipeline?.etapas)) return fail('workflow_pipeline_required');
+  if (!stored.workflow || !Array.isArray(stored.pipeline?.etapas)) {
+    return fail(stored.pipelineError || 'workflow_pipeline_required');
+  }
   const stage = stored.pipeline.etapas.find((item) => item.n === expected.n);
   if (!stage || ![stage.agent, ...(stage.alternativas || [])].includes(expected.agent)
       || (stage.agent_mode_contract === undefined

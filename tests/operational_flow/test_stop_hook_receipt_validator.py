@@ -1343,7 +1343,7 @@ def test_workflow_trace_authority_requires_a_registered_step(tmp_path):
     _, advisory, v1, _, uncompiled = map(_tool_result, replies)
     assert advisory["reasonCode"] == "workflow_pipeline_required"
     assert v1["reasonCode"] == "lifecycle_trace_required"
-    assert uncompiled["reasonCode"] == "workflow_pipeline_required"
+    assert uncompiled["reasonCode"] == "workflow_sem_molde"
     assert all(result["canAdvance"] is False for result in (advisory, v1, uncompiled))
 
 
