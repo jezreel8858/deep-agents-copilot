@@ -552,6 +552,7 @@ def gateway_graph_receipt(root, state, stage, content, *, technical_delivery=Non
             return None
     from governance_runner.routing.graph_policy import (
         graph_json, receipt_dispatch_mode_reason, receipt_matches_dispatch, receipt_plan_conformance_reason,
+        stage_has_possible_effect,
     )
 
     recorded_stage = next((item for item in state["pipeline"]["etapas"]
@@ -590,9 +591,17 @@ def gateway_graph_receipt(root, state, stage, content, *, technical_delivery=Non
     accepted = accept_gateway_graph_step(root, state, stage, delta)
     if accepted is None:
         return None
+    completion = accepted["completed"][stage["step_id"]]
+    try:
+        possible_effect = stage_has_possible_effect(stage)
+    except PermissionError:
+        return None
+    if possible_effect:
+        # This receipt arrives from the delegate, independently of any host observation.
+        completion["effect_evidence_source"] = "delegate_declared"
     if digest is not None:
-        accepted["completed"][stage["step_id"]]["receipt_digest"] = digest
-        accepted["completed"][stage["step_id"]]["agent_mode"] = receipt["agent_mode"]
+        completion["receipt_digest"] = digest
+        completion["agent_mode"] = receipt["agent_mode"]
     from governance_runner.routing.graph_policy import PLAN_REF, compile_for_root, structural_observation
     try:
         update = structural_observation(

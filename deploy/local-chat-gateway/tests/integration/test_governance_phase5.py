@@ -1004,3 +1004,47 @@ def test_bound_gateway_dispatches_graph_then_rca_and_keeps_trace(tmp_path, fake_
         assert after_restart.graph_workflow == before_restart.graph_workflow
         assert after_restart.etapa == before_restart.etapa
         assert after_restart.write_revision == before_restart.write_revision
+
+
+@pytest.mark.parametrize("claimed_source", [None, "host_observed"])
+def test_gateway_persists_effect_as_declared_without_host_observation(tmp_path, claimed_source):
+    from yaml import safe_dump
+
+    target = tmp_path / "example.txt"
+    original = b"original bytes"
+    target.write_bytes(original)
+    stage = {
+        "n": 1, "step_id": "implementacao", "nome": "implementacao", "agent": "@developer",
+        "agent_mode_contract": 1, "agent_mode": "default", "agent_modes": {"@developer": "default"},
+        "gate": "none", "mutates": True, "effect_class": "workspace_write", "agent_skills": {},
+    }
+    state = {
+        "dispatch_id": "dispatch-1", "trace": "gateway-effect", "workflow": "WORKFLOW-FEATURE-DEVELOPMENT",
+        "profile": "STANDARD", "locked": True, "scope": {"allowed_files": [target.name]},
+        "pipeline": {"etapas": [stage], "workflow_trace_id": "gateway-effect"}, "completed": {},
+    }
+    delta = {
+        "mode": "mutation", "files_modified": [{"path": target.name}],
+        "plan_conformance": {"within_allowed_files": True, "out_of_scope_files": []},
+    }
+    if claimed_source:
+        delta["effect_evidence_source"] = claimed_source
+    receipt = {"receipt": {
+        "n": 1, "handoff_seq": 1, "agent": "@developer", "agent_mode": "default", "agent_mode_contract": 1,
+        "step_id": stage["step_id"], "workflow_trace_id": state["trace"], "status": "done", "step_delta": delta,
+    }}
+    content = "```yaml\n" + safe_dump(receipt, sort_keys=False) + "```"
+    store = SessionStore(tmp_path / "gateway.db")
+    record = store.create_session("gateway-effect")
+    assert store.persistir_estado_turno(
+        record, checkpoint_id=None, fase="em_workflow", workflow=state["workflow"],
+        etapa=1, agente_ativo="developer", aprovacoes={}, graph_workflow=state, write_revision="turn-1",
+    )
+
+    accepted = governance_pipeline.gateway_graph_receipt(tmp_path, state, stage, content)
+    assert accepted is not None
+    assert store.persist_graph_receipt(record.session_id, state["dispatch_id"], accepted)
+    persisted = SessionStore(tmp_path / "gateway.db").get_session(record.session_id).graph_workflow
+    assert persisted["completed"][stage["step_id"]]["effect_evidence_source"] == "delegate_declared"
+    assert governance_pipeline.gateway_graph_receipt(tmp_path, persisted, stage, content) is persisted
+    assert target.read_bytes() == original
