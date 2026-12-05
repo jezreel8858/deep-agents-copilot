@@ -203,6 +203,39 @@ def _mcp(cwd: Path, calls: list[tuple[str, dict]], *, python: str | None = None,
     return replies[2:], proc.stderr
 
 
+@pytest.fixture
+def mcp_session(tmp_path):
+    import sys
+
+    env = os.environ | {"DAC_PYTHON": sys.executable, "DAC_AUDIT_DIR": str(tmp_path.parent / f"{tmp_path.name}-audit")}
+    server = str(HOOK_SCRIPT.with_name("receipt_mcp.js"))
+    with subprocess.Popen([NODE_EXECUTABLE, server], cwd=tmp_path, env=env, encoding="utf-8",
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as process:
+        request_id = 0
+
+        def call(tool, args):
+            nonlocal request_id
+            request_id += 1
+            message = {"jsonrpc": "2.0", "id": request_id, "method": "tools/call",
+                       "params": {"name": tool, "arguments": args}}
+            process.stdin.write(json.dumps(message) + "\n")
+            process.stdin.flush()
+            reply = json.loads(process.stdout.readline())
+            assert reply["id"] == request_id
+            return _tool_result(reply)
+
+        try:
+            yield call
+        finally:
+            process.stdin.close()
+            try:
+                process.wait(timeout=15)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+                raise
+
+
 def _tool_result(reply: dict) -> dict | None:
     if "error" in reply:
         assert reply["error"]["code"] == -32602
@@ -1295,29 +1328,57 @@ receipt:
 
 
 @pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível no ambiente")
+def test_workflow_trace_authority_requires_a_registered_step(tmp_path):
+    trace = "wf-advisory-only"
+    args = {"trace": trace, "n": 1, "agent": "@docs-engineer", "handoff_seq": 1}
+    assessment = {"trace": trace, "evidence": LEITURA_VERIFICADA}
+    receipt = args | {"text": _recibo_etapa("done", NOTA_FAST)}
+    replies, _ = _mcp(tmp_path, [
+        ("assess_execution_profile", assessment),
+        ("validate_step_receipt", receipt),
+        ("validate_step_receipt", receipt | {"step_attempt_id": "missing-attempt", "expected_state_revision": 1}),
+        ("assess_execution_profile", assessment | {"workflow": "WORKFLOW-INEXISTENTE"}),
+        ("validate_step_receipt", receipt),
+    ])
+    _, advisory, v1, _, uncompiled = map(_tool_result, replies)
+    assert advisory["reasonCode"] == "workflow_pipeline_required"
+    assert v1["reasonCode"] == "lifecycle_trace_required"
+    assert uncompiled["reasonCode"] == "workflow_pipeline_required"
+    assert all(result["canAdvance"] is False for result in (advisory, v1, uncompiled))
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível no ambiente")
 def test_mcp_valida_recibo_de_etapa_e_devolve_status_do_tracking(tmp_path: Path) -> None:
-    despacho = {"trace": "wf-s", "n": 1, "agent": "@docs-engineer", "handoff_seq": 1}
+    despacho = {"trace": "wf-s", "n": 1, "agent": "@arch-advisor", "handoff_seq": 1}
+    def receipt(status, note, n=1):
+        return _with_capability(
+            _recibo_etapa(status, note, n).replace("@docs-engineer", "@arch-advisor"),
+            "wf-s", "elicitacao", "requirements", n,
+        )
+
     ad_hoc = "agent: docs-engineer\nstep: 1\nstatus: blocked\nalvo_divergente: true\n"
     calls = [
-        ("validate_step_receipt", despacho | {"text": _recibo_etapa("done", NOTA_FAST)}),
-        ("assess_execution_profile", {"trace": "wf-s", "evidence": LEITURA_VERIFICADA}),
-        ("validate_step_receipt", despacho | {"text": _recibo_etapa("blocked", f"{NOTA_FAST} alvo_divergente: auth fora do alvo")}),
+        ("validate_step_receipt", despacho | {"text": receipt("done", NOTA_FAST)}),
+        ("assess_execution_profile", {"trace": "wf-s", "evidence": LEITURA_VERIFICADA,
+                                      "workflow": "WORKFLOW-PROMPT-SYNTHESIS",
+                                      "structural": {"kind": "conceptual"}}),
+        ("validate_step_receipt", despacho | {"text": receipt("blocked", f"{NOTA_FAST} alvo_divergente: auth fora do alvo")}),
         ("validate_step_receipt", despacho | {"text": ad_hoc}),
-        ("validate_step_receipt", despacho | {"text": _recibo_etapa("done", "PROVISIONAL. regras extraídas")}),
-        ("validate_step_receipt", despacho | {"text": _recibo_etapa("done", f"{NOTA_FAST} 8 regras")}),
-        ("validate_step_receipt", despacho | {"text": _recibo_etapa("done", NOTA_FAST, n=2)}),
-        ("validate_step_receipt", despacho | {"text": _recibo_etapa("blocked", NOTA_FAST)}),
-        ("validate_step_receipt", despacho | {"text": _recibo_etapa("parcial", NOTA_FAST)}),
-        ("validate_step_receipt", despacho | {"text": _recibo_etapa("blocked", f"{NOTA_FAST} Bloqueado: sem botão salvar")}),
+        ("validate_step_receipt", despacho | {"text": receipt("done", "PROVISIONAL. regras extraídas")}),
+        ("validate_step_receipt", despacho | {"text": receipt("done", NOTA_FAST, n=2)}),
+        ("validate_step_receipt", despacho | {"text": receipt("blocked", NOTA_FAST)}),
+        ("validate_step_receipt", despacho | {"text": receipt("parcial", NOTA_FAST)}),
+        ("validate_step_receipt", despacho | {"text": receipt("blocked", f"{NOTA_FAST} Bloqueado: sem botão salvar")}),
+        ("validate_step_receipt", despacho | {"text": receipt("done", f"{NOTA_FAST} 8 regras")}),
     ]
     replies, _ = _mcp(tmp_path, calls)
-    sem_perfil, _, bloqueado, improvisado, nota_errada, ok, outra_etapa, sem_motivo, parcial, motivo_livre = map(_tool_result, replies)
+    sem_perfil, _, bloqueado, improvisado, nota_errada, outra_etapa, sem_motivo, parcial, motivo_livre, ok = map(_tool_result, replies)
     assert sem_perfil["reasonCode"] == "profile_not_assessed" and sem_perfil["tracking_status"] == "failed"
     assert bloqueado == {"canAdvance": False, "tracking_status": "blocked", "reasonCode": "receipt_not_done",
                          "motivo": "alvo_divergente: auth fora do alvo"}
     assert improvisado["reasonCode"] == "receipt_required" and improvisado["tracking_status"] == "failed"
     assert nota_errada["reasonCode"] == "receipt_profile_mismatch"
-    assert ok == {"canAdvance": True, "tracking_status": "done", "reasonCode": "allowed"}
+    assert ok["canAdvance"] is True and ok["reasonCode"] == "allowed"
     assert outra_etapa["reasonCode"] == "receipt_dispatch_mismatch"
     assert sem_motivo["invalid_fields"] == ["motivo"]
     assert motivo_livre["invalid_fields"] == ["motivo"] and motivo_livre["tracking_status"] == "failed"
@@ -1790,14 +1851,14 @@ def test_mcp_requires_prepared_technical_context_for_the_bound_dispatch(tmp_path
             if lifecycle:
                 expected.update(step_attempt_id=attempt["step_attempt_id"], expected_state_revision=attempt["state_revision"])
 
-            def receipt(digest=None):
+            def receipt(digest=None, *, sender=call, **changes):
                 text = _with_capability(
                     _recibo_etapa("done", NOTA_FAST, n=stage["n"]).replace("@docs-engineer", role),
                     trace, stage["step_id"], mode, stage["n"],
                 )
                 if digest is not None:
                     text = text.replace("    notes_for_next_step:", f"    technical_context_digest: {digest}\n    notes_for_next_step:")
-                return call("validate_step_receipt", expected | {"text": text})
+                return sender("validate_step_receipt", expected | {"text": text} | changes)
 
             def prepare(phase, **changes):
                 args = {"id": "fixture", "role": role.removeprefix("@"), "mode": mode,
@@ -1849,8 +1910,25 @@ def test_mcp_requires_prepared_technical_context_for_the_bound_dispatch(tmp_path
                 assert prepare("resultado")["context_status"] == "resolved"
                 assert receipt(digest)["reasonCode"] == "technical_delivery_mismatch"
                 digest = refreshed["technical_context_digest"]
-                assert (tmp_path / "api" / "uv.lock").is_file()
-            assert receipt(digest)["canAdvance"] is True
+                lockfile = tmp_path / "api" / "uv.lock"
+                assert lockfile.is_file()
+                assert receipt(digest, expected_state_revision=1)["reasonCode"] == "state_revision_mismatch"
+                assert receipt(digest, step_attempt_id="another-attempt")["reasonCode"] == "state_revision_mismatch"
+
+                def after_restart(name, args):
+                    payload = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                               "params": {"name": name, "arguments": args}}
+                    outcome = subprocess.run(
+                        [NODE_EXECUTABLE, str(HOOK_SCRIPT.with_name("receipt_mcp.js"))], cwd=tmp_path, env=env,
+                        input=json.dumps(payload) + "\n", capture_output=True, encoding="utf-8",
+                        timeout=25, check=True,
+                    )
+                    return _tool_result(json.loads(outcome.stdout))
+
+                assert receipt(digest, sender=after_restart)["canAdvance"] is True
+                assert lockfile.read_text(encoding="utf-8") == "version = 1\n"
+            else:
+                assert receipt(digest)["canAdvance"] is True
             assert receipt(digest)["replayed"] is True
 
             generic_trace = "generic-documentary-stage"
@@ -1964,7 +2042,7 @@ def test_mcp_project_binding_survives_omitted_structural_scope_and_isolates_sess
 
 
 @pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível no ambiente")
-def test_mcp_roundtrip_receipt_yaml_e_dicas_de_formato(tmp_path: Path) -> None:
+def test_mcp_roundtrip_receipt_yaml_e_dicas_de_formato(mcp_session) -> None:
     trace = "wf-roundtrip-yaml"
     assess = {
         "trace": trace,
@@ -1973,11 +2051,8 @@ def test_mcp_roundtrip_receipt_yaml_e_dicas_de_formato(tmp_path: Path) -> None:
         "structural": {"kind": "conceptual"},
     }
     query = {"trace": trace, "dispatch_query": True}
-    replies, _ = _mcp(tmp_path, [
-        ("assess_execution_profile", assess),
-        ("validate_step_receipt", query),
-    ])
-    assessment, candidate = map(_tool_result, replies)
+    assessment = mcp_session("assess_execution_profile", assess)
+    candidate = mcp_session("validate_step_receipt", query)
     assert candidate["status"] == "candidate", candidate
     tpl = candidate["receipt_template"]
     assert tpl["step_delta"]["mode"] == "readonly_analysis"
@@ -2007,20 +2082,17 @@ def test_mcp_roundtrip_receipt_yaml_e_dicas_de_formato(tmp_path: Path) -> None:
         "agent": candidate["next_dispatch"]["agent"],
         "handoff_seq": candidate["next_dispatch"]["handoff_seq"],
     }
-    # O segundo servidor precisa de uma trilha de auditoria independente para recriar o trace.
-    replay_cwd = tmp_path / "second-server"
-    replay_cwd.mkdir()
-    replies2, _ = _mcp(replay_cwd, [
-        ("assess_execution_profile", assess),
-        ("validate_step_receipt", step_req | {"text": json_payload}),
-        ("validate_step_receipt", step_req | {"text": dup_yaml}),
-        ("validate_step_receipt", step_req | {"text": flat_notes}),
-        ("validate_step_receipt", step_req | {"text": nbsp_notes}),
-        ("validate_step_receipt", step_req | {"text": filled}),
-        ("validate_step_receipt", query),
-    ])
-    _, r_json, r_dup, r_flat, r_nbsp, r_ok, r_next = map(_tool_result, replies2)
+    def send(text):
+        return mcp_session("validate_step_receipt", step_req | {"text": text})
 
+    r_json, r_dup, r_flat, r_nbsp = map(send, (json_payload, dup_yaml, flat_notes, nbsp_notes))
+    assert mcp_session("validate_step_receipt", query) == candidate
+    r_ok = send(filled)
+    replay = send(filled)
+    conflict = send(filled.replace("Requisitos mapeados", "Resultado divergente"))
+    r_next = mcp_session("validate_step_receipt", query)
+    assert replay["replayed"] is True
+    assert conflict["reasonCode"] == "receipt_replay_conflict"
     assert r_json["canAdvance"] is False and r_json["reasonCode"] == "receipt_required"
     assert "hint" in r_json and "YAML" in r_json["hint"]
     assert "secret_marker" not in r_json["hint"]
@@ -2037,6 +2109,158 @@ def test_mcp_roundtrip_receipt_yaml_e_dicas_de_formato(tmp_path: Path) -> None:
     assert not r_ok.get("replayed")
     assert r_next["status"] == "no_pending_stage" or r_next["next_dispatch"]["n"] > candidate["next_dispatch"]["n"]
 
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
+def test_dispatch_selects_authorized_recipient_and_preserves_reserved_identity(tmp_path, mcp_session):
+    import yaml
+
+    assessment = mcp_session("assess_execution_profile", {
+        "workflow": "WORKFLOW-TECHNICAL-ANALYSIS", "evidence": LEITURA_VERIFICADA,
+        "structural": {"kind": "conceptual"}, "lifecycle_version": 1, "prepare_first": True,
+    })
+    if assessment.get("pipeline_error") == "lifecycle_store_unavailable":
+        pytest.skip("node:sqlite indisponível")
+    assert assessment["advance_status"] == "candidate"
+    assert "step_attempt_id" not in assessment
+    trace = assessment["trace"]
+    query = {"trace": trace, "dispatch_query": True, "expected_pipeline_revision": assessment["pipeline_revision"]}
+    primary = mcp_session("validate_step_receipt", query)
+    alternate = mcp_session("validate_step_receipt", query | {"requested_agent": "@code-review"})
+    rejected = mcp_session("validate_step_receipt", query | {"requested_agent": "@developer"})
+    assert mcp_session("validate_step_receipt", query) == primary
+    assert rejected["reasonCode"] == "dispatch_agent_not_authorized"
+    assert alternate["state_revision"] == primary["state_revision"]
+    assert alternate["next_dispatch"]["agent_mode"] == primary["next_dispatch"]["agent_modes"]["@code-review"]
+    assert alternate["next_dispatch"]["agent_skills"]["@code-review"]
+    assert alternate["receipt_template"]["agent"] == "@code-review"
+    parsed = yaml.safe_load(alternate["receipt_yaml"].split("\n", 1)[1].rsplit("\n", 1)[0])
+    assert parsed["receipt"] == alternate["receipt_template"]
+
+    prepared = mcp_session("validate_step_receipt", {
+        "trace": trace, "prepare_step": True, "requested_agent": "@code-review",
+        "expected_state_revision": alternate["state_revision"],
+    })
+    step = prepared["next_dispatch"]
+    assert step["agent"] == "@code-review"
+    diagnostic = mcp_session("validate_step_receipt", query | {"requested_agent": "@arch-advisor"})
+    assert diagnostic["status"] == "reconciliation_required"
+    assert diagnostic["attempt_state"]["step_attempt_id"] == prepared["step_attempt_id"]
+    assert not {"receipt_yaml", "dispatch_id", "next_dispatch"} & diagnostic.keys()
+
+    def completion(agent):
+        receipt = prepared["receipt_template"] | {
+            "agent": agent, "receipt_id": "alt-1", "banner_ref": agent,
+            "agent_mode": step["agent_modes"][agent], "status": "done", "verdict_from_agent": "reviewed",
+        }
+        receipt["step_delta"] = dict(receipt["step_delta"], notes_for_next_step=assessment["profile_note"])
+        return {
+            "trace": trace, "agent": agent, "n": step["n"], "handoff_seq": step["handoff_seq"],
+            "step_attempt_id": prepared["step_attempt_id"], "expected_state_revision": prepared["state_revision"],
+            "text": "```yaml\nreceipt: " + json.dumps(receipt) + "\n```",
+        }
+
+    (wrong,), _ = _mcp(tmp_path, [("validate_step_receipt", completion("@arch-advisor"))])
+    assert _tool_result(wrong)["reasonCode"] == "receipt_dispatch_mismatch"
+    (right,), _ = _mcp(tmp_path, [("validate_step_receipt", completion("@code-review"))])
+    assert _tool_result(right)["canAdvance"] is True
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
+def test_stop_preserves_legacy_and_structured_receipts(tmp_path):
+    checks = r"""
+const { validateReceiptPayload } = require(process.argv[1]);
+const input = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
+const result = input.map((receipt) => validateReceiptPayload({ receipt, cwd: process.cwd(), gitChangedFiles: [] }));
+process.stdout.write(JSON.stringify(result.map((item) => item.valid)));
+"""
+    base = {"receipt_id": "r-1", "n": 1, "handoff_seq": 1, "agent": "@docs-engineer",
+            "banner_ref": "docs-engineer", "artefato": "N/A", "plan_ref": "N/A",
+            "gate_resolucao": "none", "verdict_from_agent": "interrompido", "status": "failed"}
+    entries = [
+        base,
+        base | {"block_reason_code": "artefato_nao_gravado", "block_reason_detail": "arquivo ausente"},
+        base | {"block_reason_code": "artefato_nao_gravado", "block_reason_detail": ""},
+        base | {"block_reason_code": []},
+    ]
+    result = subprocess.run([NODE_EXECUTABLE, "-e", checks, str(HOOK_SCRIPT)], cwd=tmp_path,
+                            input=json.dumps(entries), encoding="utf-8", capture_output=True,
+                            timeout=15, check=True)
+    assert json.loads(result.stdout) == [True, True, False, False]
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
+def test_receipt_block_reason_policy_preserves_suspension_and_provenance(mcp_session):
+    assessment = mcp_session("assess_execution_profile", {
+        "workflow": "WORKFLOW-PROMPT-SYNTHESIS", "evidence": LEITURA_VERIFICADA,
+        "structural": {"kind": "conceptual"}, "lifecycle_version": 1, "prepare_first": True,
+    })
+    if assessment.get("pipeline_error") == "lifecycle_store_unavailable":
+        pytest.skip("node:sqlite indisponível")
+    step = assessment["next_dispatch"]
+    query = {"trace": assessment["trace"], "dispatch_query": True}
+    request = {"trace": assessment["trace"], "agent": step["agent"], "n": step["n"],
+               "handoff_seq": step["handoff_seq"], "expected_state_revision": assessment["state_revision"],
+               "step_attempt_id": assessment["step_attempt_id"]}
+    raw = assessment["receipt_template"] | {
+        "receipt_id": "negative-1", "banner_ref": step["agent"], "status": "blocked",
+        "verdict_from_agent": "stopped", "block_reason_detail": "Entrada não corresponde ao alvo",
+    }
+    raw["step_delta"] = dict(raw["step_delta"], notes_for_next_step=assessment["profile_note"])
+
+    def send(code):
+        receipt = raw | {"block_reason_code": code}
+        return mcp_session("validate_step_receipt", request | {
+            "text": "```yaml\nreceipt: " + json.dumps(receipt, ensure_ascii=False) + "\n```",
+        })
+
+    original = mcp_session("validate_step_receipt", query)
+    for code in ("nao_reconhecido", "plan_drift_detected"):
+        assert send(code)["reasonCode"] == "receipt_invalid"
+        assert mcp_session("validate_step_receipt", query) == original
+    result = send("alvo_divergente")
+    assert result["reasonCode"] == "receipt_not_done"
+    assert result["tracking_status"] == "blocked" and result["canAdvance"] is False
+    assert result["block_reason_source"] == "delegate_declared"
+    assert result["block_reason_code"] == "alvo_divergente"
+    assert mcp_session("validate_step_receipt", query)["attempt_state"]["status"] == "suspended"
+    history = send("alvo_divergente")
+    assert history["replayed"] is True and history["canAdvance"] is False
+    assert not {"receipt_yaml", "step_attempt_id", "next_dispatch"} & history.keys()
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
+def test_receipt_done_rejects_applicable_placeholders_and_invalid_values(mcp_session):
+    assessment = mcp_session("assess_execution_profile", {
+        "trace": "placeholder-contract", "workflow": "WORKFLOW-PROMPT-SYNTHESIS",
+        "evidence": LEITURA_VERIFICADA, "structural": {"kind": "conceptual"},
+    })
+    query = {"trace": assessment["trace"], "dispatch_query": True}
+    before = mcp_session("validate_step_receipt", query)
+    step = before["next_dispatch"]
+    valid = before["receipt_template"] | {"receipt_id": "real-id", "banner_ref": step["agent"],
+                                          "status": "done", "verdict_from_agent": "confirmed"}
+    valid["step_delta"] = dict(valid["step_delta"], notes_for_next_step=assessment["profile_note"])
+
+    def submit(receipt):
+        return mcp_session("validate_step_receipt", {
+            "trace": assessment["trace"], "agent": step["agent"], "n": step["n"], "handoff_seq": step["handoff_seq"],
+            "text": "```yaml\nreceipt: " + json.dumps(receipt) + "\n```",
+        })
+
+    deltas = [
+        {key: value for key, value in valid["step_delta"].items() if key != "plan_conformance"},
+        dict(valid["step_delta"], plan_conformance=None),
+        dict(valid["step_delta"], files_created=["<preencher_resultado_da_etapa>"]),
+        dict(valid["step_delta"], files_modified=["none"]),
+    ]
+    for receipt in [before["receipt_template"] | {"status": "done"},
+                    *[valid | {"receipt_id": value} for value in (None, "", 17, "N/A", "none")],
+                    *[valid | {"step_delta": delta} for delta in deltas]]:
+        verdict = submit(receipt)
+        assert verdict["reasonCode"] == "receipt_invalid", verdict
+        assert mcp_session("validate_step_receipt", query) == before
+    assert submit(valid)["canAdvance"] is True
 
 @pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
 def test_lifecycle_negotiation():

@@ -82,6 +82,14 @@ schema:
       required: true
       values: ["done", "failed", "blocked"]
 
+    block_reason_code:
+      type: string
+      required: false
+      description: "Declaração opcional em blocked/failed; o MCP verifica código e contexto. Não substitui reasonCode observado pelo runtime."
+    block_reason_detail:
+      type: string
+      required: false
+      description: "Explicação não vazia quando block_reason_code estiver presente. Failed legado pode usar diagnóstico textual sem código fechado."
     step_delta:
       required_when: "status == 'done'"
       fields:

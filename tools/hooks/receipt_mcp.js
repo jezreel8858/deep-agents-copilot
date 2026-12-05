@@ -18,7 +18,7 @@ const { spawnSync } = require('node:child_process');
 const { createHash, randomBytes, randomUUID } = require('node:crypto');
 const {
   validateDispatchReceipt, extractReceiptFromText, matchesCapabilityReceipt,
-  receiptDispatchModeReason, receiptPlanConformanceReason,
+  receiptDispatchModeReason, receiptPlanConformanceReason, structuredBlockReasonErrors,
 } = require('./validate_step_receipt');
 
 const VALIDATE = 'validate_advisory_receipt';
@@ -224,6 +224,7 @@ const TOOLS = [
       properties: {
         ...validateProperties,
         dispatch_query: { const: true },
+        requested_agent: validateProperties.agent,
         prepare_step: { const: true },
         expected_state_revision: stateRevisionSpec,
         step_attempt_id: token,
@@ -238,11 +239,11 @@ const TOOLS = [
       oneOf: [
         { required: ['n', 'agent', 'handoff_seq', 'text'], maxProperties: 5 },
         { required: ['evidence_page'], maxProperties: 2 },
-        { required: ['prepare_step', 'expected_state_revision'], maxProperties: 3 },
+        { required: ['prepare_step', 'expected_state_revision'], maxProperties: 4 },
         { required: ['reconcile_step', 'step_attempt_id', 'expected_state_revision'], maxProperties: 5 },
         { required: ['n', 'agent', 'handoff_seq', 'text', 'expected_state_revision', 'step_attempt_id'], maxProperties: 7 },
-        { required: ['dispatch_query'], maxProperties: 3,
-          propertyNames: { enum: ['trace', 'dispatch_query', 'expected_pipeline_revision'] } },
+        { required: ['dispatch_query'], maxProperties: 4,
+          propertyNames: { enum: ['trace', 'dispatch_query', 'expected_pipeline_revision', 'requested_agent'] } },
       ],
     },
   },
@@ -762,7 +763,8 @@ function assess({ trace: suppliedTrace, evidence, locked = false, workflow, stru
   return { ...result, ...(lifecycle ? lifecycleFields(stored) : {}),
     ...(projected.next_dispatch ? stored.attempt ? {
       ...preparedDispatch(stored, projected.next_dispatch), advance_status: 'prepared',
-    } : { next_dispatch: projected.next_dispatch, ...candidateReceipt(stored, projected.next_dispatch) } : {}),
+    } : { next_dispatch: projected.next_dispatch, ...candidateReceipt(stored, projected.next_dispatch),
+      ...(lifecycle ? { advance_status: 'candidate' } : {}) } : {}),
     ...(projected.reasonCode ? { graph_context_error: projected.reasonCode } : {}) };
 }
 
@@ -870,7 +872,12 @@ function resolveTechnicalContext(project, args) {
       || stored.attempt.status === 'suspended')) {
     return { context_status: 'blocked', reason: 'technical_attempt_mismatch' };
   }
-  const dispatch = args.trace === undefined ? undefined : graphDispatch(stored).next_dispatch;
+  const projected = args.trace === undefined ? undefined : graphDispatch(stored).next_dispatch;
+  const dispatch = lifecycle ? selectDispatchAgent(projected, stored.attempt.agent) : projected;
+  if (lifecycle && (!dispatch || dispatch.agent !== '@' + args.role
+      || canonicalDigest(dispatch) !== stored.attempt.dispatchId)) {
+    return { context_status: 'blocked', reason: 'technical_dispatch_mismatch' };
+  }
   const rule = dispatch?.technical_context?.['@' + args.role];
   if (args.trace !== undefined && (!stored || !dispatch || dispatch.step_id !== args.step_id
     || ![dispatch.agent, ...dispatch.alternativas].includes('@' + args.role)
@@ -1122,9 +1129,18 @@ function graphDispatch(stored, page, precomputed) {
   return normalized;
 }
 
+function selectDispatchAgent(next, requestedAgent) {
+  if (!next || requestedAgent === undefined || requestedAgent === next.agent) return next;
+  if (!next.alternativas.includes(requestedAgent) || !matches(token, next.agent_modes?.[requestedAgent])) {
+    return undefined;
+  }
+  return { ...next, agent: requestedAgent, agent_mode: next.agent_modes[requestedAgent] };
+}
+
 function readDispatchProjection(args) {
   if (args.dispatch_query !== true || !matches(token, args.trace)
-      || Object.keys(args).some((key) => !['trace', 'dispatch_query', 'expected_pipeline_revision'].includes(key))
+      || Object.keys(args).some((key) => !['trace', 'dispatch_query', 'expected_pipeline_revision', 'requested_agent'].includes(key))
+      || (args.requested_agent !== undefined && !matches(validateProperties.agent, args.requested_agent))
       || (Object.hasOwn(args, 'expected_pipeline_revision')
           && !matches(revisionDigest, args.expected_pipeline_revision))) {
     return null;
@@ -1140,80 +1156,79 @@ function readDispatchProjection(args) {
   if (stored?.attempt) return { ...response, status: 'reconciliation_required', attempt_state: attemptSnapshot(stored) };
   const projected = graphDispatch(stored);
   if (projected.reasonCode) return { ...response, status: 'blocked', reasonCode: projected.reasonCode };
-  const next = projected.next_dispatch;
   if (projected.noPendingStage) return { ...response, status: 'no_pending_stage' };
+  const next = selectDispatchAgent(projected.next_dispatch, args.requested_agent);
+  if (!next) return { ...response, status: 'blocked', reasonCode: 'dispatch_agent_not_authorized' };
   const { step_id, n, agent, agent_mode, agent_mode_contract, handoff_seq, gate, mutates, alternativas } = next;
-  const receipt_template = buildReceiptTemplate(stored, args.trace, next);
+  const legacy = { step_id, n, agent, agent_mode, agent_mode_contract, handoff_seq, gate, mutates, alternativas };
   return { ...response, status: 'candidate',
-    next_dispatch: { step_id, n, agent, agent_mode, agent_mode_contract, handoff_seq, gate, mutates, alternativas },
-    receipt_template,
-    receipt_yaml: formatReceiptYamlTemplate(receipt_template) };
+    next_dispatch: !stored.lifecycleVersion && args.requested_agent === undefined ? legacy : next,
+    ...candidateReceipt(stored, next) };
 }
 
-// Molde pré-preenchido com os campos que o validador exige do recibo.
-// O delegado preenche apenas receipt_id, banner_ref, artefato, verdict_from_agent e status.
+const PENDING_RESULT = '<preencher_resultado_da_etapa>';
+const RESULT_MARKERS = new Set([
+  PENDING_RESULT, '<id_emitido_pelo_delegado>', '<valor_exato_do_banner_do_delegado>',
+  '<veredito_real_do_delegado>', '<done | failed | blocked>',
+]);
 function buildReceiptTemplate(stored, trace, next) {
-  const note = stored?.assessment ? profileNote(stored.assessment) : undefined;
+  const note = profileNote(stored.assessment);
+  const contract = next.output_contracts?.[next.agent];
+  const stage = stored.pipeline.etapas.find((entry) => entry.step_id === next.step_id);
+  const graphDigest = next.delivery_digests?.[next.agent];
+  const technical = stored.technicalDelivery;
+  const technicalDigest = technical?.step === next.step_id && technical.role === next.agent
+    ? technical.digest : undefined;
   return {
     workflow_trace_id: trace,
     step_id: next.step_id,
     n: next.n,
-    handoff_seq: next.handoff_seq,
+    handoff_seq: next.handoff_seq ?? next.n,
     agent: next.agent,
     ...(next.agent_mode_contract !== undefined
       ? { agent_mode: next.agent_mode, agent_mode_contract: next.agent_mode_contract } : {}),
     receipt_id: '<id_emitido_pelo_delegado>',
     banner_ref: '<valor_exato_do_banner_do_delegado>',
-    artefato: 'N/A',
-    plan_ref: 'N/A',
-    gate_resolucao: 'none',
+    artefato: contract === 'materialized_plan' || next.mutates ? PENDING_RESULT : 'N/A',
+    plan_ref: contract === 'materialized_plan' || next.mutates ? PENDING_RESULT : 'N/A',
+    gate_resolucao: next.gate === 'none' ? 'none' : PENDING_RESULT,
     verdict_from_agent: '<veredito_real_do_delegado>',
     status: '<done | failed | blocked>',
     step_delta: {
-      mode: next.mutates === true ? 'mutation' : 'readonly_analysis',
-      files_modified: [],
-      files_created: [],
-      plan_conformance: { within_allowed_files: true, out_of_scope_files: [] },
-      ...(note ? { notes_for_next_step: `${note} <observações do delegado>` } : {}),
+      mode: next.mutates ? 'mutation' : 'readonly_analysis',
+      files_modified: next.mutates ? PENDING_RESULT : [],
+      files_created: next.mutates || contract === 'materialized_plan' ? PENDING_RESULT : [],
+      plan_conformance: next.mutates ? PENDING_RESULT
+        : { within_allowed_files: true, out_of_scope_files: [] },
+      notes_for_next_step: `${note} <observações do delegado>`,
+      ...(contract === 'materialized_plan' ? { materialized_plan_ref: PENDING_RESULT } : {}),
+      ...(contract === 'business_rules_validation' ? { business_rules_validation: PENDING_RESULT } : {}),
+      ...(graphDigest ? { graph_delivery_digest: graphDigest, consumed_graph_evidence_ids: PENDING_RESULT } : {}),
+      ...(stage?.graph_requirement?.level === 'required' && next.agent === '@codegraph-engine'
+        ? { graph_evidence_ref: PENDING_RESULT } : {}),
+      ...(next.technical_context?.[next.agent] ? { technical_context_digest: technicalDigest ?? PENDING_RESULT } : {}),
     },
   };
 }
-
-function formatReceiptYamlTemplate(tpl) {
-  const lines = [
-    '```yaml',
-    'receipt:',
-    `  workflow_trace_id: "${tpl.workflow_trace_id}"`,
-    `  step_id: "${tpl.step_id}"`,
-    `  n: ${tpl.n}`,
-    `  handoff_seq: ${tpl.handoff_seq}`,
-    `  agent: "${tpl.agent}"`,
-  ];
-  if (tpl.agent_mode !== undefined) {
-    lines.push(`  agent_mode: "${tpl.agent_mode}"`);
-    lines.push(`  agent_mode_contract: ${tpl.agent_mode_contract}`);
+function formatReceiptYamlTemplate(template) {
+  const lines = ['```yaml', 'receipt:'];
+  function appendMap(value, indent) {
+    for (const [key, field] of Object.entries(value)) {
+      if (isRecord(field)) {
+        lines.push(`${indent}${key}:`);
+        appendMap(field, indent + '  ');
+      } else {
+        lines.push(`${indent}${key}: ${JSON.stringify(field)}`);
+      }
+    }
   }
-  lines.push(
-    `  receipt_id: "${tpl.receipt_id}"`,
-    `  banner_ref: "${tpl.banner_ref}"`,
-    `  artefato: "${tpl.artefato}"`,
-    `  plan_ref: "${tpl.plan_ref}"`,
-    `  gate_resolucao: "${tpl.gate_resolucao}"`,
-    `  verdict_from_agent: "${tpl.verdict_from_agent}"`,
-    `  status: "${tpl.status}"`,
-    '  step_delta:',
-    `    mode: "${tpl.step_delta.mode}"`,
-    '    files_modified: []',
-    '    files_created: []',
-    '    plan_conformance:',
-    '      within_allowed_files: true',
-    '      out_of_scope_files: []',
-  );
-  if (tpl.step_delta.notes_for_next_step) {
-    lines.push(`    notes_for_next_step: "${tpl.step_delta.notes_for_next_step}"`);
-  }
+  appendMap(template, '  ');
   lines.push('```');
   return lines.join('\n');
+}
+function hasPendingReceiptField(value) {
+  if (RESULT_MARKERS.has(value)) return true;
+  return (Array.isArray(value) || isRecord(value)) && Object.values(value).some(hasPendingReceiptField);
 }
 
 function readGraphEvidence(args) {
@@ -1278,8 +1293,9 @@ function canonicalDigest(value) {
 }
 
 function prepareLifecycleStep(args) {
-  if (Object.keys(args).some((key) => !['trace', 'prepare_step', 'expected_state_revision'].includes(key))
-      || !matches(token, args.trace) || !matches(stateRevisionSpec, args.expected_state_revision)) {
+  if (Object.keys(args).some((key) => !['trace', 'prepare_step', 'expected_state_revision', 'requested_agent'].includes(key))
+      || !matches(token, args.trace) || !matches(stateRevisionSpec, args.expected_state_revision)
+      || (args.requested_agent !== undefined && !matches(validateProperties.agent, args.requested_agent))) {
     return null;
   }
   const stored = loadWorkflowState(args.trace, true);
@@ -1287,8 +1303,10 @@ function prepareLifecycleStep(args) {
   if (stored.stateRevision !== args.expected_state_revision) return lifecycleFailure('state_revision_mismatch');
   if (needsFastRecheck(stored)) return lifecycleFailure('fast_profile_recheck_required');
   if (stored.policyRevision !== runtimeFingerprint()) return lifecycleFailure('graph_revalidation_required');
-  const { next_dispatch: next, reasonCode } = graphDispatch(stored);
-  if (!next) return lifecycleFailure(reasonCode || 'no_pending_stage');
+  const { next_dispatch: projected, reasonCode } = graphDispatch(stored);
+  if (!projected) return lifecycleFailure(reasonCode || 'no_pending_stage');
+  const next = selectDispatchAgent(projected, args.requested_agent);
+  if (!next) return lifecycleFailure('dispatch_agent_not_authorized');
   if ((next.mutates || next.gate === 'human_explicit') && !stored.locked) {
     return lifecycleFailure('workflow_gate_required');
   }
@@ -1321,7 +1339,7 @@ function needsFastRecheck(stored) {
 }
 
 function canAutoPrepare(stored, next) {
-  return Boolean(next && !needsFastRecheck(stored) && !next.mutates && next.gate === 'none' && !next.technical_context
+  return Boolean(next && !next.alternativas.length && !needsFastRecheck(stored) && !next.mutates && next.gate === 'none' && !next.technical_context
     && !next.structural_context.evidence?.length && !stored.pendingScope && !stored.replanRequired);
 }
 
@@ -1329,7 +1347,8 @@ function reserveLifecycleStep(stored, next) {
   const dispatchId = canonicalDigest(next);
   stored.finishedAt = undefined;
   stored.attempt = { id: randomUUID(), step: next.step_id, number: next.n,
-    dispatchId, pipelineRevision: stored.pipelineRevision, status: 'prepared', mutates: next.mutates,
+    dispatchId, agent: next.agent, agentMode: next.agent_mode, pipelineRevision: stored.pipelineRevision,
+    status: 'prepared', mutates: next.mutates,
     issuedRevision: stored.stateRevision === undefined ? 1 : stored.stateRevision + 1 };
 }
 
@@ -1422,7 +1441,10 @@ function completeLifecycleStep(args) {
       || stored.attempt.pipelineRevision !== stored.pipelineRevision) {
     return lifecycleFailure('step_attempt_mismatch');
   }
-  const { next_dispatch: live, reasonCode } = graphDispatch(stored);
+  const { next_dispatch: projected, reasonCode } = graphDispatch(stored);
+  const live = selectDispatchAgent(projected, stored.attempt.agent);
+  if (live && (live.agent !== args.agent || (stored.attempt.agentMode !== undefined
+      && live.agent_mode !== stored.attempt.agentMode))) return lifecycleFailure('receipt_dispatch_mismatch');
   if (!live || canonicalDigest(live) !== stored.attempt.dispatchId) {
     return lifecycleFailure(reasonCode || 'dispatch_revalidation_required');
   }
@@ -1480,6 +1502,39 @@ function stepReceiptDigest(text) {
   }
 }
 
+function checkNegativeReceipt(receipt, notes, note, stage) {
+  const motivo = notes.slice(note.length).trim().split('\n')[0].trim();
+  const legacyCode = MOTIVOS_BLOCKED.find((code) => motivo === code
+    || (motivo.startsWith(code) && /^[:\s(]/.test(motivo.slice(code.length))));
+  if (!Object.hasOwn(receipt, 'block_reason_code') && !Object.hasOwn(receipt, 'block_reason_detail')) {
+    if (!motivo || (receipt.status === 'blocked' && !legacyCode)) {
+      return { invalid_fields: ['motivo'], motivos_blocked: MOTIVOS_BLOCKED };
+    }
+    return { motivo };
+  }
+  const { block_reason_code: code, block_reason_detail: detail } = receipt;
+  const contract = stage.output_contracts?.[receipt.agent];
+  const planRelevant = stage.gate === 'human_explicit' || stage.mutates
+    || contract === 'materialized_plan' || receipt.agent === '@plan-critic';
+  const applicable = {
+    artefato_nao_gravado: Boolean(contract),
+    aguarda_confirmacao: planRelevant,
+    alvo_divergente: true,
+    pre_condicao_plano: Boolean(planRelevant),
+    plan_drift_detected: stage.mutates === true,
+    PREFLIGHT_REQUIRED: Boolean(stage.graph_requirement) || stage.gate === 'human_explicit',
+    conformidade_reprovada_retorno_execucao: ['@agent-auditor', '@plan-critic'].includes(receipt.agent),
+    technical_context_unavailable: Boolean(stage.technical_context?.[receipt.agent]),
+    graph_evidence_inconclusive: Boolean(stage.graph_requirement),
+  };
+  if (typeof code !== 'string' || !Object.hasOwn(applicable, code) || !applicable[code]
+      || (legacyCode && legacyCode !== code)) {
+    return { invalid_fields: ['block_reason_code'] };
+  }
+  // A declaration cannot replace the kernel's verified transition code.
+  return { motivo: detail.trim(), block_reason_code: code, block_reason_source: 'delegate_declared' };
+}
+
 function checkStepReceipt({ text, ...expected }, lifecycleState) {
   const fail = (reasonCode, extra = {}) => ({
     canAdvance: false, tracking_status: 'failed', reasonCode, ...extra,
@@ -1501,6 +1556,7 @@ function checkStepReceipt({ text, ...expected }, lifecycleState) {
   if (!invalid.includes('status') && !['done', 'failed', 'blocked'].includes(receipt.status)) {
     invalid.push('status');
   }
+  invalid.push(...structuredBlockReasonErrors(receipt));
   if (invalid.length) return fail('receipt_invalid', { invalid_fields: invalid });
   if (!['n', 'agent', 'handoff_seq'].every((key) => receipt[key] === expected[key])) {
     return fail('receipt_dispatch_mismatch');
@@ -1509,7 +1565,14 @@ function checkStepReceipt({ text, ...expected }, lifecycleState) {
   if (!stored) return fail('profile_not_assessed');
   if (stored.lifecycleVersion && !lifecycleState) return fail('step_attempt_required');
   if (stored.projectBinding && !currentProjectBinding(stored.projectBinding)) return fail('project_binding_changed');
-  const stage = stored.pipeline?.etapas.find((item) => item.n === expected.n);
+  if (!stored.workflow || !Array.isArray(stored.pipeline?.etapas)) return fail('workflow_pipeline_required');
+  const stage = stored.pipeline.etapas.find((item) => item.n === expected.n);
+  if (!stage || ![stage.agent, ...(stage.alternativas || [])].includes(expected.agent)
+      || (stage.agent_mode_contract === undefined
+        && ((receipt.workflow_trace_id !== undefined && receipt.workflow_trace_id !== expected.trace)
+          || (receipt.step_id !== undefined && receipt.step_id !== stage.step_id)))) {
+    return fail('receipt_dispatch_mismatch');
+  }
   if (!matchesCapabilityReceipt(receipt, stage, expected.trace)) {
     return fail('receipt_mode_mismatch', stage?.agent_mode_contract === undefined ? {} : {
       expected_receipt_fields: {
@@ -1551,13 +1614,21 @@ function checkStepReceipt({ text, ...expected }, lifecycleState) {
     });
   }
   if (receipt.status !== 'done') {
-    const motivo = notes.slice(note.length).trim().split('\n')[0].trim();
-    const fechado = MOTIVOS_BLOCKED.some((m) => motivo === m || /^[:\s(]/.test(motivo.slice(m.length)) && motivo.startsWith(m));
-    if (!motivo || (receipt.status === 'blocked' && !fechado)) {
-      return fail('receipt_invalid', { invalid_fields: ['motivo'], motivos_blocked: MOTIVOS_BLOCKED });
-    }
-    return { canAdvance: false, tracking_status: receipt.status, reasonCode: 'receipt_not_done', motivo };
+    const result = checkNegativeReceipt(receipt, notes, note, stage);
+    if (result.invalid_fields) return fail('receipt_invalid', result);
+    return { canAdvance: false, tracking_status: receipt.status, reasonCode: 'receipt_not_done', ...result };
   }
+  const invalidResults = [...RECEIPT_FIELDS, 'step_delta'].filter((key) => hasPendingReceiptField(receipt[key]));
+  for (const key of ['files_modified', 'files_created']) {
+    if ((stage.mutates || Object.hasOwn(delta, key))
+      && (!Array.isArray(delta[key]) || delta[key].some((path) => typeof path !== 'string' || !path.trim()
+        || ['N/A', 'none'].includes(path)))) invalidResults.push('step_delta.' + key);
+  }
+  if (notes === note + ' <observações do delegado>') invalidResults.push('step_delta.notes_for_next_step');
+  for (const key of ['receipt_id', 'banner_ref', 'verdict_from_agent']) {
+    if (['N/A', 'none'].includes(receipt[key])) invalidResults.push(key);
+  }
+  if (invalidResults.length) return fail('receipt_invalid', { invalid_fields: invalidResults });
   const rule = stage?.technical_context?.[expected.agent];
   const technical = stored.technicalDelivery;
   if (stored.lifecycleVersion && technical) {
