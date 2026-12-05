@@ -524,35 +524,8 @@ class SessionStore:
                 ))
         return True
 
-    def record_graph_write_evidence(
-        self, session_id: str, dispatch_id: str, operation_id: str, evidence: dict[str, str],
-    ) -> bool:
-        """Record the effect boundary before invoking the executor and after observing it."""
-        with self._engine.begin() as conn:
-            conn.exec_driver_sql("BEGIN IMMEDIATE")
-            current = conn.execute(
-                select(sessions_table.c.graph_workflow).where(sessions_table.c.session_id == session_id)
-            ).scalar()
-            if not isinstance(current, dict) or current.get("dispatch_id") != dispatch_id:
-                return False
-            operations = current.get("write_evidence")
-            if operations is None:
-                return False
-            previous = operations.get(operation_id)
-            if previous is None:
-                if evidence["status"] not in {"denied", "uncertain"}:
-                    return False
-            elif previous["status"] != "uncertain" or evidence != {**previous, "status": "observed"}:
-                return False
-            updated = {**current, "write_evidence": {**operations, operation_id: evidence}}
-            conn.execute(update(sessions_table).where(sessions_table.c.session_id == session_id).values(
-                graph_workflow=updated,
-            ))
-        return True
-
     def persist_graph_receipt(
-        self, session_id: str, dispatch_id: str, workflow: dict[str, Any], *,
-        expected_write_evidence: dict[str, Any] | None = None,
+        self, session_id: str, dispatch_id: str, workflow: dict[str, Any],
     ) -> bool:
         """Persist a receipt only for the current server-issued dispatch."""
         with self._engine.begin() as conn:
@@ -562,8 +535,7 @@ class SessionStore:
             ).scalar()
             if (not isinstance(current, dict) or current.get("dispatch_id") != dispatch_id
                     or current.get("trace") != workflow.get("trace")
-                    or current.get("workflow") != workflow.get("workflow")
-                    or ("write_evidence" in current and current["write_evidence"] != expected_write_evidence)):
+                    or current.get("workflow") != workflow.get("workflow")):
                 return False
             updated = {"graph_workflow": {**workflow, "dispatch_id": None}, "write_revision": None}
             next_step = next((stage for stage in workflow.get("pipeline", {}).get("etapas", [])

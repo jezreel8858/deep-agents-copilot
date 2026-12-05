@@ -701,35 +701,3 @@ def test_graph_receipt_can_only_consume_the_current_dispatch_once(tmp_db_path):
     persisting = SessionStore(tmp_db_path).get_session("graph-session")
     assert persisting.graph_workflow["completed"] == done["completed"]
     assert persisting.write_revision is None
-
-
-def test_graph_receipt_compares_the_bound_write_evidence(tmp_db_path):
-    store = SessionStore(tmp_db_path)
-    record = store.create_session("write-effect")
-    graph = {
-        "dispatch_id": "dispatch", "trace": "trace", "workflow": "WORKFLOW-BUG-FIX",
-        "completed": {}, "write_evidence": {},
-    }
-    assert store.persistir_estado_turno(
-        record, checkpoint_id=None, fase="em_workflow", workflow=graph["workflow"],
-        etapa=1, agente_ativo="developer", aprovacoes={}, graph_workflow=graph, write_revision="turn",
-    )
-    pending = {"status": "uncertain", "target": "approved.txt", "kind": "modified"}
-    observed = {**pending, "status": "observed"}
-    assert store.record_graph_write_evidence(record.session_id, "dispatch", "operation", pending)
-    assert not store.record_graph_write_evidence(record.session_id, "dispatch", "operation", observed | {"target": "other"})
-    assert store.record_graph_write_evidence(record.session_id, "dispatch", "operation", observed)
-    assert not store.record_graph_write_evidence(record.session_id, "dispatch", "operation", observed)
-    completion = {"effect_evidence_source": "host_observed", "write_evidence": {"operation": observed}}
-    finished = {**graph, "completed": {"implementacao": completion}}
-    finished.pop("write_evidence")
-    assert not store.persist_graph_receipt(record.session_id, "dispatch", finished)
-    assert not store.persist_graph_receipt(
-        record.session_id, "dispatch", finished, expected_write_evidence={"operation": pending},
-    )
-    assert store.persist_graph_receipt(
-        record.session_id, "dispatch", finished, expected_write_evidence={"operation": observed},
-    )
-    assert not store.persist_graph_receipt(
-        record.session_id, "dispatch", finished, expected_write_evidence={"operation": observed},
-    )
