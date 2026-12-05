@@ -408,3 +408,51 @@ def test_capability_completion_is_bound_to_headless_dispatch(tmp_path, monkeypat
     assert state_machine._advance_compiled(advanced, event(valid)) is advanced
     with pytest.raises(state_machine.TransicaoInvalidaError, match="receipt_replay_conflict"):
         state_machine._advance_compiled(advanced, event(replace(valid, delta={"different": True})))
+
+
+def test_runner_critical_completion_corpus(tabela_real):
+    import json
+    from dataclasses import asdict
+    from hashlib import sha256
+    from pathlib import Path
+
+    from governance_runner.routing.graph_policy import graph_json
+    from governance_runner.routing.model import GraphCompletion
+    from governance_runner.routing.state_machine import TransicaoInvalidaError
+
+    root = next(parent for parent in Path(__file__).resolve().parents if (parent / ".github/agents/workflows").is_dir())
+    cases = json.loads((root / "tests/fixtures/governance_receipt_critical_cases.json").read_text(encoding="utf-8"))["receipts"]
+    start = Sessao(fase=Fase.ROUTER, workflow=None, etapa=0, agente_ativo="agent-router")
+    pending = transicionar(start, Evento(
+        origem="fixture", tipo=TipoEvento.DECISAO_ROTEAMENTO, workflow_solicitado=Workflow.BUG_FIX,
+        agente_solicitado="debugger", workflow_root=root, execution_profile="FAST",
+        workflow_trace_id="runner-critical-corpus",
+    ), tabela_real)
+    stage = pending.graph_dispatch.pipeline["etapas"][0]
+    keys = {
+        "agent": "agent", "n": "number", "handoff_seq": "handoff_seq", "agent_mode": "agent_mode",
+        "agent_mode_contract": "agent_mode_contract", "step_id": "step_id",
+        "workflow_trace_id": "workflow_trace_id", "step_delta": "delta",
+    }
+    base = dict(number=stage["n"], agent=stage["agent"], delta={}, handoff_seq=stage["n"],
+                agent_mode=stage["agent_mode"], agent_mode_contract=stage["agent_mode_contract"],
+                step_id=stage["step_id"], workflow_trace_id=pending.graph_dispatch.trace)
+    before = graph_json(pending.graph_dispatch.pipeline)
+    for case in cases:
+        if "runner" not in case:
+            continue  # The Runner consumes typed completions, not YAML or negative receipt fields.
+        fields = base | {keys[k]: v for k, v in case.get("receipt", {}).items()}
+        event = Evento(origem="fixture", agente_solicitado=pending.agente_ativo,
+                       graph_completion=GraphCompletion(**fields))
+        if case["runner"] == "allowed":
+            completed = transicionar(pending, event, tabela_real)
+            assert completed.graph_progress == 1
+            accepted = dict(completed.graph_completed)[stage["step_id"]]
+            digest = sha256(graph_json(asdict(event.graph_completion)).encode("ascii")).hexdigest()
+            assert accepted["receipt_digest"] == digest
+            assert transicionar(completed, event, tabela_real) is completed
+        else:
+            with pytest.raises(TransicaoInvalidaError, match=case["runner"]):
+                transicionar(pending, event, tabela_real)
+        assert pending.graph_progress == 0 and not pending.graph_completed
+        assert graph_json(pending.graph_dispatch.pipeline) == before

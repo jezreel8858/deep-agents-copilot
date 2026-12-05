@@ -2588,7 +2588,18 @@ require(process.argv[1]);
             assert diagnostic["reasonCode"] == "receipt_not_done"
             assert diagnostic["block_reason_code"] == "conformidade_reprovada_retorno_execucao"
             assert submit(final, done(final))["canAdvance"] is True
+        else:
+            candidate = current()
+            final = last if candidate["status"] == "reconciliation_required" else step(
+                prepare_step=True, expected_state_revision=candidate["state_revision"],
+            )
+            assert final["next_dispatch"]["agent"] == "@agent-auditor"
+            assert final["receipt_template"]["plan_ref"] == plan_ref
+            assert submit(final, done(final))["canAdvance"] is True
 
+        terminal = current()
+        assert terminal["status"] == "no_pending_stage", terminal
+        assert terminal["can_invoke"] is False
 
 
 def _canonical_stages_only(*ids, preceding_scope_verified=False):
@@ -3404,3 +3415,488 @@ def test_lifecycle_preserves_native_graph_evidence_after_rejected_scope_and_rest
     replay = submit(evidence, graph_fields=fields)
     assert replay["replayed"] and replay["completion_state_revision"] == accepted["completion_state_revision"]
     assert not replay["canAdvance"] and "next_dispatch" not in replay
+
+
+# P0: these expectations characterize the current wire contract. Future RED
+# cases belong to the increment implementing their final normative oracle.
+def _governance_baseline_cases():
+    return json.loads((REPO_ROOT / "tests/fixtures/governance_receipt_critical_cases.json").read_text(
+        encoding="utf-8",
+    ))
+
+
+def _filled_readonly_receipt(dispatch, profile_note):
+    template = dispatch["receipt_template"]
+    return {
+        **template,
+        "receipt_id": "receipt-corpus",
+        "banner_ref": template["agent"],
+        "verdict_from_agent": "Revisão concluída",
+        "status": "done",
+        "step_delta": dict(template["step_delta"], notes_for_next_step=profile_note),
+    }
+
+
+def _receipt_wire_case(receipt, case, note):
+    receipt = {key: value for key, value in receipt.items() if key not in case.get("remove", ())}
+    if depth := case.get("depth"):
+        nested = "leaf"
+        for _ in range(depth):
+            nested = {"child": nested}
+        receipt["fixture_depth"] = nested
+    if case.get("block"):
+        from string import Template
+
+        body = "receipt:\n" + "".join(
+            f"  {key}: {json.dumps(value, ensure_ascii=False)}\n" for key, value in receipt.items()
+        )
+        body += Template(case.get("tail", "")).substitute(note=json.dumps(note, ensure_ascii=False))
+    else:
+        document = json.dumps(receipt, ensure_ascii=False)
+        if case.get("wire") == "duplicate-status":
+            document = '{"status":"blocked",' + document[1:]
+        body = "receipt: " + document + "\n"
+    text = "```yaml\n" + body + "```"
+    if size := case.get("bytes"):
+        # UTF-8 multibyte padding tests bytes rather than character count.
+        room = size - len(text.encode("utf-8")) - 2
+        padding = "#" + "é" * (room // 2) + "x" * (room % 2) + "\n"
+        text = padding + text
+        assert len(text.encode("utf-8")) == size
+    return text.replace("\n", "\r\n") if case.get("wire") == "crlf" else text
+
+
+def _receipt_db_row(tmp_path, trace):
+    import sqlite3
+
+    state = tmp_path.parent / f"{tmp_path.name}-audit" / "governance-receipt" / "state.sqlite3"
+    with sqlite3.connect(state) as db:
+        row = db.execute(
+            "SELECT revision, snapshot, digest FROM workflow_step_state WHERE trace = ?", (trace,),
+        ).fetchone()
+    assert row is not None
+    return row
+
+
+def _parsed_receipt_observation(text):
+    script = """
+const fs = require('node:fs');
+const { extractReceiptFromText } = require(process.argv[1]);
+try {
+  process.stdout.write(JSON.stringify({receipt: extractReceiptFromText(fs.readFileSync(0, 'utf8'))}));
+} catch (error) {
+  process.stdout.write(JSON.stringify({error: error.name}));
+}
+"""
+    result = subprocess.run([NODE_EXECUTABLE, "-e", script, str(HOOK_SCRIPT)], input=text.encode("utf-8"),
+                            capture_output=True, check=True, timeout=15)
+    return json.loads(result.stdout)
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
+@pytest.mark.parametrize("lifecycle", [False, True], ids=["legacy", "v1"])
+@pytest.mark.parametrize("case", _governance_baseline_cases()["receipts"], ids=lambda case: case["id"])
+def test_receipt_critical_corpus(case, lifecycle, mcp_session, tmp_path):
+    negotiation = {"lifecycle_version": 1, "prepare_first": True} if lifecycle else {}
+    assessment = mcp_session("assess_execution_profile", {
+        "workflow": "WORKFLOW-PROMPT-SYNTHESIS",
+        "structural": {"kind": "conceptual"},
+        "evidence": LEITURA_VERIFICADA,
+        **negotiation,
+    })
+    if assessment.get("pipeline_error") == "lifecycle_store_unavailable":
+        pytest.skip("node:sqlite indisponível")
+    trace = assessment["trace"]
+    query = {"trace": trace, "dispatch_query": True}
+    dispatch = assessment if lifecycle else mcp_session("validate_step_receipt", query)
+    step = dispatch["next_dispatch"]
+    receipt = _filled_readonly_receipt(dispatch, assessment["profile_note"]) | case.get("receipt", {})
+    if case.get("negative"):
+        receipt["step_delta"]["notes_for_next_step"] += " Diagnóstico da fixture."
+    text = _receipt_wire_case(receipt, case, assessment["profile_note"])
+    if not lifecycle and ("parsed_path" in case or "depth" in case):
+        parsed = _parsed_receipt_observation(text)["receipt"]
+        if "parsed_path" in case:
+            value = parsed
+            for key in case["parsed_path"]:
+                value = value[key]
+            assert value == case["node_value"]
+        if "depth" in case:
+            value = parsed["fixture_depth"]
+            for _ in range(case["depth"]):
+                value = value["child"]
+            assert value == "leaf"
+    args = {
+        "trace": trace, "n": step["n"], "agent": step["agent"],
+        "handoff_seq": step["handoff_seq"], "text": text,
+    }
+    if lifecycle:
+        args.update(step_attempt_id=dispatch["step_attempt_id"], expected_state_revision=dispatch["state_revision"])
+    before = mcp_session("validate_step_receipt", query)
+    stored_before = _receipt_db_row(tmp_path, trace) if lifecycle else None
+    reply = mcp_session("validate_step_receipt", args)
+    if case.get("reason") == "invalid_arguments":
+        assert reply is None
+    else:
+        assert reply["canAdvance"] is case["advance"], reply
+    after = mcp_session("validate_step_receipt", query)
+    if case["advance"]:
+        replay = mcp_session("validate_step_receipt", args)
+        assert replay["replayed"] is True, replay
+        assert after != before
+    elif not lifecycle or not case.get("negative"):
+        assert after == before
+        if lifecycle:
+            assert _receipt_db_row(tmp_path, trace) == stored_before
+            assert before["attempt_state"]["status"] == "prepared"
+    else:
+        assert reply["reasonCode"] == "receipt_not_done"
+        assert reply["tracking_status"] == case["negative"]
+        revision, snapshot, _ = _receipt_db_row(tmp_path, trace)
+        previous = json.loads(stored_before[1])
+        current = json.loads(snapshot)
+        assert revision == stored_before[0] + 1 == after["state_revision"]
+        assert current["completed"] == previous["completed"]
+        assert after["pipeline_revision"] == before["pipeline_revision"]
+        attempt = before["attempt_state"]["step_attempt_id"]
+        if case["negative"] == "blocked":
+            assert after["attempt_state"]["step_attempt_id"] == attempt
+            assert after["attempt_state"]["status"] == "suspended"
+            assert current["history"] == previous["history"]
+            assert current["attempt"]["suspension"]["receiptDigest"]
+        else:
+            assert after["status"] == "candidate" and after["can_invoke"] is False
+            assert after["next_dispatch"]["step_id"] == step["step_id"]
+            assert "step_attempt_id" not in after
+            assert current.get("attempt") is None
+            assert current["history"].keys() == previous["history"].keys() | {attempt}
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
+@pytest.mark.parametrize("case", _governance_baseline_cases()["workflows"],
+                         ids=lambda case: case["workflow"].removeprefix("WORKFLOW-").lower())
+def test_canonical_full_chain(case, mcp_session):
+    # This is the complete compiled chain. Effectful completion and native graph
+    # evidence are verified separately, with a real physical evidence source.
+    request = {"workflow": case["workflow"], "evidence": LEITURA_VERIFICADA | {
+        "mutates": True, "impacts": ["SECURITY"],
+    }}
+    if case["workflow"] == "WORKFLOW-BUG-FIX":
+        request["structural"] = {"kind": "structural", "project": "api", "symbols": ["getOrder"]}
+    assessment = mcp_session("assess_execution_profile", request)
+    assert assessment["execution_profile"] == case["profile"]
+    pipeline = assessment["pipeline"]
+    steps = pipeline["etapas"]
+    assert pipeline["ordem_execucao"] == list(range(1, len(steps) + 1))
+    assert [[s["step_id"], s["agent"], s["agent_mode"], s["gate"], s.get("mutates", False)]
+            for s in steps] == case["stages"]
+    assert len({s["step_id"] for s in steps}) == len(steps)
+    trace = assessment["trace"]
+    query = {"trace": trace, "dispatch_query": True}
+    candidate = mcp_session("validate_step_receipt", query)
+    assert candidate["status"] == "candidate" and candidate["can_invoke"] is False, candidate
+    first = candidate["next_dispatch"]
+    assert (first["step_id"], first["agent"], first["agent_mode"]) == tuple(case["stages"][0][:3])
+    assert_receipt_template_equivalence(candidate)
+    assert mcp_session("validate_step_receipt", query) == candidate
+
+    if case["workflow"] not in {"WORKFLOW-PROMPT-SYNTHESIS", "WORKFLOW-TECHNICAL-ANALYSIS"}:
+        return
+    # A fresh, explicitly conceptual FAST path stays read-only end-to-end.
+    # The STRICT projection above is intentionally not executed.
+    assessment = mcp_session("assess_execution_profile", {
+        "workflow": case["workflow"], "evidence": LEITURA_VERIFICADA,
+        "structural": {"kind": "conceptual"},
+    })
+    trace = assessment["trace"]
+    query = {"trace": trace, "dispatch_query": True}
+    candidate = mcp_session("validate_step_receipt", query)
+    expected_readonly = {
+        "WORKFLOW-PROMPT-SYNTHESIS": ["elicitacao", "sintese_prompt"],
+        "WORKFLOW-TECHNICAL-ANALYSIS": ["parecer_tecnico"],
+    }
+    assert [step["step_id"] for step in assessment["pipeline"]["etapas"]] == expected_readonly[case["workflow"]]
+    for expected in assessment["pipeline"]["etapas"]:
+        step = candidate["next_dispatch"]
+        assert step["step_id"] == expected["step_id"]
+        receipt = _filled_readonly_receipt(candidate, assessment["profile_note"])
+        args = {"trace": trace, "n": step["n"], "agent": step["agent"], "handoff_seq": step["handoff_seq"],
+                "text": "```yaml\nreceipt: " + json.dumps(receipt) + "\n```"}
+        outcome = mcp_session("validate_step_receipt", args)
+        assert outcome["canAdvance"] is True, outcome
+        assert mcp_session("validate_step_receipt", args)["replayed"] is True
+        candidate = mcp_session("validate_step_receipt", query)
+    assert candidate["status"] == "no_pending_stage"
+    assert candidate["can_invoke"] is False
+
+
+def test_graph_evidence_provenance(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(REPO_ROOT / "tools/headless-governance-runner/src"))
+    from governance_runner.routing.graph_policy import validate_step
+
+    requirement = {"level": "required", "project": "fixture-project", "mode": "context_grounding"}
+    pipeline = {"etapas": [{
+        "n": 1, "step_id": "grounding", "nome": "grounding", "agent": "@codegraph-engine",
+        "gate": "none", "graph_requirement": requirement,
+    }]}
+    claim = {"project": "fixture-project", "mode": "context_grounding"}
+    delta = {"mode": "readonly_analysis", "graph_evidence": claim,
+             "plan_conformance": {"within_allowed_files": True, "out_of_scope_files": []}}
+    observations = []
+
+    def controlled_verifier(root, received, expected):
+        observations.append((root, received, expected["project"], expected["mode"]))
+        return "allowed"
+
+    controlled = validate_step(tmp_path, pipeline, {}, 1, "@codegraph-engine", delta,
+                               verify=controlled_verifier, completed={})
+    assert controlled["reasonCode"] == "allowed"
+    assert observations == [(tmp_path, claim, "fixture-project", "context_grounding")]
+    # Production verification must not inherit the test verifier's decision.
+    unverified = validate_step(tmp_path, pipeline, {}, 1, "@codegraph-engine", delta, completed={})
+    assert unverified["reasonCode"] != "allowed"
+    assert not unverified.get("claim")
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
+@pytest.mark.parametrize("workflow", [
+    "WORKFLOW-FEATURE-DEVELOPMENT", "WORKFLOW-RELEASE-READINESS", "WORKFLOW-UI-LAYOUT",
+    "WORKFLOW-REFACTORING", "WORKFLOW-DEPENDENCY-VULNERABILITY-REMEDIATION",
+    "WORKFLOW-FRAMEWORK-MIGRATION",
+])
+def test_canonical_documentary_chain_to_terminal(tmp_path, workflow):
+    import yaml
+
+    workspace = tmp_path / "workspace"
+    subprocess.run(["git", "clone", "--quiet", "--shared", str(REPO_ROOT), str(workspace)],
+                   capture_output=True, timeout=90, check=True)
+    changes = "docs/receipt-fixture.md"
+    plan_ref = "docs/plans/implementation/20261205-020202-receipt-chain-fixture.md"
+    scope = {"kind": "documentary"}
+    graph_fixture = workflow in {
+        "WORKFLOW-REFACTORING", "WORKFLOW-DEPENDENCY-VULNERABILITY-REMEDIATION", "WORKFLOW-FRAMEWORK-MIGRATION",
+    }
+    if graph_fixture:
+        baseline = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=workspace, text=True).strip()
+        scope.update(project="chain-fixture", baseline=baseline, target_files=[changes], allowed_files=[changes])
+
+    if workflow == "WORKFLOW-RELEASE-READINESS":
+        scope["plan_ref"] = plan_ref
+
+    # Only external Graph-First and snapshot verification are controlled for
+    # these synthetic exercises. Dispatch and receipt policy still run in full.
+    controlled = r"""
+const child = require('node:child_process');
+const spawn = child.spawnSync;
+child.spawnSync = (exe, args, options) => {
+  if (!args.at(-1).endsWith('graph_policy.py')) return spawn(exe, args, options);
+  return spawn(exe, ['-I', '-B', '-c', `
+import sys
+from pathlib import Path
+root = Path.cwd()
+sys.path[:0] = [str(root), str(root / "tools/headless-governance-runner/src")]
+from governance_runner.routing import graph_policy
+from tools.bootstrap import graph_evidence
+
+def verify(root, claim, requirement, **kwargs):
+    scope = claim["scope"]
+    if claim["mode"] != requirement["mode"] or scope["project"] != requirement["project"]:
+        return "graph_evidence_scope_mismatch"
+    return "allowed"
+
+def validate_snapshot(root, scope, result, validate):
+    permitted = set(scope.get("target_files", []))
+    return validate(result, permitted, lambda path: (root / path).read_text(encoding="utf-8"), set())
+
+def fixture_snapshot(root, project, roots, *, allow_worktree):
+    if project != "chain-fixture" or not (root / ".git").is_dir():
+        raise PermissionError("graph_baseline_unavailable")
+    return {}, root
+
+def fixture_pin(root, context, snapshot, expected):
+    if root != context or not (root / expected["plan_ref"]).is_file():
+        raise PermissionError("graph_baseline_unavailable")
+
+graph_evidence.verify = verify
+graph_evidence.validate_business_rules_snapshot = validate_snapshot
+graph_evidence.published_snapshot = fixture_snapshot
+graph_evidence.baseline_database = fixture_pin
+raise SystemExit(graph_policy.main())
+`], options);
+};
+require(process.argv[1]);
+"""
+    with _mcp_stdio(workspace, workspace / "tools/hooks/receipt_mcp.js",
+                    node_setup=controlled if graph_fixture else None) as call:
+        assessment = call("assess_execution_profile", {
+            "workflow": workflow, "evidence": LEITURA_VERIFICADA | {"mutates": True}, "structural": scope,
+        })
+        trace = assessment["trace"]
+        query = {"trace": trace, "dispatch_query": True}
+        stages = assessment["pipeline"]["etapas"]
+        assert any(stage.get("mutates") for stage in stages)
+        for stage in stages:
+            if graph_fixture and stage["gate"] == "human_explicit":
+                assessment = call("assess_execution_profile", {
+                    "trace": trace, "workflow": workflow, "locked": True,
+                    "evidence": LEITURA_VERIFICADA | {"mutates": True},
+                    "structural": scope | {"plan_ref": plan_ref},
+                })
+                assert assessment.get("pipeline_error") is None and assessment["locked"], assessment
+            candidate = call("validate_step_receipt", query | {"requested_agent": stage["agent"]})
+            if stage["step_id"] in {"ground_truth_rules_extraction", "extracao_regras"}:
+                # Baseline GR-11: the compiled capability permits this mode, but the
+                # current MCP projection rejects the colon in the canonical name.
+                assert stage["agent_mode"] == "business_rules:extract"
+                assert candidate["status"] == "blocked"
+                assert candidate["reasonCode"] == "graph_context_invalid"
+                return
+            assert candidate["status"] == "candidate", (stage["step_id"], candidate.get("reasonCode"))
+            assert candidate["next_dispatch"]["step_id"] == stage["step_id"]
+            receipt = _filled_readonly_receipt(candidate, assessment["profile_note"])
+            delta = receipt["step_delta"]
+            contract = stage.get("output_contracts", {}).get(receipt["agent"])
+            if contract == "business_rules_validation":
+                delta["business_rules_validation"] = {
+                    "assessment": "no_rules", "rule_results": [], "verdict": "APROVADO",
+                    "rationale": "Fixture documental sem regras", "evidence_refs": [changes + ":1"],
+                }
+            requirement = stage.get("graph_requirement")
+            if requirement:
+                mode = requirement["mode"]
+                delta["graph_evidence"] = {
+                    "evidence_id": f"fixture-{stage['step_id']}", "mode": mode, "status": "ok",
+                    "scope": {"project": requirement["project"], "workflow_trace_id": trace,
+                              "target_files": requirement.get("target_files", [])},
+                    "facts": {**{key: [] for key in (
+                        "changed_files", "out_of_scope_files", "added_symbols", "removed_symbols",
+                        "added_dependencies", "removed_dependencies",
+                    )}, **{key: {"files": [changes]} for key in ["map", *requirement.get("target_files", [])]}},
+                }
+            if "consumed_graph_evidence_ids" in delta:
+                delta["consumed_graph_evidence_ids"] = candidate["next_dispatch"]["structural_context"][
+                    "required_evidence_ids"
+                ]
+            if contract == "materialized_plan":
+                plan_type = stage["output_scope"]["plan_types"][0]
+                plan_ref = f"docs/plans/{plan_type}/20261205-020202-receipt-chain-fixture.md"
+                plan = {
+                    "status": "DRAFT", "approved": False, "author": "@arch-advisor",
+                    "plan_type": plan_type, "workflow_id": workflow, "workflow_trace_id": trace,
+                    "session_id": "receipt-chain-fixture", "parent_plan_ref": "N/A — plano raiz",
+                    "critic_rubric_gaps": [], "allowed_files": [changes],
+                    "critic_findings_summary": {"rounds": 0, "blockers": 0, "majors": 0, "minors": 0,
+                                               "nits": 0, "last_verdict": None, "author_ref": "@arch-advisor"},
+                }
+                for key in ("project", "baseline"):
+                    if key in stage["output_scope"]:
+                        plan[key] = stage["output_scope"][key]
+                path = workspace / plan_ref
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(f"---\n{yaml.safe_dump(plan, allow_unicode=True)}---\n", encoding="utf-8")
+                receipt.update(artefato=plan_ref, plan_ref=plan_ref)
+                delta.update(materialized_plan_ref=plan_ref, files_created=[{"path": plan_ref, "purpose": "Plano"}])
+            if stage.get("mutates"):
+                (workspace / changes).write_text(stage["step_id"] + "\n", encoding="utf-8")
+                receipt.update(artefato=changes, plan_ref=plan_ref)
+                delta.update(files_modified=[{"path": changes, "summary": "Alteração na fixture"}],
+                             files_created=[])
+            if stage["gate"] == "human_explicit":
+                # Legacy protocol characterization. This fixture is not an
+                # attestation that the host authenticated an actual operator.
+                receipt["gate_resolucao"] = "approved"
+            delta["plan_conformance"] = {"within_allowed_files": True, "out_of_scope_files": []}
+            args = {
+                "trace": trace, "n": receipt["n"], "agent": receipt["agent"],
+                "handoff_seq": receipt["handoff_seq"], "text": "```yaml\nreceipt: " + json.dumps(receipt) + "\n```",
+            }
+            result = call("validate_step_receipt", args)
+            assert result["canAdvance"] is True, (stage["step_id"], result)
+        assert call("validate_step_receipt", query)["status"] == "no_pending_stage"
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
+@pytest.mark.parametrize("lifecycle", [False, True], ids=["legacy", "v1"])
+@pytest.mark.parametrize("change", ["keys", "unicode", "crlf"])
+def test_receipt_replay_encoding_baseline(change, lifecycle, mcp_session, tmp_path):
+    from hashlib import sha256
+
+    args = {
+        "workflow": "WORKFLOW-PROMPT-SYNTHESIS",
+        "structural": {"kind": "conceptual"},
+        "evidence": LEITURA_VERIFICADA,
+    }
+    if lifecycle:
+        args.update(lifecycle_version=1, prepare_first=True)
+    assessment = mcp_session("assess_execution_profile", args)
+    if assessment.get("pipeline_error") == "lifecycle_store_unavailable":
+        pytest.skip("node:sqlite indisponível")
+    trace = assessment["trace"]
+    query = {"trace": trace, "dispatch_query": True}
+    dispatch = assessment if lifecycle else mcp_session("validate_step_receipt", query)
+    receipt = _filled_readonly_receipt(dispatch, assessment["profile_note"])
+
+    def render(*, sort_keys=False, ensure_ascii=False):
+        document = json.dumps(receipt, sort_keys=sort_keys, ensure_ascii=ensure_ascii)
+        return "```yaml\nreceipt: " + document + "\n```"
+
+    original = render()
+    encoded = original.replace("\n", "\r\n") if change == "crlf" else render(
+        sort_keys=change == "keys", ensure_ascii=change == "unicode",
+    )
+    assert encoded != original
+    left = _parsed_receipt_observation(original)["receipt"]
+    right = _parsed_receipt_observation(encoded)["receipt"]
+    assert left == receipt
+    assert (left == right) is (change != "unicode")
+    if change == "unicode":
+        assert right["verdict_from_agent"] == r"Revis\u00e3o conclu\u00edda"
+    step = dispatch["next_dispatch"]
+    completion = {
+        "trace": trace, "n": step["n"], "agent": step["agent"], "handoff_seq": step["handoff_seq"],
+    }
+    if lifecycle:
+        completion.update(step_attempt_id=dispatch["step_attempt_id"],
+                          expected_state_revision=dispatch["state_revision"])
+    assert mcp_session("validate_step_receipt", completion | {"text": original})["canAdvance"]
+    stored = _receipt_db_row(tmp_path, trace) if lifecycle else None
+    projected = mcp_session("validate_step_receipt", query)
+    outcome = mcp_session("validate_step_receipt", completion | {"text": encoded})
+    if change == "unicode":
+        assert outcome["reasonCode"] == "receipt_replay_conflict"
+    else:
+        assert outcome["replayed"] is True
+    assert mcp_session("validate_step_receipt", query) == projected
+    if lifecycle:
+        assert _receipt_db_row(tmp_path, trace) == stored
+        history = json.loads(stored[1])["history"][dispatch["step_attempt_id"]]
+        digest = sha256(json.dumps(left, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
+        assert history["receiptDigest"] == digest
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
+@pytest.mark.parametrize("case", [
+    c for c in _governance_baseline_cases()["receipts"]
+    if c["id"] in {"yaml-block", "yaml-multiline", "yaml-anchor-alias", "duplicate-plan-ref",
+                   "duplicate-gate", "duplicate-verdict", "yaml-block-crlf", "bytes-above-cap",
+                   "depth-24", "depth-64", "incompatible-handoff-type"}
+], ids=lambda case: case["id"])
+def test_stop_hook_critical_wire_corpus(case, tmp_path):
+    repo = _init_temp_git_repo(tmp_path)
+    (repo / SCOPED_FILE).write_text("class Updated {}\n", encoding="utf-8")
+    receipt = _parsed_receipt_observation(_receipt())["receipt"] | case.get("receipt", {})
+    receipt["gate_resolucao"] = "none"
+    text = _receipt_wire_case(receipt, case, receipt["step_delta"]["notes_for_next_step"])
+    parsed = _parsed_receipt_observation(text)
+    _, outcome = _run_hook(repo, {"cwd": str(repo), "hook_event_name": "Stop", "last_assistant_message": text})
+    if case["id"].startswith("duplicate-"):
+        assert parsed == {"error": "SyntaxError"}
+        assert outcome["decision"] == "block"
+        assert outcome["reason_code"] == "receipt_invalid"
+    elif case["id"] == "incompatible-handoff-type":
+        assert parsed["receipt"]["handoff_seq"] == [1]
+        assert outcome["decision"] == "block"
+    else:
+        assert outcome["decision"] == "approve", outcome
+        assert outcome["reason_code"] == "allowed"
+        assert parsed["receipt"]["plan_ref"] == PLAN_REF

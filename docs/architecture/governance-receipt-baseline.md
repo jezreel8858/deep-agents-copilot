@@ -141,3 +141,182 @@ A rechecagem fria inverteu a ordem e omitiu `--instrument` e `--aggregate-rss`. 
 | --- | --- | --- |
 | Lote ordinário 1 | `1cc03fd5882bd59775952f0d932925018211be860d5b90f8ceaabd02cdc38238` | `23c198e4a0427332b630d29dddc1138f2343095774b9f78b9d29649f5658bbd9` |
 | Rechecagem fria sem probe | `5d62e911c3c59d21debfdddf3e3464d68201e86553b768f32fb19630fa001d7e` | `f8f5c00fad36d22a9328dcdae855e77b94f7a59882a6f385ae41171d8a6d4018` |
+
+
+## Aprovação do plano unificado
+
+- Baseline de execução: `cd819e96739bcb3e1c0dde58a47e6d08a19641be`.
+- Em 2026-12-05, o mantenedor aprovou o snapshot e determinou usar exclusivamente o seu parecer para iniciar a execução. A revisão independente foi dispensada para este snapshot por essa decisão. Nenhuma rodada, identidade ou parecer independente foi registrado.
+- SHA-256 integral do DRAFT validado: `0d392db35d2cbbc84de3ee66cecde3577b0dbe2774f0cc252b3445c8a31dc6d2`.
+- SHA-256 integral do APPROVED: `6d62331e88c5b52acb8db2c796646c758c23dde2e05ede03f723676a95a6f2c1`. A transição alterou somente status, aprovação, autor da aprovação e data. O registro externo a este plano vincula os dois snapshots.
+
+### P0 — Caracterização da baseline
+
+- T-01 a T-03: corpus comum em `tests/fixtures/governance_receipt_critical_cases.json`; 18 casos MCP divididos entre legado e v1, matriz de 9 entradas no Gateway e 5 conclusões representáveis pelo Runner. As entradas inválidas preservam a etapa ou a tentativa. O Runner recebe objetos tipados, sem parser YAML.
+- Divergência a acompanhar em GR-16/P5: no mesmo receipt com `status` duplicado, MCP devolve rejeição e Gateway levanta `OverlayError("duplicate YAML key")` na chamada direta ao loader/adapter. A caracterização verifica a rejeição em ambas as superfícies. Não comprova ainda o contrato HTTP nem a paridade dos diagnósticos. O oráculo futuro deve observar a rota e seguir F36. O replay literal do MCP funciona nos dois protocolos, mas reordenar chaves e escapar Unicode no mesmo objeto JSON produz `receipt_replay_conflict`. No Gateway, as duas entradas válidas do corpus (Unicode literal com LF e com CRLF) produziram o mesmo digest. Registrar e isolar cada fator no oráculo futuro antes de modificar o parser.
+- T-04 a T-14: os dez templates foram compilados pelo MCP real e comparados com a projeção da baseline. Prompt Synthesis e Technical Analysis também foram conduzidos até o terminal no perfil de leitura com escopo conceitual. Bug Fix e Governance Maintenance também chegaram ao terminal com receipts de materialização, revisão e mutação em workspace de teste. Bug Fix usou confirmação documental controlada pelo fixture. A projeção STRICT de Bug Fix foi caracterizada com o alvo estrutural sintético `api/getOrder`. Feature Development, Release Readiness, UI Layout e Dependency Vulnerability Remediation também chegaram ao terminal em workspaces de teste. O último usou prova de grafo e snapshot controlada, com checagem da entrega no runtime. Em Refactoring e Framework Migration, a etapa com `business_rules:extract` foi compilada, mas o MCP legou `graph_context_invalid` ao projetá-la. A asserção de caracterização mantém as duas etapas bloqueadas. Causa reproduzida: `normalizeGraphDispatch` valida o modo com um token que não aceita dois-pontos. Registrar o oráculo normativo de GR-11 em P2; o teste de baseline não contabiliza esses dois workflows como terminais.
+- T-15: um verificador controlado aceita a prova sintética de grafo e o verificador de produção rejeita a mesma entrada onde não há prova física. Os testes nativos separados para referência e evidência inline passaram no Windows local. Este resultado descreve CodeGraph, não homologação da IDE.
+- Os resultados foram coletados no checkout Windows sobre a árvore do merge `cd819e96739bcb3e1c0dde58a47e6d08a19641be`. A prova da implementação inclui o diff em teste e ainda precisa de SHA de entrega. Promoção de P0 depende das cadeias restantes e das suítes integrais por plataforma.
+
+#### Triagem do gate Windows
+
+- Execução integral local: 1.563 aprovados, 5 xfailed da baseline e 2 falhas. `test_runtime_protocol_retired` encontrou somente arquivos `__pycache__` não rastreados no checkout de trabalho. `test_sequence_guard_uses_one_atomic_marker_per_session` excedeu o timeout de 15 s sob a execução local concorrente. Em um checkout limpo da mesma árvore, com o diff P0 aplicado, os dois testes passaram. Esta rechecagem foi focada. O gate integral em checkout limpo ainda é necessário.
+- Suites focadas: corpus MCP legado/v1, dez projeções, materialização/mutação em Bug Fix e Governance Maintenance, provas nativas e controlados de Graph-First, Gateway unitário e transição de Runner. A rodada final das seis cadeias documentais passou; duas registram o bloqueio esperado de GR-11.
+
+
+## Revisão corretiva P0-01–P0-05 do PR #116
+
+Baseline de produção `cd819e96739bcb3e1c0dde58a47e6d08a19641be`. HEAD da revisão que solicitou as mudanças `77dc8fbc8d03844e7522f164e125ca3147a0a6e7`. Snapshot APPROVED preservado byte a byte no blob de execução, SHA-256 `6d62331e88c5b52acb8db2c796646c758c23dde2e05ede03f723676a95a6f2c1`. O SHA corrigido, os gates e os IDs dos artefatos da rodada final ficam na [matriz de evidências do PR #116](https://github.com/jezreel8858/deep-agents-copilot/pull/116#matriz-de-evidências-p0) para vincular o commit exato sem exigir autorreferência deste arquivo.
+
+| Finding | Correção verificável | Oráculo e limitação |
+| --- | --- | --- |
+| P0-01 | `tests/fixtures/governance_receipt_critical_cases.json` define 30 casos. Inclui block-style, multilinha, âncora/alias, aninhamento 24/64, 32.768/32.769 bytes UTF-8, duplicatas de plano/gate/status/veredito, Unicode e escape, CRLF e tipos incompatíveis/implícitos. | Não se inferiu um limite máximo de profundidade dos dois pontos medidos. O limite de bytes é do ingresso MCP. Reusar os oráculos de plano/delta existentes. |
+| P0-02 | Os dois patches abaixo podem ser extraídos do Git e aplicados apenas a um checkout descartável. | RED do pytest registrado como falha de asserção com código 1. Casos novos tipados/lexicais caracterizam a baseline sem habilitar xfail ou aplicar o patch na suíte normal. |
+| P0-03 | Comparação texto → objeto → digest → decisão pela ferramenta MCP, Hook real, Gateway unitário/rota HTTP e Runner tipado. | Stop não recebe autorização nem persiste tentativa MCP. Runner não interpreta YAML. Gateway usa seu estado de sessão. A rota HTTP usa SDK substituído e verificador controlado, com parser/callback e store reais. |
+| P0-04 | Comparação da resposta de projeção e da linha SQLite integral em casos inválidos v1. Provas de negativos legítimos exercitam as transições read-only. | Em inválido, revision/digest/snapshot e tentativa permanecem idênticos. Em failed, sem avanço e com histórico da tentativa original. Em blocked, persiste suspensão sem nova reserva. |
+| P0-05 | SHA e links de jobs/artefatos registrados na matriz do PR. Patches normativos e saídas RED estão versionados neste índice. | GitHub Actions guarda JUnit por 14 dias. Não se usa stdout local para homologação. Nativo CodeGraph teve provas próprias em testes W1; IDEs continuam por homologar. |
+
+**Observações.** A recodificação por ordem de chaves e CRLF conserva o objeto e aceita replay nos MCPs legado/v1. Escapar Unicode, mantendo ordem e LF, preserva o significado JSON mas o extrator Node devolve a sequência literal `\\u...`, altera o digest e gera `receipt_replay_conflict`. O Gateway aceita as três recodificações no mesmo despacho e calcula o digest canônico do objeto efetivamente carregado. Seu loader lança `OverlayError` em duplicatas. Na rota HTTP, sintaxe YAML malformada é descartada com HTTP 200 e duplicata de veredito retorna HTTP 500; as duas entradas preservam estado de conclusão/dispatch a partir do callback. A distinção do erro HTTP e a equivalência Unicode permanecem com GR-16/P5. O corpus também isola o `yes` implícito do YAML: o Gateway o interpreta como booleano; o MCP o mantém como texto e rejeita conformance. A compatibilidade só será decidida no incremento proprietário.
+
+### Registro dos RED futuros
+
+| Prova | Entrada | Observado na baseline | Oráculo final | Incremento responsável |
+| --- | --- | --- | --- | --- |
+| Patch A / `test_compiled_business_rules_mode_is_dispatchable[ground_truth_rules_extraction-business_rules:extract]` | Template Refactoring, estágio canônico de extração | Compilado no modo correto; projeção bloqueada com `graph_context_invalid` | Candidato para o mesmo estágio e modo | GR-11/P2 |
+| Patch A / `test_compiled_business_rules_mode_is_dispatchable[ground_truth_validation-business_rules:validate]` | Template Refactoring, estágio canônico de validação | Compilado no modo correto; projeção bloqueada com `graph_context_invalid` | Candidato para o mesmo estágio e modo | GR-11/P2 |
+| Patch A / `test_unicode_escape_replays_same_receipt[legacy]` e `[v1]` | Mesmo recibo com Unicode literal na conclusão e escape Unicode no replay, LF e ordem constantes | `receipt_replay_conflict` | Replay histórico sem alteração de estado | GR-16/P5 |
+| Patch B / `test_bound_gateway_dispatches_graph_then_rca_and_keeps_trace` | Resposta do delegado com veredito duplicado no callback da rota Graph-First | HTTP 500, sem progressão; YAML malformado retorna HTTP 200 | Tratar as duas rejeições pela fronteira HTTP sem erro 500 e sem progressão | GR-16/P5 |
+
+Em GR-11, `normalizeGraphDispatch` em `tools/hooks/receipt_mcp.js` usa `token` ao validar `next.agent_mode`. O token genérico não aceita dois-pontos. `capabilityProperties.mode` já usa o padrão específico que aceita os dois modos. O Gate P0 preserva a caracterização. Revisar também a seleção de alternativa no ponto proprietário, que usa a mesma forma genérica.
+
+### Custódia e recuperação
+
+O repositório e o histórico do PR custodiam os patches legíveis, SHA-256 e saídas RED sanitizadas. Para recuperar, ler este arquivo pelo SHA apontado na matriz do PR, copiar apenas o conteúdo das cercas `diff` como UTF-8 sem BOM com LF e conferir o SHA-256 indicado. Em checkout descartável da baseline, usar `git apply --check -` e `git apply -` com os bytes do patch enviados ao stdin. Para o Patch B, passar também `--unidiff-zero` nos dois comandos. Rodar os node IDs e guardar saída com o código 1 esperado. O Patch B usa o ambiente do Gateway e os diretórios `src` do Gateway e do Runner no PYTHONPATH do checkout descartável. Nenhum patch é coletado pela suíte obrigatória.
+
+Os JUnit da matriz do PR têm custódia do Actions durante a retenção configurada (14 dias). Recuperar com `gh run download <run-id> -n <nome-do-artefato> -D <diretório-vazio>`, mantendo run, HEAD e plataforma. Os resultados e as referências por nome/ID permanecem no PR, mesmo após expirar a janela dos arquivos. Enquanto a prova bruta for necessária à promoção, o mantenedor deve recuperar antes da expiração e armazenar no destino de evidências autorizado. A expiração de JUnit não é suprida por fixture ou parecer de homologação.
+
+### Patch A — projeção e replay MCP
+
+SHA-256: `ffb942f8beae2da3efb44061ba6d034aee74d10de56e9a11dd6ab8ec6345de4e`.
+
+```diff
+diff --git a/tests/operational_flow/_receipt_future_red.py b/tests/operational_flow/_receipt_future_red.py
+new file mode 100644
+--- /dev/null
++++ b/tests/operational_flow/_receipt_future_red.py
+@@ -0,0 +1,50 @@
++import json
++
++import pytest
++
++from test_stop_hook_receipt_validator import LEITURA_VERIFICADA, _canonical_stages_only, _mcp_stdio
++
++
++@pytest.mark.parametrize(("stage", "mode"), [
++    ("ground_truth_rules_extraction", "business_rules:extract"),
++    ("ground_truth_validation", "business_rules:validate"),
++])
++def test_compiled_business_rules_mode_is_dispatchable(tmp_path, stage, mode):
++    with _mcp_stdio(tmp_path, node_setup=_canonical_stages_only(stage)) as call:
++        result = call("assess_execution_profile", {
++            "workflow": "WORKFLOW-REFACTORING", "structural": {"kind": "documentary"},
++            "evidence": LEITURA_VERIFICADA | {"mutates": True, "impacts": ["SECURITY"]},
++        })
++        assert result["pipeline"]["etapas"][0]["agent_mode"] == mode
++        reply = call("validate_step_receipt", {"trace": result["trace"], "dispatch_query": True})
++        assert reply["status"] == "candidate", reply
++        assert reply["next_dispatch"]["agent_mode"] == mode
++
++
++@pytest.mark.parametrize("lifecycle", [False, True], ids=["legacy", "v1"])
++def test_unicode_escape_replays_same_receipt(tmp_path, lifecycle):
++    with _mcp_stdio(tmp_path) as call:
++        options = {"lifecycle_version": 1, "prepare_first": True} if lifecycle else {}
++        result = call("assess_execution_profile", {
++            "workflow": "WORKFLOW-PROMPT-SYNTHESIS", "structural": {"kind": "conceptual"},
++            "evidence": LEITURA_VERIFICADA, **options,
++        })
++        trace = result["trace"]
++        envelope = result if lifecycle else call("validate_step_receipt", {"trace": trace, "dispatch_query": True})
++        row = envelope["receipt_template"] | {
++            "receipt_id": "unicode-oracle", "banner_ref": "fixture", "status": "done",
++            "verdict_from_agent": "Revisão concluída",
++        }
++        row["step_delta"]["notes_for_next_step"] = result["profile_note"]
++        args = {"trace": trace, "n": row["n"], "agent": row["agent"], "handoff_seq": row["handoff_seq"]}
++        if lifecycle:
++            args.update(step_attempt_id=envelope["step_attempt_id"], expected_state_revision=envelope["state_revision"])
++
++        def complete(escaped):
++            return call("validate_step_receipt", args | {
++                "text": "```yaml\nreceipt: " + json.dumps(row, ensure_ascii=escaped) + "\n```",
++            })
++
++        assert complete(False)["canAdvance"]
++        replay = complete(True)
++        assert replay.get("replayed") is True, replay
+```
+
+Comando executado: `python -m pytest -n 0 -q --tb=short tests/operational_flow/_receipt_future_red.py`.
+
+Saída RED (trechos de asserção e resumo; identificadores efêmeros suprimidos), exit 1:
+
+```text
+E   AssertionError: {'trace': '<trace>', 'can_invoke': False, 'pipeline_revision': '631d13f359285795e0500437ad9a3758e1f1cfe1e1efabd4da95d937e267ab55', 'status': 'blocked', ...}
+E   assert 'blocked' == 'candidate'
+E   AssertionError: {'trace': '<trace>', 'can_invoke': False, 'pipeline_revision': '6753308fe17909b71b7928b51c8e28781da3cc9ed5dc4c1f930a4c9ff865796c', 'status': 'blocked', ...}
+E   assert 'blocked' == 'candidate'
+E   AssertionError: {'canAdvance': False, 'tracking_status': 'failed', 'reasonCode': 'receipt_replay_conflict'}
+E   assert None is True
+E   AssertionError: {'canAdvance': False, 'can_invoke': False, 'status': 'blocked', 'reasonCode': 'receipt_replay_conflict'}
+E   assert None is True
+FAILED tests/operational_flow/_receipt_future_red.py::test_compiled_business_rules_mode_is_dispatchable[ground_truth_rules_extraction-business_rules:extract]
+FAILED tests/operational_flow/_receipt_future_red.py::test_compiled_business_rules_mode_is_dispatchable[ground_truth_validation-business_rules:validate]
+FAILED tests/operational_flow/_receipt_future_red.py::test_unicode_escape_replays_same_receipt[legacy]
+FAILED tests/operational_flow/_receipt_future_red.py::test_unicode_escape_replays_same_receipt[v1]
+4 failed in 16.26s
+```
+
+### Patch B — diagnóstico HTTP no Gateway
+
+SHA-256: `42044526bb98edd78168ff6f60b212891c43655e5622628df3450de4ac5a4755`.
+
+```diff
+diff --git a/deploy/local-chat-gateway/tests/integration/test_governance_phase5.py b/deploy/local-chat-gateway/tests/integration/test_governance_phase5.py
+--- a/deploy/local-chat-gateway/tests/integration/test_governance_phase5.py
++++ b/deploy/local-chat-gateway/tests/integration/test_governance_phase5.py
+@@ -868 +868 @@
+-    with TestClient(application) as client, patch.object(
++    with TestClient(application, raise_server_exceptions=False) as client, patch.object(
+@@ -965,0 +966,19 @@
++        projections = []
++
++        async def submit_malformed_receipt(*args, **kwargs):
++            projections.append(store.get_session("bound-graph").graph_workflow)
++            await kwargs["graph_receipt"](raw_receipt)
++            return _stub_completion()
++
++        sdk.side_effect = submit_malformed_receipt
++        for raw_receipt, expected_status in [
++            ("```yaml\nreceipt: [unclosed\n```", 200),
++            ("```yaml\nreceipt:\n  verdict_from_agent: PASS\n  verdict_from_agent: FAIL\n```", 200),
++        ]:
++            response = client.post("/v1/chat/completions", json=payload, headers=headers)
++            assert response.status_code == expected_status, response.text
++            before_receipt = projections[-1]
++            assert before_receipt["trace"] == first_state["trace"]
++            assert before_receipt["completed"] == first_state["completed"]
++            assert store.get_session("bound-graph").graph_workflow == before_receipt
++
+```
+
+Comando executado: `python -m pytest -q --tb=short -c deploy/local-chat-gateway/pyproject.toml deploy/local-chat-gateway/tests/integration/test_governance_phase5.py::test_bound_gateway_dispatches_graph_then_rca_and_keeps_trace`.
+
+Saída RED (trechos de asserção e resumo; identificadores efêmeros suprimidos), exit 1:
+
+```text
+E   AssertionError: Internal Server Error
+E   assert 500 == 200
+FAILED deploy\local-chat-gateway\tests\integration\test_governance_phase5.py::test_bound_gateway_dispatches_graph_then_rca_and_keeps_trace
+1 failed, 1 warning in 4.43s
+```

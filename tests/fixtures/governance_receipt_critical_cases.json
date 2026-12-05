@@ -1,0 +1,184 @@
+{
+  "receipts": [
+    {"id": "valid-unicode", "advance": true, "runner": "allowed"},
+    {"id": "crlf", "wire": "crlf", "advance": true},
+    {"id": "duplicate-status", "wire": "duplicate-status", "advance": false, "gateway_error": "duplicate YAML key"},
+    {"id": "foreign-agent", "receipt": {"agent": "@developer"}, "advance": false, "runner": "receipt_mode_mismatch"},
+    {"id": "wrong-mode", "receipt": {"agent_mode": "jira_write"}, "advance": false, "runner": "receipt_mode_mismatch"},
+    {"id": "foreign-trace", "receipt": {"workflow_trace_id": "unrelated-corpus-workflow"}, "advance": false, "runner": "receipt_mode_mismatch"},
+    {"id": "wrong-sequence", "receipt": {"handoff_seq": 99}, "advance": false, "runner": "receipt_dispatch_mismatch"},
+    {"id": "foreign-step", "receipt": {"step_id": "unrelated-stage"}, "advance": false, "runner": "receipt_mode_mismatch"},
+    {"id": "impossible-mode-contract", "receipt": {"agent_mode_contract": 99}, "advance": false, "runner": "receipt_mode_mismatch"},
+    {"id": "negative-metadata-on-done", "receipt": {"block_reason_code": "alvo_divergente", "block_reason_detail": "Alvo divergente"}, "advance": false},
+    {"id": "invalid-conformance-type", "receipt": {"step_delta": {"mode": "readonly_analysis", "plan_conformance": {"within_allowed_files": "true", "out_of_scope_files": []}}}, "advance": false},
+    {"id": "yaml-block", "advance": true, "block": true},
+    {"id": "yaml-multiline", "advance": true, "block": true, "remove": ["verdict_from_agent"], "tail": "  verdict_from_agent: |\n    Primeira linha\n    Segunda linha\n", "parsed_path": ["verdict_from_agent"], "node_value": "Primeira linha\nSegunda linha", "gateway_value": "Primeira linha\nSegunda linha"},
+    {"id": "yaml-anchor-alias", "advance": true, "block": true, "remove": ["verdict_from_agent"], "tail": "  fixture_label: &label conclusão\n  verdict_from_agent: *label\n", "parsed_path": ["verdict_from_agent"], "node_value": "*label", "gateway_value": "conclusão"},
+    {"id": "depth-24", "advance": true, "depth": 24},
+    {"id": "depth-64", "advance": true, "depth": 64},
+    {"id": "bytes-at-cap", "advance": true, "bytes": 32768, "block": true},
+    {"id": "bytes-above-cap", "advance": false, "gateway_advance": true, "reason": "invalid_arguments", "bytes": 32769, "block": true},
+    {"id": "duplicate-plan-ref", "advance": false, "gateway_error": "duplicate YAML key", "block": true, "tail": "  plan_ref: docs/plans/implementation/20260101-010101-other.md\n"},
+    {"id": "duplicate-gate", "advance": false, "gateway_error": "duplicate YAML key", "block": true, "tail": "  gate_resolucao: approved\n"},
+    {"id": "duplicate-verdict", "advance": false, "gateway_error": "duplicate YAML key", "block": true, "tail": "  verdict_from_agent: FAIL\n"},
+    {"id": "legacy-implicit-yes", "advance": false, "gateway_advance": true, "block": true, "remove": ["step_delta"], "tail": "  step_delta:\n    mode: readonly_analysis\n    notes_for_next_step: $note\n    plan_conformance:\n      within_allowed_files: yes\n      out_of_scope_files: []\n", "parsed_path": ["step_delta", "plan_conformance", "within_allowed_files"], "node_value": "yes", "gateway_value": true},
+    {"id": "implicit-integer-handoff", "advance": true, "block": true, "remove": ["handoff_seq"], "tail": "  handoff_seq: 01\n"},
+    {"id": "incompatible-handoff-type", "advance": false, "block": true, "receipt": {"handoff_seq": [1]}},
+    {"id": "yaml-escaped-newline", "advance": true, "block": true, "remove": ["verdict_from_agent"], "tail": "  verdict_from_agent: \"linha\\nseguinte\"\n", "parsed_path": ["verdict_from_agent"], "node_value": "linha\\nseguinte", "gateway_value": "linha\nseguinte"},
+    {"id": "yaml-unicode-literal", "advance": true, "block": true, "receipt": {"verdict_from_agent": "Ação concluída"}, "parsed_path": ["verdict_from_agent"], "node_value": "Ação concluída", "gateway_value": "Ação concluída"},
+    {"id": "yaml-unicode-escape", "advance": true, "block": true, "remove": ["verdict_from_agent"], "tail": "  verdict_from_agent: \"A\\u00e7\\u00e3o conclu\\u00edda\"\n", "parsed_path": ["verdict_from_agent"], "node_value": "A\\u00e7\\u00e3o conclu\\u00edda", "gateway_value": "Ação concluída"},
+    {"id": "yaml-block-crlf", "advance": true, "block": true, "wire": "crlf"},
+    {"id": "failed-readonly", "advance": false, "negative": "failed", "receipt": {"status": "failed"}},
+    {"id": "blocked-with-reason", "advance": false, "negative": "blocked", "receipt": {"status": "blocked", "block_reason_code": "alvo_divergente", "block_reason_detail": "Alvo divergente"}}
+  ],
+  "workflows": [
+    {
+      "workflow": "WORKFLOW-BUG-FIX",
+      "profile": "STRICT",
+      "stages": [
+        ["graph_grounding", "@codegraph-engine", "context_grounding", "none", false],
+        ["triagem_rca", "@debugger", "triage", "none", false],
+        ["plano_materializacao", "@docs-engineer", "author", "none", false],
+        ["revisao_plano", "@plan-critic", "default", "none", false],
+        ["red_test_caracterizacao", "@test-engineer", "default", "human_explicit", true],
+        ["correcao_minima", "@developer", "default", "none", true],
+        ["validacao_green", "@test-engineer", "default", "none", false],
+        ["structural_impact_gate", "@codegraph-engine", "structural_delta", "none", false],
+        ["revisao_codigo", "@code-review", "geral", "none", false],
+        ["revisao_seguranca", "@security-reviewer", "default", "none", false]
+      ]
+    },
+    {
+      "workflow": "WORKFLOW-REFACTORING",
+      "profile": "STRICT",
+      "stages": [
+        ["dependency_blast_radius", "@codegraph-engine", "architecture_analysis", "none", false],
+        ["ground_truth_rules_extraction", "@docs-engineer", "business_rules:extract", "none", false],
+        ["refactor_plan", "@arch-advisor", "refactoring_planning", "none", false],
+        ["security_checkpoint", "@security-reviewer", "default", "none", false],
+        ["plan_materialization", "@docs-engineer", "author", "none", false],
+        ["plan_review", "@plan-critic", "default", "none", false],
+        ["characterization_tests", "@test-engineer", "default", "human_explicit", true],
+        ["refactor_execution", "@developer", "default", "none", true],
+        ["ground_truth_validation", "@code-review", "business_rules:validate", "none", false],
+        ["structural_impact_gate", "@codegraph-engine", "structural_delta", "none", false],
+        ["code_review", "@code-review", "geral", "none", false],
+        ["security_review", "@security-reviewer", "default", "none", false]
+      ]
+    },
+    {
+      "workflow": "WORKFLOW-TECHNICAL-ANALYSIS",
+      "profile": "STRICT",
+      "stages": [
+        ["mapeamento_estrutural", "@codegraph-engine", "architecture_analysis", "none", false],
+        ["parecer_tecnico", "@arch-advisor", "solution", "none", false],
+        ["analise_seguranca", "@security-reviewer", "default", "none", false]
+      ]
+    },
+    {
+      "workflow": "WORKFLOW-FEATURE-DEVELOPMENT",
+      "profile": "STRICT",
+      "stages": [
+        ["estruturacao_prompt", "@arch-advisor", "prompt_synthesis", "none", false],
+        ["elicitacao_requisitos", "@arch-advisor", "requirements", "none", false],
+        ["blueprint_tecnico", "@arch-advisor", "solution", "none", false],
+        ["estrategia_testes", "@arch-advisor", "test_strategy", "none", false],
+        ["checkpoint_seguranca", "@security-reviewer", "default", "none", false],
+        ["plano_implementacao", "@arch-advisor", "feature_planning", "none", false],
+        ["plano_materializacao", "@docs-engineer", "author", "none", false],
+        ["revisao_plano", "@plan-critic", "default", "none", false],
+        ["testes_red", "@test-engineer", "default", "human_explicit", true],
+        ["implementacao", "@developer", "default", "none", true],
+        ["testes_pos_implementacao", "@test-engineer", "default", "none", true],
+        ["validacao_runtime", "@test-engineer", "default", "none", false],
+        ["revisao_codigo", "@code-review", "geral", "none", false],
+        ["revisao_seguranca", "@security-reviewer", "default", "none", false],
+        ["preparacao_pr", "@pr-gatekeeper", "default", "none", false]
+      ]
+    },
+    {
+      "workflow": "WORKFLOW-GOVERNANCE-MAINTENANCE",
+      "profile": "STRICT",
+      "stages": [
+        ["diagnostico_readonly", "@agent-auditor", "default", "none", false],
+        ["plano_materializacao", "@docs-engineer", "author", "none", false],
+        ["revisao_plano", "@plan-critic", "default", "none", false],
+        ["execucao_governada", "@governance-maintainer", "default", "human_explicit", true],
+        ["quality_gate_governanca", "@agent-auditor", "default", "none", false]
+      ]
+    },
+    {
+      "workflow": "WORKFLOW-DEPENDENCY-VULNERABILITY-REMEDIATION",
+      "profile": "STRICT",
+      "stages": [
+        ["triagem_vulnerabilidade", "@security-reviewer", "default", "none", false],
+        ["blast_radius_dependencia", "@codegraph-engine", "architecture_analysis", "none", false],
+        ["plano_implementacao", "@arch-advisor", "feature_planning", "none", false],
+        ["plano_materializacao", "@docs-engineer", "author", "none", false],
+        ["revisao_plano", "@plan-critic", "default", "none", false],
+        ["bump_manifesto", "@developer", "default", "human_explicit", true],
+        ["adaptacao_breaking_changes", "@developer", "default", "none", true],
+        ["validacao_regressao", "@test-engineer", "default", "none", false],
+        ["structural_impact_gate", "@codegraph-engine", "structural_delta", "none", false],
+        ["revisao_codigo", "@code-review", "geral", "none", false],
+        ["gate_sca", "@security-reviewer", "default", "none", false]
+      ]
+    },
+    {
+      "workflow": "WORKFLOW-FRAMEWORK-MIGRATION",
+      "profile": "STRICT",
+      "stages": [
+        ["avaliacao_compatibilidade", "@arch-advisor", "solution", "none", false],
+        ["inventario_dependencias", "@codegraph-engine", "architecture_analysis", "none", false],
+        ["extracao_regras", "@docs-engineer", "business_rules:extract", "none", false],
+        ["blueprint_migracao", "@arch-advisor", "solution", "none", false],
+        ["plano_materializacao", "@docs-engineer", "author", "none", false],
+        ["revisao_plano", "@plan-critic", "default", "none", false],
+        ["testes_caracterizacao", "@test-engineer", "default", "human_explicit", true],
+        ["blast_radius_lote", "@codegraph-engine", "architecture_analysis", "none", false],
+        ["reescrita_codemod", "@developer", "default", "none", true],
+        ["validacao_incremental_lote", "@codegraph-engine", "migration_validation", "none", false],
+        ["testes_paridade", "@test-engineer", "default", "none", true],
+        ["structural_impact_gate", "@codegraph-engine", "migration_validation", "none", false],
+        ["validacao_regras", "@code-review", "business_rules:validate", "none", false],
+        ["auditoria_reversa", "@docs-engineer", "author", "none", false],
+        ["validacao_runtime", "@test-engineer", "default", "none", false],
+        ["revisao_codigo", "@code-review", "geral", "none", false],
+        ["revisao_seguranca", "@security-reviewer", "default", "none", false]
+      ]
+    },
+    {
+      "workflow": "WORKFLOW-RELEASE-READINESS",
+      "profile": "STRICT",
+      "stages": [
+        ["compatibilidade_contratos", "@arch-advisor", "solution", "none", false],
+        ["varredura_seguranca", "@security-reviewer", "default", "none", false],
+        ["higiene_repositorio", "@agent-auditor", "repo_hygiene", "none", false],
+        ["changelog_semver", "@pr-gatekeeper", "default", "none", false],
+        ["documentacao_release", "@docs-engineer", "author", "human_explicit", true],
+        ["veredito_release", "@code-review", "geral", "none", false]
+      ]
+    },
+    {
+      "workflow": "WORKFLOW-PROMPT-SYNTHESIS",
+      "profile": "STRICT",
+      "stages": [
+        ["elicitacao", "@arch-advisor", "requirements", "none", false],
+        ["pesquisa_contexto", "@deep-search", "default", "none", false],
+        ["sintese_prompt", "@arch-advisor", "prompt_synthesis", "none", false]
+      ]
+    },
+    {
+      "workflow": "WORKFLOW-UI-LAYOUT",
+      "profile": "STRICT",
+      "stages": [
+        ["plano_ui", "@arch-advisor", "solution", "none", false],
+        ["plano_materializacao", "@docs-engineer", "author", "none", false],
+        ["revisao_plano", "@plan-critic", "default", "none", false],
+        ["setup_auth", "@test-engineer", "default", "human_explicit", true],
+        ["loop_vfl", "@developer", "default", "none", true],
+        ["revisao_codigo", "@code-review", "geral", "none", false]
+      ]
+    }
+  ]
+}
