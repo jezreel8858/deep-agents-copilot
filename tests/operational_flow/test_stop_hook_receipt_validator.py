@@ -1431,7 +1431,9 @@ def test_mcp_graph_policy_enforces_receipt_and_prerequisite(tmp_path: Path) -> N
     ])
     profile, candidate, declared, missing, prerequisite = map(_tool_result, replies)
     assert_receipt_template_equivalence(candidate)
-    assert candidate["receipt_template"]["step_delta"]["graph_evidence_ref"] == "<preencher_resultado_da_etapa>"
+    assert "graph_evidence_ref" not in candidate["receipt_template"]["step_delta"]
+    assert "graph_evidence" not in candidate["receipt_template"]["step_delta"]
+    assert "use graph_evidence_ref ou graph_evidence" in candidate["receipt_yaml"]
     assert declared["reasonCode"] == "receipt_not_done" and not declared["canAdvance"]
     assert declared["block_reason_source"] == "delegate_declared"
     assert declared["block_reason_code"] == "graph_evidence_inconclusive"
@@ -2588,6 +2590,196 @@ require(process.argv[1]);
             assert submit(final, done(final))["canAdvance"] is True
 
 
+
+def _canonical_stages_only(*ids, preceding_scope_verified=False):
+    # Isolate the original stage(s) in the canonical mold. Compilation, gates and receipt validation are real.
+    node_setup = r"""
+const child = require('node:child_process');
+const spawn = child.spawnSync;
+const ids = __STAGES__;
+const precedingScopeVerified = __PRECEDING_SCOPE_VERIFIED__;
+child.spawnSync = (exe, args, options) => {
+  if (args.at(-1).endsWith('graph_policy.py')) {
+    const req = JSON.parse(options.input);
+    const workflow = req.templates?.workflows?.[req.workflow];
+    if (workflow) {
+      workflow.stages = workflow.stages.filter((stage) => ids.includes(stage.nome));
+      if (workflow.stages.length !== ids.length) throw new Error('missing canonical stage');
+      const result = spawn(exe, args, { ...options, input: JSON.stringify(req) });
+      if (!precedingScopeVerified || result.status !== 0) return result;
+      // The earlier graph/scope stages are not part of this receipt fixture.
+      // Model their confirmation at the compiler boundary, not in receipt validation.
+      const compiled = JSON.parse(result.stdout);
+      for (const stage of (compiled.compiled || compiled).pipeline?.etapas || []) {
+        delete stage.requires_scope_reassessment;
+      }
+      return { ...result, stdout: JSON.stringify(compiled) };
+    }
+  }
+  return spawn(exe, args, options);
+};
+require(process.argv[1]);
+"""
+    return node_setup.replace("__STAGES__", json.dumps(ids)).replace(
+        "__PRECEDING_SCOPE_VERIFIED__", json.dumps(preceding_scope_verified),
+    )
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js indisponível")
+@pytest.mark.parametrize("lifecycle", [False, True])
+@pytest.mark.parametrize("workflow,stage_id,reason", [
+    ("WORKFLOW-FEATURE-DEVELOPMENT", "testes_red", "test_last"),
+    ("WORKFLOW-FEATURE-DEVELOPMENT", "testes_pos_implementacao", "tdd_ja_coberto"),
+    ("WORKFLOW-REFACTORING", "characterization_tests", "cobertura_existente_suficiente"),
+    ("WORKFLOW-DEPENDENCY-VULNERABILITY-REMEDIATION", "adaptacao_breaking_changes", "compilacao_sem_quebra"),
+    ("WORKFLOW-FRAMEWORK-MIGRATION", "testes_caracterizacao", "cobertura_existente_suficiente"),
+    ("WORKFLOW-RELEASE-READINESS", "documentacao_release", "documentacao_atualizada"),
+    ("WORKFLOW-FEATURE-DEVELOPMENT", "implementacao", None),
+])
+def test_conditional_stage_without_new_artifact_uses_canonical_condition(tmp_path, lifecycle, workflow, stage_id, reason):
+    stages = ["testes_red", stage_id] if stage_id == "testes_pos_implementacao" else [stage_id]
+    plan_ref = "docs/plans/implementation/20261205-020200-no-op-test.md"
+    with _mcp_stdio(tmp_path, node_setup=_canonical_stages_only(*stages, preceding_scope_verified=True)) as call:
+        evidence = LEITURA_VERIFICADA | {"mutates": True}
+        assess = {"workflow": workflow, "evidence": evidence, "structural": {"kind": "documentary", "plan_ref": plan_ref}}
+        first = call("assess_execution_profile", assess | ({"lifecycle_version": 1} if lifecycle else {}))
+        if first.get("pipeline_error") == "lifecycle_store_unavailable":
+            pytest.skip("node:sqlite indisponível")
+        assert first.get("pipeline_error") is None, first
+        trace = first["trace"]
+
+        def step(**args):
+            return call("validate_step_receipt", {"trace": trace, **args})
+
+        if lifecycle:
+            refused = step(prepare_step=True, expected_state_revision=first["state_revision"])
+            assert refused["reasonCode"] == "workflow_gate_required"
+        locked = call("assess_execution_profile", assess | {"trace": trace, "locked": True}
+                      | ({"expected_state_revision": first["state_revision"]} if lifecycle else {}))
+        assert locked["locked"], locked
+
+        def dispatch():
+            candidate = step(dispatch_query=True)
+            if lifecycle:
+                return step(prepare_step=True, expected_state_revision=candidate["state_revision"])
+            return candidate
+
+        def done(env):
+            key = env["next_dispatch"]["step_id"]
+            entry = env["receipt_template"] | {
+                "receipt_id": "condition-" + key, "banner_ref": "especialista", "status": "done",
+                "verdict_from_agent": "Condicao avaliada",
+                "gate_resolucao": "approved" if env["next_dispatch"]["gate"] == "human_explicit" else "none",
+            }
+            entry["step_delta"] = {
+                "mode": "mutation", "files_modified": [], "files_created": [],
+                "notes_for_next_step": locked["profile_note"],
+                "plan_conformance": {"within_allowed_files": True, "out_of_scope_files": []},
+            }
+            return entry
+
+        def submit(env, receipt):
+            return step(n=receipt["n"], agent=receipt["agent"], handoff_seq=receipt["handoff_seq"],
+                        text="```yaml\nreceipt: " + json.dumps(receipt) + "\n```",
+                        **({"step_attempt_id": env["step_attempt_id"],
+                            "expected_state_revision": env["state_revision"]} if lifecycle else {}))
+
+        if len(stages) == 2:
+            red = dispatch()
+            receipt = done(red) | {"artefato": "tests/test_payment.py"}
+            receipt["step_delta"]["files_created"] = [{"path": "tests/test_payment.py", "purpose": "Teste RED"}]
+            accepted = submit(red, receipt)
+            assert accepted["canAdvance"] is True, accepted
+
+        candidate = dispatch()
+        assert candidate.get("next_dispatch", {}).get("step_id") == stage_id, candidate
+        assert_receipt_template_equivalence(candidate)
+        assert candidate["receipt_template"]["artefato"] == "<preencher_resultado_da_etapa>"
+        raw = done(candidate) | {"artefato": "N/A"}
+        no_op = raw["step_delta"] | {"condition_not_applicable": reason or "test_last",
+                                    "verification_command_output": "Verificação do módulo: condição não satisfeita"}
+        assert submit(candidate, raw)["reasonCode"] == "receipt_invalid"
+        assert submit(candidate, raw | {"step_delta": no_op | {"condition_not_applicable": True}})["reasonCode"] == "receipt_invalid"
+        assert submit(candidate, raw | {"step_delta": no_op | {"verification_command_output": ""}})["reasonCode"] == "receipt_invalid"
+        assert submit(candidate, raw | {"step_delta": no_op | {"files_modified": ["src/payment.py"]}})["reasonCode"] == "receipt_invalid"
+        assert submit(candidate, raw | {"step_delta": no_op, "plan_ref": "N/A"})["reasonCode"] == "receipt_invalid"
+        if candidate["next_dispatch"]["gate"] == "human_explicit":
+            assert submit(candidate, raw | {"gate_resolucao": "none", "step_delta": no_op})["reasonCode"] == "receipt_invalid"
+        result = submit(candidate, raw | {"step_delta": no_op})
+        if reason is None:
+            assert result["reasonCode"] == "receipt_invalid" and not result["canAdvance"]
+        else:
+            assert ("condition_not_applicable: " + reason) in candidate["receipt_yaml"]
+            assert result["canAdvance"] is True, result
+            assert step(dispatch_query=True)["status"] == "no_pending_stage"
+
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js indisponível")
+def test_graph_first_optional_template_accepts_authorized_skip(tmp_path):
+    with _mcp_stdio(tmp_path, node_setup=_canonical_stages_only("structural_impact_gate")) as call:
+        assessment = call("assess_execution_profile", {
+            "workflow": "WORKFLOW-RELEASE-READINESS", "evidence": LEITURA_VERIFICADA,
+            "structural": {"kind": "local", "baseline": "a" * 40},
+        })
+        trace = assessment["trace"]
+        lookup = {"trace": trace, "dispatch_query": True}
+        candidate = call("validate_step_receipt", lookup)
+        assert candidate["status"] == "candidate", candidate
+        assert assessment["pipeline"]["etapas"][0]["graph_requirement"]["level"] == "optional"
+        assert_receipt_template_equivalence(candidate)
+        assert "graph_skip_reason" in candidate["receipt_yaml"]
+        receipt = candidate["receipt_template"] | {
+            "receipt_id": "optional-proof", "banner_ref": "codegraph-engine",
+            "status": "done", "verdict_from_agent": "Comparação opcional indisponível",
+        }
+        delta = receipt["step_delta"] | {"notes_for_next_step": assessment["profile_note"]}
+        assert not {"graph_evidence_ref", "graph_evidence", "graph_skip_reason"} & delta.keys()
+
+        def send(evidence_fields):
+            text = "```yaml\nreceipt: " + json.dumps(receipt | {"step_delta": delta | evidence_fields}) + "\n```"
+            return call("validate_step_receipt", {
+                "trace": trace, "n": receipt["n"], "agent": receipt["agent"],
+                "handoff_seq": receipt["handoff_seq"], "text": text,
+            })
+
+        assert send({"graph_skip_reason": "improvisado"})["reasonCode"] == "graph_evidence_required"
+        assert send({"graph_skip_reason": "graph_unavailable", "graph_evidence": {"mode": "structural_delta"}})[
+            "reasonCode"] == "graph_evidence_invalid"
+        assert call("validate_step_receipt", lookup) == candidate
+        accepted = send({"graph_skip_reason": "graph_unavailable"})
+        assert accepted["canAdvance"] is True, accepted
+        assert call("validate_step_receipt", lookup)["status"] == "no_pending_stage"
+
+
+def test_graph_first_kernel_accepts_ordered_multiple_evidence(monkeypatch):
+    monkeypatch.syspath_prepend(str(REPO_ROOT / "tools/headless-governance-runner/src"))
+    from governance_runner.routing.graph_policy import validate_step
+
+    modes = ["architecture_analysis", "cross_repo"]
+    requirement = {"level": "required", "project": "core", "mode": modes[0], "modes": modes}
+    stage = {"step_id": "mapping", "nome": "mapping", "n": 1, "agent": "@codegraph-engine",
+             "gate": "none", "graph_requirement": requirement}
+    pipeline = {"etapas": [stage], "workflow_trace_id": "wf-multi"}
+    claims = [{"mode": mode, "project": "core"} for mode in modes]
+    observed = []
+
+    def verify(root, claim, expected):
+        observed.append(expected["mode"])
+        return "allowed" if claim["mode"] == expected["mode"] and claim["project"] == expected["project"] else "graph_evidence_scope_mismatch"
+
+    def submit(entries):
+        delta = {"mode": "readonly_analysis", "graph_evidence": entries,
+                 "plan_conformance": {"within_allowed_files": True, "out_of_scope_files": []}}
+        return validate_step(REPO_ROOT, pipeline, {}, 1, "@codegraph-engine", delta, verify=verify, completed={})
+
+    verdict = submit(claims)
+    assert verdict["reasonCode"] == "allowed" and verdict["claim"] == claims
+    assert observed == modes
+    assert submit(claims[::-1])["reasonCode"] == "graph_evidence_scope_mismatch"
+    assert submit(claims[:1])["reasonCode"] == "graph_evidence_required"
+
+
 @pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
 def test_lifecycle_negotiation():
     expected = {"evidence": LEITURA_VERIFICADA, "workflow": "WORKFLOW-PROMPT-SYNTHESIS",
@@ -3109,7 +3301,8 @@ def test_lifecycle_rollback_compatible_snapshot_retains_cas_and_completed_histor
 
 
 @pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
-def test_lifecycle_preserves_native_graph_evidence_after_rejected_scope_and_restart(tmp_path, capsys, monkeypatch):
+@pytest.mark.parametrize("representation", ["reference", "inline"])
+def test_lifecycle_preserves_native_graph_evidence_after_rejected_scope_and_restart(tmp_path, capsys, monkeypatch, representation):
     import sys
 
     from tools.bootstrap.graph_evidence import result_for, verify
@@ -3126,10 +3319,11 @@ def test_lifecycle_preserves_native_graph_evidence_after_rejected_scope_and_rest
 
     root = fixture_root(tmp_path)
     # A chain of real imports and calls across files gives the native producer multiple facts to verify.
+    count = 24 if representation == "reference" else 3
     files = {f"part{i}.ts": f"export function part{i}(x: number) {{ return x + {i}; }}\n"
-             for i in range(24)}
-    files["main.ts"] = "".join(f'import {{ part{i} }} from "./part{i}";\n' for i in range(24))
-    files["main.ts"] += "export function run() { return " + " + ".join(f"part{i}(1)" for i in range(24)) + "; }\n"
+             for i in range(count)}
+    files["main.ts"] = "".join(f'import {{ part{i} }} from "./part{i}";\n' for i in range(count))
+    files["main.ts"] += "export function run() { return " + " + ".join(f"part{i}(1)" for i in range(count)) + "; }\n"
     project = repo(tmp_path / "project", files)
     command = ("add", "--allow-root", str(tmp_path), "--id", "api", "--path", str(project))
     proposal = invoke(root, capsys, *command)
@@ -3160,6 +3354,8 @@ def test_lifecycle_preserves_native_graph_evidence_after_rejected_scope_and_rest
                                             "expected_state_revision": assessment["state_revision"]})
     step = attempt["next_dispatch"]
     assert step["agent"] == "@codegraph-engine" and step["agent_mode"] == "architecture_analysis"
+    assert_receipt_template_equivalence(attempt)
+    assert "graph_evidence_ref" not in attempt["receipt_template"]["step_delta"]
 
     def proof(target):
         return result_for(root, "api", "architecture_analysis", (), roots=(tmp_path,),
@@ -3202,8 +3398,9 @@ def test_lifecycle_preserves_native_graph_evidence_after_rejected_scope_and_rest
     assert wrong_list["canAdvance"] is False and wrong_list["reasonCode"] == "graph_evidence_scope_mismatch"
     current = call("validate_step_receipt", {"trace": trace, "dispatch_query": True})
     assert current["state_revision"] == attempt["state_revision"]
-    accepted = submit(evidence)
+    fields = {"graph_evidence": evidence} if representation == "inline" else None
+    accepted = submit(evidence, graph_fields=fields)
     assert accepted["canAdvance"], accepted
-    replay = submit(evidence)
+    replay = submit(evidence, graph_fields=fields)
     assert replay["replayed"] and replay["completion_state_revision"] == accepted["completion_state_revision"]
     assert not replay["canAdvance"] and "next_dispatch" not in replay

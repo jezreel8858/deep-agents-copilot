@@ -579,8 +579,10 @@ function persistWorkflowState(next, previous) {
 }
 
 function candidateReceipt(stored, next) {
-  const receipt_template = buildReceiptTemplate(stored, stored.trace, next);
-  return { receipt_template, receipt_yaml: formatReceiptYamlTemplate(receipt_template) };
+  const stage = stored.pipeline.etapas.find((entry) => entry.step_id === next.step_id);
+  const requirements = receiptRequirements(stored, stage, next.agent);
+  const receipt_template = buildReceiptTemplate(stored, stored.trace, next, requirements);
+  return { receipt_template, receipt_yaml: formatReceiptYamlTemplate(receipt_template, requirements) };
 }
 
 function lifecycleFields(stored) {
@@ -948,9 +950,11 @@ function resolveTechnicalContext(project, args) {
             || !technicalManifestCurrent(value.dependency_manifest, root))) {
           return { context_status: 'blocked', reason: 'technical_dependencies_changed' };
         }
+        const testOrder = ['test-first', 'test-last'].includes(value.test_order) ? value.test_order : prior?.testOrder;
         stored.technicalDelivery = {
           step: args.step_id, role: '@' + args.role, module: value.module, mode: value.mode,
           project: args.id, phases: { ...prior?.phases, [args.phase]: value.technical_context_digest },
+          ...(testOrder ? { testOrder } : {}),
           digest: args.phase === (rule?.phase ?? args.phase) ? value.technical_context_digest : prior?.digest,
           ...(lifecycle ? { attemptId: stored.attempt.id,
             manifests: { ...prior?.manifests, [args.phase]: value.dependency_manifest },
@@ -1185,6 +1189,15 @@ function isPlanReference(value) {
     && /^docs\/plans\/[a-z-]+\/[A-Za-z0-9][A-Za-z0-9._-]{0,190}\.md$/.test(value);
 }
 
+const CONDITIONAL_NO_OP = new Map([
+  ['testes_red', 'test_last'],
+  ['testes_pos_implementacao', 'tdd_ja_coberto'],
+  ['characterization_tests', 'cobertura_existente_suficiente'],
+  ['adaptacao_breaking_changes', 'compilacao_sem_quebra'],
+  ['testes_caracterizacao', 'cobertura_existente_suficiente'],
+  ['documentacao_release', 'documentacao_atualizada'],
+]);
+
 function receiptRequirements(stored, stage, agent) {
   const contract = stage.output_contracts?.[agent];
   const materializes = contract === 'materialized_plan';
@@ -1205,8 +1218,26 @@ function receiptRequirements(stored, stage, agent) {
     contract, materializes, reviewsPlan, checksExecution, plan,
     planRef: !materializes && plan ? (reviewsPlan ? priorPlan || registeredPlan : registeredPlan || priorPlan) : undefined,
     artifact: materializes || stage.mutates === true,
+    conditionalNoOp: stage.mutates === true && !contract && isResultText(stage.condicao)
+      ? CONDITIONAL_NO_OP.get(stage.step_id) : undefined,
+    graphEvidence: stage.graph_requirement,
     gate: stage.gate === 'human_explicit',
   };
+}
+
+function validConditionalNoOp(stored, stage, agent, delta, requirements) {
+  if (!requirements.conditionalNoOp || delta.condition_not_applicable !== requirements.conditionalNoOp
+      || !isResultText(delta.verification_command_output)
+      || !Array.isArray(delta.files_modified) || delta.files_modified.length
+      || !Array.isArray(delta.files_created) || delta.files_created.length) return false;
+
+  const technical = stored.technicalDelivery;
+  const testOrder = technical?.step === stage.step_id && technical.role === agent ? technical.testOrder : undefined;
+  if (stage.step_id === 'testes_red' && testOrder && testOrder !== 'test-last') return false;
+  if (stage.step_id === 'testes_pos_implementacao') {
+    return testOrder !== 'test-last' && stored.completed.get('testes_red')?.authoredRedTests === true;
+  }
+  return true;
 }
 
 function validReceiptFiles(value, descriptionKey) {
@@ -1217,10 +1248,8 @@ function validReceiptFiles(value, descriptionKey) {
   });
 }
 
-function buildReceiptTemplate(stored, trace, next) {
+function buildReceiptTemplate(stored, trace, next, requirements) {
   const note = profileNote(stored.assessment);
-  const stage = stored.pipeline.etapas.find((entry) => entry.step_id === next.step_id);
-  const requirements = receiptRequirements(stored, stage, next.agent);
   const { contract } = requirements;
   const graphDigest = next.delivery_digests?.[next.agent];
   const technical = stored.technicalDelivery;
@@ -1251,13 +1280,11 @@ function buildReceiptTemplate(stored, trace, next) {
       ...(contract === 'materialized_plan' ? { materialized_plan_ref: PENDING_RESULT } : {}),
       ...(contract === 'business_rules_validation' ? { business_rules_validation: PENDING_RESULT } : {}),
       ...(graphDigest ? { graph_delivery_digest: graphDigest, consumed_graph_evidence_ids: PENDING_RESULT } : {}),
-      ...(stage?.graph_requirement?.level === 'required' && next.agent === '@codegraph-engine'
-        ? { graph_evidence_ref: PENDING_RESULT } : {}),
       ...(next.technical_context?.[next.agent] ? { technical_context_digest: technicalDigest ?? PENDING_RESULT } : {}),
     },
   };
 }
-function formatReceiptYamlTemplate(template) {
+function formatReceiptYamlTemplate(template, requirements) {
   const lines = ['```yaml', 'receipt:'];
   function appendMap(value, indent) {
     for (const [key, field] of Object.entries(value)) {
@@ -1270,6 +1297,19 @@ function formatReceiptYamlTemplate(template) {
     }
   }
   appendMap(template, '  ');
+  if (requirements.conditionalNoOp) {
+    lines.push('# Sem alteração: informe step_delta.condition_not_applicable: ' + requirements.conditionalNoOp
+      + ' com verification_command_output, listas vazias e artefato: N/A. Preserve plano e gate.');
+  }
+  if (requirements.graphEvidence) {
+    lines.push('# Em step_delta, use graph_evidence_ref ou graph_evidence; não use os dois.');
+    if (requirements.graphEvidence.modes?.length > 1 || requirements.graphEvidence.affected_projects) {
+      lines.push('# Entregue as evidências em lista, na ordem canônica dos modos ou projetos.');
+    }
+    if (requirements.graphEvidence.level === 'optional') {
+      lines.push('# Sem evidência, use graph_skip_reason somente se a contingência do kernel se aplicar.');
+    }
+  }
   lines.push('```');
   return lines.join('\n');
 }
@@ -1328,6 +1368,9 @@ function validateGraphReceipt(stored, expected, delta, output) {
     inconclusive_evidence_ids: verdict.inconclusive_evidence_ids,
     ...(stage.output_contracts?.[expected.agent] === 'materialized_plan'
       ? { materializedPlanRef: delta.materialized_plan_ref } : {}),
+    ...(stage.step_id === 'testes_red' ? {
+      authoredRedTests: Boolean(delta.files_modified?.length || delta.files_created?.length),
+    } : {}),
   });
   return null;
 }
@@ -1674,6 +1717,8 @@ function checkStepReceipt({ text, ...expected }, lifecycleState) {
     return { canAdvance: false, tracking_status: receipt.status, reasonCode: 'receipt_not_done', ...result };
   }
   const requirements = receiptRequirements(stored, stage, expected.agent);
+  const claimsNoOp = Object.hasOwn(delta, 'condition_not_applicable');
+  const noOp = claimsNoOp && validConditionalNoOp(stored, stage, expected.agent, delta, requirements);
   const invalidResults = [...RECEIPT_FIELDS, 'step_delta'].filter((key) => hasPendingReceiptField(receipt[key]));
   for (const [key, description] of [['files_modified', 'summary'], ['files_created', 'purpose']]) {
     const required = stage.mutates || (requirements.materializes && key === 'files_created');
@@ -1681,9 +1726,15 @@ function checkStepReceipt({ text, ...expected }, lifecycleState) {
       invalidResults.push('step_delta.' + key);
     }
   }
+  if (claimsNoOp && (!noOp || receipt.artefato.trim().toLowerCase() !== 'n/a')) {
+    invalidResults.push('step_delta.condition_not_applicable');
+  }
+  if (requirements.graphEvidence && delta.graph_skip_reason && (delta.graph_evidence_ref || delta.graph_evidence)) {
+    return fail('graph_evidence_invalid');
+  }
   if (notes === note + ' <observações do delegado>') invalidResults.push('step_delta.notes_for_next_step');
   for (const [key, required] of [['receipt_id', true], ['banner_ref', true], ['verdict_from_agent', true],
-    ['artefato', requirements.artifact], ['plan_ref', requirements.plan], ['gate_resolucao', requirements.gate]]) {
+    ['artefato', requirements.artifact && !noOp], ['plan_ref', requirements.plan], ['gate_resolucao', requirements.gate]]) {
     if (required && !isResultText(receipt[key])) invalidResults.push(key);
   }
   for (const [key, sentinel] of [['artefato', 'n/a'], ['plan_ref', 'n/a'], ['gate_resolucao', 'none']]) {
@@ -1691,7 +1742,7 @@ function checkStepReceipt({ text, ...expected }, lifecycleState) {
   }
   if (requirements.plan && (!isPlanReference(receipt.plan_ref)
       || (requirements.planRef && receipt.plan_ref !== requirements.planRef))) invalidResults.push('plan_ref');
-  if (requirements.artifact && normalizeProjectPath(receipt.artefato) === null) invalidResults.push('artefato');
+  if (requirements.artifact && !noOp && normalizeProjectPath(receipt.artefato) === null) invalidResults.push('artefato');
   if (requirements.materializes && (!isPlanReference(delta.materialized_plan_ref)
       || delta.materialized_plan_ref !== receipt.plan_ref || receipt.artefato !== delta.materialized_plan_ref)) {
     invalidResults.push('step_delta.materialized_plan_ref');

@@ -79,6 +79,30 @@ def test_shared_kernel_decision_is_deterministic(case: dict) -> None:
         decision.allowed = False
 
 
+@pytest.mark.parametrize("fields,allowed", [
+    ({"status": "done"}, True),
+    ({"status": "blocked", "block_reason_code": "alvo_divergente", "block_reason_detail": "Outro alvo"}, True),
+    ({"status": "failed", "block_reason_code": "PREFLIGHT_REQUIRED", "block_reason_detail": "Falta prova"}, True),
+    ({"status": "done", "block_reason_code": "alvo_divergente", "block_reason_detail": "Outro alvo"}, False),
+    ({"status": "blocked", "block_reason_code": "alvo_divergente"}, False),
+    ({"status": "blocked", "block_reason_detail": "Sem código"}, False),
+    ({"status": "failed", "block_reason_code": [], "block_reason_detail": "Inválido"}, False),
+    ({"status": "blocked", "block_reason_code": "alvo_divergente", "block_reason_detail": "  "}, False),
+])
+def test_shared_python_receipt_rejects_contradictory_block_fields(fields, allowed):
+    from governance_runner.routing.graph_policy import receipt_matches_dispatch
+    from governance_runner.routing.model import GraphCompletion
+
+    stage = {"step_id": "parecer", "agent_mode_contract": 1, "agent_modes": {"@arch-advisor": "solution"}}
+    identity = {"workflow_trace_id": "wf-proof", "step_id": "parecer", "agent": "@arch-advisor",
+                "agent_mode_contract": 1, "agent_mode": "solution"}
+    assert receipt_matches_dispatch(identity | fields, stage, "wf-proof") is allowed
+    if fields["status"] != "done" or "block_reason_code" in fields:
+        # Runner's graph completion is a typed success input, not a receipt lifecycle.
+        with pytest.raises(TypeError):
+            GraphCompletion(number=1, delta={}, **identity, **fields)
+
+
 def test_receipt_schema_requires_canonical_plan_conformance_fields():
     import yaml
 

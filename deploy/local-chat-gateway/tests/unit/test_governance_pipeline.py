@@ -824,6 +824,16 @@ def test_gateway_graph_receipt_attributes_completion_to_authorized_alternative()
     assert accept(receipt | {"agent": "@developer"}) is None
     assert accept(receipt | {"status": "blocked", "block_reason_code": "alvo_divergente",
                              "block_reason_detail": "Alvo mudou"}) is None
+    structured = {"block_reason_code": "alvo_divergente", "block_reason_detail": "Alvo mudou"}
+    for invalid in (
+        structured,
+        {"block_reason_code": "alvo_divergente"},
+        {"block_reason_detail": "Sem código"},
+        {"block_reason_code": [], "block_reason_detail": "Inválido"},
+        {"block_reason_code": "alvo_divergente", "block_reason_detail": ""},
+    ):
+        assert accept(receipt | invalid) is None
+    assert accept(receipt | {"status": "failed"} | structured) is None
     assert not state["completed"]
     accepted = accept(receipt)
     assert accepted is not None

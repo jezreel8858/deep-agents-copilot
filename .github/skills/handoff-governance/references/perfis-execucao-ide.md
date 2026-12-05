@@ -207,7 +207,14 @@ o prefixo do motivo na forma legada. Encaminha ao Router sem promover
 teste pós-execução ou conformidade usa a referência conhecida pelo runtime,
 quando disponível, e marca pendência nos demais casos aplicáveis. Na etapa
 de materialização, a referência é à entrega DRAFT efetiva; não confirma
-aprovação. Para Graph-First, preencher `graph_evidence_ref` ou usar
-`graph_evidence` e remover o marcador do campo de referência. O formato singular
-ou múltiplo segue o requisito do kernel; preserve `graph_skip_reason` quando a
-contingência canônica o permitir.
+aprovação. Em etapa mutativa com condição canônica, se a condição não se aplicar,
+use o código `step_delta.condition_not_applicable` indicado no molde e registre
+o que foi verificado em `verification_command_output`. Informe `artefato: N/A`
+e mantenha ambas as listas vazias. Plano, gate, conformidade e entregas
+aplicáveis continuam obrigatórios. Etapa obrigatória não admite esse atalho.
+
+Para Graph-First, acrescente `graph_evidence_ref` ou `graph_evidence` ao delta,
+sem combinar as formas. A lista segue a ordem canônica de modos ou projetos.
+Em requisito opcional, `graph_skip_reason` comprovadamente aplicável substitui a
+evidência. Digests, IDs consumidos e guardas do kernel permanecem obrigatórios
+conforme o despacho.

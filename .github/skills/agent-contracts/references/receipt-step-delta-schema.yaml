@@ -114,6 +114,9 @@ schema:
           description: "Subconjunto estrito de allowed_files declarado para a micro-tarefa T-NN ativa"
           example:
             - "src/main/java/com/projeto/service/PedidoService.java"
+        condition_not_applicable:
+          type: string
+          description: "Código oferecido no molde somente para etapa mutativa com condição canônica. Em done sem novo artefato, exige verificação registrada, listas de alterações vazias e preserva plano, gate e demais guardas."
         verification_command_output:
           type: string
           description: "Saída resumida e exit code do verification_command exato da micro-tarefa T-NN"
