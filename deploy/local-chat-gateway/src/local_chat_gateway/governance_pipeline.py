@@ -519,7 +519,40 @@ def gateway_graph_dispatch(root, workflow, profile, scope, trace, saved=None, di
     return state, pending
 
 
-def gateway_graph_receipt(root, state, stage, content, *, technical_delivery=None):
+# Mirrors the conditional step contract in receipt_mcp.js for the Gateway.
+_CONDITIONAL_WRITE_NO_OP = {
+    "testes_red": "test_last",
+    "testes_pos_implementacao": "tdd_ja_coberto",
+    "characterization_tests": "cobertura_existente_suficiente",
+    "adaptacao_breaking_changes": "compilacao_sem_quebra",
+    "testes_caracterizacao": "cobertura_existente_suficiente",
+    "documentacao_release": "documentacao_atualizada",
+}
+
+
+def _canonical_write_no_op(stage, delta, technical_delivery, completed):
+    step_id = stage["step_id"]
+    reason = _CONDITIONAL_WRITE_NO_OP.get(step_id)
+    verification = delta.get("verification_command_output")
+    if (not reason or not stage.get("condicao") or stage.get("output_contracts", {}).get(stage["agent"])
+            or delta.get("condition_not_applicable") != reason
+            or delta.get("files_modified") != [] or delta.get("files_created") != []
+            or not isinstance(verification, str) or verification.strip().lower() in {
+                "", "n/a", "none", "<preencher_resultado_da_etapa>", "<id_emitido_pelo_delegado>",
+                "<valor_exato_do_banner_do_delegado>", "<veredito_real_do_delegado>", "<done | failed | blocked>",
+            }):
+        return False
+    test_order = (technical_delivery or {}).get("context", {}).get("test_order")
+    if step_id == "testes_red":
+        return test_order == "test-last"
+    if step_id == "testes_pos_implementacao":
+        # A previously declared RED is insufficient evidence on this adapter.
+        prior_red = completed.get("testes_red", {})
+        return test_order == "test-first" and prior_red.get("effect_evidence_source") == "host_observed"
+    return True
+
+
+def gateway_graph_receipt(root, state, stage, content, *, technical_delivery=None, require_write_no_op=False):
     import re
 
     from yaml import YAMLError, load
@@ -552,6 +585,7 @@ def gateway_graph_receipt(root, state, stage, content, *, technical_delivery=Non
             return None
     from governance_runner.routing.graph_policy import (
         graph_json, receipt_dispatch_mode_reason, receipt_matches_dispatch, receipt_plan_conformance_reason,
+        stage_has_possible_effect,
     )
 
     recorded_stage = next((item for item in state["pipeline"]["etapas"]
@@ -587,12 +621,20 @@ def gateway_graph_receipt(root, state, stage, content, *, technical_delivery=Non
         return None
     # Use the authorized recipient for validation and attribution without changing the pipeline.
     stage = {**stage, "agent": receipt["agent"]}
+    if require_write_no_op and not _canonical_write_no_op(stage, delta, technical_delivery, state["completed"]):
+        return None
     accepted = accept_gateway_graph_step(root, state, stage, delta)
     if accepted is None:
         return None
+    completion = accepted["completed"][stage["step_id"]]
+    try:
+        if stage_has_possible_effect(stage):
+            completion["effect_evidence_source"] = "delegate_declared"
+    except PermissionError:
+        return None
     if digest is not None:
-        accepted["completed"][stage["step_id"]]["receipt_digest"] = digest
-        accepted["completed"][stage["step_id"]]["agent_mode"] = receipt["agent_mode"]
+        completion["receipt_digest"] = digest
+        completion["agent_mode"] = receipt["agent_mode"]
     from governance_runner.routing.graph_policy import PLAN_REF, compile_for_root, structural_observation
     try:
         update = structural_observation(

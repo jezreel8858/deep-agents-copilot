@@ -633,6 +633,7 @@ async def _real_or_stub_stream(
     custom_agents: list[Mapping[str, Any]] | None = None,
     additional_directories: tuple[str, ...] = (),
     graph_receipt: Callable[[str], Any] | None = None,
+    on_write_denied: Callable[[str], None] | None = None,
 ) -> AsyncIterator[str]:
     """Tenta o SDK real; recua para o stub em `SDKUnavailableError`."""
     start_time_ns = int(time.time() * 1_000_000_000)
@@ -642,6 +643,7 @@ async def _real_or_stub_stream(
 
     try:
         token = read_sdk_token(settings.copilot_sdk_token_file)
+        finish_chunk = None
         async for chunk in stream_chat(
             token=token,
             model=settings.copilot_model,
@@ -654,6 +656,7 @@ async def _real_or_stub_stream(
             checkpoint_aberto=checkpoint_aberto,
             system_message=system_message,
             custom_agents=custom_agents,
+            on_write_denied=on_write_denied,
         ):
             delta = chunk.choices[0].delta.content or ""
             if delta:
@@ -661,9 +664,22 @@ async def _real_or_stub_stream(
                 nome_tool = _extrair_nome_tool_do_delta(delta)
                 if nome_tool and nome_tool not in tools_executadas:
                     tools_executadas.append(nome_tool)
-            yield f"data: {chunk.model_dump_json()}\n\n"
-        if graph_receipt is not None:
-            await graph_receipt(conteudo_acumulado)
+            if graph_receipt is not None and chunk.choices[0].finish_reason:
+                finish_chunk = chunk
+            else:
+                yield f"data: {chunk.model_dump_json()}\n\n"
+        diagnostic = await graph_receipt(conteudo_acumulado) if graph_receipt is not None else None
+        if diagnostic:
+            choice = ChatCompletionChunkChoice(index=0, delta=ChatCompletionChunkDelta(content=diagnostic))
+            notice = ChatCompletionChunk(
+                id=finish_chunk.id if finish_chunk else "chatcmpl-sdk",
+                created=finish_chunk.created if finish_chunk else int(time.time()),
+                model=_MODEL_ID, choices=[choice],
+            )
+            yield f"data: {notice.model_dump_json()}\n\n"
+            conteudo_acumulado += diagnostic
+        if finish_chunk is not None:
+            yield f"data: {finish_chunk.model_dump_json()}\n\n"
         yield "data: [DONE]\n\n"
         await emit_chat_trace(
             settings.otel_exporter_otlp_endpoint,
@@ -706,6 +722,7 @@ async def _real_or_stub_completion(
     custom_agents: list[Mapping[str, Any]] | None = None,
     additional_directories: tuple[str, ...] = (),
     graph_receipt: Callable[[str], Any] | None = None,
+    on_write_denied: Callable[[str], None] | None = None,
 ) -> ChatCompletion:
     """Versao nao-streaming: acumula os deltas do SDK real ou usa o stub."""
     start_time_ns = int(time.time() * 1_000_000_000)
@@ -726,6 +743,7 @@ async def _real_or_stub_completion(
             checkpoint_aberto=checkpoint_aberto,
             system_message=system_message,
             custom_agents=custom_agents,
+            on_write_denied=on_write_denied,
         ):
             delta = chunk.choices[0].delta.content or ""
             if delta:
@@ -734,7 +752,7 @@ async def _real_or_stub_completion(
                 if nome_tool and nome_tool not in tools_executadas:
                     tools_executadas.append(nome_tool)
         if graph_receipt is not None:
-            await graph_receipt(conteudo)
+            conteudo += await graph_receipt(conteudo) or ""
         await emit_chat_trace(
             settings.otel_exporter_otlp_endpoint,
             session_id=session_id,
@@ -799,6 +817,7 @@ class _ContextoTurno:
     checkpoint_aberto: bool
     custom_agents: list[Mapping[str, Any]] | None
     graph_receipt: Callable[[str], Any] | None = None
+    on_write_denied: Callable[[str], None] | None = None
     additional_directories: tuple[str, ...] = ()
     write_authorizer: WriteAuthorizer | None = None
     handoff_origem: str | None = None
@@ -1091,7 +1110,7 @@ async def _preparar_turno_de_governanca(
     graph_root = settings.governance_github_dir.resolve().parent
     graph_state = graph_stage = None
     graph_roots = tuple(Path(item.path_container).resolve() for item in projects)
-    graph_receipt = None
+    graph_receipt = on_write_denied = None
     graph_dispatch_id = uuid.uuid4().hex
     # Only an actual, bound bootstrap publication enables executable graph dispatch.
     # Existing unbound/legacy sessions continue to expose the canonical phase projection.
@@ -1442,13 +1461,34 @@ async def _preparar_turno_de_governanca(
             suffix = " Grounding inconclusivo registrado." if attempt else ""
             return f"[GRAPH-FIRST] Evid?ncia aceita para {graph_stage['step_id']}.{suffix}"
 
+        write_denial = None
+
+        def on_write_denied(reason: str) -> None:
+            nonlocal write_denial
+            if write_denial is None:
+                write_denial = reason
+
         async def graph_receipt(content):
+            # Neither deployed HTTP route supplies a guarded project writer.
+            # An actual denial also rules out claiming a no-op in this dispatch.
+            if compiled_write_ready and write_denial is not None:
+                return (
+                    f"\n\n[GOVERNANÇA] Escrita recusada pelo Gateway. {write_denial} "
+                    f"Etapa {graph_stage['step_id']} pendente. Use um host autorizado para aplicar a mudança."
+                )
             accepted = await asyncio.to_thread(
                 governance_pipeline.gateway_graph_receipt, graph_root, graph_state, graph_stage, content,
-                technical_delivery=technical_delivery,
+                technical_delivery=technical_delivery, require_write_no_op=compiled_write_ready,
             )
             if accepted is not None:
-                session_store.persist_graph_receipt(session_id, graph_dispatch_id, store_graph(accepted))
+                if not session_store.persist_graph_receipt(session_id, graph_dispatch_id, store_graph(accepted)):
+                    return "\n\n[GOVERNANÇA] O despacho mudou enquanto o receipt era validado."
+            elif compiled_write_ready:
+                return (
+                    f"\n\n[GOVERNANÇA] HOST_LIMITATION. Etapa {graph_stage['step_id']} pendente. "
+                    "Esta rota não aplica escritas de projeto. Use um host autorizado para aplicar a mudança."
+                )
+            return None
 
         system_message += (
             f"\n\nEtapa Graph-First {graph_stage['n']} ({graph_stage['step_id']}). "
@@ -1522,6 +1562,7 @@ async def _preparar_turno_de_governanca(
         agent_name=sessao_nova.agente_ativo,
         agent_name_exibido=role,
         graph_receipt=graph_receipt,
+        on_write_denied=on_write_denied,
         checkpoint_aberto=checkpoint_aberto,
         custom_agents=custom_agents,
         additional_directories=(str(project_root),) if project_root is not None else (),
@@ -1606,6 +1647,7 @@ async def chat_completions(
                 custom_agents=contexto.custom_agents,
                 additional_directories=contexto.additional_directories,
                 graph_receipt=contexto.graph_receipt,
+                on_write_denied=contexto.on_write_denied,
             ),
             media_type="text/event-stream",
         )
@@ -1621,6 +1663,7 @@ async def chat_completions(
         custom_agents=contexto.custom_agents,
         additional_directories=contexto.additional_directories,
         graph_receipt=contexto.graph_receipt,
+        on_write_denied=contexto.on_write_denied,
     )
 
 
@@ -1844,6 +1887,8 @@ async def agui_run(
             yield encoder.encode(RunErrorEvent(message=str(exc)))
             return
 
+        from ag_ui.core import RunFinishedEvent, TextMessageStartEvent, TextMessageContentEvent, TextMessageEndEvent
+
         graph_text = []
         async for ag_ui_event in stream_chat_ag_ui(
             token=token,
@@ -1855,6 +1900,7 @@ async def agui_run(
             attachments=anexos_turno_atual or None,
             permission_handler=contexto.permission_handler,
             write_authorizer=contexto.write_authorizer,
+            on_write_denied=contexto.on_write_denied,
             thread_id=session_id,
             run_id=run_input.run_id,
             working_directory=settings.gateway_workspace_dir,
@@ -1878,12 +1924,17 @@ async def agui_run(
             score_roteamento=contexto.score_roteamento,
             drift_detectado=contexto.drift_detectado,
         ):
-            from ag_ui.core import TextMessageContentEvent
-            if contexto.graph_receipt is not None and isinstance(ag_ui_event, TextMessageContentEvent):
-                graph_text.append(ag_ui_event.delta)
+            if contexto.graph_receipt is not None:
+                if isinstance(ag_ui_event, TextMessageContentEvent):
+                    graph_text.append(ag_ui_event.delta)
+                elif isinstance(ag_ui_event, RunFinishedEvent):
+                    diagnostic = await contexto.graph_receipt("".join(graph_text))
+                    if diagnostic:
+                        message_id = uuid.uuid4().hex
+                        yield encoder.encode(TextMessageStartEvent(message_id=message_id, role="assistant"))
+                        yield encoder.encode(TextMessageContentEvent(message_id=message_id, delta=diagnostic))
+                        yield encoder.encode(TextMessageEndEvent(message_id=message_id))
             yield encoder.encode(ag_ui_event)
-        if contexto.graph_receipt is not None:
-            await contexto.graph_receipt("".join(graph_text))
 
     return StreamingResponse(_gerar(), media_type=encoder.get_content_type())
 
