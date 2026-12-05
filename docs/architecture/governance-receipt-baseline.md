@@ -141,3 +141,24 @@ A rechecagem fria inverteu a ordem e omitiu `--instrument` e `--aggregate-rss`. 
 | --- | --- | --- |
 | Lote ordinário 1 | `1cc03fd5882bd59775952f0d932925018211be860d5b90f8ceaabd02cdc38238` | `23c198e4a0427332b630d29dddc1138f2343095774b9f78b9d29649f5658bbd9` |
 | Rechecagem fria sem probe | `5d62e911c3c59d21debfdddf3e3464d68201e86553b768f32fb19630fa001d7e` | `f8f5c00fad36d22a9328dcdae855e77b94f7a59882a6f385ae41171d8a6d4018` |
+
+
+## Aprovação do plano unificado
+
+- Baseline de execução: `cd819e96739bcb3e1c0dde58a47e6d08a19641be`.
+- Em 2026-12-05, o mantenedor aprovou o snapshot e determinou usar exclusivamente o seu parecer para iniciar a execução. A revisão independente foi dispensada para este snapshot por essa decisão. Nenhuma rodada, identidade ou parecer independente foi registrado.
+- SHA-256 integral do DRAFT validado: `0d392db35d2cbbc84de3ee66cecde3577b0dbe2774f0cc252b3445c8a31dc6d2`.
+- SHA-256 integral do APPROVED: `6d62331e88c5b52acb8db2c796646c758c23dde2e05ede03f723676a95a6f2c1`. A transição alterou somente status, aprovação, autor da aprovação e data. O registro externo a este plano vincula os dois snapshots.
+
+### P0 — Caracterização da baseline
+
+- T-01 a T-03: corpus comum em `tests/fixtures/governance_receipt_critical_cases.json`; 18 casos MCP divididos entre legado e v1, matriz de 9 entradas no Gateway e 5 conclusões representáveis pelo Runner. As entradas inválidas preservam a etapa ou a tentativa. O Runner recebe objetos tipados, sem parser YAML.
+- Divergência a acompanhar em GR-16/P5: no mesmo receipt com `status` duplicado, MCP devolve rejeição e Gateway levanta `OverlayError("duplicate YAML key")` na chamada direta ao loader/adapter. A caracterização verifica a rejeição em ambas as superfícies. Não comprova ainda o contrato HTTP nem a paridade dos diagnósticos. O oráculo futuro deve observar a rota e seguir F36. O replay literal do MCP funciona nos dois protocolos, mas reordenar chaves e escapar Unicode no mesmo objeto JSON produz `receipt_replay_conflict`. No Gateway, as duas entradas válidas do corpus (Unicode literal com LF e com CRLF) produziram o mesmo digest. Registrar e isolar cada fator no oráculo futuro antes de modificar o parser.
+- T-04 a T-14: os dez templates foram compilados pelo MCP real e comparados com a projeção da baseline. Prompt Synthesis e Technical Analysis também foram conduzidos até o terminal no perfil de leitura com escopo conceitual. Bug Fix e Governance Maintenance também chegaram ao terminal com receipts de materialização, revisão e mutação em workspace de teste. Bug Fix usou confirmação documental controlada pelo fixture. A projeção STRICT de Bug Fix foi caracterizada com o alvo estrutural sintético `api/getOrder`. Feature Development, Release Readiness, UI Layout e Dependency Vulnerability Remediation também chegaram ao terminal em workspaces de teste. O último usou prova de grafo e snapshot controlada, com checagem da entrega no runtime. Em Refactoring e Framework Migration, a etapa com `business_rules:extract` foi compilada, mas o MCP legou `graph_context_invalid` ao projetá-la. A asserção de caracterização mantém as duas etapas bloqueadas. Causa reproduzida: `normalizeGraphDispatch` valida o modo com um token que não aceita dois-pontos. Registrar o oráculo normativo de GR-11 em P2; o teste de baseline não contabiliza esses dois workflows como terminais.
+- T-15: um verificador controlado aceita a prova sintética de grafo e o verificador de produção rejeita a mesma entrada onde não há prova física. Os testes nativos separados para referência e evidência inline passaram no Windows local. Este resultado descreve CodeGraph, não homologação da IDE.
+- Os resultados foram coletados no checkout Windows sobre a árvore do merge `cd819e96739bcb3e1c0dde58a47e6d08a19641be`. A prova da implementação inclui o diff em teste e ainda precisa de SHA de entrega. Promoção de P0 depende das cadeias restantes e das suítes integrais por plataforma.
+
+#### Triagem do gate Windows
+
+- Execução integral local: 1.563 aprovados, 5 xfailed da baseline e 2 falhas. `test_runtime_protocol_retired` encontrou somente arquivos `__pycache__` não rastreados no checkout de trabalho. `test_sequence_guard_uses_one_atomic_marker_per_session` excedeu o timeout de 15 s sob a execução local concorrente. Em um checkout limpo da mesma árvore, com o diff P0 aplicado, os dois testes passaram. Esta rechecagem foi focada. O gate integral em checkout limpo ainda é necessário.
+- Suites focadas: corpus MCP legado/v1, dez projeções, materialização/mutação em Bug Fix e Governance Maintenance, provas nativas e controlados de Graph-First, Gateway unitário e transição de Runner. A rodada final das seis cadeias documentais passou; duas registram o bloqueio esperado de GR-11.

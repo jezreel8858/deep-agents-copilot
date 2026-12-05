@@ -2588,7 +2588,18 @@ require(process.argv[1]);
             assert diagnostic["reasonCode"] == "receipt_not_done"
             assert diagnostic["block_reason_code"] == "conformidade_reprovada_retorno_execucao"
             assert submit(final, done(final))["canAdvance"] is True
+        else:
+            candidate = current()
+            final = last if candidate["status"] == "reconciliation_required" else step(
+                prepare_step=True, expected_state_revision=candidate["state_revision"],
+            )
+            assert final["next_dispatch"]["agent"] == "@agent-auditor"
+            assert final["receipt_template"]["plan_ref"] == plan_ref
+            assert submit(final, done(final))["canAdvance"] is True
 
+        terminal = current()
+        assert terminal["status"] == "no_pending_stage", terminal
+        assert terminal["can_invoke"] is False
 
 
 def _canonical_stages_only(*ids, preceding_scope_verified=False):
@@ -3404,3 +3415,314 @@ def test_lifecycle_preserves_native_graph_evidence_after_rejected_scope_and_rest
     replay = submit(evidence, graph_fields=fields)
     assert replay["replayed"] and replay["completion_state_revision"] == accepted["completion_state_revision"]
     assert not replay["canAdvance"] and "next_dispatch" not in replay
+
+
+# P0: these expectations characterize the current wire contract. Future RED
+# cases belong to the increment implementing their final normative oracle.
+def _governance_baseline_cases():
+    return json.loads((REPO_ROOT / "tests/fixtures/governance_receipt_critical_cases.json").read_text(
+        encoding="utf-8",
+    ))
+
+
+def _filled_readonly_receipt(dispatch, profile_note):
+    template = dispatch["receipt_template"]
+    return {
+        **template,
+        "receipt_id": "receipt-corpus",
+        "banner_ref": template["agent"],
+        "verdict_from_agent": "Revisão concluída",
+        "status": "done",
+        "step_delta": dict(template["step_delta"], notes_for_next_step=profile_note),
+    }
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
+@pytest.mark.parametrize("lifecycle", [False, True], ids=["legacy", "v1"])
+@pytest.mark.parametrize("case", _governance_baseline_cases()["receipts"], ids=lambda case: case["id"])
+def test_receipt_critical_corpus(case, lifecycle, mcp_session):
+    negotiation = {"lifecycle_version": 1, "prepare_first": True} if lifecycle else {}
+    assessment = mcp_session("assess_execution_profile", {
+        "workflow": "WORKFLOW-PROMPT-SYNTHESIS",
+        "structural": {"kind": "conceptual"},
+        "evidence": LEITURA_VERIFICADA,
+        **negotiation,
+    })
+    if assessment.get("pipeline_error") == "lifecycle_store_unavailable":
+        pytest.skip("node:sqlite indisponível")
+    trace = assessment["trace"]
+    query = {"trace": trace, "dispatch_query": True}
+    dispatch = assessment if lifecycle else mcp_session("validate_step_receipt", query)
+    step = dispatch["next_dispatch"]
+    receipt = _filled_readonly_receipt(dispatch, assessment["profile_note"]) | case.get("receipt", {})
+    # JSON flow style is accepted inside the YAML fence. Preserve insertion
+    # order and duplicate text to exercise the actual wire parser.
+    document = json.dumps(receipt, ensure_ascii=False)
+    if case.get("wire") == "duplicate-status":
+        document = '{"status":"blocked",' + document[1:]
+    eol = "\r\n" if case.get("wire") == "crlf" else "\n"
+    text = eol.join(("```yaml", "receipt: " + document, "```"))
+    args = {
+        "trace": trace, "n": step["n"], "agent": step["agent"],
+        "handoff_seq": step["handoff_seq"], "text": text,
+    }
+    if lifecycle:
+        args.update(step_attempt_id=dispatch["step_attempt_id"], expected_state_revision=dispatch["state_revision"])
+    before = mcp_session("validate_step_receipt", query)
+    reply = mcp_session("validate_step_receipt", args)
+    assert reply["canAdvance"] is case["advance"], reply
+    if case["advance"]:
+        recoded = "```yaml\nreceipt: " + json.dumps(receipt, ensure_ascii=True, sort_keys=True) + "\n```"
+        replay = mcp_session("validate_step_receipt", args)
+        assert replay["replayed"] is True, replay
+        recoded_reply = mcp_session("validate_step_receipt", args | {"text": recoded})
+        assert recoded_reply["reasonCode"] == "receipt_replay_conflict", recoded_reply
+    else:
+        pending = mcp_session("validate_step_receipt", query)
+        if lifecycle:
+            assert pending["attempt_state"]["step_attempt_id"] == before["attempt_state"]["step_attempt_id"]
+        else:
+            assert pending == before
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
+@pytest.mark.parametrize("case", _governance_baseline_cases()["workflows"],
+                         ids=lambda case: case["workflow"].removeprefix("WORKFLOW-").lower())
+def test_canonical_full_chain(case, mcp_session):
+    # This is the complete compiled chain. Effectful completion and native graph
+    # evidence are verified separately, with a real physical evidence source.
+    request = {"workflow": case["workflow"], "evidence": LEITURA_VERIFICADA | {
+        "mutates": True, "impacts": ["SECURITY"],
+    }}
+    if case["workflow"] == "WORKFLOW-BUG-FIX":
+        request["structural"] = {"kind": "structural", "project": "api", "symbols": ["getOrder"]}
+    assessment = mcp_session("assess_execution_profile", request)
+    assert assessment["execution_profile"] == case["profile"]
+    pipeline = assessment["pipeline"]
+    steps = pipeline["etapas"]
+    assert pipeline["ordem_execucao"] == list(range(1, len(steps) + 1))
+    assert [[s["step_id"], s["agent"], s["agent_mode"], s["gate"], s.get("mutates", False)]
+            for s in steps] == case["stages"]
+    assert len({s["step_id"] for s in steps}) == len(steps)
+    trace = assessment["trace"]
+    query = {"trace": trace, "dispatch_query": True}
+    candidate = mcp_session("validate_step_receipt", query)
+    assert candidate["status"] == "candidate" and candidate["can_invoke"] is False, candidate
+    first = candidate["next_dispatch"]
+    assert (first["step_id"], first["agent"], first["agent_mode"]) == tuple(case["stages"][0][:3])
+    assert_receipt_template_equivalence(candidate)
+    assert mcp_session("validate_step_receipt", query) == candidate
+
+    if case["workflow"] not in {"WORKFLOW-PROMPT-SYNTHESIS", "WORKFLOW-TECHNICAL-ANALYSIS"}:
+        return
+    # A fresh, explicitly conceptual FAST path stays read-only end-to-end.
+    # The STRICT projection above is intentionally not executed.
+    assessment = mcp_session("assess_execution_profile", {
+        "workflow": case["workflow"], "evidence": LEITURA_VERIFICADA,
+        "structural": {"kind": "conceptual"},
+    })
+    trace = assessment["trace"]
+    query = {"trace": trace, "dispatch_query": True}
+    candidate = mcp_session("validate_step_receipt", query)
+    expected_readonly = {
+        "WORKFLOW-PROMPT-SYNTHESIS": ["elicitacao", "sintese_prompt"],
+        "WORKFLOW-TECHNICAL-ANALYSIS": ["parecer_tecnico"],
+    }
+    assert [step["step_id"] for step in assessment["pipeline"]["etapas"]] == expected_readonly[case["workflow"]]
+    for expected in assessment["pipeline"]["etapas"]:
+        step = candidate["next_dispatch"]
+        assert step["step_id"] == expected["step_id"]
+        receipt = _filled_readonly_receipt(candidate, assessment["profile_note"])
+        args = {"trace": trace, "n": step["n"], "agent": step["agent"], "handoff_seq": step["handoff_seq"],
+                "text": "```yaml\nreceipt: " + json.dumps(receipt) + "\n```"}
+        outcome = mcp_session("validate_step_receipt", args)
+        assert outcome["canAdvance"] is True, outcome
+        assert mcp_session("validate_step_receipt", args)["replayed"] is True
+        candidate = mcp_session("validate_step_receipt", query)
+    assert candidate["status"] == "no_pending_stage"
+    assert candidate["can_invoke"] is False
+
+
+def test_graph_evidence_provenance(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(REPO_ROOT / "tools/headless-governance-runner/src"))
+    from governance_runner.routing.graph_policy import validate_step
+
+    requirement = {"level": "required", "project": "fixture-project", "mode": "context_grounding"}
+    pipeline = {"etapas": [{
+        "n": 1, "step_id": "grounding", "nome": "grounding", "agent": "@codegraph-engine",
+        "gate": "none", "graph_requirement": requirement,
+    }]}
+    claim = {"project": "fixture-project", "mode": "context_grounding"}
+    delta = {"mode": "readonly_analysis", "graph_evidence": claim,
+             "plan_conformance": {"within_allowed_files": True, "out_of_scope_files": []}}
+    observations = []
+
+    def controlled_verifier(root, received, expected):
+        observations.append((root, received, expected["project"], expected["mode"]))
+        return "allowed"
+
+    controlled = validate_step(tmp_path, pipeline, {}, 1, "@codegraph-engine", delta,
+                               verify=controlled_verifier, completed={})
+    assert controlled["reasonCode"] == "allowed"
+    assert observations == [(tmp_path, claim, "fixture-project", "context_grounding")]
+    # Production verification must not inherit the test verifier's decision.
+    unverified = validate_step(tmp_path, pipeline, {}, 1, "@codegraph-engine", delta, completed={})
+    assert unverified["reasonCode"] != "allowed"
+    assert not unverified.get("claim")
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
+@pytest.mark.parametrize("workflow", [
+    "WORKFLOW-FEATURE-DEVELOPMENT", "WORKFLOW-RELEASE-READINESS", "WORKFLOW-UI-LAYOUT",
+    "WORKFLOW-REFACTORING", "WORKFLOW-DEPENDENCY-VULNERABILITY-REMEDIATION",
+    "WORKFLOW-FRAMEWORK-MIGRATION",
+])
+def test_canonical_documentary_chain_to_terminal(tmp_path, workflow):
+    import yaml
+
+    workspace = tmp_path / "workspace"
+    subprocess.run(["git", "clone", "--quiet", "--shared", str(REPO_ROOT), str(workspace)],
+                   capture_output=True, timeout=90, check=True)
+    changes = "docs/receipt-fixture.md"
+    plan_ref = "docs/plans/implementation/20261205-020202-receipt-chain-fixture.md"
+    scope = {"kind": "documentary"}
+    graph_fixture = workflow in {
+        "WORKFLOW-REFACTORING", "WORKFLOW-DEPENDENCY-VULNERABILITY-REMEDIATION", "WORKFLOW-FRAMEWORK-MIGRATION",
+    }
+    if graph_fixture:
+        baseline = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=workspace, text=True).strip()
+        scope.update(project="chain-fixture", baseline=baseline, target_files=[changes], allowed_files=[changes])
+
+    if workflow == "WORKFLOW-RELEASE-READINESS":
+        scope["plan_ref"] = plan_ref
+
+    # Only external Graph-First and snapshot verification are controlled for
+    # these synthetic exercises. Dispatch and receipt policy still run in full.
+    controlled = r"""
+const child = require('node:child_process');
+const spawn = child.spawnSync;
+child.spawnSync = (exe, args, options) => {
+  if (!args.at(-1).endsWith('graph_policy.py')) return spawn(exe, args, options);
+  return spawn(exe, ['-I', '-B', '-c', `
+import sys
+from pathlib import Path
+root = Path.cwd()
+sys.path[:0] = [str(root), str(root / "tools/headless-governance-runner/src")]
+from governance_runner.routing import graph_policy
+from tools.bootstrap import graph_evidence
+
+def verify(root, claim, requirement, **kwargs):
+    scope = claim["scope"]
+    if claim["mode"] != requirement["mode"] or scope["project"] != requirement["project"]:
+        return "graph_evidence_scope_mismatch"
+    return "allowed"
+
+def validate_snapshot(root, scope, result, validate):
+    permitted = set(scope.get("target_files", []))
+    return validate(result, permitted, lambda path: (root / path).read_text(encoding="utf-8"), set())
+
+def fixture_snapshot(root, project, roots, *, allow_worktree):
+    if project != "chain-fixture" or not (root / ".git").is_dir():
+        raise PermissionError("graph_baseline_unavailable")
+    return {}, root
+
+def fixture_pin(root, context, snapshot, expected):
+    if root != context or not (root / expected["plan_ref"]).is_file():
+        raise PermissionError("graph_baseline_unavailable")
+
+graph_evidence.verify = verify
+graph_evidence.validate_business_rules_snapshot = validate_snapshot
+graph_evidence.published_snapshot = fixture_snapshot
+graph_evidence.baseline_database = fixture_pin
+raise SystemExit(graph_policy.main())
+`], options);
+};
+require(process.argv[1]);
+"""
+    with _mcp_stdio(workspace, workspace / "tools/hooks/receipt_mcp.js",
+                    node_setup=controlled if graph_fixture else None) as call:
+        assessment = call("assess_execution_profile", {
+            "workflow": workflow, "evidence": LEITURA_VERIFICADA | {"mutates": True}, "structural": scope,
+        })
+        trace = assessment["trace"]
+        query = {"trace": trace, "dispatch_query": True}
+        stages = assessment["pipeline"]["etapas"]
+        assert any(stage.get("mutates") for stage in stages)
+        for stage in stages:
+            if graph_fixture and stage["gate"] == "human_explicit":
+                assessment = call("assess_execution_profile", {
+                    "trace": trace, "workflow": workflow, "locked": True,
+                    "evidence": LEITURA_VERIFICADA | {"mutates": True},
+                    "structural": scope | {"plan_ref": plan_ref},
+                })
+                assert assessment.get("pipeline_error") is None and assessment["locked"], assessment
+            candidate = call("validate_step_receipt", query | {"requested_agent": stage["agent"]})
+            if stage["step_id"] in {"ground_truth_rules_extraction", "extracao_regras"}:
+                # Baseline GR-11: the compiled capability permits this mode, but the
+                # current MCP projection rejects the colon in the canonical name.
+                assert stage["agent_mode"] == "business_rules:extract"
+                assert candidate["status"] == "blocked"
+                assert candidate["reasonCode"] == "graph_context_invalid"
+                return
+            assert candidate["status"] == "candidate", (stage["step_id"], candidate.get("reasonCode"))
+            assert candidate["next_dispatch"]["step_id"] == stage["step_id"]
+            receipt = _filled_readonly_receipt(candidate, assessment["profile_note"])
+            delta = receipt["step_delta"]
+            contract = stage.get("output_contracts", {}).get(receipt["agent"])
+            if contract == "business_rules_validation":
+                delta["business_rules_validation"] = {
+                    "assessment": "no_rules", "rule_results": [], "verdict": "APROVADO",
+                    "rationale": "Fixture documental sem regras", "evidence_refs": [changes + ":1"],
+                }
+            requirement = stage.get("graph_requirement")
+            if requirement:
+                mode = requirement["mode"]
+                delta["graph_evidence"] = {
+                    "evidence_id": f"fixture-{stage['step_id']}", "mode": mode, "status": "ok",
+                    "scope": {"project": requirement["project"], "workflow_trace_id": trace,
+                              "target_files": requirement.get("target_files", [])},
+                    "facts": {**{key: [] for key in (
+                        "changed_files", "out_of_scope_files", "added_symbols", "removed_symbols",
+                        "added_dependencies", "removed_dependencies",
+                    )}, **{key: {"files": [changes]} for key in ["map", *requirement.get("target_files", [])]}},
+                }
+            if "consumed_graph_evidence_ids" in delta:
+                delta["consumed_graph_evidence_ids"] = candidate["next_dispatch"]["structural_context"][
+                    "required_evidence_ids"
+                ]
+            if contract == "materialized_plan":
+                plan_type = stage["output_scope"]["plan_types"][0]
+                plan_ref = f"docs/plans/{plan_type}/20261205-020202-receipt-chain-fixture.md"
+                plan = {
+                    "status": "DRAFT", "approved": False, "author": "@arch-advisor",
+                    "plan_type": plan_type, "workflow_id": workflow, "workflow_trace_id": trace,
+                    "session_id": "receipt-chain-fixture", "parent_plan_ref": "N/A — plano raiz",
+                    "critic_rubric_gaps": [], "allowed_files": [changes],
+                    "critic_findings_summary": {"rounds": 0, "blockers": 0, "majors": 0, "minors": 0,
+                                               "nits": 0, "last_verdict": None, "author_ref": "@arch-advisor"},
+                }
+                for key in ("project", "baseline"):
+                    if key in stage["output_scope"]:
+                        plan[key] = stage["output_scope"][key]
+                path = workspace / plan_ref
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(f"---\n{yaml.safe_dump(plan, allow_unicode=True)}---\n", encoding="utf-8")
+                receipt.update(artefato=plan_ref, plan_ref=plan_ref)
+                delta.update(materialized_plan_ref=plan_ref, files_created=[{"path": plan_ref, "purpose": "Plano"}])
+            if stage.get("mutates"):
+                (workspace / changes).write_text(stage["step_id"] + "\n", encoding="utf-8")
+                receipt.update(artefato=changes, plan_ref=plan_ref)
+                delta.update(files_modified=[{"path": changes, "summary": "Alteração na fixture"}],
+                             files_created=[])
+            if stage["gate"] == "human_explicit":
+                # Legacy protocol characterization. This fixture is not an
+                # attestation that the host authenticated an actual operator.
+                receipt["gate_resolucao"] = "approved"
+            delta["plan_conformance"] = {"within_allowed_files": True, "out_of_scope_files": []}
+            args = {
+                "trace": trace, "n": receipt["n"], "agent": receipt["agent"],
+                "handoff_seq": receipt["handoff_seq"], "text": "```yaml\nreceipt: " + json.dumps(receipt) + "\n```",
+            }
+            result = call("validate_step_receipt", args)
+            assert result["canAdvance"] is True, (stage["step_id"], result)
+        assert call("validate_step_receipt", query)["status"] == "no_pending_stage"

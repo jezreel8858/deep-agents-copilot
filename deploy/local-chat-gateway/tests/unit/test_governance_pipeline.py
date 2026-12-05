@@ -947,3 +947,42 @@ def test_gateway_candidate_plan_comes_from_the_validated_materialization(tmp_pat
     )
     assert accepted is not None
     assert accepted["candidate_plan_ref"] == ref
+
+
+def test_gateway_critical_receipt_corpus():
+    import json
+
+    from local_chat_gateway.project_overlay import OverlayError
+
+    root = next(parent for parent in Path(__file__).resolve().parents if (parent / ".github/agents/workflows").is_dir())
+    cases = json.loads((root / "tests/fixtures/governance_receipt_critical_cases.json").read_text(encoding="utf-8"))["receipts"]
+    state, stage = governance_pipeline.gateway_graph_dispatch(
+        root, "WORKFLOW-TECHNICAL-ANALYSIS", "FAST", {"kind": "conceptual"}, "gateway-critical-corpus",
+    )
+    base = {
+        "status": "done", "workflow_trace_id": state["trace"], "step_id": stage["step_id"],
+        "n": stage["n"], "handoff_seq": stage["n"], "agent": stage["agent"],
+        "agent_mode": stage["agent_mode"], "agent_mode_contract": stage["agent_mode_contract"],
+        "verdict_from_agent": "Revisão concluída",
+        "step_delta": {"mode": "readonly_analysis",
+                       "plan_conformance": {"within_allowed_files": True, "out_of_scope_files": []}},
+    }
+    accepted_digests = set()
+    for case in cases:
+        document = json.dumps(base | case.get("receipt", {}), ensure_ascii=False)
+        if case.get("wire") == "duplicate-status":
+            document = '{"status":"blocked",' + document[1:]
+        eol = "\r\n" if case.get("wire") == "crlf" else "\n"
+        text = eol.join(("```yaml", "receipt: " + document, "```"))
+        if expected_error := case.get("gateway_error"):
+            with pytest.raises(OverlayError, match=expected_error):
+                governance_pipeline.gateway_graph_receipt(root, state, stage, text)
+            assert not state["completed"], case["id"]
+            continue
+        accepted = governance_pipeline.gateway_graph_receipt(root, state, stage, text)
+        assert (accepted is not None) is case["advance"], case["id"]
+        assert not state["completed"], case["id"]
+        if accepted is not None:
+            completed = accepted["completed"][stage["step_id"]]
+            accepted_digests.add(completed["receipt_digest"])
+    assert len(accepted_digests) == 1
