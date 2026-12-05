@@ -41,3 +41,18 @@ Os testes abaixo são evidência de comportamento nos caminhos exercitados. Os i
 | Retenção e saturação | T-11b | Limites por banco, quantidade de traces e registro; expiração só para concluídos | `test_lifecycle_capacity_preserves_active_state_and_expired_trace_stays_closed`, `test_lifecycle_rejects_write_above_per_trace_budget` | Parcial. A medição de crescimento sob carga prolongada segue pendente. |
 | Superfície e legado | T-11c | Novas variantes nas mesmas ferramentas MCP; opt-in explícito | Tools/list via `_mcp`, testes de fallback, contrato root/router e suíte antiga | Implementada |
 | Relatório, matriz e CI | T-12 | Benchmark, ADR, runbook e esta matriz | Governance Sync, Actions do PR e evidências descritas nos itens acima | Parcial enquanto o corpus e os requisitos obrigatórios sem evidência estiverem pendentes. |
+
+## Complemento do commit 5169c51
+
+Em FAST mutativo, `profile_recheck_required` impede reserva automática e prepara a reconferência no trace e revisão atuais, inclusive quando a primeira etapa é somente leitura. `prepare_step` também rejeita enquanto a reconferência estiver pendente. Uma tentativa ativa continua impedindo reavaliação irrestrita. Reconcilie antes de recalcular perfil ou replanejar diante de fato novo.
+
+Trace nativo v1 tem prefixo próprio; o v1 originado por binding registrado conserva sua identidade e recebe um marcador v1 separado. Marcador antigo de início, sem identificação de versão, continua suficiente para recusar reabertura, mas a leitura legada ignora o SQLite. Para recuperar um binding v1 antigo sem marcador específico, faça uma operação explicitamente v1: o MCP só registra a versão após verificar a linha persistida. Banco indisponível ou corrompido mantém o trace v1 bloqueado sem fallback para legado.
+
+Se o lockfile ou manifesto mudou dentro da etapa, revalide os manifests. Reidrate as fases afetadas na mesma tentativa e use no receipt o digest atual já conferido. Os digests superados permanecem como histórico; o MCP não autoriza repetir efeitos da etapa. Se binding, plano, gate ou escopo deixarem de ser válidos, use a reconciliação e o replanejamento existentes.
+
+| Finding residual | Microtarefa | Evidência | Estado |
+| --- | --- | --- | --- |
+| B01, reserva FAST | T-03, T-05a/b e T-10 | `test_fast_mutative_profile_is_rechecked_before_initial_reservation`, parametrização FAST consultivo, STANDARD e STRICT; promoção com risco novo | Corrigido no contrato e nos testes |
+| H01, latência de conclusão | T-02, T-06 e T-08 | A/B com a referência original e o commit revisado, medição de subprocessos e decomposição instrumentada, smoke das transições | Parcial: budgets e corpus integral de produção ainda sem evidência |
+| H02, alteração sem reversão | T-09 e T-10 | O teste de contexto vinculado mantém o lockfile alterado, descarta o digest antigo, reidrata na mesma tentativa e conclui com revisão coerente | Correção testada no fixture v1; faltam evidências de uma mudança aprovada em etapa mutativa nos hosts reais |
+| H03, isolamento de versão | T-05c e T-11 | Restart e eviction do legado sem carregar SQLite; consulta de trace v1 vinculado a projeto a partir de outro processo; casos de corrupção, indisponibilidade e downgrade | Corrigido no recorte testado |

@@ -1842,6 +1842,7 @@ def test_mcp_requires_prepared_technical_context_for_the_bound_dispatch(tmp_path
                 assert prepare("resultado")["reason"] == "technical_phase_prerequisite_missing"
                 assert prepare("entrada")["context_status"] == "resolved"
                 assert prepare("seguranca")["context_status"] == "resolved"
+                assert prepare("contexto")["context_status"] == "resolved"
                 refreshed = prepare(rule["phase"])
                 assert refreshed["state_revision"] > result_delivery["state_revision"]
                 assert refreshed["technical_context_digest"] != digest

@@ -49,3 +49,31 @@ python tools/benchmarks/governance_receipt.py --root <checkout> --output <saida>
 Digest dos JSONL sanitizados: revisado `059ba176b9de88502eca4d3ef272eec497dce149052fe543ad030c403fabf16c`; candidato `cf8e084f3b9bee01ac82c9ebc074ad7e79c865a99be087cc43a489da952217fe`.
 
 O corpus `--corpus lifecycle` acrescenta avaliações de Bug Fix FAST/STANDARD/STRICT, Feature, Governança, Análise Técnica, registro de projeto, escopo multi-módulo, fases de skills, deriva, concorrência e restart. Um smoke local confirmou as fases do projeto registrado. A campanha ampla atingiu o limite do processo local, então não produz uma comparação completa. A meta amostral do plano, provas positivas ponta a ponta de Graph-First e multi-módulo, isolamento de hooks, RSS dos filhos, tokens por host e tempos de cold/warm/invalidated cache na matriz completa continuam pendentes. Os resultados acima sustentam a correção funcional do replay e um recorte de desempenho; não encerram H03 nem tornam obrigatório um worker.
+
+## Revisão complementar — conclusão consolidada
+
+Ensaio Windows com Node 24.15.0, Python 3.12.4 e dois processos por versão (oito workflows por processo). O corpus usa as mesmas duas etapas de Prompt Synthesis, uma repetição explícita do primeiro recibo e 16 avaliações consultivas por versão. O fluxo original, `16ae39b`, usa consultas legadas. Os commits `5169c51` e `8c77390` usam Prepare real no lifecycle v1. A resposta da primeira conclusão v1 prepara a segunda etapa na própria chamada. Os três recortes terminaram com respostas aceitas em todas as operações medidas.
+
+| Operação, ms | Original p50 / p95 / p99 | Revisado p50 / p95 / p99 | Candidato p50 / p95 / p99 |
+| --- | ---: | ---: | ---: |
+| Assess | 1592,1 / 4964,9 / 4964,9 | 771,4 / 1413,4 / 1413,4 | 999,8 / 1742,4 / 1742,4 |
+| Prepare real | — | p95 22,2 | p95 47,1 |
+| Complete da primeira etapa, com preparo seguinte no v1 | 1482,0 / 3619,1 / 3619,1 | 1044,4 / 1432,6 / 1432,6 | 874,2 / 1792,9 / 1792,9 |
+| Complete final | 736,4 / 2935,2 / 2935,2 | 706,4 / 920,7 / 920,7 | 806,4 / 1120,1 / 1120,1 |
+| Replay | 372,7 / 1294,0 / 1294,0 | 4,6 / 7,3 / 7,3 | 5,0 / 15,3 / 15,3 |
+| Workflow total | 5137,7 / 12584,2 / 12584,2 | 2635,3 / 3646,5 / 3646,5 | 2769,5 / 3808,7 / 3808,7 |
+
+Em 32 conclusões, os subprocessos caíram de **48 no revisado para 32 no candidato**. A política Python projeta o passo seguinte no mesmo subprocesso quando não há uma observação estrutural que exija revalidar/recompilar. O candidato preserva a validação Node dos resultados e o CAS. A transação só confirma a conclusão e a possível reserva junto ao estado corrente. Quando não há projeção válida, a conclusão não confirma um próximo despacho.
+
+A amostra registrou **96 / 80 / 80** chamadas por 16 workflows, incluindo o replay provocado. Nos 32 Completes do revisado e do candidato, o probe acumulou respectivamente **267,7 / 250,0 ms em SQLite**, **66,0 / 84,0 ms em hashing** e **12,5 / 11,4 ms em serialização**. Os picos de RSS amostrados do Node para original, revisado e candidato foram **64,5 / 61,6 / 62,8 MiB**. Os valores do probe abrangem as operações instrumentadas e não separam fsync de espera de lock. O custo medido dessas operações é insuficiente para atribuir a mudança no p50 total. A redução da mediana do primeiro Complete convive com aumento da cauda nesta amostra, e o p50 total sobe frente ao revisado. As medianas de Q&A foram 355,5 / 316,3 / 385,4 ms. Com somente duas partidas por lado, o p95 até initialize foi 221,2 / 220,6 / 345,0 ms. Não há base para atribuir essas diferenças ao algoritmo ou ratificar throughput e cauda.
+
+Reproduzir com o harness desta revisão em cada checkout:
+
+```powershell
+python tools/benchmarks/governance_receipt.py --root <original> --output <saida> --corpus legacy-transitions --samples 8 --repetitions 2 --instrument
+python tools/benchmarks/governance_receipt.py --root <revisado-ou-candidato> --output <outra-saida> --corpus transitions --samples 8 --repetitions 2 --instrument
+```
+
+SHA-256 dos JSONL: original `f98ac956dff03ee2d8caaa0a0fcfcbbeeeee8f32929085c1b1cd1a19047b36de`; revisado `4da6e87bc8716e9de9243b680ae7cb4e84f77420cd689ae16eaee8fd09e75f7f`; candidato `ab953e4adc9b3bba45682b4d6274499175dd5f3904b79b08cb3a4c9035ede5d8`.
+
+**Estado da evidência.** Os budgets e tamanho amostral do plano aprovado continuam inalterados: p95 aquecido de 50 ms para consulta simples, 250 ms para preparação comum, cold p95 e p99 até +10%, throughput de pelo menos 95% da referência e RSS agregado limitado por +64 MiB e +25%. Esta coleta não cumpre a meta amostral. A campanha ampla ainda precisa provar throughput, timings por classe sob contenção, invalidação de cache sob carga, RSS dos filhos e hooks, tokens observáveis e Graph-First positivo nos runtimes aplicáveis. O smoke confirma funcionamento do corpus, sem inferência de performance. Os resultados não autorizam cutover nem obrigam a adoção de um worker.
