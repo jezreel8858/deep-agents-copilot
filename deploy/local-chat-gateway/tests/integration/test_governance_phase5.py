@@ -1061,6 +1061,7 @@ def test_gateway_persists_effect_as_declared_without_host_observation(tmp_path, 
     ("read", None, None),
     ("no_op", None, "delegate_declared"),
     ("mandatory_no_op", "write_operation_missing", None),
+    ("placeholder_no_op", "write_operation_missing", None),
 ])
 def test_observed_gateway_effect_must_match_receipt(tmp_path, fake_settings, auth_headers, monkeypatch, case, reason, source):
     import asyncio
@@ -1108,16 +1109,17 @@ def test_observed_gateway_effect_must_match_receipt(tmp_path, fake_settings, aut
     ))
 
     readonly = case == "read"
-    no_op = case in {"no_op", "mandatory_no_op"}
+    conditional = case in {"no_op", "placeholder_no_op"}
+    no_op = conditional or case == "mandatory_no_op"
     first = {
-        "n": 1, "step_id": "documentacao_release" if case == "no_op" else "implementacao",
-        "nome": "documentacao_release" if case == "no_op" else "implementacao",
+        "n": 1, "step_id": "documentacao_release" if conditional else "implementacao",
+        "nome": "documentacao_release" if conditional else "implementacao",
         "agent": "@developer", "agent_mode_contract": 1, "agent_mode": "default",
         "agent_modes": {"@developer": "default"}, "agent_skills": {"@developer": []},
         "gate": "none", "mutates": not readonly,
         "effect_class": "read_only" if readonly else "workspace_write",
     }
-    if case == "no_op":
+    if conditional:
         first.update(condicao="Se a documentação precisar de atualização", effect_class="documentation_write")
     following = {**first, "n": 2, "step_id": "revisao", "nome": "revisao", "mutates": False, "effect_class": "read_only"}
 
@@ -1218,7 +1220,10 @@ def test_observed_gateway_effect_must_match_receipt(tmp_path, fake_settings, aut
                     delta["technical_context_digest"] = self.digest
                 if no_op:
                     delta.update(condition_not_applicable="documentacao_atualizada",
-                                 verification_command_output="Documentação do release já atualizada.")
+                                 verification_command_output=(
+                                     "<preencher_resultado_da_etapa>" if case == "placeholder_no_op"
+                                     else "Documentação do release já atualizada."
+                                 ))
                 if case == "forged":
                     delta["effect_evidence_source"] = "host_observed"
                 receipt = {"receipt": {

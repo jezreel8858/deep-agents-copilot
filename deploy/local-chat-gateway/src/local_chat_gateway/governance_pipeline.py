@@ -568,7 +568,10 @@ def _gateway_effect_result(stage, delta, technical_delivery, operations, complet
                 and step_id in _CONDITIONAL_WRITE_NO_OP
                 and delta.get("condition_not_applicable") == _CONDITIONAL_WRITE_NO_OP[step_id]
                 and delta.get("files_modified") == [] and delta.get("files_created") == []
-                and isinstance(justification, str) and justification.strip().lower() not in {"", "n/a", "none"}
+                and isinstance(justification, str) and justification.strip().lower() not in {
+                    "", "n/a", "none", "<preencher_resultado_da_etapa>", "<id_emitido_pelo_delegado>",
+                    "<valor_exato_do_banner_do_delegado>", "<veredito_real_do_delegado>", "<done | failed | blocked>",
+                }
                 and _gateway_no_op_condition_met(step_id, technical_delivery, completed)):
             return "canonical_no_op", declared
         return "write_operation_missing", declared
