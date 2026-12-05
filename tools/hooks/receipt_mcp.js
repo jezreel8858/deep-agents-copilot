@@ -528,6 +528,7 @@ function persistWorkflowState(next, previous) {
   const stateRevision = (previous?.stateRevision ?? 0) + 1;
   const snapshot = JSON.parse(JSON.stringify({
     ...next, stateRevision, completed: [...next.completed],
+    finishedAt: next.attempt || next.replanRequired || next.pendingScope ? undefined : next.finishedAt,
   }));
   const payload = JSON.stringify(snapshot);
   if (Buffer.byteLength(payload, 'utf8') > RECORD_LIMIT) return 'trace_state_limit';
@@ -538,13 +539,14 @@ function persistWorkflowState(next, previous) {
     const written = db.prepare(`UPDATE workflow_step_state
       SET revision = ?, snapshot = ?, digest = ?, finished_at = ?
       WHERE trace = ? AND revision = ?`).run(
-      stateRevision, payload, digest, next.finishedAt ?? null, next.trace, previous.stateRevision,
+      stateRevision, payload, digest, snapshot.finishedAt ?? null, next.trace, previous.stateRevision,
     );
     if (written.changes !== 1) return 'state_revision_mismatch';
   } else {
     db.exec('BEGIN IMMEDIATE');
     try {
-      db.prepare('DELETE FROM workflow_step_state WHERE finished_at < ?').run(Date.now() - RETENTION_MS);
+      db.prepare("DELETE FROM workflow_step_state WHERE finished_at < ? AND json_valid(snapshot) AND json_extract(snapshot, '$.attempt') IS NULL")
+        .run(Date.now() - RETENTION_MS);
       if (db.prepare('SELECT count(*) AS count FROM workflow_step_state').get().count >= 1024) {
         db.exec('ROLLBACK');
         return 'trace_state_limit';
@@ -656,7 +658,7 @@ function assess({ trace: suppliedTrace, evidence, locked = false, workflow, stru
   const assessment = bundleValid ? bundled.assessment : runClassifier(usable
     ? { evidence, previous: previous.assessment, operation_locked: lockedNow }
     : { evidence });
-  const effectiveWorkflow = previous?.workflow && (previous.locked || previous.completed.size)
+  const effectiveWorkflow = previous?.workflow && (previous.locked || previous.replanRequired || previous.completed.size)
     ? previous.workflow : workflow || previous?.workflow;
   const prior = previous?.workflow === effectiveWorkflow ? previous : undefined;
   const scope = binding || prior?.pendingScope || prior?.replanRequired
@@ -1280,6 +1282,7 @@ function canAutoPrepare(stored, next) {
 
 function reserveLifecycleStep(stored, next) {
   const dispatchId = canonicalDigest(next);
+  stored.finishedAt = undefined;
   stored.attempt = { id: randomUUID(), step: next.step_id, number: next.n,
     dispatchId, pipelineRevision: stored.pipelineRevision, status: 'prepared', mutates: next.mutates,
     issuedRevision: stored.stateRevision === undefined ? 1 : stored.stateRevision + 1 };

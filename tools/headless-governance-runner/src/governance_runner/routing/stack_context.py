@@ -537,7 +537,7 @@ def _project_evidence(module: Path, root: Path, stack: str, watched: set[Path] |
     )
     return versions, tuple(dict.fromkeys(evidence))
 
-def _manifest_markers(root: Path, module: Path) -> set[str]:
+def _manifest_markers(root: Path, module: Path, watched: set[Path] | None = None) -> set[str]:
     """Read optional, declarative relative marker files for additional stacks."""
     matches = set()
     for candidate in sorted(root.glob("*.yaml")):
@@ -551,6 +551,8 @@ def _manifest_markers(root: Path, module: Path) -> set[str]:
             or not all(isinstance(name, str) and re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", name) for name in files)
         ):
             raise StackContextError("invalid_stack_detection")
+        if watched is not None:
+            watched.update(module / name for name in files)
         if all(_contained(module / name, module).is_file() for name in files):
             matches.add(candidate.stem)
     return matches
@@ -615,17 +617,12 @@ def resolve_stack_context(
     marker_names = {"pyproject.toml", "requirements.txt", "setup.py", "angular.json", "package.json",
                     "pom.xml", "build.gradle.kts", "build.gradle", "flyway.toml", "liquibase.properties",
                     "alembic.ini", "Dockerfile", "docker-compose.yml", "go.mod", "Cargo.toml"}
-    for manifest_file in manifest_root.glob("*.yaml"):
-        marker_data = yaml.safe_load(manifest_file.read_text(encoding="utf-8"))
-        if isinstance(marker_data, dict):
-            marker_names.update(name for name in marker_data.get("detection_files", ()) if isinstance(name, str)
-                                and re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", name))
     for directory in (current, *current.parents):
         if not directory.is_relative_to(root):
             break
         watched.update(directory / name for name in marker_names)
         try:
-            candidates = _markers(directory) | _manifest_markers(manifest_root, directory)
+            candidates = _markers(directory) | _manifest_markers(manifest_root, directory, watched)
         except (OSError, UnicodeError, yaml.YAMLError) as exc:
             raise StackContextError("invalid_stack_context") from exc
         if candidates:

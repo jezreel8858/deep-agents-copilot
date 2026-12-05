@@ -331,11 +331,13 @@ def _concurrent_sample(node, root, records, repetition, timeout, instrument):
                            and r.get("can_invoke") is False)
 
 
-def benchmark_lifecycle(node, root, records, *, samples, repetitions, timeout, instrument):
+def benchmark_lifecycle(node, root, records, *, samples, repetitions, timeout, instrument, core_only=False):
     """Exercise equal lifecycle operations; distinguish coverage of assessment from completion."""
     for repetition in range(repetitions):
         with run_server(node, root, records, repetition, timeout, instrument, fixture_register=True) as client:
             for sample in range(samples):
+                client.tool("advisory", "assessment", sample, "assess_execution_profile",
+                            {"evidence": EVIDENCE}, lambda r: r.get("execution_profile") == "FAST")
                 start = len(records)
                 first = _lifecycle_assessment(client, "prompt_lifecycle", sample)
                 trace = first["trace"]
@@ -354,11 +356,15 @@ def benchmark_lifecycle(node, root, records, *, samples, repetitions, timeout, i
                     response_bytes=sum(row["response_bytes"] for row in calls), spawns=None,
                 ), "calls": len(calls)})
 
+                if core_only:
+                    continue
                 for fixture, (workflow, evidence, kind) in LIFECYCLE_FIXTURES.items():
                     _lifecycle_assessment(client, fixture, sample, workflow=workflow,
                                           evidence=evidence, scope={"kind": kind})
             # The reviewed implementation reports drift but cannot replan an active attempt;
             # measure the differing outcome as such rather than comparing successful latencies.
+            if core_only:
+                continue
             _technical_sample(client, 0)
             first = _lifecycle_assessment(client, "drift_replanning", 0)
             trace = first["trace"]
@@ -410,7 +416,7 @@ def main():
     parser.add_argument("--timeout", type=float, default=195)
     parser.add_argument("--instrument", action="store_true")
     parser.add_argument("--lifecycle-version", type=int)
-    parser.add_argument("--corpus", choices=("stdio", "lifecycle"), default="stdio")
+    parser.add_argument("--corpus", choices=("stdio", "lifecycle", "transitions"), default="stdio")
     args = parser.parse_args()
     if not (1 <= args.samples <= 120 and 1 <= args.repetitions <= 500 and args.timeout > 0):
         parser.error("invalid sample, repetition or timeout budget")
@@ -425,7 +431,7 @@ def main():
         parser.error("Node.js is not available")
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
     manifest = {
-        "schema_version": 1, "commit": revision, "corpus": CORPUS if args.corpus == "stdio" else "receipt-lifecycle-v1",
+        "schema_version": 1, "commit": revision, "corpus": CORPUS if args.corpus == "stdio" else f"receipt-{args.corpus}-v1",
         "server_sha256": hashlib.sha256((root / SERVER).read_bytes()).hexdigest(),
         "tracked_diff_sha256": hashlib.sha256(
             subprocess.check_output(["git", "diff", "--binary", "HEAD"], cwd=root)
@@ -441,9 +447,10 @@ def main():
     (output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     records = []
     try:
-        if args.corpus == "lifecycle":
+        if args.corpus != "stdio":
             benchmark_lifecycle(node, root, records, samples=args.samples, repetitions=args.repetitions,
-                                timeout=args.timeout, instrument=args.instrument)
+                                timeout=args.timeout, instrument=args.instrument,
+                                core_only=args.corpus == "transitions")
         else:
             benchmark_stdio(node, root, records, samples=args.samples, repetitions=args.repetitions,
                             timeout=args.timeout, instrument=args.instrument, lifecycle_version=args.lifecycle_version)

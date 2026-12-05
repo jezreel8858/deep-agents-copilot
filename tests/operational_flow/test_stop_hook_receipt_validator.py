@@ -2299,3 +2299,30 @@ def test_initial_handoff_and_complete_omit_intermediate_preparation(tmp_path):
     assert next_envelope["next_dispatch"]["n"] == 2
     assert next_envelope["step_attempt_id"] != first["step_attempt_id"]
     assert submit(next_envelope)["canAdvance"]
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
+def test_lifecycle_rejects_write_above_per_trace_budget(tmp_path):
+    import hashlib
+    import sqlite3
+
+    args = {"workflow": "WORKFLOW-PROMPT-SYNTHESIS", "evidence": LEITURA_VERIFICADA,
+            "structural": {"kind": "conceptual"}, "lifecycle_version": 1}
+    replies, _ = _mcp(tmp_path, [("assess_execution_profile", args)])
+    assessment = _tool_result(replies[0])
+    if assessment.get("pipeline_error") == "lifecycle_store_unavailable":
+        pytest.skip("node:sqlite indisponível")
+    trace = assessment["trace"]
+    database = tmp_path.parent / f"{tmp_path.name}-audit" / "governance-receipt" / "state.sqlite3"
+    with sqlite3.connect(database) as connection:
+        snapshot, = connection.execute("SELECT snapshot FROM workflow_step_state WHERE trace=?", (trace,)).fetchone()
+        value = json.loads(snapshot)
+        value["history"]["fixture"] = {"result": {"padding": "x" * (256 * 1024)}}
+        encoded = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        connection.execute("UPDATE workflow_step_state SET snapshot=?, digest=? WHERE trace=?",
+                           (encoded, hashlib.sha256(encoded.encode("utf8")).hexdigest(), trace))
+    replies, _ = _mcp(tmp_path, [("validate_step_receipt", {
+        "trace": trace, "prepare_step": True, "expected_state_revision": 1,
+    })])
+    assert _tool_result(replies[0])["reasonCode"] == "trace_state_limit"
+    with sqlite3.connect(database) as connection:
+        assert connection.execute("SELECT revision FROM workflow_step_state WHERE trace=?", (trace,)).fetchone() == (1,)
