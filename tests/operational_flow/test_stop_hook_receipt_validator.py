@@ -3437,10 +3437,66 @@ def _filled_readonly_receipt(dispatch, profile_note):
     }
 
 
+def _receipt_wire_case(receipt, case, note):
+    receipt = {key: value for key, value in receipt.items() if key not in case.get("remove", ())}
+    if depth := case.get("depth"):
+        nested = "leaf"
+        for _ in range(depth):
+            nested = {"child": nested}
+        receipt["fixture_depth"] = nested
+    if case.get("block"):
+        from string import Template
+
+        body = "receipt:\n" + "".join(
+            f"  {key}: {json.dumps(value, ensure_ascii=False)}\n" for key, value in receipt.items()
+        )
+        body += Template(case.get("tail", "")).substitute(note=json.dumps(note, ensure_ascii=False))
+    else:
+        document = json.dumps(receipt, ensure_ascii=False)
+        if case.get("wire") == "duplicate-status":
+            document = '{"status":"blocked",' + document[1:]
+        body = "receipt: " + document + "\n"
+    text = "```yaml\n" + body + "```"
+    if size := case.get("bytes"):
+        # UTF-8 multibyte padding tests bytes rather than character count.
+        room = size - len(text.encode("utf-8")) - 2
+        padding = "#" + "é" * (room // 2) + "x" * (room % 2) + "\n"
+        text = padding + text
+        assert len(text.encode("utf-8")) == size
+    return text.replace("\n", "\r\n") if case.get("wire") == "crlf" else text
+
+
+def _receipt_db_row(tmp_path, trace):
+    import sqlite3
+
+    state = tmp_path.parent / f"{tmp_path.name}-audit" / "governance-receipt" / "state.sqlite3"
+    with sqlite3.connect(state) as db:
+        row = db.execute(
+            "SELECT revision, snapshot, digest FROM workflow_step_state WHERE trace = ?", (trace,),
+        ).fetchone()
+    assert row is not None
+    return row
+
+
+def _parsed_receipt_observation(text):
+    script = """
+const fs = require('node:fs');
+const { extractReceiptFromText } = require(process.argv[1]);
+try {
+  process.stdout.write(JSON.stringify({receipt: extractReceiptFromText(fs.readFileSync(0, 'utf8'))}));
+} catch (error) {
+  process.stdout.write(JSON.stringify({error: error.name}));
+}
+"""
+    result = subprocess.run([NODE_EXECUTABLE, "-e", script, str(HOOK_SCRIPT)], input=text.encode("utf-8"),
+                            capture_output=True, check=True, timeout=15)
+    return json.loads(result.stdout)
+
+
 @pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
 @pytest.mark.parametrize("lifecycle", [False, True], ids=["legacy", "v1"])
 @pytest.mark.parametrize("case", _governance_baseline_cases()["receipts"], ids=lambda case: case["id"])
-def test_receipt_critical_corpus(case, lifecycle, mcp_session):
+def test_receipt_critical_corpus(case, lifecycle, mcp_session, tmp_path):
     negotiation = {"lifecycle_version": 1, "prepare_first": True} if lifecycle else {}
     assessment = mcp_session("assess_execution_profile", {
         "workflow": "WORKFLOW-PROMPT-SYNTHESIS",
@@ -3455,13 +3511,21 @@ def test_receipt_critical_corpus(case, lifecycle, mcp_session):
     dispatch = assessment if lifecycle else mcp_session("validate_step_receipt", query)
     step = dispatch["next_dispatch"]
     receipt = _filled_readonly_receipt(dispatch, assessment["profile_note"]) | case.get("receipt", {})
-    # JSON flow style is accepted inside the YAML fence. Preserve insertion
-    # order and duplicate text to exercise the actual wire parser.
-    document = json.dumps(receipt, ensure_ascii=False)
-    if case.get("wire") == "duplicate-status":
-        document = '{"status":"blocked",' + document[1:]
-    eol = "\r\n" if case.get("wire") == "crlf" else "\n"
-    text = eol.join(("```yaml", "receipt: " + document, "```"))
+    if case.get("negative"):
+        receipt["step_delta"]["notes_for_next_step"] += " Diagnóstico da fixture."
+    text = _receipt_wire_case(receipt, case, assessment["profile_note"])
+    if not lifecycle and ("parsed_path" in case or "depth" in case):
+        parsed = _parsed_receipt_observation(text)["receipt"]
+        if "parsed_path" in case:
+            value = parsed
+            for key in case["parsed_path"]:
+                value = value[key]
+            assert value == case["node_value"]
+        if "depth" in case:
+            value = parsed["fixture_depth"]
+            for _ in range(case["depth"]):
+                value = value["child"]
+            assert value == "leaf"
     args = {
         "trace": trace, "n": step["n"], "agent": step["agent"],
         "handoff_seq": step["handoff_seq"], "text": text,
@@ -3469,20 +3533,43 @@ def test_receipt_critical_corpus(case, lifecycle, mcp_session):
     if lifecycle:
         args.update(step_attempt_id=dispatch["step_attempt_id"], expected_state_revision=dispatch["state_revision"])
     before = mcp_session("validate_step_receipt", query)
+    stored_before = _receipt_db_row(tmp_path, trace) if lifecycle else None
     reply = mcp_session("validate_step_receipt", args)
-    assert reply["canAdvance"] is case["advance"], reply
+    if case.get("reason") == "invalid_arguments":
+        assert reply is None
+    else:
+        assert reply["canAdvance"] is case["advance"], reply
+    after = mcp_session("validate_step_receipt", query)
     if case["advance"]:
-        recoded = "```yaml\nreceipt: " + json.dumps(receipt, ensure_ascii=True, sort_keys=True) + "\n```"
         replay = mcp_session("validate_step_receipt", args)
         assert replay["replayed"] is True, replay
-        recoded_reply = mcp_session("validate_step_receipt", args | {"text": recoded})
-        assert recoded_reply["reasonCode"] == "receipt_replay_conflict", recoded_reply
-    else:
-        pending = mcp_session("validate_step_receipt", query)
+        assert after != before
+    elif not lifecycle or not case.get("negative"):
+        assert after == before
         if lifecycle:
-            assert pending["attempt_state"]["step_attempt_id"] == before["attempt_state"]["step_attempt_id"]
+            assert _receipt_db_row(tmp_path, trace) == stored_before
+            assert before["attempt_state"]["status"] == "prepared"
+    else:
+        assert reply["reasonCode"] == "receipt_not_done"
+        assert reply["tracking_status"] == case["negative"]
+        revision, snapshot, _ = _receipt_db_row(tmp_path, trace)
+        previous = json.loads(stored_before[1])
+        current = json.loads(snapshot)
+        assert revision == stored_before[0] + 1 == after["state_revision"]
+        assert current["completed"] == previous["completed"]
+        assert after["pipeline_revision"] == before["pipeline_revision"]
+        attempt = before["attempt_state"]["step_attempt_id"]
+        if case["negative"] == "blocked":
+            assert after["attempt_state"]["step_attempt_id"] == attempt
+            assert after["attempt_state"]["status"] == "suspended"
+            assert current["history"] == previous["history"]
+            assert current["attempt"]["suspension"]["receiptDigest"]
         else:
-            assert pending == before
+            assert after["status"] == "candidate" and after["can_invoke"] is False
+            assert after["next_dispatch"]["step_id"] == step["step_id"]
+            assert "step_attempt_id" not in after
+            assert current.get("attempt") is None
+            assert current["history"].keys() == previous["history"].keys() | {attempt}
 
 
 @pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
@@ -3726,3 +3813,90 @@ require(process.argv[1]);
             result = call("validate_step_receipt", args)
             assert result["canAdvance"] is True, (stage["step_id"], result)
         assert call("validate_step_receipt", query)["status"] == "no_pending_stage"
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
+@pytest.mark.parametrize("lifecycle", [False, True], ids=["legacy", "v1"])
+@pytest.mark.parametrize("change", ["keys", "unicode", "crlf"])
+def test_receipt_replay_encoding_baseline(change, lifecycle, mcp_session, tmp_path):
+    from hashlib import sha256
+
+    args = {
+        "workflow": "WORKFLOW-PROMPT-SYNTHESIS",
+        "structural": {"kind": "conceptual"},
+        "evidence": LEITURA_VERIFICADA,
+    }
+    if lifecycle:
+        args.update(lifecycle_version=1, prepare_first=True)
+    assessment = mcp_session("assess_execution_profile", args)
+    if assessment.get("pipeline_error") == "lifecycle_store_unavailable":
+        pytest.skip("node:sqlite indisponível")
+    trace = assessment["trace"]
+    query = {"trace": trace, "dispatch_query": True}
+    dispatch = assessment if lifecycle else mcp_session("validate_step_receipt", query)
+    receipt = _filled_readonly_receipt(dispatch, assessment["profile_note"])
+
+    def render(*, sort_keys=False, ensure_ascii=False):
+        document = json.dumps(receipt, sort_keys=sort_keys, ensure_ascii=ensure_ascii)
+        return "```yaml\nreceipt: " + document + "\n```"
+
+    original = render()
+    encoded = original.replace("\n", "\r\n") if change == "crlf" else render(
+        sort_keys=change == "keys", ensure_ascii=change == "unicode",
+    )
+    assert encoded != original
+    left = _parsed_receipt_observation(original)["receipt"]
+    right = _parsed_receipt_observation(encoded)["receipt"]
+    assert left == receipt
+    assert (left == right) is (change != "unicode")
+    if change == "unicode":
+        assert right["verdict_from_agent"] == r"Revis\u00e3o conclu\u00edda"
+    step = dispatch["next_dispatch"]
+    completion = {
+        "trace": trace, "n": step["n"], "agent": step["agent"], "handoff_seq": step["handoff_seq"],
+    }
+    if lifecycle:
+        completion.update(step_attempt_id=dispatch["step_attempt_id"],
+                          expected_state_revision=dispatch["state_revision"])
+    assert mcp_session("validate_step_receipt", completion | {"text": original})["canAdvance"]
+    stored = _receipt_db_row(tmp_path, trace) if lifecycle else None
+    projected = mcp_session("validate_step_receipt", query)
+    outcome = mcp_session("validate_step_receipt", completion | {"text": encoded})
+    if change == "unicode":
+        assert outcome["reasonCode"] == "receipt_replay_conflict"
+    else:
+        assert outcome["replayed"] is True
+    assert mcp_session("validate_step_receipt", query) == projected
+    if lifecycle:
+        assert _receipt_db_row(tmp_path, trace) == stored
+        history = json.loads(stored[1])["history"][dispatch["step_attempt_id"]]
+        digest = sha256(json.dumps(left, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
+        assert history["receiptDigest"] == digest
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
+@pytest.mark.parametrize("case", [
+    c for c in _governance_baseline_cases()["receipts"]
+    if c["id"] in {"yaml-block", "yaml-multiline", "yaml-anchor-alias", "duplicate-plan-ref",
+                   "duplicate-gate", "duplicate-verdict", "yaml-block-crlf", "bytes-above-cap",
+                   "depth-24", "depth-64", "incompatible-handoff-type"}
+], ids=lambda case: case["id"])
+def test_stop_hook_critical_wire_corpus(case, tmp_path):
+    repo = _init_temp_git_repo(tmp_path)
+    (repo / SCOPED_FILE).write_text("class Updated {}\n", encoding="utf-8")
+    receipt = _parsed_receipt_observation(_receipt())["receipt"] | case.get("receipt", {})
+    receipt["gate_resolucao"] = "none"
+    text = _receipt_wire_case(receipt, case, receipt["step_delta"]["notes_for_next_step"])
+    parsed = _parsed_receipt_observation(text)
+    _, outcome = _run_hook(repo, {"cwd": str(repo), "hook_event_name": "Stop", "last_assistant_message": text})
+    if case["id"].startswith("duplicate-"):
+        assert parsed == {"error": "SyntaxError"}
+        assert outcome["decision"] == "block"
+        assert outcome["reason_code"] == "receipt_invalid"
+    elif case["id"] == "incompatible-handoff-type":
+        assert parsed["receipt"]["handoff_seq"] == [1]
+        assert outcome["decision"] == "block"
+    else:
+        assert outcome["decision"] == "approve", outcome
+        assert outcome["reason_code"] == "allowed"
+        assert parsed["receipt"]["plan_ref"] == PLAN_REF

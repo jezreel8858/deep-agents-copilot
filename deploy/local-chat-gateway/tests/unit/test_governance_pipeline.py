@@ -949,10 +949,45 @@ def test_gateway_candidate_plan_comes_from_the_validated_materialization(tmp_pat
     assert accepted["candidate_plan_ref"] == ref
 
 
-def test_gateway_critical_receipt_corpus():
+def _receipt_wire_case(receipt, case, note):
     import json
 
-    from local_chat_gateway.project_overlay import OverlayError
+    receipt = {key: value for key, value in receipt.items() if key not in case.get("remove", ())}
+    if depth := case.get("depth"):
+        nested = "leaf"
+        for _ in range(depth):
+            nested = {"child": nested}
+        receipt["fixture_depth"] = nested
+    if case.get("block"):
+        from string import Template
+
+        body = "receipt:\n" + "".join(
+            f"  {key}: {json.dumps(value, ensure_ascii=False)}\n" for key, value in receipt.items()
+        )
+        body += Template(case.get("tail", "")).substitute(note=json.dumps(note, ensure_ascii=False))
+    else:
+        document = json.dumps(receipt, ensure_ascii=False)
+        if case.get("wire") == "duplicate-status":
+            document = '{"status":"blocked",' + document[1:]
+        body = "receipt: " + document + "\n"
+    text = "```yaml\n" + body + "```"
+    if size := case.get("bytes"):
+        # UTF-8 multibyte padding tests bytes rather than character count.
+        room = size - len(text.encode("utf-8")) - 2
+        padding = "#" + "é" * (room // 2) + "x" * (room % 2) + "\n"
+        text = padding + text
+        assert len(text.encode("utf-8")) == size
+    return text.replace("\n", "\r\n") if case.get("wire") == "crlf" else text
+
+
+def test_gateway_critical_receipt_corpus():
+    import json
+    import re
+    from hashlib import sha256
+
+    from yaml import load
+
+    from local_chat_gateway.project_overlay import OverlayError, UniqueKeysLoader
 
     root = next(parent for parent in Path(__file__).resolve().parents if (parent / ".github/agents/workflows").is_dir())
     cases = json.loads((root / "tests/fixtures/governance_receipt_critical_cases.json").read_text(encoding="utf-8"))["receipts"]
@@ -963,26 +998,43 @@ def test_gateway_critical_receipt_corpus():
         "status": "done", "workflow_trace_id": state["trace"], "step_id": stage["step_id"],
         "n": stage["n"], "handoff_seq": stage["n"], "agent": stage["agent"],
         "agent_mode": stage["agent_mode"], "agent_mode_contract": stage["agent_mode_contract"],
-        "verdict_from_agent": "Revisão concluída",
+        "verdict_from_agent": "Revisão concluída", "plan_ref": "N/A", "gate_resolucao": "none",
         "step_delta": {"mode": "readonly_analysis",
                        "plan_conformance": {"within_allowed_files": True, "out_of_scope_files": []}},
     }
     accepted_digests = set()
     for case in cases:
-        document = json.dumps(base | case.get("receipt", {}), ensure_ascii=False)
-        if case.get("wire") == "duplicate-status":
-            document = '{"status":"blocked",' + document[1:]
-        eol = "\r\n" if case.get("wire") == "crlf" else "\n"
-        text = eol.join(("```yaml", "receipt: " + document, "```"))
+        text = _receipt_wire_case(base | case.get("receipt", {}), case, "Revisão concluída")
         if expected_error := case.get("gateway_error"):
             with pytest.raises(OverlayError, match=expected_error):
                 governance_pipeline.gateway_graph_receipt(root, state, stage, text)
             assert not state["completed"], case["id"]
             continue
+        parsed = load(re.search(r"```yaml\s*\n(.*?)\n```", text, re.DOTALL)[1],
+                      Loader=UniqueKeysLoader)["receipt"]
+        if "parsed_path" in case:
+            value = parsed
+            for field in case["parsed_path"]:
+                value = value[field]
+            assert value == case["gateway_value"], case["id"]
         accepted = governance_pipeline.gateway_graph_receipt(root, state, stage, text)
-        assert (accepted is not None) is case["advance"], case["id"]
+        assert (accepted is not None) is case.get("gateway_advance", case["advance"]), case["id"]
         assert not state["completed"], case["id"]
         if accepted is not None:
             completed = accepted["completed"][stage["step_id"]]
-            accepted_digests.add(completed["receipt_digest"])
+            semantic = json.dumps(parsed, ensure_ascii=True, sort_keys=True, separators=(",", ":"))
+            assert completed["receipt_digest"] == sha256(semantic.encode("ascii")).hexdigest(), case["id"]
+            if case["id"] in {"valid-unicode", "crlf"}:
+                accepted_digests.add(completed["receipt_digest"])
     assert len(accepted_digests) == 1
+
+    literal = "```yaml\nreceipt: " + json.dumps(base, ensure_ascii=False) + "\n```"
+    completed_state = governance_pipeline.gateway_graph_receipt(root, state, stage, literal)
+    assert completed_state is not None
+    for encoded in [
+        "```yaml\nreceipt: " + json.dumps(base, ensure_ascii=False, sort_keys=True) + "\n```",
+        "```yaml\nreceipt: " + json.dumps(base, ensure_ascii=True) + "\n```",
+        literal.replace("\n", "\r\n"),
+    ]:
+        assert encoded != literal
+        assert governance_pipeline.gateway_graph_receipt(root, completed_state, stage, encoded) is completed_state

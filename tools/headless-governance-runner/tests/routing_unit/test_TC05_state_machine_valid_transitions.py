@@ -412,8 +412,11 @@ def test_capability_completion_is_bound_to_headless_dispatch(tmp_path, monkeypat
 
 def test_runner_critical_completion_corpus(tabela_real):
     import json
+    from dataclasses import asdict
+    from hashlib import sha256
     from pathlib import Path
 
+    from governance_runner.routing.graph_policy import graph_json
     from governance_runner.routing.model import GraphCompletion
     from governance_runner.routing.state_machine import TransicaoInvalidaError
 
@@ -434,6 +437,7 @@ def test_runner_critical_completion_corpus(tabela_real):
     base = dict(number=stage["n"], agent=stage["agent"], delta={}, handoff_seq=stage["n"],
                 agent_mode=stage["agent_mode"], agent_mode_contract=stage["agent_mode_contract"],
                 step_id=stage["step_id"], workflow_trace_id=pending.graph_dispatch.trace)
+    before = graph_json(pending.graph_dispatch.pipeline)
     for case in cases:
         if "runner" not in case:
             continue  # The Runner consumes typed completions, not YAML or negative receipt fields.
@@ -443,8 +447,12 @@ def test_runner_critical_completion_corpus(tabela_real):
         if case["runner"] == "allowed":
             completed = transicionar(pending, event, tabela_real)
             assert completed.graph_progress == 1
-            assert stage["step_id"] in dict(completed.graph_completed)
+            accepted = dict(completed.graph_completed)[stage["step_id"]]
+            digest = sha256(graph_json(asdict(event.graph_completion)).encode("ascii")).hexdigest()
+            assert accepted["receipt_digest"] == digest
+            assert transicionar(completed, event, tabela_real) is completed
         else:
             with pytest.raises(TransicaoInvalidaError, match=case["runner"]):
                 transicionar(pending, event, tabela_real)
-        assert pending.graph_progress == 0
+        assert pending.graph_progress == 0 and not pending.graph_completed
+        assert graph_json(pending.graph_dispatch.pipeline) == before
