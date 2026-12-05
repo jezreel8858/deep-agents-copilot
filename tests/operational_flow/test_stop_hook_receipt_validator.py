@@ -1028,16 +1028,31 @@ def test_stop_conforms_to_applicable_shared_cases(case: dict, tmp_path: Path) ->
 
 
 @pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível no ambiente")
-def test_stop_accounts_for_both_sides_of_rename(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("source", "destination", "outside_scope"),
+    [
+        (OTHER_FILE, "src/dto/Renamed.java", OTHER_FILE),
+        (SCOPED_FILE, "src/service/Renamed.java", "src/service/Renamed.java"),
+        (SCOPED_FILE, "src/dto/Renamed.java", None),
+    ],
+    ids=["outside-source", "outside-destination", "both-in-scope"],
+)
+def test_observable_rename_rejects_unauthorized_target(
+    tmp_path: Path, source: str, destination: str, outside_scope: str | None,
+) -> None:
     repo = _init_temp_git_repo(tmp_path)
-    destination = "src/dto/Renamed.java"
-    subprocess.run(["git", "mv", "--", OTHER_FILE, destination], cwd=repo, check=True)
-
+    subprocess.run(["git", "mv", "--", source, destination], cwd=repo, check=True)
+    # Declare the permitted side. The decision must include both observed paths.
+    declared = source if outside_scope == destination else destination
     code, out = _run_hook(
-        repo, {"cwd": str(repo), "last_assistant_message": _receipt(declared_file=destination)}
+        repo, {"cwd": str(repo), "last_assistant_message": _receipt(declared_file=declared)}
     )
-    assert (code, out["reason_code"], out["git_observation"]) == (2, "outside_allowed_files", "changed")
-    assert OTHER_FILE in out["reason"]
+    assert out["git_observation"] == "changed"
+    if outside_scope:
+        assert (code, out["decision"], out["reason_code"]) == (2, "block", "outside_allowed_files")
+        assert outside_scope in out["reason"]
+    else:
+        assert (code, out["decision"]) == (0, "approve")
 
 
 @pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível no ambiente")
