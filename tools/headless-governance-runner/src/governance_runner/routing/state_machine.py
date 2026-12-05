@@ -54,7 +54,7 @@ _AGENTE_ROUTER = "agent-router"
 
 
 from .graph_policy import (DELTA_MODES, PROFILES, compile_for_root, graph_json, prepare_baselines,
-                           receipt_matches_dispatch, structural_observation, validate_step)
+                           receipt_matches_dispatch, stage_has_possible_effect, structural_observation, validate_step)
 
 
 class TransicaoInvalidaError(Exception):
@@ -288,6 +288,12 @@ def _graph_progress(sessao: Sessao, evento: Evento):
     ):
         raise TransicaoInvalidaError("graph_step_out_of_order")
     stage = stages[completion.number - 1]
+    try:
+        possible_effect = stage_has_possible_effect(stage)
+    except PermissionError as error:
+        raise TransicaoInvalidaError(str(error)) from error
+    if possible_effect and dispatch.profile == "FAST":
+        raise TransicaoInvalidaError("fast_profile_recheck_required")
     if stage.get("mutates") and stage.get("migration_batch") and sessao.graph_ready_step != stage.get("step_id"):
         raise TransicaoInvalidaError("graph_batch_preflight_required")
     if stage["gate"] == "human_explicit":
