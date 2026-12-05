@@ -15,7 +15,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const readline = require('node:readline');
 const { spawnSync } = require('node:child_process');
-const { createHash, randomBytes } = require('node:crypto');
+const { createHash, randomBytes, randomUUID } = require('node:crypto');
 const {
   validateDispatchReceipt, extractReceiptFromText, matchesCapabilityReceipt,
   receiptDispatchModeReason, receiptPlanConformanceReason,
@@ -46,10 +46,17 @@ const PIPELINE_TEMPLATES = path.resolve(
 );
 const GOVERNANCE_ROOT = path.resolve(__dirname, '..', '..');
 const GRAPH_POLICY = path.resolve(path.dirname(CLASSIFIER), 'routing', 'graph_policy.py');
+let requestMemo;
 function runtimeFingerprint() {
+  if (requestMemo) return requestMemo.fingerprint ??= readRuntimeFingerprint();
+  return readRuntimeFingerprint();
+}
+
+function readRuntimeFingerprint() {
   try {
     const hash = createHash('sha256');
     for (const file of [__filename, CLASSIFIER, PIPELINE_TEMPLATES, GRAPH_POLICY,
+      CONTEXT_RESOLVER,
       path.resolve(GOVERNANCE_ROOT, '.github', 'agents', 'catalog.yaml'),
       path.resolve(GOVERNANCE_ROOT, 'tools', 'bootstrap', 'graph_evidence.py')]) {
       hash.update(fs.readFileSync(file));
@@ -135,7 +142,9 @@ const structuralProperties = {
 };
 const capabilityProperties = { agent: { ...token, pattern: '^@?[a-zA-Z0-9._-]{1,128}$' }, mode: { type: 'string', pattern: '^[a-z][a-z0-9_:-]{0,79}$' },
   step_id: token, legacy_submode: { type: 'string', enum: ['extract', 'validate'] } };
+const stateRevisionSpec = { type: 'integer', minimum: 1 };
 const assessProperties = {
+  lifecycle_version: { type: 'integer', minimum: 1, description: 'Opt-in ao criar um trace de workflow (versão 1).' },
   trace: token,
   project_binding: revisionDigest,
   requested_capability: {
@@ -213,6 +222,9 @@ const TOOLS = [
       properties: {
         ...validateProperties,
         dispatch_query: { const: true },
+        prepare_step: { const: true },
+        expected_state_revision: stateRevisionSpec,
+        step_attempt_id: token,
         expected_pipeline_revision: revisionDigest,
         evidence_page: {
           type: 'object', additionalProperties: false, required: Object.keys(evidencePageProperties),
@@ -222,6 +234,8 @@ const TOOLS = [
       oneOf: [
         { required: ['n', 'agent', 'handoff_seq', 'text'], maxProperties: 5 },
         { required: ['evidence_page'], maxProperties: 2 },
+        { required: ['prepare_step', 'expected_state_revision'], maxProperties: 3 },
+        { required: ['n', 'agent', 'handoff_seq', 'text', 'expected_state_revision', 'step_attempt_id'], maxProperties: 7 },
         { required: ['dispatch_query'], maxProperties: 3,
           propertyNames: { enum: ['trace', 'dispatch_query', 'expected_pipeline_revision'] } },
       ],
@@ -294,6 +308,7 @@ function validAssessArguments(args) {
   return isRecord(args)
     && Object.keys(args).every((key) => Object.hasOwn(assessProperties, key))
     && (args.trace === undefined || matches(token, args.trace)) && validEvidence(args.evidence)
+    && (args.lifecycle_version === undefined || matches(stateRevisionSpec, args.lifecycle_version))
     && (args.project_binding === undefined || (args.trace && matches(revisionDigest, args.project_binding)))
     && (args.structural === undefined || validStructural(args.structural))
     && (args.requested_capability === undefined || (isRecord(args.requested_capability)
@@ -439,11 +454,153 @@ function reserveTrace(trace) {
   }
 }
 
+// The local database owns only step transitions. The Python policy and the host's
+// tool permissions remain independent of this store.
+const LIFECYCLE_VERSION = 1;
+const TRACE_PREFIX = 'wfl1-';
+const STATE_LIMIT = 64 * 1024 * 1024;
+const RECORD_LIMIT = 256 * 1024;
+const STATE_DIR = process.env.DAC_RECEIPT_STATE_DIR || path.join(
+  process.env.DAC_AUDIT_DIR || path.resolve(GOVERNANCE_ROOT, '.context'), 'governance-receipt',
+);
+const STATE_FILE = path.join(STATE_DIR, 'state.sqlite3');
+const RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+let stateDatabase;
+
+function lifecycleDatabase(create = false) {
+  if (stateDatabase) return stateDatabase;
+  if (!create && !fs.existsSync(STATE_FILE)) return null;
+  const { DatabaseSync } = require('node:sqlite');
+  fs.mkdirSync(STATE_DIR, { recursive: true, mode: 0o700 });
+  const db = new DatabaseSync(STATE_FILE);
+  try {
+    db.exec('PRAGMA busy_timeout=1500; PRAGMA synchronous=FULL');
+    const version = db.prepare('PRAGMA user_version').get().user_version;
+    if (version === 0) {
+      db.exec(`BEGIN IMMEDIATE;
+        CREATE TABLE IF NOT EXISTS workflow_step_state (
+          trace TEXT PRIMARY KEY, revision INTEGER NOT NULL, snapshot TEXT NOT NULL,
+          digest TEXT NOT NULL, finished_at INTEGER
+        ) STRICT;
+        PRAGMA user_version=1;
+        COMMIT;`);
+    } else if (version !== LIFECYCLE_VERSION) {
+      throw new Error('Unsupported state schema');
+    }
+    const pageSize = db.prepare('PRAGMA page_size').get().page_size;
+    db.exec(`PRAGMA max_page_count=${Math.floor(STATE_LIMIT / pageSize)}`);
+    if (process.platform !== 'win32') fs.chmodSync(STATE_FILE, 0o600);
+    stateDatabase = db;
+    return db;
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+}
+
+function loadWorkflowState(trace) {
+  if (!trace) return undefined;
+  const legacy = assessments.get(trace);
+  if (legacy) return legacy;
+  const row = lifecycleDatabase()?.prepare(
+    'SELECT revision, snapshot, digest FROM workflow_step_state WHERE trace = ?',
+  ).get(trace);
+  if (!row) return undefined;
+  const snapshot = JSON.parse(row.snapshot);
+  if (snapshot.trace !== trace || snapshot.lifecycleVersion !== LIFECYCLE_VERSION
+      || snapshot.stateRevision !== row.revision || canonicalDigest(snapshot) !== row.digest
+      || !Array.isArray(snapshot.completed) || !isRecord(snapshot.history)
+      || snapshot.pipeline && canonicalDigest(snapshot.pipeline) !== snapshot.pipelineRevision) {
+    throw new Error('Invalid workflow state');
+  }
+  return { ...snapshot, completed: new Map(snapshot.completed) };
+}
+
+function persistWorkflowState(next, previous) {
+  const stateRevision = (previous?.stateRevision ?? 0) + 1;
+  const snapshot = JSON.parse(JSON.stringify({
+    ...next, stateRevision, completed: [...next.completed],
+  }));
+  const payload = JSON.stringify(snapshot);
+  if (Buffer.byteLength(payload, 'utf8') > RECORD_LIMIT) return 'trace_state_limit';
+  const digest = canonicalDigest(snapshot);
+  const db = lifecycleDatabase(!previous);
+  if (!db) return 'trace_authority_unavailable';
+  if (previous) {
+    const written = db.prepare(`UPDATE workflow_step_state
+      SET revision = ?, snapshot = ?, digest = ?, finished_at = ?
+      WHERE trace = ? AND revision = ?`).run(
+      stateRevision, payload, digest, next.finishedAt ?? null, next.trace, previous.stateRevision,
+    );
+    if (written.changes !== 1) return 'state_revision_mismatch';
+  } else {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      db.prepare('DELETE FROM workflow_step_state WHERE finished_at < ?').run(Date.now() - RETENTION_MS);
+      if (db.prepare('SELECT count(*) AS count FROM workflow_step_state').get().count >= 1024) {
+        db.exec('ROLLBACK');
+        return 'trace_state_limit';
+      }
+      db.prepare(`INSERT INTO workflow_step_state (trace, revision, snapshot, digest)
+        VALUES (?, ?, ?, ?)`).run(next.trace, stateRevision, payload, digest);
+      db.exec('COMMIT');
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+  }
+  next.stateRevision = stateRevision;
+  return null;
+}
+
+function candidateReceipt(stored, next) {
+  const receipt_template = buildReceiptTemplate(stored, stored.trace, next);
+  return { receipt_template, receipt_yaml: formatReceiptYamlTemplate(receipt_template) };
+}
+
+function lifecycleFields(stored) {
+  return {
+    lifecycle_version: LIFECYCLE_VERSION,
+    policy_revision: stored.policyRevision,
+    pipeline_revision: stored.pipelineRevision,
+    state_revision: stored.stateRevision,
+  };
+}
+
+function lifecycleFailure(reasonCode) {
+  return { canAdvance: false, can_invoke: false, status: 'blocked', reasonCode };
+}
+
+function preparedDispatch(stored, next) {
+  return {
+    ...lifecycleFields(stored),
+    next_dispatch: next,
+    ...candidateReceipt(stored, next),
+    ...(stored.attempt ? {
+      dispatch_id: stored.attempt.dispatchId, step_attempt_id: stored.attempt.id,
+    } : {}),
+  };
+}
+
 function assess({ trace: suppliedTrace, evidence, locked = false, workflow, structural,
+  lifecycle_version: version,
   project_binding: proof, requested_capability: requestedCapability }) {
-  const trace = suppliedTrace || newTrace();
-  const previous = assessments.get(trace);
+  const trace = suppliedTrace || (version === LIFECYCLE_VERSION ? TRACE_PREFIX + randomUUID() : newTrace());
+  const previous = loadWorkflowState(trace);
   const pending = pendingProjectBindings.get(trace);
+  if (version !== undefined && (version !== LIFECYCLE_VERSION || !workflow ||
+      (suppliedTrace && !previous && !pending) || previous && previous.lifecycleVersion !== version)) {
+    return { trace, pipeline: null, pipeline_error: 'lifecycle_version_mismatch' };
+  }
+  const lifecycle = version === LIFECYCLE_VERSION || previous?.lifecycleVersion === LIFECYCLE_VERSION;
+  if (lifecycle && previous?.attempt) {
+    return { trace, pipeline: null, pipeline_error: 'step_attempt_active', ...lifecycleFields(previous) };
+  }
+  if (lifecycle) {
+    try { lifecycleDatabase(true); } catch {
+      return { trace, pipeline: null, pipeline_error: 'lifecycle_store_unavailable' };
+    }
+  }
   if (proof !== undefined || pending) {
     if (!workflow || previous || !pending || proof !== pending.proof) {
       return { trace, pipeline: null, pipeline_error: 'project_binding_invalid' };
@@ -463,13 +620,23 @@ function assess({ trace: suppliedTrace, evidence, locked = false, workflow, stru
     return { trace, pipeline: null, pipeline_error: 'structural_project_changed' };
   }
   if (!previous && !pending && (locked || suppliedTrace && (
+    trace.startsWith(TRACE_PREFIX) ||
     traceStarted(trace) || /^wf-[0-9]{8}-[0-9]{6}-[a-f0-9]{6}$/.test(trace)
   ))) {
     return { trace, pipeline: null, pipeline_error: 'trace_authority_unavailable' };
   }
+  const templates = lifecycle && !previous && !pending && !locked && !structural?.project
+    && runtimeFingerprint() === RUNTIME_FINGERPRINT ? loadTemplates() : null;
+  const bundled = Array.isArray(templates?.workflows[workflow]?.stages)
+    && (workflow !== 'WORKFLOW-BUG-FIX' || structural?.kind)
+    ? pythonJson(['-I', '-B', GRAPH_POLICY], {
+      action: 'assess_dispatch', templates, workflow, evidence, impacts: evidence.impacts || [],
+      scope: structural, workflow_trace_id: trace, requested_capability: requestedCapability,
+    }, GRAPH_COMPILE_TIMEOUT_MS) : null;
   const lockedNow = locked || Boolean(previous?.locked);
   const usable = previous && previous.assessment.policy_version !== 'unavailable';
-  const assessment = runClassifier(usable
+  const bundleValid = validAssessment(bundled?.assessment) && isRecord(bundled.compiled);
+  const assessment = bundleValid ? bundled.assessment : runClassifier(usable
     ? { evidence, previous: previous.assessment, operation_locked: lockedNow }
     : { evidence });
   const effectiveWorkflow = previous?.workflow && (previous.locked || previous.completed.size)
@@ -487,9 +654,13 @@ function assess({ trace: suppliedTrace, evidence, locked = false, workflow, stru
   const incompatibleWorkflow = workflow && effectiveWorkflow !== workflow;
   const { normalized_scope, completed, ...compiled } = incompatibleWorkflow
     ? { pipeline: null, pipeline_error: 'workflow_locked' }
-    : effectiveWorkflow ? buildPipeline(effectiveWorkflow, assessment, evidence, scope, prior,
+    : bundleValid ? bundled.compiled
+      : effectiveWorkflow ? buildPipeline(effectiveWorkflow, assessment, evidence, scope, prior,
       locked && !prior?.locked, trace, locked || Boolean(prior?.locked), requestedCapability, binding?.id) : {};
   const versioned = compiled.pipeline?.agent_mode_contract !== undefined;
+  if (lifecycle && (!compiled.pipeline || !versioned || assessment.policy_version === 'unavailable')) {
+    return { trace, ...assessment, pipeline: null, pipeline_error: compiled.pipeline_error || 'lifecycle_pipeline_unavailable' };
+  }
   if (versioned && !previous?.traceReserved && !reserveTrace(trace)) {
     return { trace, pipeline: null, pipeline_error: 'trace_authority_unavailable' };
   }
@@ -497,8 +668,7 @@ function assess({ trace: suppliedTrace, evidence, locked = false, workflow, stru
   if (pending) pendingProjectBindings.delete(trace);
   const lockAccepted = Boolean(previous?.locked) || locked && (!effectiveWorkflow || Boolean(compiled.pipeline));
   const pipelineRevision = compiled.pipeline ? canonicalDigest(compiled.pipeline) : undefined;
-  assessments.delete(trace);
-  assessments.set(trace, {
+  const stored = {
     assessment, evidence, trace, locked: lockAccepted, workflow: effectiveWorkflow,
     traceReserved: Boolean(previous?.traceReserved || versioned),
     ...(binding ? { projectBinding: { id: binding.id, fingerprint: binding.fingerprint } } : {}),
@@ -509,8 +679,17 @@ function assess({ trace: suppliedTrace, evidence, locked = false, workflow, stru
       !compiled.completed_step_ids?.includes(item.step_id))?.step_id,
     pendingScope: compiled.pipeline ? undefined : prior?.pendingScope,
     completed: completed ? new Map(Object.entries(completed)) : prior?.completed || new Map(),
-  });
-  while (assessments.size > MAX_TRACES) assessments.delete(assessments.keys().next().value);
+    ...(lifecycle ? { lifecycleVersion: LIFECYCLE_VERSION, policyRevision: RUNTIME_FINGERPRINT,
+      history: previous?.history || {}, finishedAt: previous?.finishedAt } : {}),
+  };
+  if (lifecycle) {
+    const failure = persistWorkflowState(stored, previous);
+    if (failure) return { trace, pipeline: null, pipeline_error: failure };
+  } else {
+    assessments.delete(trace);
+    assessments.set(trace, stored);
+    while (assessments.size > MAX_TRACES) assessments.delete(assessments.keys().next().value);
+  }
   const before = previous ? PROFILES.indexOf(previous.assessment.execution_profile) : null;
   const after = PROFILES.indexOf(assessment.execution_profile);
   let change = 'unchanged';
@@ -526,7 +705,8 @@ function assess({ trace: suppliedTrace, evidence, locked = false, workflow, stru
     ...(effectiveWorkflow ? { workflow: effectiveWorkflow, runtime_fingerprint: RUNTIME_FINGERPRINT, ...compiled } : {}),
   };
   const { pipeline, ...diagnostics } = result;
-  const projected = effectiveWorkflow ? graphDispatch(assessments.get(trace)) : {};
+  const projected = effectiveWorkflow ? graphDispatch(stored, undefined,
+    bundleValid ? bundled.projection : undefined) : {};
   audit({ ts: new Date().toISOString(), tool: ASSESS, ...diagnostics,
     requested_agent_mode: requestedCapability?.mode,
     routed_agent_mode: pipeline?.selected_capability?.mode,
@@ -535,11 +715,19 @@ function assess({ trace: suppliedTrace, evidence, locked = false, workflow, stru
     handoff_seq: projected.next_dispatch?.handoff_seq,
     agent_mode_contract: projected.next_dispatch?.agent_mode_contract,
   });
-  return { ...result, ...(projected.next_dispatch ? { next_dispatch: projected.next_dispatch } : {}),
+  return { ...result, ...(lifecycle ? lifecycleFields(stored) : {}),
+    ...(projected.next_dispatch ? { next_dispatch: projected.next_dispatch,
+      ...candidateReceipt(stored, projected.next_dispatch) } : {}),
     ...(projected.reasonCode ? { graph_context_error: projected.reasonCode } : {}) };
 }
 
 function loadProjects() {
+  if (!requestMemo) return readProjects();
+  if (!Object.hasOwn(requestMemo, 'projects')) requestMemo.projects = readProjects();
+  return requestMemo.projects;
+}
+
+function readProjects() {
   const python = process.env.DAC_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
   const reader = path.join(GOVERNANCE_ROOT, 'deploy', 'local-chat-gateway', 'src', 'local_chat_gateway', 'project_overlay.py');
   const result = spawnSync(python, ['-B', '-X', 'utf8', reader, PROJECTS_FILE], {
@@ -557,7 +745,7 @@ function loadProjects() {
 const MOTIVOS_BLOCKED = ['artefato_nao_gravado', 'aguarda_confirmacao', 'alvo_divergente'];
 
 function resolveTechnicalContext(project, args) {
-  const stored = args.trace === undefined ? undefined : assessments.get(args.trace);
+  const stored = loadWorkflowState(args.trace);
   const dispatch = args.trace === undefined ? undefined : graphDispatch(stored).next_dispatch;
   const rule = dispatch?.technical_context?.['@' + args.role];
   if (args.trace !== undefined && (!stored || !dispatch || dispatch.step_id !== args.step_id
@@ -623,6 +811,11 @@ function resolveTechnicalContext(project, args) {
           project: args.id, phases: { ...prior?.phases, [args.phase]: value.technical_context_digest },
           digest: args.phase === (rule?.phase ?? args.phase) ? value.technical_context_digest : prior?.digest,
         };
+        if (stored.lifecycleVersion) {
+          const failure = persistWorkflowState(stored, stored);
+          if (failure) return { context_status: 'blocked', reason: failure };
+          value.state_revision = stored.stateRevision;
+        }
         audit({ ts: new Date().toISOString(), tool: RESOLVE, trace: args.trace,
           step_id: args.step_id, agent: '@' + args.role, technical_context_digest: value.technical_context_digest,
           context_status: 'prepared' });
@@ -722,9 +915,39 @@ function normalizeGraphDispatch(result, stage, trace, page) {
   return { next_dispatch: next };
 }
 
-function graphDispatch(stored, page) {
+const projectionCache = new Map();
+let projectionCacheBytes = 0;
+function getProjection(key) {
+  const cached = projectionCache.get(key);
+  if (!cached) return undefined;
+  projectionCache.delete(key);
+  if (cached.expires > Date.now()) {
+    projectionCache.set(key, cached);
+    return cached.result;
+  }
+  projectionCacheBytes -= cached.bytes;
+  return undefined;
+}
+
+function rememberProjection(key, result) {
+  if (!result.next_dispatch) return;
+  const bytes = Buffer.byteLength(JSON.stringify(result));
+  if (bytes > 64 * 1024) return;
+  projectionCache.set(key, { result, bytes, expires: Date.now() + 15 * 60 * 1000 });
+  projectionCacheBytes += bytes;
+  while (projectionCache.size > 512 || projectionCacheBytes > 32 * 1024 * 1024) {
+    const oldest = projectionCache.keys().next().value;
+    projectionCacheBytes -= projectionCache.get(oldest).bytes;
+    projectionCache.delete(oldest);
+  }
+}
+
+function graphDispatch(stored, page, precomputed) {
   if (!stored) return { reasonCode: page ? 'graph_evidence_not_dispatched' : 'trace_authority_unavailable' };
   if (stored.projectBinding && !currentProjectBinding(stored.projectBinding)) return { reasonCode: 'project_binding_changed' };
+  if (stored.lifecycleVersion && stored.policyRevision !== RUNTIME_FINGERPRINT) {
+    return { reasonCode: 'graph_revalidation_required' };
+  }
   if (stored.pendingScope) return { reasonCode: 'structural_replan_required' };
   if (!stored.pipeline) return { reasonCode: stored.pipelineError || 'trace_authority_unavailable' };
   if (runtimeFingerprint() !== RUNTIME_FINGERPRINT) return { reasonCode: 'graph_runtime_restart_required' };
@@ -738,11 +961,20 @@ function graphDispatch(stored, page) {
   const stage = stages.find((item) => item.n > last && !stored.completed.has(item.step_id));
   if (page && stage?.step_id !== page.step_id) return { reasonCode: 'graph_evidence_not_dispatched' };
   if (!stage) return { noPendingStage: true };
-  const result = pythonJson(['-I', '-B', GRAPH_POLICY], {
+  // Only a projection with no project, graph or technical input can outlive this request.
+  const pure = stored.lifecycleVersion && !page && !stored.projectBinding && !stored.structural?.project
+    && stored.pipeline.etapas.every((item) => !item.graph_requirement && !item.technical_context && !item.mutates);
+  const key = pure ? canonicalDigest([RUNTIME_FINGERPRINT, stored.trace,
+    stored.pipelineRevision, stage.step_id, [...stored.completed.keys()]]) : undefined;
+  const cached = key ? getProjection(key) : undefined;
+  if (cached) return cached;
+  const result = precomputed || pythonJson(['-I', '-B', GRAPH_POLICY], {
     action: 'dispatch_context', pipeline: stored.pipeline, completed: Object.fromEntries(stored.completed),
     stage, trace: stored.trace, ...(page ? { evidence_id: page.evidence_id, offset: page.offset } : {}),
   }, CLASSIFIER_TIMEOUT_MS);
-  return normalizeGraphDispatch(result, stage, stored.trace, page);
+  const normalized = normalizeGraphDispatch(result, stage, stored.trace, page);
+  if (key) rememberProjection(key, normalized);
+  return normalized;
 }
 
 function readDispatchProjection(args) {
@@ -753,7 +985,8 @@ function readDispatchProjection(args) {
     return null;
   }
   const response = { trace: args.trace, can_invoke: false };
-  const stored = assessments.get(args.trace);
+  const stored = loadWorkflowState(args.trace);
+  if (stored?.lifecycleVersion) Object.assign(response, lifecycleFields(stored));
   if (stored?.pipelineRevision) response.pipeline_revision = stored.pipelineRevision;
   if (stored?.pipelineRevision && args.expected_pipeline_revision !== undefined
       && args.expected_pipeline_revision !== stored.pipelineRevision) {
@@ -843,7 +1076,7 @@ function readGraphEvidence(args) {
       || Object.keys(page).length !== Object.keys(evidencePageProperties).length
       || !Object.entries(evidencePageProperties).every(([key, spec]) => matches(spec, page[key]))
       || page.offset > evidencePageProperties.offset.maximum) return null;
-  return graphDispatch(assessments.get(args.trace), page);
+  return graphDispatch(loadWorkflowState(args.trace), page);
 }
 
 function validateGraphReceipt(stored, expected, delta) {
@@ -896,7 +1129,120 @@ function canonicalDigest(value) {
   return createHash('sha256').update(JSON.stringify(canonical(value))).digest('hex');
 }
 
-function checkStepReceipt({ text, ...expected }) {
+function prepareLifecycleStep(args) {
+  if (Object.keys(args).some((key) => !['trace', 'prepare_step', 'expected_state_revision'].includes(key))
+      || !matches(token, args.trace) || !matches(stateRevisionSpec, args.expected_state_revision)) {
+    return null;
+  }
+  const stored = loadWorkflowState(args.trace);
+  if (stored?.lifecycleVersion !== LIFECYCLE_VERSION) return lifecycleFailure('lifecycle_trace_required');
+  if (stored.stateRevision !== args.expected_state_revision) return lifecycleFailure('state_revision_mismatch');
+  if (stored.policyRevision !== runtimeFingerprint()) return lifecycleFailure('graph_revalidation_required');
+  const { next_dispatch: next, reasonCode } = graphDispatch(stored);
+  if (!next) return lifecycleFailure(reasonCode || 'no_pending_stage');
+  if ((next.mutates || next.gate === 'human_explicit') && !stored.locked) {
+    return lifecycleFailure('workflow_gate_required');
+  }
+  if (stored.attempt) {
+    // An observation cannot grant another caller the right to dispatch an active attempt.
+    return lifecycleFailure('step_attempt_active');
+  }
+  const freshnessFailure = validatePreparationDependencies(stored, next);
+  if (freshnessFailure) return lifecycleFailure(freshnessFailure);
+  reserveLifecycleStep(stored, next);
+  const failure = persistWorkflowState(stored, { stateRevision: args.expected_state_revision });
+  if (failure) return lifecycleFailure(failure);
+  return { trace: args.trace, status: 'prepared', can_invoke: false, ...preparedDispatch(stored, next) };
+}
+
+function validatePreparationDependencies(stored, next) {
+  if (!next.mutates && !next.structural_context.evidence?.length) return null;
+  const result = pythonJson(['-I', '-B', GRAPH_POLICY], {
+    action: 'preflight_step', pipeline: stored.pipeline, completed: Object.fromEntries(stored.completed),
+    receipts: Object.fromEntries([...stored.completed].filter(([, entry]) => entry.claim)
+      .map(([id, entry]) => [id, entry.claim])),
+    number: next.n, agent: next.agent,
+  }, GRAPH_PREFLIGHT_TIMEOUT_MS);
+  return result?.reasonCode === 'allowed' ? null : result?.reasonCode || 'graph_evidence_unavailable';
+}
+
+function reserveLifecycleStep(stored, next) {
+  const dispatchId = canonicalDigest(next);
+  stored.attempt = { id: randomUUID(), step: next.step_id, number: next.n,
+    dispatchId, pipelineRevision: stored.pipelineRevision };
+}
+
+function completeLifecycleStep(args) {
+  const { expected_state_revision: revision, step_attempt_id: id, ...receiptArgs } = args;
+  if (!validArguments(receiptArgs) || !matches(stateRevisionSpec, revision)
+      || !matches(token, id)) return null;
+  const stored = loadWorkflowState(args.trace);
+  if (stored?.lifecycleVersion !== LIFECYCLE_VERSION) return lifecycleFailure('lifecycle_trace_required');
+  const prior = Object.hasOwn(stored.history, id) ? stored.history[id] : undefined;
+  const receiptDigest = stepReceiptDigest(receiptArgs.text);
+  if (!receiptDigest) return lifecycleFailure('receipt_invalid');
+  if (prior) {
+    if (prior.receiptDigest !== receiptDigest || prior.agent !== args.agent
+        || prior.number !== args.n || prior.handoffSeq !== args.handoff_seq) {
+      return lifecycleFailure('receipt_replay_conflict');
+    }
+    // The historical completion and the current right to advance are distinct.
+    const projected = stored.stateRevision === prior.stateRevision
+      && stored.policyRevision === runtimeFingerprint() ? graphDispatch(stored) : null;
+    const next = projected?.next_dispatch;
+    const current = Boolean(next && stored.attempt && canonicalDigest(next) === stored.attempt.dispatchId);
+    return {
+      ...prior.result, completion_state_revision: prior.stateRevision, ...lifecycleFields(stored),
+      canAdvance: current, replayed: true,
+      ...(current ? preparedDispatch(stored, next) : { advance_status: 'revalidation_required' }),
+    };
+  }
+  if (stored.stateRevision !== revision) return lifecycleFailure('state_revision_mismatch');
+  if (stored.policyRevision !== runtimeFingerprint()) return lifecycleFailure('graph_revalidation_required');
+  if (!stored.attempt || stored.attempt.id !== id || stored.attempt.number !== args.n
+      || stored.attempt.pipelineRevision !== stored.pipelineRevision) {
+    return lifecycleFailure('step_attempt_mismatch');
+  }
+  const { next_dispatch: live, reasonCode } = graphDispatch(stored);
+  if (!live || canonicalDigest(live) !== stored.attempt.dispatchId) {
+    return lifecycleFailure(reasonCode || 'dispatch_revalidation_required');
+  }
+  const verdict = checkStepReceipt(receiptArgs, stored);
+  const { next_dispatch: next, ...result } = verdict;
+  if (!result.canAdvance && !['failed', 'blocked'].includes(result.tracking_status)) return result;
+  const terminal = result.canAdvance || result.reasonCode === 'receipt_not_done';
+  if (!terminal) return result;
+
+  const updatedRevision = revision + 1;
+  stored.history[id] = { receiptDigest, agent: args.agent, number: args.n, handoffSeq: args.handoff_seq,
+    result, stateRevision: updatedRevision };
+  stored.attempt = undefined;
+  stored.technicalDelivery = undefined;
+  stored.finishedAt = result.canAdvance && stored.pipeline.etapas.every((step) => stored.completed.has(step.step_id))
+    ? Date.now() : undefined;
+  const canPrepare = result.canAdvance && next && !next.mutates && next.gate !== 'human_explicit'
+    && !next.technical_context && !next.structural_context.evidence?.length && !stored.pendingScope;
+  if (canPrepare) reserveLifecycleStep(stored, next);
+  const failure = persistWorkflowState(stored, { stateRevision: revision });
+  if (failure) return lifecycleFailure(failure);
+  return {
+    ...result, ...lifecycleFields(stored), completion_state_revision: updatedRevision,
+    ...(canPrepare ? preparedDispatch(stored, next) : next ? {
+      next_dispatch: next, ...candidateReceipt(stored, next), advance_status: 'candidate',
+    } : {}),
+  };
+}
+
+function stepReceiptDigest(text) {
+  try {
+    const receipt = extractReceiptFromText(text);
+    return isRecord(receipt) ? canonicalDigest(receipt) : null;
+  } catch {
+    return null;
+  }
+}
+
+function checkStepReceipt({ text, ...expected }, lifecycleState) {
   const fail = (reasonCode, extra = {}) => ({
     canAdvance: false, tracking_status: 'failed', reasonCode, ...extra,
   });
@@ -921,8 +1267,9 @@ function checkStepReceipt({ text, ...expected }) {
   if (!['n', 'agent', 'handoff_seq'].every((key) => receipt[key] === expected[key])) {
     return fail('receipt_dispatch_mismatch');
   }
-  const stored = assessments.get(expected.trace);
+  const stored = lifecycleState || loadWorkflowState(expected.trace);
   if (!stored) return fail('profile_not_assessed');
+  if (stored.lifecycleVersion && !lifecycleState) return fail('step_attempt_required');
   if (stored.projectBinding && !currentProjectBinding(stored.projectBinding)) return fail('project_binding_changed');
   const stage = stored.pipeline?.etapas.find((item) => item.n === expected.n);
   if (!matchesCapabilityReceipt(receipt, stage, expected.trace)) {
@@ -1018,7 +1365,8 @@ function checkStepReceipt({ text, ...expected }) {
   return { canAdvance: true, tracking_status: 'done', reasonCode: 'allowed',
     ...(strict ? { reported_agent_mode: receipt.agent_mode, agent_mode_contract: stage.agent_mode_contract,
       mode_provenance: 'contract_validated' } : {}),
-    ...(projected.next_dispatch ? { next_dispatch: projected.next_dispatch } : {}),
+    ...(projected.next_dispatch ? { next_dispatch: projected.next_dispatch,
+      ...candidateReceipt(stored, projected.next_dispatch) } : {}),
     ...(projected.reasonCode ? { graph_context_error: projected.reasonCode } : {}),
     ...(stored.pendingScope ? { replan_required: true } : {}),
     ...(stored.completed.get(stored.pipeline?.etapas?.[expected.n - 1]?.step_id)?.inconclusive
@@ -1059,11 +1407,23 @@ function dispatch(request) {
         const page = readGraphEvidence(args);
         return page ? content(page) : error(-32602, 'Invalid graph evidence page arguments.');
       }
+      if (params?.name === STEP && args?.prepare_step === true) {
+        const prepared = prepareLifecycleStep(args);
+        return prepared ? content(prepared) : error(-32602, 'Invalid step preparation arguments.');
+      }
+      if (params?.name === STEP && isRecord(args) && Object.hasOwn(args, 'step_attempt_id')) {
+        const verdict = completeLifecycleStep(args);
+        if (!verdict) return error(-32602, 'Invalid lifecycle receipt arguments.');
+        audit({ ts: new Date().toISOString(), tool: STEP, trace: args.trace,
+          step_attempt_id: args.step_attempt_id, reasonCode: verdict.reasonCode,
+          tracking_status: verdict.tracking_status, state_revision: verdict.state_revision });
+        return content(verdict);
+      }
       if (params?.name === STEP && validArguments(args)) {
         const { text, ...expected } = args;
         const verdict = checkStepReceipt(args);
         // Só identidade do despacho e veredito; o texto do recibo nunca é gravado.
-        const { next_dispatch, ...diagnostics } = verdict;
+        const { next_dispatch, receipt_template, receipt_yaml, ...diagnostics } = verdict;
         audit({ ts: new Date().toISOString(), tool: STEP, ...expected, ...diagnostics });
         return content(verdict);
       }
@@ -1071,7 +1431,7 @@ function dispatch(request) {
         return error(-32602, 'Ferramenta ou argumentos inválidos.');
       }
       const { text, ...expected } = args;
-      const stored = assessments.get(expected.trace);
+      const stored = loadWorkflowState(expected.trace);
       // Neste modo não há caminhos válidos para ler: plano e listas de efeitos são vedados.
       const verdict = stored?.workflow
         ? { canAdvance: false, reasonCode: 'workflow_step_receipt_required' } : validateDispatchReceipt({
@@ -1090,12 +1450,20 @@ function dispatch(request) {
 readline.createInterface({ input: process.stdin, crlfDelay: Infinity }).on('line', (line) => {
   let reply;
   try {
-    reply = dispatch(JSON.parse(line));
+    requestMemo = {};
+    const request = JSON.parse(line);
+    try { reply = dispatch(request); } catch {
+      reply = { jsonrpc: '2.0', id: request?.id ?? null, error: {
+        code: -32603, message: 'Estado ou política de execução indisponível.',
+      } };
+    }
   } catch (error) {
     reply = { jsonrpc: '2.0', id: null, error: {
       code: error instanceof SyntaxError ? -32700 : -32603,
       message: 'Não foi possível processar a requisição.',
     } };
+  } finally {
+    requestMemo = undefined;
   }
   if (reply) process.stdout.write(`${JSON.stringify(reply)}\n`);
 });

@@ -70,7 +70,8 @@ class StackContext:
         }
 
 
-    def operation_artifacts(self, github_dir: Path, *, budget: int | None = None) -> dict[str, list[dict[str, str]]]:
+    def operation_artifacts(self, github_dir: Path, *, budget: int | None = None,
+                            loaded: dict[Path, tuple[int, dict[str, str]]] | None = None) -> dict[str, list[dict[str, str]]]:
         """Read L1, active L2, and module instructions in one bounded load."""
         if self.unavailable_tools:
             raise StackContextError("technical_context_unavailable")
@@ -82,25 +83,33 @@ class StackContext:
             "adapter_artifacts": (self.adapters, github / "instructions"),
         }
         artifacts = {}
+        loaded = {} if loaded is None else loaded
         ceiling = MAX_MODE_BYTES if self.mode not in (None, "default") or self.phase == "contexto" else MAX_REQUIRED_BYTES
         remaining = ceiling if budget is None else min(budget, ceiling)
         for key, (paths, root) in groups.items():
             entries = []
             for path in paths:
                 source = _contained(path, root)
-                try:
-                    with source.open("rb") as stream:
-                        data = stream.read(remaining + 1)
-                    if len(data) > remaining:
-                        raise StackContextError("required_skill_budget_exceeded")
-                    content = data.decode("utf-8")
-                except (OSError, UnicodeError) as exc:
-                    raise StackContextError("required_artifact_unavailable") from exc
-                if not content.strip():
-                    raise StackContextError("required_artifact_unavailable")
-                remaining -= len(data)
-                entries.append({"path": source.relative_to(github.parent).as_posix(),
-                                "sha256": hashlib.sha256(data).hexdigest(), "content": content})
+                if source not in loaded:
+                    try:
+                        with source.open("rb") as stream:
+                            data = stream.read(remaining + 1)
+                        if len(data) > remaining:
+                            raise StackContextError("required_skill_budget_exceeded")
+                        content = data.decode("utf-8")
+                    except (OSError, UnicodeError) as exc:
+                        raise StackContextError("required_artifact_unavailable") from exc
+                    if not content.strip():
+                        raise StackContextError("required_artifact_unavailable")
+                    loaded[source] = (len(data), {
+                        "path": source.relative_to(github.parent).as_posix(),
+                        "sha256": hashlib.sha256(data).hexdigest(), "content": content,
+                    })
+                size, entry = loaded[source]
+                if size > remaining:
+                    raise StackContextError("required_skill_budget_exceeded")
+                remaining -= size
+                entries.append(entry)
             artifacts[key] = entries
         return artifacts
 
@@ -108,6 +117,7 @@ class StackContext:
                  phases: Collection[str] = (), budget: int = MAX_MODE_BYTES) -> dict:
         """Prepare recipient input. This proves preparation, not consumption."""
         extras = {}
+        loaded = {}
         artifact_budget = budget
         seen = set(self.required_skills)
         for phase in phases:
@@ -117,10 +127,10 @@ class StackContext:
             distinct = tuple(path for path in required if path not in seen)
             seen.update(distinct)
             phase_context = replace(self, phase=phase, required_skills=distinct, skills=distinct, adapters=())
-            rows = phase_context.operation_artifacts(github_dir, budget=artifact_budget)["required_skill_artifacts"]
+            rows = phase_context.operation_artifacts(github_dir, budget=artifact_budget, loaded=loaded)["required_skill_artifacts"]
             artifact_budget -= sum(len(row["content"].encode("utf-8")) for row in rows)
             extras["phase_" + phase] = rows
-        artifacts = self.operation_artifacts(github_dir, budget=artifact_budget)
+        artifacts = self.operation_artifacts(github_dir, budget=artifact_budget, loaded=loaded)
         artifacts.update(extras)
         refs = self.handoff(github_dir, project_root)
         if phases:
