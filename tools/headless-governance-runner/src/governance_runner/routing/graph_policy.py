@@ -1384,6 +1384,8 @@ def _validate_step(root, pipeline, receipts, number, agent, delta, verify, compl
             verdict = check(receipts[identity(prerequisite)], policy)
             if verdict != "allowed":
                 return {"reasonCode": verdict}
+    if preflight:
+        return accepted
     if not validate_output_contract(root, stage, agent, delta):
         return {"reasonCode": "receipt_output_contract_unsatisfied"}
     if not expected:
@@ -1420,6 +1422,50 @@ def _validate_step(root, pipeline, receipts, number, agent, delta, verify, compl
     return {**accepted, "claim": claim} if verdict == "allowed" else {"reasonCode": verdict}
 
 
+def compile_request(request):
+    root = Path.cwd()
+    result = compile_pipeline(
+        request["templates"], request["workflow"], request["profile"], request["impacts"],
+        request.get("scope"), previous_scope=request.get("previous_scope"),
+        locked=request.get("locked", False), locking=request.get("locking", False),
+        completed=request.get("completed"), previous_pipeline=request.get("previous_pipeline"),
+        workflow_trace_id=request.get("workflow_trace_id"),
+        capability_catalog=read_capability_catalog(root) if request["templates"].get("agent_mode_contract") else None,
+        capability_root=root, requested_capability=request.get("requested_capability"),
+        authorized_project=request.get("authorized_project"),
+    )
+    if request.get("preflight"):
+        done = result["completed"]
+        pipeline = result["pipeline"]
+        pending = next((step for step in pipeline["etapas"] if step["step_id"] not in done), None)
+        prepare_baselines(root, pipeline, stage=pending)
+    return result
+
+
+def assess_dispatch_request(request):
+    """Give a new workflow a single policy process for assessment and first projection."""
+    from dataclasses import asdict
+    # The isolated CLI excludes the script directory from sys.path.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from execution_profile import _assess_payload
+
+    assessment = asdict(_assess_payload({"evidence": request["evidence"]}))
+    try:
+        compiled = compile_request({**request, "profile": assessment["execution_profile"]})
+    except PermissionError as error:
+        compiled = {"pipeline": None, "pipeline_error": str(error)}
+    pipeline = compiled.get("pipeline")
+    completed = compiled.get("completed") or {}
+    pending = next(
+        (stage for stage in pipeline["etapas"] if stage["step_id"] not in completed), None
+    ) if pipeline and not pipeline.get("graph_revalidation_required") else None
+    projection = None
+    if pending:
+        dispatch, _ = graph_dispatch_context(pipeline, completed, pending, request["workflow_trace_id"])
+        projection = {"next_dispatch": dispatch}
+    return {"assessment": assessment, "compiled": compiled, "projection": projection}
+
+
 def main():
     try:
         request = json.load(sys.stdin)
@@ -1438,6 +1484,26 @@ def main():
                     result = {"reasonCode": "structural_observation_invalid"}
                 except PermissionError as error:
                     result = {"reasonCode": str(error)}
+            if result["reasonCode"] == "allowed" and request.get("project_next") and "observed_scope" not in result:
+                pipeline = request["pipeline"]
+                stages = pipeline["etapas"]
+                completed = dict(request["completed"])
+                stage = next(item for item in stages if item["n"] == request["number"])
+                completed[stage["step_id"]] = {"agent": request["agent"], "claim": result.get("claim"),
+                                               "skip": result.get("skip"), "inconclusive": result.get("inconclusive"),
+                                               "inconclusive_evidence_ids": result.get("inconclusive_evidence_ids"),
+                                               "graph_dependencies": result.get("graph_dependencies")}
+                last = max((item["n"] for item in stages if item["step_id"] in completed), default=0)
+                pending = next((item for item in stages if item["n"] > last and item["step_id"] not in completed), None)
+                if pending:
+                    try:
+                        dispatch, _ = graph_dispatch_context(pipeline, completed, pending, request.get("trace"))
+                        result["projection"] = {"next_dispatch": dispatch}
+                    except (KeyError, PermissionError, TypeError, ValueError):
+                        result["projection"] = {"reasonCode": "graph_context_unavailable"}
+        elif request.get("action") == "preflight_step":
+            result = validate_step(Path.cwd(), request["pipeline"], request["receipts"], request["number"],
+                                   request["agent"], {}, completed=request["completed"], preflight=True)
         elif request.get("action") == "dispatch_context":
             dispatch, selected = graph_dispatch_context(
                 request["pipeline"], request["completed"], request["stage"], request.get("trace"),
@@ -1446,23 +1512,10 @@ def main():
                 result = graph_evidence_page(selected, request["evidence_id"], request["offset"])
             else:
                 result = {"next_dispatch": dispatch}
+        elif request.get("action") == "assess_dispatch":
+            result = assess_dispatch_request(request)
         else:
-            result = compile_pipeline(request["templates"], request["workflow"], request["profile"],
-                                      request["impacts"], request.get("scope"),
-                                      previous_scope=request.get("previous_scope"), locked=request.get("locked", False),
-                                      locking=request.get("locking", False),
-                                      completed=request.get("completed"), previous_pipeline=request.get("previous_pipeline"),
-                                      workflow_trace_id=request.get("workflow_trace_id"),
-                                      capability_catalog=read_capability_catalog(Path.cwd())
-                                      if request["templates"].get("agent_mode_contract") else None,
-                                      capability_root=Path.cwd(),
-                                      requested_capability=request.get("requested_capability"),
-                                      authorized_project=request.get("authorized_project"))
-            if request.get("preflight"):
-                done = result["completed"]
-                pipeline = result["pipeline"]
-                pending = next((step for step in pipeline["etapas"] if step["step_id"] not in done), None)
-                prepare_baselines(Path.cwd(), pipeline, stage=pending)
+            result = compile_request(request)
     except PermissionError as error:
         result = {"pipeline": None, "pipeline_error": str(error)}
     except (KeyError, TypeError, ValueError):

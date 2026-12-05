@@ -1,0 +1,36 @@
+$schema: https://json-schema.org/draft/2020-12/schema
+title: Governance Receipt lifecycle envelope
+description: An envelope describes a workflow step. The host retains control of tools and effects.
+type: object
+required: [lifecycle_version, pipeline_revision, policy_revision, state_revision]
+properties:
+  lifecycle_version: {const: 1}
+  pipeline_revision: {$ref: '#/$defs/digest'}
+  profile_recheck_required:
+    const: true
+    description: A reconferência FAST mutativa ainda bloqueia a reserva da etapa.
+  policy_revision: {$ref: '#/$defs/digest'}
+  state_revision: {type: integer, minimum: 1}
+  dispatch_id: {$ref: '#/$defs/digest'}
+  step_attempt_id: {type: string, format: uuid}
+  next_dispatch:
+    type: object
+    required: [step_id, n, agent]
+    properties:
+      step_id: {type: string}
+      n: {type: integer, minimum: 1}
+      agent: {type: string}
+  receipt_template: {type: object}
+  receipt_yaml: {type: string}
+  can_invoke: {const: false}
+  completion_state_revision: {type: integer, minimum: 1}
+  replayed: {type: boolean}
+  advance_status: {enum: [prepared, candidate, revalidation_required, reconciliation_required, replan_required]}
+  attempt_state:
+    description: Estado diagnóstico. Não é um envelope nem libera nova delegação.
+    type: [object, "null"]
+dependentRequired:
+  step_attempt_id: [dispatch_id, next_dispatch]
+  dispatch_id: [step_attempt_id]
+$defs:
+  digest: {type: string, pattern: '^[0-9a-f]{64}$'}

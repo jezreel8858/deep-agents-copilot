@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 import pytest
 
@@ -1728,7 +1729,8 @@ def test_capability_trace_has_one_local_projection_and_is_not_reopened(tmp_path:
 
 
 @pytest.mark.skipif(not NODE_AVAILABLE, reason="Node unavailable")
-def test_mcp_requires_prepared_technical_context_for_the_bound_dispatch(tmp_path):
+@pytest.mark.parametrize("lifecycle", [False, True])
+def test_mcp_requires_prepared_technical_context_for_the_bound_dispatch(tmp_path, lifecycle):
     import sys
 
     for folder in ("api", "ui"):
@@ -1755,18 +1757,38 @@ def test_mcp_requires_prepared_technical_context_for_the_bound_dispatch(tmp_path
             return _tool_result(json.loads(process.stdout.readline()))
 
         try:
-            trace = "technical-runtime-stage"
+            bound = (call("resolve_target_project", {"id": "fixture"})["project_binding"]
+                     if lifecycle else {"trace": "technical-runtime-stage"})
+            trace = bound["trace"]
             assessment = call("assess_execution_profile", {
-                "trace": trace, "evidence": LEITURA_VERIFICADA,
+                **bound, **({"lifecycle_version": 1} if lifecycle else {}), "evidence": LEITURA_VERIFICADA,
                 "workflow": "WORKFLOW-TECHNICAL-ANALYSIS",
                 "structural": {"project": "fixture", "kind": "runtime",
                                "source": "binding", "target_files": ["api/service.py"]},
             })
+            if lifecycle and assessment.get("pipeline_error") == "lifecycle_store_unavailable":
+                pytest.skip("node:sqlite indisponível")
+            attempt = call("validate_step_receipt", {
+                "trace": trace, "prepare_step": True, "expected_state_revision": assessment["state_revision"],
+            }) if lifecycle else {}
+            assert not lifecycle or attempt["status"] == "prepared", attempt
+            if lifecycle:
+                query = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
+                    "name": "validate_step_receipt", "arguments": {"trace": trace, "dispatch_query": True},
+                }}
+                restarted = subprocess.run([NODE_EXECUTABLE, str(HOOK_SCRIPT.with_name("receipt_mcp.js"))],
+                    cwd=tmp_path, env=env, input=json.dumps(query) + "\n", capture_output=True,
+                    encoding="utf-8", timeout=20, check=True)
+                resumed = _tool_result(json.loads(restarted.stdout))
+                assert resumed["status"] == "reconciliation_required"
+                assert resumed["attempt_state"]["step_attempt_id"] == attempt["step_attempt_id"]
             stage = assessment["next_dispatch"]
             role = stage["agent"]
             mode = stage["agent_mode"]
             rule = stage["technical_context"][role]
             expected = {"trace": trace, "n": stage["n"], "agent": role, "handoff_seq": stage["n"]}
+            if lifecycle:
+                expected.update(step_attempt_id=attempt["step_attempt_id"], expected_state_revision=attempt["state_revision"])
 
             def receipt(digest=None):
                 text = _with_capability(
@@ -1781,6 +1803,8 @@ def test_mcp_requires_prepared_technical_context_for_the_bound_dispatch(tmp_path
                 args = {"id": "fixture", "role": role.removeprefix("@"), "mode": mode,
                         "phase": phase, "trace": trace, "step_id": stage["step_id"],
                         "module": "api", "load_required": True}
+                if lifecycle:
+                    args["step_attempt_id"] = attempt["step_attempt_id"]
                 return call("resolve_target_project", args | changes)["technical_context"]
 
             dependencies = {
@@ -1806,7 +1830,26 @@ def test_mcp_requires_prepared_technical_context_for_the_bound_dispatch(tmp_path
             assert receipt()["reasonCode"] == dependencies["technical_context_digest_missing"]
             assert receipt("1" * 64)["reasonCode"] == dependencies["technical_context_digest_divergent"]
             assert receipt(digest)["reasonCode"] == "technical_phase_required"
-            assert prepare("resultado")["context_status"] == "resolved"
+            result_delivery = prepare("resultado")
+            assert result_delivery["context_status"] == "resolved"
+            if lifecycle:
+                assert result_delivery["delivery_status"] == "prepared"
+                assert result_delivery["step_attempt_id"] == attempt["step_attempt_id"]
+                assert result_delivery["state_revision"] > attempt["state_revision"]
+                assert prepare("resultado")["state_revision"] == result_delivery["state_revision"]
+                (tmp_path / "api" / "uv.lock").write_text("version = 1\n", encoding="utf-8")
+                assert receipt(digest)["reasonCode"] == "technical_dependencies_changed"
+                assert prepare("resultado")["reason"] == "technical_phase_prerequisite_missing"
+                assert prepare("entrada")["context_status"] == "resolved"
+                assert prepare("seguranca")["context_status"] == "resolved"
+                assert prepare("contexto")["context_status"] == "resolved"
+                refreshed = prepare(rule["phase"])
+                assert refreshed["state_revision"] > result_delivery["state_revision"]
+                assert refreshed["technical_context_digest"] != digest
+                assert prepare("resultado")["context_status"] == "resolved"
+                assert receipt(digest)["reasonCode"] == "technical_delivery_mismatch"
+                digest = refreshed["technical_context_digest"]
+                assert (tmp_path / "api" / "uv.lock").is_file()
             assert receipt(digest)["canAdvance"] is True
             assert receipt(digest)["replayed"] is True
 
@@ -1994,3 +2037,615 @@ def test_mcp_roundtrip_receipt_yaml_e_dicas_de_formato(tmp_path: Path) -> None:
     assert not r_ok.get("replayed")
     assert r_next["status"] == "no_pending_stage" or r_next["next_dispatch"]["n"] > candidate["next_dispatch"]["n"]
 
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
+def test_lifecycle_negotiation():
+    expected = {"evidence": LEITURA_VERIFICADA, "workflow": "WORKFLOW-PROMPT-SYNTHESIS",
+                "structural": {"kind": "conceptual"}}
+    with tempfile.TemporaryDirectory() as directory:
+        cwd = Path(directory)
+        replies, _ = _mcp(cwd, [
+            ("assess_execution_profile", expected | {"lifecycle_version": 999}),
+            ("assess_execution_profile", expected),
+        ])
+    rejected, legacy = map(_tool_result, replies)
+    assert rejected["pipeline_error"] == "lifecycle_version_mismatch"
+    assert "lifecycle_version" not in legacy and legacy["next_dispatch"]
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
+def test_lifecycle_restart_preserves_completion_without_stale_next_dispatch(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    supported = subprocess.run(
+        [NODE_EXECUTABLE, "-e", "require('node:sqlite')"], capture_output=True,
+        timeout=10,
+    ).returncode == 0
+    args = {"evidence": LEITURA_VERIFICADA, "workflow": "WORKFLOW-PROMPT-SYNTHESIS",
+            "structural": {"kind": "conceptual"}, "lifecycle_version": 1}
+    replies, _ = _mcp(tmp_path, [("assess_execution_profile", args)])
+    assessment = _tool_result(replies[0])
+    if not supported:
+        assert assessment["pipeline_error"] == "lifecycle_store_unavailable"
+        return
+    assert assessment["lifecycle_version"] == 1
+    assert assessment["state_revision"] == 1
+    trace = assessment["trace"]
+
+    def one(name, arguments):
+        replies, _ = _mcp(tmp_path, [(name, arguments)])
+        return _tool_result(replies[0])
+
+    query = {"trace": trace, "dispatch_query": True,
+             "expected_pipeline_revision": assessment["pipeline_revision"]}
+    assert one("validate_step_receipt", query)["receipt_yaml"] == assessment["receipt_yaml"]
+    prepare = {"trace": trace, "prepare_step": True, "expected_state_revision": 1}
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        reservations = list(pool.map(lambda _: one("validate_step_receipt", prepare), range(2)))
+    first = next(v for v in reservations if v.get("status") == "prepared")
+    assert [v.get("reasonCode") for v in reservations].count("state_revision_mismatch") == 1
+    assert first["state_revision"] == 2
+
+    def receipt_from(dispatch):
+        step = dispatch["next_dispatch"]
+        n = step["n"]
+        text = _with_capability(
+            _recibo_etapa("done", NOTA_FAST, n=n).replace("@docs-engineer", "@arch-advisor"),
+            trace, step["step_id"], step["agent_mode"], n,
+        )
+        return {"trace": trace, "agent": "@arch-advisor", "handoff_seq": n, "n": n, "text": text}
+
+    raw = receipt_from(first)
+    assert one("validate_step_receipt", raw)["reasonCode"] == "step_attempt_required"
+    first_completion = raw | {
+        "step_attempt_id": first["step_attempt_id"], "expected_state_revision": first["state_revision"],
+    }
+    accepted = one("validate_step_receipt", first_completion)
+    assert accepted["canAdvance"] is True and accepted["tracking_status"] == "done"
+    next_revision = accepted["state_revision"]
+    replay = one("validate_step_receipt", first_completion)
+    assert replay["replayed"] and replay["completion_state_revision"] == next_revision
+
+    second = accepted if accepted.get("step_attempt_id") else one("validate_step_receipt", {
+        "trace": trace, "prepare_step": True, "expected_state_revision": next_revision,
+    })
+    second_completion = receipt_from(second) | {
+        "step_attempt_id": second["step_attempt_id"], "expected_state_revision": second["state_revision"],
+    }
+    assert one("validate_step_receipt", second_completion)["canAdvance"]
+    replay = one("validate_step_receipt", first_completion)
+    assert replay["replayed"] and replay["tracking_status"] == "done"
+    assert replay["completion_state_revision"] == next_revision
+    assert replay["canAdvance"] is False and "next_dispatch" not in replay
+    assert one("validate_step_receipt", query)["status"] == "no_pending_stage"
+    assert one("assess_execution_profile", args | {"trace": trace, "lifecycle_version": 2})[
+        "pipeline_error"] == "lifecycle_version_mismatch"
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
+def test_lifecycle_state_corruption_blocks_dispatch(tmp_path):
+    import sqlite3
+
+    args = {"workflow": "WORKFLOW-PROMPT-SYNTHESIS", "evidence": LEITURA_VERIFICADA,
+            "structural": {"kind": "conceptual"}, "lifecycle_version": 1}
+    replies, _ = _mcp(tmp_path, [("assess_execution_profile", args)])
+    assessment = _tool_result(replies[0])
+    if assessment.get("pipeline_error") == "lifecycle_store_unavailable":
+        pytest.skip("node:sqlite indisponível")
+    trace = assessment["trace"]
+    state = tmp_path.parent / f"{tmp_path.name}-audit" / "governance-receipt" / "state.sqlite3"
+    with sqlite3.connect(state) as connection:
+        connection.execute("UPDATE workflow_step_state SET digest = 'invalid' WHERE trace = ?", (trace,))
+    replies, _ = _mcp(tmp_path, [("validate_step_receipt", {
+        "trace": trace, "prepare_step": True, "expected_state_revision": 1,
+    })])
+    assert replies[0]["error"]["code"] == -32603
+
+@pytest.fixture
+def receipt_lifecycle(tmp_path):
+    if not NODE_AVAILABLE:
+        pytest.skip("Node.js indisponível")
+    if subprocess.run([NODE_EXECUTABLE, "-e", "require('node:sqlite')"],
+                      capture_output=True, timeout=15).returncode:
+        pytest.skip("node:sqlite indisponível")
+
+    assessment_args = {
+        "workflow": "WORKFLOW-PROMPT-SYNTHESIS", "evidence": LEITURA_VERIFICADA,
+        "structural": {"kind": "conceptual"}, "lifecycle_version": 1,
+    }
+
+    def call(tool, args):
+        replies, _ = _mcp(tmp_path, [(tool, args)])
+        return _tool_result(replies[0])
+
+    assessment = call("assess_execution_profile", assessment_args)
+    assert assessment["lifecycle_version"] == 1
+    trace = assessment["trace"]
+
+    def step(**args):
+        return call("validate_step_receipt", {"trace": trace, **args})
+
+    def prepare(revision):
+        return step(prepare_step=True, expected_state_revision=revision)
+
+    def complete(envelope, *, status="done", notes=None, drift=False, revision=None):
+        next_dispatch = envelope["next_dispatch"]
+        n = next_dispatch["n"]
+        text = _recibo_etapa(status, notes or NOTA_FAST, n=n).replace("@docs-engineer", "@arch-advisor")
+        if drift:
+            assert "within_allowed_files: true" in text
+            text = text.replace("within_allowed_files: true", "within_allowed_files: false")
+        text = _with_capability(text, trace, next_dispatch["step_id"], next_dispatch["agent_mode"], n)
+        return step(n=n, agent="@arch-advisor", handoff_seq=n, text=text,
+                    step_attempt_id=envelope["step_attempt_id"],
+                    expected_state_revision=revision if revision is not None else envelope["state_revision"])
+
+    def replan(revision):
+        return call("assess_execution_profile", assessment_args | {
+            "trace": trace, "expected_state_revision": revision,
+        })
+
+    return step, prepare, complete, replan
+
+
+def test_lifecycle_drift_replan_preserves_completed_steps_and_uses_cas(receipt_lifecycle):
+    from concurrent.futures import ThreadPoolExecutor
+
+    step, prepare, complete, replan = receipt_lifecycle
+    first = prepare(1)
+    done = complete(first)
+    second = done if done.get("step_attempt_id") else prepare(done["state_revision"])
+    drift = complete(second, drift=True)
+    assert drift["reasonCode"] == "plan_drift_detected"
+    assert drift["replan_required"]
+    assert prepare(drift["state_revision"])["reasonCode"] == "structural_replan_required"
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        decisions = list(pool.map(replan, [drift["state_revision"]] * 2))
+    accepted = next(r for r in decisions if r.get("pipeline"))
+    assert sum(bool(r.get("pipeline")) for r in decisions) == 1
+    assert accepted["next_dispatch"]["n"] == second["next_dispatch"]["n"]
+    assert step(dispatch_query=True)["pipeline_revision"] == accepted["pipeline_revision"]
+    assert complete(first)["replayed"]
+
+
+def test_lifecycle_restart_holds_blocked_attempt_until_reconciled(receipt_lifecycle):
+    step, prepare, complete, replan = receipt_lifecycle
+    first = prepare(1)
+    blocked = complete(first, status="blocked", notes=NOTA_FAST + " aguarda_confirmacao")
+    assert blocked["advance_status"] == "reconciliation_required"
+    query = step(dispatch_query=True)
+    assert query["status"] == "reconciliation_required" and "next_dispatch" not in query
+    assert replan(blocked["state_revision"])["pipeline_error"] == "step_attempt_active"
+    assert prepare(blocked["state_revision"])["reasonCode"] == "step_attempt_active"
+    held = step(reconcile_step="suspend", expected_state_revision=blocked["state_revision"],
+                step_attempt_id=first["step_attempt_id"])
+    assert held["state_revision"] == blocked["state_revision"]
+    closed = step(reconcile_step="confirmed_not_run", confirmation_ref="human-confirmation-1",
+                  expected_state_revision=held["state_revision"], step_attempt_id=first["step_attempt_id"])
+    assert closed["status"] == "reconciled" and closed["attempt_state"] is None
+    assert prepare(closed["state_revision"])["step_attempt_id"] != first["step_attempt_id"]
+
+
+def test_lifecycle_failed_readonly_attempt_can_retry_but_historical_replay_never_dispatches(receipt_lifecycle):
+    step, prepare, complete, _ = receipt_lifecycle
+    first = prepare(1)
+    failure = complete(first, status="failed", notes=NOTA_FAST + " artefato_nao_gravado")
+    assert failure["tracking_status"] == "failed" and "next_dispatch" not in failure
+    retry = prepare(failure["state_revision"])
+    assert retry["step_attempt_id"] != first["step_attempt_id"]
+    done = complete(retry)
+    replay = complete(retry)
+    assert replay["replayed"] and not replay["canAdvance"]
+    assert not {"next_dispatch", "receipt_template", "receipt_yaml", "dispatch_id", "step_attempt_id"} & replay.keys()
+    if done.get("step_attempt_id"):
+        assert replay["attempt_state"]["step_attempt_id"] == done["step_attempt_id"]
+        assert step(dispatch_query=True)["status"] == "reconciliation_required"
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
+def test_lifecycle_uses_same_public_tools_without_sqlite(tmp_path):
+    setup = """
+      const Module = require('node:module'); const previous = Module._load;
+      Module._load = function (name, ...rest) {
+        if (name === 'node:sqlite') throw new Error('no sqlite');
+        return previous.call(this, name, ...rest);
+      };
+      require(process.argv[1]);
+    """
+    args = {"workflow": "WORKFLOW-PROMPT-SYNTHESIS", "evidence": LEITURA_VERIFICADA,
+            "structural": {"kind": "conceptual"}}
+    replies, _ = _mcp(tmp_path, [
+        ("assess_execution_profile", args | {"lifecycle_version": 1}),
+        ("assess_execution_profile", args),
+    ], node_setup=setup)
+    disabled, legacy = map(_tool_result, replies)
+    assert disabled["pipeline_error"] == "lifecycle_store_unavailable"
+    assert legacy["pipeline"] and "lifecycle_version" not in legacy
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
+def test_lifecycle_capacity_preserves_active_state_and_expired_trace_stays_closed(tmp_path):
+    import sqlite3
+
+    args = {"workflow": "WORKFLOW-PROMPT-SYNTHESIS", "evidence": LEITURA_VERIFICADA,
+            "structural": {"kind": "conceptual"}, "lifecycle_version": 1}
+    replies, _ = _mcp(tmp_path, [("assess_execution_profile", args)])
+    first = _tool_result(replies[0])
+    if first.get("pipeline_error") == "lifecycle_store_unavailable":
+        pytest.skip("node:sqlite indisponível")
+    database = tmp_path.parent / f"{tmp_path.name}-audit" / "governance-receipt" / "state.sqlite3"
+    with sqlite3.connect(database) as connection:
+        connection.executemany("INSERT INTO workflow_step_state VALUES (?,1,'{}','',NULL)",
+                               [(f"bench-{i}",) for i in range(1023)])
+    replies, _ = _mcp(tmp_path, [("assess_execution_profile", args)])
+    assert _tool_result(replies[0])["pipeline_error"] == "trace_state_limit"
+    with sqlite3.connect(database) as connection:
+        assert connection.execute("SELECT count(*) FROM workflow_step_state").fetchone()[0] == 1024
+        connection.execute("UPDATE workflow_step_state SET finished_at=1 WHERE trace=?", (first["trace"],))
+    replies, _ = _mcp(tmp_path, [
+        ("assess_execution_profile", args),
+        ("assess_execution_profile", args | {"trace": first["trace"]}),
+    ])
+    fresh, expired = map(_tool_result, replies)
+    assert fresh["pipeline"]
+    assert not expired.get("pipeline") and expired["pipeline_error"] == "lifecycle_version_mismatch"
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
+def test_initial_handoff_and_complete_omit_intermediate_preparation(tmp_path):
+    args = {"workflow": "WORKFLOW-PROMPT-SYNTHESIS", "evidence": LEITURA_VERIFICADA,
+            "structural": {"kind": "conceptual"}, "lifecycle_version": 1, "prepare_first": True}
+
+    def call(name, args):
+        replies, _ = _mcp(tmp_path, [(name, args)])
+        return _tool_result(replies[0])
+
+    first = call("assess_execution_profile", args)
+    if first.get("pipeline_error") == "lifecycle_store_unavailable":
+        pytest.skip("node:sqlite indisponível")
+    assert first["advance_status"] == "prepared" and first["receipt_yaml"]
+    trace = first["trace"]
+
+    def submit(envelope):
+        step = envelope["next_dispatch"]
+        n = step["n"]
+        text = _with_capability(
+            _recibo_etapa("done", NOTA_FAST, n=n).replace("@docs-engineer", step["agent"]),
+            trace, step["step_id"], step["agent_mode"], n,
+        )
+        return call("validate_step_receipt", {"trace": trace, "n": n, "handoff_seq": n,
+                    "agent": step["agent"], "text": text, "step_attempt_id": envelope["step_attempt_id"],
+                    "expected_state_revision": envelope["state_revision"]})
+
+    next_envelope = submit(first)
+    assert next_envelope["canAdvance"] and next_envelope["receipt_yaml"]
+    assert next_envelope["next_dispatch"]["n"] == 2
+    assert next_envelope["step_attempt_id"] != first["step_attempt_id"]
+    assert submit(next_envelope)["canAdvance"]
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
+def test_lifecycle_rejects_write_above_per_trace_budget(tmp_path):
+    import hashlib
+    import sqlite3
+
+    args = {"workflow": "WORKFLOW-PROMPT-SYNTHESIS", "evidence": LEITURA_VERIFICADA,
+            "structural": {"kind": "conceptual"}, "lifecycle_version": 1}
+    replies, _ = _mcp(tmp_path, [("assess_execution_profile", args)])
+    assessment = _tool_result(replies[0])
+    if assessment.get("pipeline_error") == "lifecycle_store_unavailable":
+        pytest.skip("node:sqlite indisponível")
+    trace = assessment["trace"]
+    database = tmp_path.parent / f"{tmp_path.name}-audit" / "governance-receipt" / "state.sqlite3"
+    with sqlite3.connect(database) as connection:
+        snapshot, = connection.execute("SELECT snapshot FROM workflow_step_state WHERE trace=?", (trace,)).fetchone()
+        value = json.loads(snapshot)
+        value["history"]["fixture"] = {"result": {"padding": "x" * (256 * 1024)}}
+        encoded = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        connection.execute("UPDATE workflow_step_state SET snapshot=?, digest=? WHERE trace=?",
+                           (encoded, hashlib.sha256(encoded.encode("utf8")).hexdigest(), trace))
+    replies, _ = _mcp(tmp_path, [("validate_step_receipt", {
+        "trace": trace, "prepare_step": True, "expected_state_revision": 1,
+    })])
+    assert _tool_result(replies[0])["reasonCode"] == "trace_state_limit"
+    with sqlite3.connect(database) as connection:
+        assert connection.execute("SELECT revision FROM workflow_step_state WHERE trace=?", (trace,)).fetchone() == (1,)
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
+def test_fast_mutative_profile_is_rechecked_before_initial_reservation(tmp_path):
+    evidence = {**LEITURA_VERIFICADA, "mutates": True, "light_eligible": True}
+    args = {"workflow": "WORKFLOW-BUG-FIX", "lifecycle_version": 1,
+            "structural": {"kind": "unknown"}, "prepare_first": True, "evidence": evidence}
+
+    def call(tool, payload):
+        replies, _ = _mcp(tmp_path, [(tool, payload)])
+        return _tool_result(replies[0])
+
+    first = call("assess_execution_profile", args)
+    if first.get("pipeline_error") == "lifecycle_store_unavailable":
+        pytest.skip("node:sqlite indisponível")
+    assert first["execution_profile"] == "FAST"
+    assert first["next_dispatch"]["mutates"] is False
+    assert first["profile_recheck_required"] and "step_attempt_id" not in first
+    trace = first["trace"]
+    prepare = {"trace": trace, "prepare_step": True, "expected_state_revision": first["state_revision"]}
+    assert call("validate_step_receipt", prepare)["reasonCode"] == "fast_profile_recheck_required"
+    recheck = {**args, "trace": trace, "prepare_first": False,
+               "expected_state_revision": first["state_revision"]}
+    promoted = call("assess_execution_profile", {
+        **recheck, "evidence": {**evidence, "impacts": ["SECURITY"]},
+    })
+    assert promoted["execution_profile"] == "STRICT"
+    assert "profile_recheck_required" not in promoted
+    attempt = call("validate_step_receipt", {**prepare, "expected_state_revision": promoted["state_revision"]})
+    assert attempt["status"] == "prepared"
+    recheck["expected_state_revision"] = attempt["state_revision"]
+    assert call("assess_execution_profile", recheck)["pipeline_error"] == "step_attempt_active"
+
+    second = call("assess_execution_profile", args)
+    same = call("assess_execution_profile", {
+        **recheck, "trace": second["trace"], "expected_state_revision": second["state_revision"],
+    })
+    assert same["execution_profile"] == "FAST" and "profile_recheck_required" not in same
+    assert call("validate_step_receipt", {**prepare, "trace": second["trace"],
+                "expected_state_revision": same["state_revision"]})["status"] == "prepared"
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
+@pytest.mark.parametrize(("evidence", "profile"), [
+    (LEITURA_VERIFICADA, "FAST"),
+    ({**LEITURA_VERIFICADA, "mutates": True}, "STANDARD"),
+    ({**LEITURA_VERIFICADA, "mutates": True, "impacts": ["SECURITY"]}, "STRICT"),
+])
+def test_profile_without_pending_recheck_can_prepare_readonly_step(tmp_path, evidence, profile):
+    replies, _ = _mcp(tmp_path, [("assess_execution_profile", {
+        "workflow": "WORKFLOW-BUG-FIX" if evidence["mutates"] else "WORKFLOW-PROMPT-SYNTHESIS",
+        "lifecycle_version": 1, "prepare_first": True, "evidence": evidence,
+        "structural": {"kind": "unknown" if evidence["mutates"] else "conceptual"},
+    })])
+    result = _tool_result(replies[0])
+    if result.get("pipeline_error") == "lifecycle_store_unavailable":
+        pytest.skip("node:sqlite indisponível")
+    assert result["execution_profile"] == profile
+    assert result["next_dispatch"]["mutates"] is False
+    assert result["advance_status"] == "prepared" and result["step_attempt_id"]
+    assert "profile_recheck_required" not in result
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
+def test_legacy_marker_never_opens_v1_database_after_restart_or_eviction(tmp_path):
+    import hashlib
+
+    args = {"workflow": "WORKFLOW-PROMPT-SYNTHESIS", "evidence": LEITURA_VERIFICADA,
+            "structural": {"kind": "conceptual"}}
+    replies, _ = _mcp(tmp_path, [("assess_execution_profile", args)])
+    trace = _tool_result(replies[0])["trace"]
+    audit = tmp_path.parent / f"{tmp_path.name}-audit"
+    marker = audit / "trace-starts" / hashlib.sha256(trace.encode()).hexdigest()
+    assert marker.is_file() and not marker.with_suffix(".v1").exists()
+    database = audit / "governance-receipt" / "state.sqlite3"
+    database.parent.mkdir()
+    database.write_text("not a SQLite database")
+    setup = """
+      const Module = require('node:module'); const load = Module._load;
+      Module._load = function(name, ...args) {
+        if (name === 'node:sqlite') throw new Error('legacy path opened SQLite');
+        return load.call(this, name, ...args);
+      };
+      require(process.argv[1]);
+    """
+    calls = [("validate_step_receipt", {"trace": trace, "dispatch_query": True})]
+    # More traces than the per-process cache with no graph dispatch subprocesses.
+    calls.extend(("assess_execution_profile", {"trace": f"advisory-{index}", "evidence": LEITURA_VERIFICADA})
+                 for index in range(256))
+    # Use real SQLite absence on restart and the same lookup path as an evicted trace;
+    # the eviction itself is covered below using an in-process classifier stub.
+    replies, _ = _mcp(tmp_path, calls[:1] + [("assess_execution_profile", {**args, "trace": trace})],
+                      node_setup=setup)
+    query, reopen = map(_tool_result, replies)
+    assert query["reasonCode"] == "trace_authority_unavailable"
+    assert reopen["pipeline_error"] == "trace_authority_unavailable"
+    stub = setup.replace("require(process.argv[1]);", """
+      const cp = require('node:child_process'); const spawn = cp.spawnSync;
+      cp.spawnSync = (command, args, options) => {
+        const input = JSON.parse(options.input || '{}');
+        if (input.evidence && args.some(v => v.endsWith('execution_profile.py'))) {
+          return {status: 0, stdout: JSON.stringify({execution_profile: 'FAST', risk_level: 'LOW',
+            assessment_status: 'CONFIRMED', reason_codes: [], requested_profile: null,
+            policy_version: 'test', confirmed_floor: null})};
+        }
+        return spawn(command, args, options);
+      };
+      require(process.argv[1]);
+    """)
+    replies, _ = _mcp(tmp_path, [("assess_execution_profile", {**args, "trace": "eviction-legacy"}),
+                                 *calls[1:], ("validate_step_receipt", {
+                                     "trace": "eviction-legacy", "dispatch_query": True,
+                                 })], node_setup=stub)
+    assert _tool_result(replies[0])["pipeline"]
+    assert _tool_result(replies[-1])["reasonCode"] == "trace_authority_unavailable"
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
+@pytest.mark.parametrize("unexpected_file", [False, True])
+def test_approved_dependency_manifest_and_lockfile_changes_remain_on_disk(tmp_path, unexpected_file):
+    repo = _init_temp_git_repo(tmp_path)
+    plan = "docs/plans/implementation/20261120-020000-feature-demo.md"
+    with (repo / plan).open(encoding="utf-8") as stream:
+        body = stream.read()
+    (repo / plan).write_text(body.replace('  - "src/dto/*"', '  - "package.json"\n  - "package-lock.json"'),
+                             encoding="utf-8")
+    manifest = repo / "package.json"
+    lockfile = repo / "package-lock.json"
+    manifest.write_text('{"name":"fixture","dependencies":{"sample":"1.0.0"}}', encoding="utf-8")
+    lockfile.write_text('{"name":"fixture","lockfileVersion":3,"packages":{"":{"dependencies":{"sample":"1.0.0"}}}}',
+                        encoding="utf-8")
+    subprocess.run(["git", "add", "--", plan, manifest.name, lockfile.name], cwd=repo, check=True)
+    subprocess.run(["git", "commit", "-q", "-m", "pin approved dependency scope"], cwd=repo, check=True)
+
+    for path in (manifest, lockfile):
+        path.write_text(path.read_text(encoding="utf-8").replace("1.0.0", "1.1.0"), encoding="utf-8")
+    if unexpected_file:
+        (repo / "src/service/OutroService.java").write_text("class OutroService { int outside; }", encoding="utf-8")
+    verification = subprocess.run([NODE_EXECUTABLE, "-e",
+        'const fs = require("node:fs"); const dep = p => JSON.parse(fs.readFileSync(p));'
+        'if (dep("package.json").dependencies.sample !== dep("package-lock.json").packages[""].dependencies.sample)'
+        'process.exit(1);'], cwd=repo, check=True)
+
+    message = f"""Agente Ativo: developer
+```yaml
+receipt:
+  receipt_id: dependency-change-1
+  n: 1
+  agent: "@developer"
+  banner_ref: developer
+  handoff_seq: 1
+  artefato: package-lock.json
+  plan_ref: {plan}
+  gate_resolucao: none
+  verdict_from_agent: IMPLEMENTED
+  status: done
+  step_delta:
+    mode: mutation
+    task_id: T-01
+    target_files: [package.json, package-lock.json]
+    verification_command_output: "dependency and lock match -> EXIT {verification.returncode}"
+    files_modified:
+      - path: package.json
+        summary: Atualiza a dependência aprovada
+      - path: package-lock.json
+        summary: Atualiza a versão travada
+    files_created: []
+    exports_and_signatures: []
+    plan_conformance:
+      within_allowed_files: true
+      out_of_scope_files: []
+    overflow_ref: N/A
+    notes_for_next_step: Validar a atualização
+```
+"""
+    code, result = _run_hook(repo, {"cwd": str(repo), "workflow_trace_id": "fixture-dependencies",
+                                    "last_assistant_message": message})
+    if unexpected_file:
+        assert code == 2 and result["decision"] == "block"
+        assert "PLAN_DRIFT" in result["reason"]
+    else:
+        assert code == 0 and result["decision"] == "approve"
+    assert json.loads(manifest.read_text(encoding="utf-8"))["dependencies"]["sample"] == "1.1.0"
+    assert json.loads(lockfile.read_text(encoding="utf-8"))["packages"][""]["dependencies"]["sample"] == "1.1.0"
+
+
+def test_lifecycle_rollback_compatible_snapshot_retains_cas_and_completed_history(receipt_lifecycle, tmp_path):
+    from contextlib import closing
+    import sqlite3
+
+    step, prepare, complete, _ = receipt_lifecycle
+    first = prepare(1)
+    completed = complete(first)
+    next_attempt = completed["step_attempt_id"]
+    database = tmp_path.parent / f"{tmp_path.name}-audit" / "governance-receipt" / "state.sqlite3"
+    backup = tmp_path / "snapshot.sqlite3"
+    with closing(sqlite3.connect(database)) as source, closing(sqlite3.connect(backup)) as target:
+        source.backup(target)
+    with closing(sqlite3.connect(backup)) as source, closing(sqlite3.connect(database)) as target:
+        source.backup(target)
+
+    restored = step(dispatch_query=True)
+    assert restored["state_revision"] == completed["state_revision"]
+    assert restored["attempt_state"]["step_attempt_id"] == next_attempt
+    assert restored["status"] == "reconciliation_required" and "next_dispatch" not in restored
+    assert prepare(first["state_revision"])["reasonCode"] == "state_revision_mismatch"
+    replay = complete(first)
+    assert replay["replayed"] and not replay["canAdvance"]
+    assert replay["completion_state_revision"] == completed["completion_state_revision"]
+    assert complete(completed)["tracking_status"] == "done"
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
+def test_lifecycle_preserves_native_graph_evidence_after_rejected_scope_and_restart(tmp_path, capsys, monkeypatch):
+    import sys
+
+    from tools.bootstrap.graph_evidence import result_for, verify
+    from tools.bootstrap.projects import graph_command
+
+    if not graph_command() or subprocess.run(
+        [NODE_EXECUTABLE, "-e", "require('node:sqlite')"], capture_output=True, timeout=15,
+    ).returncode:
+        pytest.skip("CodeGraph nativo e node:sqlite são necessários")
+
+    monkeypatch.syspath_prepend(str(REPO_ROOT / "tests" / "bootstrap"))
+    from test_ecosystem import fixture_root, invoke, repo
+    from test_graph_first import install_fixture_mcp
+
+    root = fixture_root(tmp_path)
+    # A chain of real imports and calls across files gives the native producer multiple facts to verify.
+    files = {f"part{i}.ts": f"export function part{i}(x: number) {{ return x + {i}; }}\n"
+             for i in range(24)}
+    files["main.ts"] = "".join(f'import {{ part{i} }} from "./part{i}";\n' for i in range(24))
+    files["main.ts"] += "export function run() { return " + " + ".join(f"part{i}(1)" for i in range(24)) + "; }\n"
+    project = repo(tmp_path / "project", files)
+    command = ("add", "--allow-root", str(tmp_path), "--id", "api", "--path", str(project))
+    proposal = invoke(root, capsys, *command)
+    approval = proposal["pending_actions"][0]["approval_token"]
+    published = invoke(root, capsys, *command, "--confirmed", "--approval-token", approval)
+    assert published["projects"]["graphs_ready"] == 1
+    node = install_fixture_mcp(root)
+    assert node
+
+    def call(tool, arguments):
+        request = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                   "params": {"name": tool, "arguments": arguments}}
+        process = subprocess.run([node, str(root / "tools/hooks/receipt_mcp.js")], cwd=root,
+                                 input=json.dumps(request) + "\n", text=True, encoding="utf-8",
+                                 env=os.environ | {"DAC_PYTHON": sys.executable,
+                                                   "DAC_AUDIT_DIR": str(root / ".context" / "audit-fixture"),
+                                                   "DAC_PROJECTS_FILE": str(root / ".github" / "projects.local.yaml")},
+                                 capture_output=True, timeout=45, check=True)
+        return _tool_result(json.loads(process.stdout))
+
+    assessment = call("assess_execution_profile", {
+        "workflow": "WORKFLOW-TECHNICAL-ANALYSIS", "lifecycle_version": 1,
+        "evidence": LEITURA_VERIFICADA,
+        "structural": {"kind": "local", "project": "api", "facts_only": True, "target_files": ["main.ts"]},
+    })
+    trace = assessment["trace"]
+    attempt = call("validate_step_receipt", {"trace": trace, "prepare_step": True,
+                                            "expected_state_revision": assessment["state_revision"]})
+    step = attempt["next_dispatch"]
+    assert step["agent"] == "@codegraph-engine" and step["agent_mode"] == "architecture_analysis"
+
+    def proof(target):
+        return result_for(root, "api", "architecture_analysis", (), roots=(tmp_path,),
+                          workflow_trace_id=trace, selectors={"target_files": [target]}, persist=True)
+
+    evidence = proof("main.ts")
+    assert evidence["status"] == "complete"
+    assert verify(root, evidence, {"project": "api", "mode": "architecture_analysis",
+                                  "target_files": ["main.ts"], "selector_status": "pending_graph_confirmation",
+                                  "replay": True}) == "allowed"
+
+    def submit(claim):
+        receipt = {
+            "receipt_id": "native-lifecycle", "n": step["n"], "agent": step["agent"],
+            "banner_ref": "codegraph-engine", "workflow_trace_id": trace,
+            "step_id": step["step_id"], "agent_mode_contract": step["agent_mode_contract"],
+            "agent_mode": step["agent_mode"], "handoff_seq": step["handoff_seq"],
+            "artefato": "N/A", "plan_ref": "N/A", "gate_resolucao": "none",
+            "verdict_from_agent": "graph complete", "status": "done",
+            "step_delta": {"mode": "readonly_analysis", "graph_evidence_ref": claim["evidence_ref"],
+                           "notes_for_next_step": NOTA_FAST,
+                           "plan_conformance": {"within_allowed_files": True, "out_of_scope_files": []}},
+        }
+        return call("validate_step_receipt", {
+            "trace": trace, "n": step["n"], "agent": step["agent"], "handoff_seq": step["handoff_seq"],
+            "step_attempt_id": attempt["step_attempt_id"], "expected_state_revision": attempt["state_revision"],
+            "text": "```yaml\nreceipt: " + json.dumps(receipt) + "\n```",
+        })
+
+    unrelated = proof("part0.ts")
+    assert unrelated["status"] == "complete"
+    rejected = submit(unrelated)
+    assert rejected["canAdvance"] is False
+    assert rejected["reasonCode"] == "graph_evidence_scope_mismatch"
+    current = call("validate_step_receipt", {"trace": trace, "dispatch_query": True})
+    assert current["state_revision"] == attempt["state_revision"]
+    accepted = submit(evidence)
+    assert accepted["canAdvance"], accepted
+    replay = submit(evidence)
+    assert replay["replayed"] and replay["completion_state_revision"] == accepted["completion_state_revision"]
+    assert not replay["canAdvance"] and "next_dispatch" not in replay
