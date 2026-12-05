@@ -75,7 +75,6 @@ import os
 import stat
 import time
 import uuid
-from hashlib import sha256
 from collections.abc import AsyncIterator, Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -456,7 +455,6 @@ class WriteAuthorization:
 
 
 WriteAuthorizer = Callable[[Path, WriteAuthorization | None, str | None], WriteAuthorization | None]
-WriteEvidenceRecorder = Callable[[str, dict[str, str]], bool]
 
 
 def _native_write_path(request: Any) -> str:
@@ -1442,7 +1440,6 @@ async def stream_chat_ag_ui(
     drift_detectado: bool | None = None,
     write_authorizer: WriteAuthorizer | None = None,
     guarded_write: Callable[[Any, Path, _WriteEffect], Any | None] | None = None,
-    record_write_evidence: WriteEvidenceRecorder | None = None,
 ) -> AsyncIterator[AgUiEvent]:
     """Variante AG-UI nativa de `stream_chat` (ver nota de modulo acima).
 
@@ -1635,29 +1632,15 @@ async def stream_chat_ag_ui(
     )
 
     _TOOL_DELEGACAO_AGENT: Final[str] = "run_subagent"
-    write_requests: set[tuple[str, str]] = set()
 
     async def _bridge_permissao(
         perm_request: Any, invocation: Mapping[str, Any]
     ) -> Any:
         if isinstance(perm_request, PermissionRequestWrite):
             path = _native_write_path(perm_request)
-            tool_call_id = getattr(perm_request, "tool_call_id", None)
-            operation_id = uuid.uuid4().hex
-            if record_write_evidence is not None and tool_call_id:
-                request_key = (tool_call_id, path)
-                if request_key in write_requests:
-                    return PermissionDecisionReject(feedback="Pedido de escrita já processado.")
-                write_requests.add(request_key)
-
-            def deny(code: str, feedback: str) -> Any:
-                if record_write_evidence is not None:
-                    record_write_evidence(operation_id, {"status": "denied", "reason": code})
-                return PermissionDecisionReject(feedback=feedback)
-
             reason = _write_rejection(permission_mode, checkpoint_aberto, path)
             if reason is not None:
-                return deny("write_rejected", reason)
+                return PermissionDecisionReject(feedback=reason)
             decision = decide_operation(
                 capability_available=(
                     write_authorizer is not None and guarded_write is not None
@@ -1668,9 +1651,9 @@ async def stream_chat_ag_ui(
             )
             if not decision.allowed or write_authorizer is None or guarded_write is None:
                 logger.warning("write_decision: allowed=False reason=%s", decision.reason_code)
-                return deny(decision.reason_code, "O SDK não oferece aplicação vinculada ao efeito.")
+                return PermissionDecisionReject(feedback="O SDK não oferece aplicação vinculada ao efeito.")
             if not permission_handler("write", {"path": path}):
-                return deny("outside_allowed_files", "Escrita fora da política do projeto.")
+                return PermissionDecisionReject(feedback="Escrita fora da política do projeto.")
             target = Path(path)
             authorization = write_authorizer(target, None, None)
             decision = decide_operation(
@@ -1678,28 +1661,13 @@ async def stream_chat_ag_ui(
             )
             if not decision.allowed or authorization is None:
                 logger.warning("write_decision: allowed=False reason=%s", decision.reason_code)
-                return deny(decision.reason_code, "Plano de escrita verificável indisponível.")
+                return PermissionDecisionReject(feedback="Plano de escrita verificável indisponível.")
             effect = _snapshot_write_effect(perm_request, target)
             if effect is None:
                 logger.warning("write_decision: allowed=False reason=write_effect_unverifiable")
-                return deny("write_effect_unverifiable", "O SDK não comprovou o efeito da edição.")
-            evidence = None
-            if record_write_evidence is not None:
-                if not authorization.relative_target or effect.before == effect.after:
-                    return deny("write_effect_unverifiable", "Efeito de escrita verificável indisponível.")
-                evidence = {
-                    "status": "uncertain", "target": authorization.relative_target,
-                    "kind": "created" if effect.before is None else "modified",
-                    "before_sha256": sha256(effect.before.encode("utf-8")).hexdigest() if effect.before is not None else "",
-                    "after_sha256": sha256(effect.after.encode("utf-8")).hexdigest(),
-                }
+                return PermissionDecisionReject(feedback="O SDK não comprovou o efeito da edição.")
             if not await _bridge_edicao_arquivo(perm_request, target, authorization, effect):
-                return deny("write_approval_invalid", "Aplicação da alteração sem aprovação válida.")
-            if evidence is not None and (
-                not record_write_evidence(operation_id, evidence)
-                or _snapshot_write_effect(perm_request, target) != effect
-            ):
-                return PermissionDecisionReject(feedback="O despacho ou o alvo mudou antes da aplicação.")
+                return PermissionDecisionReject(feedback="Aplicação da alteração sem aprovação válida.")
             try:
                 response = guarded_write(perm_request, target, effect)
             except Exception:
@@ -1708,18 +1676,6 @@ async def stream_chat_ag_ui(
             if response is None:
                 logger.warning("write_decision: allowed=False reason=capability_unavailable")
                 return PermissionDecisionReject(feedback="O SDK não confirmou a aplicação vinculada.")
-            if evidence is not None:
-                try:
-                    with _open_write_parent(target) as parent:
-                        actual, info = _read_write_target(target, parent)
-                    observed = (target.resolve(strict=True) == target and actual == effect.after
-                                and _write_identity(target.stat()) == _write_identity(info))
-                except (OSError, RuntimeError, ValueError):
-                    observed = False
-                if not isinstance(response, PermissionDecisionApproveOnce) or not observed or not record_write_evidence(
-                    operation_id, {**evidence, "status": "observed"},
-                ):
-                    return PermissionDecisionReject(feedback="O efeito da escrita permanece incerto.")
             logger.info("write_decision: allowed=True reason=allowed effect=preauthorized")
             return response
 

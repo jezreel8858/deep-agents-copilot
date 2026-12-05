@@ -77,7 +77,6 @@ from local_chat_gateway.sdk_session import (
     SDKUnavailableError,
     WriteAuthorization,
     WriteAuthorizer,
-    WriteEvidenceRecorder,
     read_sdk_token,
     resolver_edicao_arquivo,
     resolver_elicitacao,
@@ -802,7 +801,6 @@ class _ContextoTurno:
     graph_receipt: Callable[[str], Any] | None = None
     additional_directories: tuple[str, ...] = ()
     write_authorizer: WriteAuthorizer | None = None
-    record_write_evidence: WriteEvidenceRecorder | None = None
     handoff_origem: str | None = None
     handoff_motivo: str | None = None
     # Campos aditivos (pedido do usuario, 2026-10-02): dados de governanca
@@ -1094,7 +1092,6 @@ async def _preparar_turno_de_governanca(
     graph_state = graph_stage = None
     graph_roots = tuple(Path(item.path_container).resolve() for item in projects)
     graph_receipt = None
-    record_write_evidence = None
     graph_dispatch_id = uuid.uuid4().hex
     # Only an actual, bound bootstrap publication enables executable graph dispatch.
     # Existing unbound/legacy sessions continue to expose the canonical phase projection.
@@ -1139,9 +1136,6 @@ async def _preparar_turno_de_governanca(
             return "[GRAPH-FIRST] Use /graph-evidence <step_id> <evidence_id> <offset> para a etapa pendente."
         _, selected = governance_pipeline.gateway_graph_context(saved, pending)
         return json.dumps(graph_evidence_page(selected, page_request[2], int(page_request[3])), ensure_ascii=True)
-    pending_writes = (estado_esperado.graph_workflow or {}).get("write_evidence", {})
-    if any(operation["status"] in {"uncertain", "observed"} for operation in pending_writes.values()):
-        return "[GRAPH-FIRST] Efeito de escrita pendente de reconciliação."
     if binding is not None and decisao.workflow is not None and (
         registered or estado_esperado.graph_workflow or scope_header or decisao.workflow.value == "WORKFLOW-BUG-FIX"
     ):
@@ -1406,12 +1400,6 @@ async def _preparar_turno_de_governanca(
     )
     system_message = compiled.text + graph_context
     write_revision = uuid.uuid4().hex
-    requires_write_evidence = (
-        graph_stage is not None
-        and compiled_effect_class(graph_stage) in governance_pipeline.GATEWAY_FILE_WRITE_EFFECTS
-    )
-    if requires_write_evidence:
-        graph_state["write_evidence"] = {}
     persistiu = session_store.persistir_estado_turno(
         estado_esperado,
         checkpoint_id=checkpoint_id_para_resolver,
@@ -1454,28 +1442,13 @@ async def _preparar_turno_de_governanca(
             suffix = " Grounding inconclusivo registrado." if attempt else ""
             return f"[GRAPH-FIRST] Evid?ncia aceita para {graph_stage['step_id']}.{suffix}"
 
-        if requires_write_evidence:
-            def record_write_evidence(operation_id, evidence):
-                return session_store.record_graph_write_evidence(
-                    session_id, graph_dispatch_id, operation_id, evidence,
-                )
-
         async def graph_receipt(content):
-            write_evidence = None
-            if requires_write_evidence:
-                session = session_store.get_session(session_id)
-                current = session.graph_workflow if session is not None else None
-                if not current or current.get("dispatch_id") != graph_dispatch_id:
-                    return
-                write_evidence = current.get("write_evidence", {})
             accepted = await asyncio.to_thread(
                 governance_pipeline.gateway_graph_receipt, graph_root, graph_state, graph_stage, content,
-                technical_delivery=technical_delivery, write_evidence=write_evidence,
+                technical_delivery=technical_delivery,
             )
             if accepted is not None:
-                session_store.persist_graph_receipt(
-                    session_id, graph_dispatch_id, store_graph(accepted), expected_write_evidence=write_evidence,
-                )
+                session_store.persist_graph_receipt(session_id, graph_dispatch_id, store_graph(accepted))
 
         system_message += (
             f"\n\nEtapa Graph-First {graph_stage['n']} ({graph_stage['step_id']}). "
@@ -1486,7 +1459,7 @@ async def _preparar_turno_de_governanca(
     project_root = Path(projeto.path_container).resolve() if projeto is not None else None
     compiled_write_ready = (
         graph_stage is not None and compiled_effect_class(graph_stage)
-        in governance_pipeline.GATEWAY_FILE_WRITE_EFFECTS
+        in {"workspace_write", "configuration_write", "test_write", "documentation_write"}
         and graph_state["locked"]
     )
     phases = frozenset(technical_delivery["context"]["operation_phases"]) if technical_rule is not None else None
@@ -1553,7 +1526,6 @@ async def _preparar_turno_de_governanca(
         custom_agents=custom_agents,
         additional_directories=(str(project_root),) if project_root is not None else (),
         write_authorizer=write_authorizer,
-        record_write_evidence=record_write_evidence,
         handoff_origem=decisao.handoff_origem,
         handoff_motivo=decisao.handoff_motivo,
         workflow=(
@@ -1883,7 +1855,6 @@ async def agui_run(
             attachments=anexos_turno_atual or None,
             permission_handler=contexto.permission_handler,
             write_authorizer=contexto.write_authorizer,
-            record_write_evidence=contexto.record_write_evidence,
             thread_id=session_id,
             run_id=run_input.run_id,
             working_directory=settings.gateway_workspace_dir,
