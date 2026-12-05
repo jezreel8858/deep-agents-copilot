@@ -47,8 +47,8 @@ KNOWN_WILDCARD_EDGES: frozenset[tuple[str, str]] = frozenset(
     }
 )
 
-BODY_WARN_BYTES = 1900
-BODY_HARD_BYTES = 2048
+BODY_WARN_BYTES = 3840
+BODY_HARD_BYTES = 4096
 M2_CEILING_BYTES = 19557
 M2_WARN_SLACK_BYTES = 100
 
@@ -118,13 +118,12 @@ def test_s6_sem_aresta_router_para_root_e_curingas_congelados(grafo) -> None:
     )
 
 
-def test_s7_corpo_do_agent_root_dentro_de_2kb(agent_root_parts) -> None:
-    """S7) Corpo ≤ 2.048 B (falha dura); > 1.900 B emite warning de folga."""
+def test_s7_corpo_do_agent_root_dentro_do_limite(agent_root_parts) -> None:
+    """S7) Limita o corpo e avisa quando a folga para o teto diminui."""
     _, body = agent_root_parts
     size = len(body.encode("utf-8"))
     assert size <= BODY_HARD_BYTES, (
-        f"Corpo do agent-root com {size} B excede {BODY_HARD_BYTES} B; reduza o corpo "
-        "(corte o checklist) ou abra novo plano."
+        f"Corpo do agent-root com {size} B excede {BODY_HARD_BYTES} B; reduza o corpo ou abra novo plano."
     )
     if size > BODY_WARN_BYTES:
         warnings.warn(

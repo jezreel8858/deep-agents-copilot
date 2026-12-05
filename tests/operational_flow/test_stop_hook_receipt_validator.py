@@ -186,7 +186,7 @@ def _mcp(cwd: Path, calls: list[tuple[str, dict]], *, python: str | None = None,
         command,
         cwd=cwd,
         input="".join(json.dumps({"jsonrpc": "2.0", **message}) + "\n" for message in messages),
-        text=True,
+        encoding="utf-8",
         capture_output=True,
         timeout=60,
         check=True,
@@ -1925,7 +1925,7 @@ def test_mcp_roundtrip_receipt_yaml_e_dicas_de_formato(tmp_path: Path) -> None:
     trace = "wf-roundtrip-yaml"
     assess = {
         "trace": trace,
-        "workflow": "WORKFLOW-CONSULTA-RAPIDA",
+        "workflow": "WORKFLOW-PROMPT-SYNTHESIS",
         "evidence": LEITURA_VERIFICADA,
         "structural": {"kind": "conceptual"},
     }
@@ -1935,6 +1935,7 @@ def test_mcp_roundtrip_receipt_yaml_e_dicas_de_formato(tmp_path: Path) -> None:
         ("validate_step_receipt", query),
     ])
     assessment, candidate = map(_tool_result, replies)
+    assert candidate["status"] == "candidate", candidate
     tpl = candidate["receipt_template"]
     assert tpl["step_delta"]["mode"] == "readonly_analysis"
     assert tpl["step_delta"]["plan_conformance"] == {"within_allowed_files": True, "out_of_scope_files": []}
@@ -1963,7 +1964,10 @@ def test_mcp_roundtrip_receipt_yaml_e_dicas_de_formato(tmp_path: Path) -> None:
         "agent": candidate["next_dispatch"]["agent"],
         "handoff_seq": candidate["next_dispatch"]["handoff_seq"],
     }
-    replies2, _ = _mcp(tmp_path, [
+    # O segundo servidor precisa de uma trilha de auditoria independente para recriar o trace.
+    replay_cwd = tmp_path / "second-server"
+    replay_cwd.mkdir()
+    replies2, _ = _mcp(replay_cwd, [
         ("assess_execution_profile", assess),
         ("validate_step_receipt", step_req | {"text": json_payload}),
         ("validate_step_receipt", step_req | {"text": dup_yaml}),
@@ -1987,5 +1991,6 @@ def test_mcp_roundtrip_receipt_yaml_e_dicas_de_formato(tmp_path: Path) -> None:
     assert r_nbsp["canAdvance"] is False and r_nbsp["reasonCode"] == "receipt_profile_mismatch"
 
     assert r_ok["canAdvance"] is True and r_ok["tracking_status"] == "done" and r_ok["reasonCode"] == "allowed"
+    assert not r_ok.get("replayed")
     assert r_next["status"] == "no_pending_stage" or r_next["next_dispatch"]["n"] > candidate["next_dispatch"]["n"]
 
