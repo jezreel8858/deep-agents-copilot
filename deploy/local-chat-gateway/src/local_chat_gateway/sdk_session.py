@@ -575,6 +575,7 @@ async def stream_chat(
     checkpoint_aberto: bool = False,
     system_message: str | None = None,
     custom_agents: Sequence[Mapping[str, Any]] | None = None,
+    on_write_denied: Callable[[str], None] | None = None,
 ) -> AsyncIterator[ChatCompletionChunk]:
     """Sessao real do Copilot SDK, emitindo chunks conforme o texto chega.
 
@@ -656,10 +657,11 @@ async def stream_chat(
     def _bridge_permissao(perm_request: Any, invocation: Mapping[str, Any]) -> Any:
         if isinstance(perm_request, PermissionRequestWrite):
             path = _native_write_path(perm_request)
-            reason = _write_rejection(permission_mode, checkpoint_aberto, path)
-            return PermissionDecisionReject(
-                feedback=reason or "Use o fluxo com revisão de diff para solicitar escrita."
-            )
+            reason = (_write_rejection(permission_mode, checkpoint_aberto, path)
+                      or "Use o fluxo com revisão de diff para solicitar escrita.")
+            if on_write_denied is not None:
+                on_write_denied(reason)
+            return PermissionDecisionReject(feedback=reason)
         permitido = _native_non_write_allowed(
             perm_request, invocation, permission_handler, permission_mode
         )
@@ -1440,6 +1442,7 @@ async def stream_chat_ag_ui(
     drift_detectado: bool | None = None,
     write_authorizer: WriteAuthorizer | None = None,
     guarded_write: Callable[[Any, Path, _WriteEffect], Any | None] | None = None,
+    on_write_denied: Callable[[str], None] | None = None,
 ) -> AsyncIterator[AgUiEvent]:
     """Variante AG-UI nativa de `stream_chat` (ver nota de modulo acima).
 
@@ -1633,6 +1636,11 @@ async def stream_chat_ag_ui(
 
     _TOOL_DELEGACAO_AGENT: Final[str] = "run_subagent"
 
+    def reject_write(reason: str) -> Any:
+        if on_write_denied is not None:
+            on_write_denied(reason)
+        return PermissionDecisionReject(feedback=reason)
+
     async def _bridge_permissao(
         perm_request: Any, invocation: Mapping[str, Any]
     ) -> Any:
@@ -1640,7 +1648,7 @@ async def stream_chat_ag_ui(
             path = _native_write_path(perm_request)
             reason = _write_rejection(permission_mode, checkpoint_aberto, path)
             if reason is not None:
-                return PermissionDecisionReject(feedback=reason)
+                return reject_write(reason)
             decision = decide_operation(
                 capability_available=(
                     write_authorizer is not None and guarded_write is not None
@@ -1651,9 +1659,9 @@ async def stream_chat_ag_ui(
             )
             if not decision.allowed or write_authorizer is None or guarded_write is None:
                 logger.warning("write_decision: allowed=False reason=%s", decision.reason_code)
-                return PermissionDecisionReject(feedback="O SDK não oferece aplicação vinculada ao efeito.")
+                return reject_write("O SDK não oferece aplicação vinculada ao efeito.")
             if not permission_handler("write", {"path": path}):
-                return PermissionDecisionReject(feedback="Escrita fora da política do projeto.")
+                return reject_write("Escrita fora da política do projeto.")
             target = Path(path)
             authorization = write_authorizer(target, None, None)
             decision = decide_operation(
@@ -1661,21 +1669,21 @@ async def stream_chat_ag_ui(
             )
             if not decision.allowed or authorization is None:
                 logger.warning("write_decision: allowed=False reason=%s", decision.reason_code)
-                return PermissionDecisionReject(feedback="Plano de escrita verificável indisponível.")
+                return reject_write("Plano de escrita verificável indisponível.")
             effect = _snapshot_write_effect(perm_request, target)
             if effect is None:
                 logger.warning("write_decision: allowed=False reason=write_effect_unverifiable")
-                return PermissionDecisionReject(feedback="O SDK não comprovou o efeito da edição.")
+                return reject_write("O SDK não comprovou o efeito da edição.")
             if not await _bridge_edicao_arquivo(perm_request, target, authorization, effect):
-                return PermissionDecisionReject(feedback="Aplicação da alteração sem aprovação válida.")
+                return reject_write("Aplicação da alteração sem aprovação válida.")
             try:
                 response = guarded_write(perm_request, target, effect)
             except Exception:
                 logger.warning("write_decision: allowed=False reason=adapter_unavailable")
-                return PermissionDecisionReject(feedback="Adapter de escrita indisponível.")
+                return reject_write("Adapter de escrita indisponível.")
             if response is None:
                 logger.warning("write_decision: allowed=False reason=capability_unavailable")
-                return PermissionDecisionReject(feedback="O SDK não confirmou a aplicação vinculada.")
+                return reject_write("O SDK não confirmou a aplicação vinculada.")
             logger.info("write_decision: allowed=True reason=allowed effect=preauthorized")
             return response
 
