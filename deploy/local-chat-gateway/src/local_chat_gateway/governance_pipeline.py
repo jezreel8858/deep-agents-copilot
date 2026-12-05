@@ -585,6 +585,8 @@ def gateway_graph_receipt(root, state, stage, content, *, technical_delivery=Non
         return None
     if receipt_plan_conformance_reason(delta.get("plan_conformance")) != "allowed":
         return None
+    # Use the authorized recipient for validation and attribution without changing the pipeline.
+    stage = {**stage, "agent": receipt["agent"]}
     accepted = accept_gateway_graph_step(root, state, stage, delta)
     if accepted is None:
         return None
