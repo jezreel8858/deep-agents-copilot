@@ -199,3 +199,15 @@ observados e preserve os identificadores da etapa. Um `done` exige
 `failed`, os campos opcionais `block_reason_code` e `block_reason_detail` expressam
 declaração e explicação. O runtime mantém separada a decisão de transição;
 `failed` legado continua admitindo diagnóstico livre não vazio, sem avançar.
+
+
+Para `alvo_divergente`, o Root prioriza `block_reason_code` validado e só usa
+o prefixo do motivo na forma legada. Encaminha ao Router sem promover
+`delegate_declared` a evidência verificada. Um molde de revisão de plano, mutação,
+teste pós-execução ou conformidade usa a referência conhecida pelo runtime,
+quando disponível, e marca pendência nos demais casos aplicáveis. Na etapa
+de materialização, a referência é à entrega DRAFT efetiva; não confirma
+aprovação. Para Graph-First, preencher `graph_evidence_ref` ou usar
+`graph_evidence` e remover o marcador do campo de referência. O formato singular
+ou múltiplo segue o requisito do kernel; preserve `graph_skip_reason` quando a
+contingência canônica o permitir.

@@ -18,7 +18,7 @@ const { spawnSync } = require('node:child_process');
 const { createHash, randomBytes, randomUUID } = require('node:crypto');
 const {
   validateDispatchReceipt, extractReceiptFromText, matchesCapabilityReceipt,
-  receiptDispatchModeReason, receiptPlanConformanceReason, structuredBlockReasonErrors,
+  receiptDispatchModeReason, receiptPlanConformanceReason, structuredBlockReasonErrors, normalizeProjectPath,
 } = require('./validate_step_receipt');
 
 const VALIDATE = 'validate_advisory_receipt';
@@ -1171,10 +1171,57 @@ const RESULT_MARKERS = new Set([
   PENDING_RESULT, '<id_emitido_pelo_delegado>', '<valor_exato_do_banner_do_delegado>',
   '<veredito_real_do_delegado>', '<done | failed | blocked>',
 ]);
+function isReceiptSentinel(value) {
+  return typeof value === 'string' && /^(?:n\/a|none)$/i.test(value.trim());
+}
+
+function isResultText(value) {
+  return typeof value === 'string' && Boolean(value.trim())
+    && !isReceiptSentinel(value) && !RESULT_MARKERS.has(value);
+}
+
+function isPlanReference(value) {
+  return isResultText(value) && normalizeProjectPath(value) === value
+    && /^docs\/plans\/[a-z-]+\/[A-Za-z0-9][A-Za-z0-9._-]{0,190}\.md$/.test(value);
+}
+
+function receiptRequirements(stored, stage, agent) {
+  const contract = stage.output_contracts?.[agent];
+  const materializes = contract === 'materialized_plan';
+  const reviewsPlan = agent === '@plan-critic';
+  const earlier = stored.pipeline.etapas.filter((item) => item.n < stage.n);
+  const afterExecution = earlier.some((item) => item.mutates);
+  const mode = stage.agent_modes?.[agent];
+  const checksExecution = afterExecution && (
+    (agent === '@code-review' && ['geral', 'adr'].includes(mode))
+    || (agent === '@agent-auditor' && mode === 'default')
+  );
+  const testsExecution = afterExecution && agent === '@test-engineer';
+  const plan = materializes || reviewsPlan || stage.mutates === true || checksExecution || testsExecution;
+  const recordedPlan = earlier.findLast((item) => isPlanReference(stored.completed.get(item.step_id)?.materializedPlanRef));
+  const priorPlan = recordedPlan ? stored.completed.get(recordedPlan.step_id).materializedPlanRef : undefined;
+  const registeredPlan = isPlanReference(stored.structural?.plan_ref) ? stored.structural.plan_ref : undefined;
+  return {
+    contract, materializes, reviewsPlan, checksExecution, plan,
+    planRef: !materializes && plan ? (reviewsPlan ? priorPlan || registeredPlan : registeredPlan || priorPlan) : undefined,
+    artifact: materializes || stage.mutates === true,
+    gate: stage.gate === 'human_explicit',
+  };
+}
+
+function validReceiptFiles(value, descriptionKey) {
+  return Array.isArray(value) && value.every((item) => {
+    if (typeof item === 'string') return isResultText(item) && normalizeProjectPath(item) !== null;
+    return isRecord(item) && isResultText(item.path) && normalizeProjectPath(item.path) !== null
+      && isResultText(item[descriptionKey]);
+  });
+}
+
 function buildReceiptTemplate(stored, trace, next) {
   const note = profileNote(stored.assessment);
-  const contract = next.output_contracts?.[next.agent];
   const stage = stored.pipeline.etapas.find((entry) => entry.step_id === next.step_id);
+  const requirements = receiptRequirements(stored, stage, next.agent);
+  const { contract } = requirements;
   const graphDigest = next.delivery_digests?.[next.agent];
   const technical = stored.technicalDelivery;
   const technicalDigest = technical?.step === next.step_id && technical.role === next.agent
@@ -1189,16 +1236,16 @@ function buildReceiptTemplate(stored, trace, next) {
       ? { agent_mode: next.agent_mode, agent_mode_contract: next.agent_mode_contract } : {}),
     receipt_id: '<id_emitido_pelo_delegado>',
     banner_ref: '<valor_exato_do_banner_do_delegado>',
-    artefato: contract === 'materialized_plan' || next.mutates ? PENDING_RESULT : 'N/A',
-    plan_ref: contract === 'materialized_plan' || next.mutates ? PENDING_RESULT : 'N/A',
-    gate_resolucao: next.gate === 'none' ? 'none' : PENDING_RESULT,
+    artefato: requirements.artifact ? PENDING_RESULT : 'N/A',
+    plan_ref: requirements.planRef ?? (requirements.plan ? PENDING_RESULT : 'N/A'),
+    gate_resolucao: requirements.gate ? PENDING_RESULT : 'none',
     verdict_from_agent: '<veredito_real_do_delegado>',
     status: '<done | failed | blocked>',
     step_delta: {
       mode: next.mutates ? 'mutation' : 'readonly_analysis',
       files_modified: next.mutates ? PENDING_RESULT : [],
       files_created: next.mutates || contract === 'materialized_plan' ? PENDING_RESULT : [],
-      plan_conformance: next.mutates ? PENDING_RESULT
+      plan_conformance: next.mutates || requirements.materializes ? PENDING_RESULT
         : { within_allowed_files: true, out_of_scope_files: [] },
       notes_for_next_step: `${note} <observações do delegado>`,
       ...(contract === 'materialized_plan' ? { materialized_plan_ref: PENDING_RESULT } : {}),
@@ -1279,6 +1326,8 @@ function validateGraphReceipt(stored, expected, delta, output) {
     agent: expected.agent, handoff_seq: expected.handoff_seq, claim: verdict.claim, skip: verdict.skip,
     inconclusive: verdict.inconclusive, graph_dependencies: verdict.graph_dependencies,
     inconclusive_evidence_ids: verdict.inconclusive_evidence_ids,
+    ...(stage.output_contracts?.[expected.agent] === 'materialized_plan'
+      ? { materializedPlanRef: delta.materialized_plan_ref } : {}),
   });
   return null;
 }
@@ -1502,7 +1551,7 @@ function stepReceiptDigest(text) {
   }
 }
 
-function checkNegativeReceipt(receipt, notes, note, stage) {
+function checkNegativeReceipt(receipt, notes, note, stored, stage) {
   const motivo = notes.slice(note.length).trim().split('\n')[0].trim();
   const legacyCode = MOTIVOS_BLOCKED.find((code) => motivo === code
     || (motivo.startsWith(code) && /^[:\s(]/.test(motivo.slice(code.length))));
@@ -1513,22 +1562,23 @@ function checkNegativeReceipt(receipt, notes, note, stage) {
     return { motivo };
   }
   const { block_reason_code: code, block_reason_detail: detail } = receipt;
-  const contract = stage.output_contracts?.[receipt.agent];
-  const planRelevant = stage.gate === 'human_explicit' || stage.mutates
-    || contract === 'materialized_plan' || receipt.agent === '@plan-critic';
+  const requirements = receiptRequirements(stored, stage, receipt.agent);
+  const technical = Boolean(stage.technical_context?.[receipt.agent]);
+  const graph = Boolean(stage.graph_requirement);
   const applicable = {
-    artefato_nao_gravado: Boolean(contract),
-    aguarda_confirmacao: planRelevant,
+    artefato_nao_gravado: requirements.artifact,
+    aguarda_confirmacao: requirements.plan || requirements.gate,
     alvo_divergente: true,
-    pre_condicao_plano: Boolean(planRelevant),
-    plan_drift_detected: stage.mutates === true,
-    PREFLIGHT_REQUIRED: Boolean(stage.graph_requirement) || stage.gate === 'human_explicit',
-    conformidade_reprovada_retorno_execucao: ['@agent-auditor', '@plan-critic'].includes(receipt.agent),
-    technical_context_unavailable: Boolean(stage.technical_context?.[receipt.agent]),
-    graph_evidence_inconclusive: Boolean(stage.graph_requirement),
+    pre_condicao_plano: requirements.plan,
+    plan_drift_detected: stage.mutates === true || requirements.checksExecution,
+    PREFLIGHT_REQUIRED: requirements.reviewsPlan || graph || requirements.gate,
+    conformidade_reprovada_retorno_execucao: requirements.checksExecution,
+    technical_context_unavailable: technical,
+    graph_evidence_inconclusive: graph,
   };
-  if (typeof code !== 'string' || !Object.hasOwn(applicable, code) || !applicable[code]
-      || (legacyCode && legacyCode !== code)) {
+  const declaredLegacy = Object.keys(applicable).find((key) => motivo === key
+    || (motivo.startsWith(key) && /^[:\s(]/.test(motivo.slice(key.length))));
+  if (!Object.hasOwn(applicable, code) || !applicable[code] || (declaredLegacy && declaredLegacy !== code)) {
     return { invalid_fields: ['block_reason_code'] };
   }
   // A declaration cannot replace the kernel's verified transition code.
@@ -1606,6 +1656,9 @@ function checkStepReceipt({ text, ...expected }, lifecycleState) {
     }
   }
   const note = profileNote(stored.assessment);
+  if (receipt.status === 'done' && !isRecord(receipt.step_delta)) {
+    return fail('receipt_invalid', { invalid_fields: ['step_delta'] });
+  }
   const delta = isRecord(receipt.step_delta) ? receipt.step_delta : {};
   const notes = delta.notes_for_next_step;
   if (typeof notes !== 'string' || !(notes === note || notes.startsWith(`${note}\n`)
@@ -1616,21 +1669,37 @@ function checkStepReceipt({ text, ...expected }, lifecycleState) {
     });
   }
   if (receipt.status !== 'done') {
-    const result = checkNegativeReceipt(receipt, notes, note, stage);
+    const result = checkNegativeReceipt(receipt, notes, note, stored, stage);
     if (result.invalid_fields) return fail('receipt_invalid', result);
     return { canAdvance: false, tracking_status: receipt.status, reasonCode: 'receipt_not_done', ...result };
   }
+  const requirements = receiptRequirements(stored, stage, expected.agent);
   const invalidResults = [...RECEIPT_FIELDS, 'step_delta'].filter((key) => hasPendingReceiptField(receipt[key]));
-  for (const key of ['files_modified', 'files_created']) {
-    if ((stage.mutates || Object.hasOwn(delta, key))
-      && (!Array.isArray(delta[key]) || delta[key].some((path) => typeof path !== 'string' || !path.trim()
-        || ['N/A', 'none'].includes(path)))) invalidResults.push('step_delta.' + key);
+  for (const [key, description] of [['files_modified', 'summary'], ['files_created', 'purpose']]) {
+    const required = stage.mutates || (requirements.materializes && key === 'files_created');
+    if ((required || Object.hasOwn(delta, key)) && !validReceiptFiles(delta[key], description)) {
+      invalidResults.push('step_delta.' + key);
+    }
   }
   if (notes === note + ' <observações do delegado>') invalidResults.push('step_delta.notes_for_next_step');
-  for (const key of ['receipt_id', 'banner_ref', 'verdict_from_agent']) {
-    if (['N/A', 'none'].includes(receipt[key])) invalidResults.push(key);
+  for (const [key, required] of [['receipt_id', true], ['banner_ref', true], ['verdict_from_agent', true],
+    ['artefato', requirements.artifact], ['plan_ref', requirements.plan], ['gate_resolucao', requirements.gate]]) {
+    if (required && !isResultText(receipt[key])) invalidResults.push(key);
   }
-  if (invalidResults.length) return fail('receipt_invalid', { invalid_fields: invalidResults });
+  for (const [key, sentinel] of [['artefato', 'n/a'], ['plan_ref', 'n/a'], ['gate_resolucao', 'none']]) {
+    if (isReceiptSentinel(receipt[key]) && receipt[key].trim().toLowerCase() !== sentinel) invalidResults.push(key);
+  }
+  if (requirements.plan && (!isPlanReference(receipt.plan_ref)
+      || (requirements.planRef && receipt.plan_ref !== requirements.planRef))) invalidResults.push('plan_ref');
+  if (requirements.artifact && normalizeProjectPath(receipt.artefato) === null) invalidResults.push('artefato');
+  if (requirements.materializes && (!isPlanReference(delta.materialized_plan_ref)
+      || delta.materialized_plan_ref !== receipt.plan_ref || receipt.artefato !== delta.materialized_plan_ref)) {
+    invalidResults.push('step_delta.materialized_plan_ref');
+  }
+  if (requirements.contract === 'business_rules_validation' && !isRecord(delta.business_rules_validation)) {
+    invalidResults.push('step_delta.business_rules_validation');
+  }
+  if (invalidResults.length) return fail('receipt_invalid', { invalid_fields: [...new Set(invalidResults)] });
   const rule = stage?.technical_context?.[expected.agent];
   const technical = stored.technicalDelivery;
   if (stored.lifecycleVersion && technical) {

@@ -988,6 +988,7 @@ module.exports = {
   checkAllowedFiles,
   validateReceiptPayload,
   structuredBlockReasonErrors,
+  normalizeProjectPath,
   receiptDispatchModeReason,
   receiptPlanConformanceReason,
   validateDispatchReceipt,
