@@ -1048,3 +1048,239 @@ def test_gateway_persists_effect_as_declared_without_host_observation(tmp_path, 
     assert persisted["completed"][stage["step_id"]]["effect_evidence_source"] == "delegate_declared"
     assert governance_pipeline.gateway_graph_receipt(tmp_path, persisted, stage, content) is persisted
     assert target.read_bytes() == original
+
+
+@pytest.mark.parametrize(("case", "reason", "source"), [
+    ("denied", "write_operation_denied", None),
+    ("missing", "write_operation_missing", None),
+    ("forged", "write_operation_missing", None),
+    ("observed", None, "host_observed"),
+    ("divergent", "write_effect_target_mismatch", None),
+    ("uncertain", "write_effect_uncertain", None),
+    ("replay", None, "host_observed"),
+    ("read", None, None),
+    ("no_op", None, "delegate_declared"),
+    ("mandatory_no_op", "write_operation_missing", None),
+])
+def test_observed_gateway_effect_must_match_receipt(tmp_path, fake_settings, auth_headers, monkeypatch, case, reason, source):
+    import asyncio
+    import json
+    import re
+    import shutil
+    import sys
+    from datetime import UTC, datetime, timedelta
+    from types import ModuleType, SimpleNamespace
+
+    from pydantic import SecretStr
+    from yaml import safe_dump
+
+    from local_chat_gateway import sdk_session
+    from local_chat_gateway.projects_catalog import ProjetoRegistrado
+
+    project = (tmp_path / "active").resolve()
+    project.mkdir()
+    target = project / "approved.txt"
+    target.write_bytes(b"before")
+    github = tmp_path / "governance" / ".github"
+    shutil.copytree(fake_settings.governance_github_dir, github, ignore=shutil.ignore_patterns("*.local*"))
+    published = github.parent / ".context/bootstrap/state.json"
+    published.parent.mkdir(parents=True)
+    published.write_text(json.dumps({"projects": {"active": {"path": str(project), "commit": "a" * 40}}}),
+                         encoding="utf-8")
+    settings = fake_settings.model_copy(update={
+        "governance_github_dir": github, "gateway_workspace_dir": str(project),
+        "gateway_governance_permissions": True, "gateway_permission_mode": "apply",
+        "gateway_operator_approval_token": SecretStr("test-operator"),
+        "gateway_approved_plan_attestations_path": tmp_path / "attestation.json",
+        "mcp_codegraph_enabled": False,
+    })
+    application = app_module.create_app(settings=settings)
+    application.dependency_overrides[config_module.get_settings] = lambda: settings
+    store = SessionStore(Path(settings.gateway_db_path))
+    monkeypatch.setattr(routes_module, "carregar_projetos", lambda **_: [ProjetoRegistrado("active", "Active", str(project))])
+    monkeypatch.setattr(routes_module, "retrieve", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(routes_module, "read_sdk_token", lambda _: "controlled-sdk")
+    plan_ref = "docs/plans/implementation/controlled.md"
+    attestation = SimpleNamespace(plan_ref=plan_ref, allowed_files=[target.name],
+                                  expires_at=datetime.now(UTC) + timedelta(minutes=5))
+    monkeypatch.setattr(routes_module, "load_plan_attestation", lambda _settings, **kw: (
+        attestation if kw["relative_target"] == target.name else None
+    ))
+
+    readonly = case == "read"
+    no_op = case in {"no_op", "mandatory_no_op"}
+    first = {
+        "n": 1, "step_id": "documentacao_release" if case == "no_op" else "implementacao",
+        "nome": "documentacao_release" if case == "no_op" else "implementacao",
+        "agent": "@developer", "agent_mode_contract": 1, "agent_mode": "default",
+        "agent_modes": {"@developer": "default"}, "agent_skills": {"@developer": []},
+        "gate": "none", "mutates": not readonly,
+        "effect_class": "read_only" if readonly else "workspace_write",
+    }
+    if case == "no_op":
+        first.update(condicao="Se a documentação precisar de atualização", effect_class="documentation_write")
+    following = {**first, "n": 2, "step_id": "revisao", "nome": "revisao", "mutates": False, "effect_class": "read_only"}
+
+    def dispatch(_root, workflow, _profile, scope, trace, saved, dispatch_id, *_args, **_kwargs):
+        trace = saved["trace"] if saved else trace
+        completed = saved["completed"] if saved else {}
+        state = {
+            "dispatch_id": dispatch_id, "trace": trace, "workflow": workflow, "profile": "STANDARD", "locked": True,
+            "scope": {**scope, "allowed_files": [target.name], "plan_ref": plan_ref},
+            "pipeline": {"etapas": [first, following], "workflow_trace_id": trace},
+            "completed": completed,
+        }
+        return state, following if first["step_id"] in completed else first
+
+    monkeypatch.setattr(governance_pipeline, "gateway_graph_dispatch", dispatch)
+
+    class ControlledEvents(ModuleType):
+        def __getattr__(self, name):
+            if name.startswith("_"):
+                raise AttributeError(name)
+            event = type(name, (SimpleNamespace,), {})
+            setattr(self, name, event)
+            return event
+
+    events = ControlledEvents("copilot.session_events")
+    rpc = ControlledEvents("copilot.generated.rpc")
+    monkeypatch.setitem(sys.modules, "copilot.session_events", events)
+    monkeypatch.setitem(sys.modules, "copilot.generated.rpc", rpc)
+    monkeypatch.setattr(sdk_session, "construir_mcp_servers", lambda _: {})
+    applied = []
+    sdk_calls = []
+    consumed = []
+    real_consume = SessionStore.consume_write_revision
+
+    def consume(self, **kwargs):
+        result = real_consume(self, **kwargs)
+        if result:
+            consumed.append(kwargs["nonce"])
+        return result
+
+    monkeypatch.setattr(SessionStore, "consume_write_revision", consume)
+
+    def guarded_write(_request, path, effect):
+        applied.append(path)
+        path.write_bytes(effect.after.encode("utf-8"))
+        if case == "uncertain":
+            raise OSError("controlled executor stopped after writing")
+        return rpc.PermissionDecisionApproveOnce()
+
+    with TestClient(application) as client:
+        class ControlledSession:
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *_exc):
+                return None
+
+            def on(self, callback):
+                self.emit = callback
+
+            async def send(self, _prompt, **_kwargs):
+                sdk_calls.append(True)
+                if len(sdk_calls) == 1 and case in {"denied", "observed", "divergent", "uncertain", "replay"}:
+                    request = events.PermissionRequestWrite(
+                        resolved_path=str(target), new_file_contents="after", tool_call_id="write-1",
+                    )
+                    decision = asyncio.create_task(self.permission(request, {}))
+                    if case != "denied":
+                        for _ in range(200):
+                            if sdk_session._EDICOES_ARQUIVO_PENDENTES or decision.done():
+                                break
+                            await asyncio.sleep(0.01)
+                        assert not decision.done(), decision.result() if decision.done() else None
+                        request_id = next(iter(sdk_session._EDICOES_ARQUIVO_PENDENTES))
+                        response = await asyncio.to_thread(
+                            client.post, f"/v1/file-edit/{request_id}/respond",
+                            json={"action": "approve"},
+                            headers={**auth_headers, "X-Gateway-Operator-Approval": "test-operator"},
+                        )
+                        assert response.status_code == 200, response.text
+                    result = await asyncio.wait_for(decision, 3)
+                    expected = rpc.PermissionDecisionReject if case in {"denied", "uncertain"} else rpc.PermissionDecisionApproveOnce
+                    assert isinstance(result, expected), result
+                    if case == "replay":
+                        duplicate = await asyncio.wait_for(self.permission(request, {}), 3)
+                        assert isinstance(duplicate, rpc.PermissionDecisionReject)
+                record = store.get_session("controlled-effects")
+                graph = record.graph_workflow
+                delta = {
+                    "mode": "readonly_analysis" if readonly else "mutation",
+                    "files_modified": [] if readonly or no_op else [
+                        {"path": "other.txt" if case == "divergent" else target.name},
+                    ],
+                    "files_created": [],
+                    "plan_conformance": {"within_allowed_files": True, "out_of_scope_files": []},
+                }
+                if self.digest:
+                    delta["technical_context_digest"] = self.digest
+                if no_op:
+                    delta.update(condition_not_applicable="documentacao_atualizada",
+                                 verification_command_output="Documentação do release já atualizada.")
+                if case == "forged":
+                    delta["effect_evidence_source"] = "host_observed"
+                receipt = {"receipt": {
+                    "n": 1, "handoff_seq": 1, "step_id": first["step_id"], "workflow_trace_id": graph["trace"],
+                    "agent": "@developer", "agent_mode_contract": 1, "agent_mode": "default",
+                    "status": "done", "step_delta": delta,
+                }}
+                self.emit(SimpleNamespace(data=events.AssistantMessageData(
+                    content="```yaml\n" + safe_dump(receipt, sort_keys=False) + "```",
+                )))
+                self.emit(SimpleNamespace(data=events.AssistantIdleData()))
+
+        class ControlledClient(ControlledSession):
+            def __init__(self, **_kwargs):
+                pass
+
+            async def create_session(self, *, on_permission_request, system_message, **_kwargs):
+                session = ControlledSession()
+                session.permission = on_permission_request
+                match = re.search(r'"technical_context_digest": "([0-9a-f]{64})"', system_message["content"])
+                session.digest = match[1] if match else None
+                return session
+
+        monkeypatch.setattr(sdk_session, "_import_copilot", lambda: SimpleNamespace(CopilotClient=ControlledClient))
+        if case in {"observed", "divergent", "uncertain", "replay"}:
+            # Keep the production handler. Supply the existing executor seam
+            # only in this test, with deterministic writes in the test workspace.
+            def stream_with_executor(**kwargs):
+                return sdk_session.stream_chat_ag_ui(**kwargs, guarded_write=guarded_write)
+
+            monkeypatch.setattr(routes_module, "stream_chat_ag_ui", stream_with_executor)
+
+        payload = {
+            "threadId": "controlled-effects", "runId": "turn-1", "state": {}, "tools": [], "context": [],
+            "forwardedProps": {}, "messages": [{"id": "prompt-1", "role": "user", "content": _PROMPT_BUG}],
+        }
+        response = client.post("/v2/agent", json=payload, headers=auth_headers)
+        assert response.status_code == 200 and "RUN_ERROR" not in response.text, response.text
+        stored = store.get_session("controlled-effects")
+        graph = stored.graph_workflow
+        assert graph["dispatch_id"] is None
+        if reason is None:
+            assert stored.etapa == 2
+            assert graph["completed"][first["step_id"]].get("effect_evidence_source") == source
+            if case == "no_op":
+                assert graph["completed"][first["step_id"]]["condition_evidence_source"] == "delegate_declared"
+        else:
+            assert stored.etapa == 1 and not graph["completed"]
+            pending = graph["pending_effect_receipt"]
+            assert pending["reason"] == reason
+            assert pending["effect_evidence_source"] == "delegate_declared"
+        executed = case in {"observed", "divergent", "uncertain", "replay"}
+        assert len(applied) == len(consumed) == int(executed)
+        assert target.read_bytes() == (b"after" if executed else b"before")
+        if case == "replay":
+            response = client.post("/v2/agent", json={**payload, "runId": "turn-2"}, headers=auth_headers)
+            assert response.status_code == 200 and "RUN_ERROR" not in response.text, response.text
+            replayed = store.get_session("controlled-effects")
+            assert replayed.etapa == 2 and replayed.graph_workflow["completed"] == graph["completed"]
+            assert len(sdk_calls) == 2 and len(applied) == len(consumed) == 1
+        if case in {"uncertain", "divergent"}:
+            response = client.post("/v2/agent", json={**payload, "runId": "turn-2"}, headers=auth_headers)
+            assert "pendente de reconciliação" in response.text
+            assert len(sdk_calls) == len(applied) == len(consumed) == 1
+            assert store.get_session("controlled-effects").graph_workflow == graph

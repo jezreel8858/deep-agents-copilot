@@ -519,7 +519,73 @@ def gateway_graph_dispatch(root, workflow, profile, scope, trace, saved=None, di
     return state, pending
 
 
-def gateway_graph_receipt(root, state, stage, content, *, technical_delivery=None):
+GATEWAY_FILE_WRITE_EFFECTS = frozenset({"workspace_write", "configuration_write", "test_write", "documentation_write"})
+
+# Same stage-specific no-ops as receipt_mcp.js. RED conditions need additional
+# evidence from the bound technical context or a recorded RED result.
+_CONDITIONAL_WRITE_NO_OP = {
+    "testes_red": "test_last",
+    "testes_pos_implementacao": "tdd_ja_coberto",
+    "characterization_tests": "cobertura_existente_suficiente",
+    "adaptacao_breaking_changes": "compilacao_sem_quebra",
+    "testes_caracterizacao": "cobertura_existente_suficiente",
+    "documentacao_release": "documentacao_atualizada",
+}
+
+
+def _gateway_declared_targets(delta):
+    targets = {}
+    for kind in ("modified", "created"):
+        entries = delta.get(f"files_{kind}", [])
+        if not isinstance(entries, list):
+            return None
+        for entry in entries:
+            path = entry.get("path") if isinstance(entry, dict) else entry
+            if not isinstance(path, str) or not path or path in targets:
+                return None
+            targets[path] = kind
+    return targets
+
+
+def _gateway_no_op_condition_met(step_id, technical_delivery, completed):
+    test_order = (technical_delivery or {}).get("context", {}).get("test_order")
+    if step_id == "testes_red":
+        return test_order == "test-last"
+    if step_id == "testes_pos_implementacao":
+        prior_red = completed.get("testes_red", {})
+        return (test_order == "test-first" and prior_red.get("effect_evidence_source") == "host_observed"
+                and bool(prior_red.get("write_evidence")))
+    return True
+
+
+def _gateway_effect_result(stage, delta, technical_delivery, operations, completed):
+    """Evaluate only evidence supplied by the Gateway's bound write handler."""
+    declared = _gateway_declared_targets(delta)
+    if not operations:
+        step_id = stage["step_id"]
+        justification = delta.get("verification_command_output")
+        if (stage.get("condicao") and not stage.get("output_contracts", {}).get(stage["agent"])
+                and step_id in _CONDITIONAL_WRITE_NO_OP
+                and delta.get("condition_not_applicable") == _CONDITIONAL_WRITE_NO_OP[step_id]
+                and delta.get("files_modified") == [] and delta.get("files_created") == []
+                and isinstance(justification, str) and justification.strip().lower() not in {"", "n/a", "none"}
+                and _gateway_no_op_condition_met(step_id, technical_delivery, completed)):
+            return "canonical_no_op", declared
+        return "write_operation_missing", declared
+    statuses = {operation["status"] for operation in operations.values()}
+    if "uncertain" in statuses:
+        return "write_effect_uncertain", declared
+    if "denied" in statuses:
+        return "write_operation_denied", declared
+    observed = {}
+    for operation in operations.values():
+        observed.setdefault(operation["target"], operation["kind"])
+    if not observed or declared != observed:
+        return "write_effect_target_mismatch", declared
+    return "host_observed", declared
+
+
+def gateway_graph_receipt(root, state, stage, content, *, technical_delivery=None, write_evidence=None):
     import re
 
     from yaml import YAMLError, load
@@ -551,8 +617,8 @@ def gateway_graph_receipt(root, state, stage, content, *, technical_delivery=Non
         if not isinstance(delta, dict) or delta.get("technical_context_digest") != technical_delivery["technical_context_digest"]:
             return None
     from governance_runner.routing.graph_policy import (
-        graph_json, receipt_dispatch_mode_reason, receipt_matches_dispatch, receipt_plan_conformance_reason,
-        stage_has_possible_effect,
+        compiled_effect_class, graph_json, receipt_dispatch_mode_reason, receipt_matches_dispatch,
+        receipt_plan_conformance_reason,
     )
 
     recorded_stage = next((item for item in state["pipeline"]["etapas"]
@@ -593,15 +659,33 @@ def gateway_graph_receipt(root, state, stage, content, *, technical_delivery=Non
         return None
     completion = accepted["completed"][stage["step_id"]]
     try:
-        possible_effect = stage_has_possible_effect(stage)
+        effect_class = compiled_effect_class(stage)
     except PermissionError:
         return None
-    if possible_effect:
-        # This receipt arrives from the delegate, independently of any host observation.
+    if effect_class not in {"read_only", "verification"}:
         completion["effect_evidence_source"] = "delegate_declared"
     if digest is not None:
         completion["receipt_digest"] = digest
         completion["agent_mode"] = receipt["agent_mode"]
+    if write_evidence is not None and effect_class in GATEWAY_FILE_WRITE_EFFECTS:
+        accepted.pop("write_evidence", None)
+        result, declared = _gateway_effect_result(
+            stage, delta, technical_delivery, write_evidence, state["completed"],
+        )
+        if result == "host_observed":
+            completion["effect_evidence_source"] = result
+            completion["write_evidence"] = write_evidence
+        elif result == "canonical_no_op":
+            completion["condition_evidence_source"] = "delegate_declared"
+            completion["condition_not_applicable"] = delta["condition_not_applicable"]
+        else:
+            return {
+                **state, "write_evidence": write_evidence,
+                "pending_effect_receipt": {
+                    "step_id": stage["step_id"], "reason": result, "digest": digest,
+                    "effect_evidence_source": "delegate_declared", "declared_targets": declared,
+                },
+            }
     from governance_runner.routing.graph_policy import PLAN_REF, compile_for_root, structural_observation
     try:
         update = structural_observation(
