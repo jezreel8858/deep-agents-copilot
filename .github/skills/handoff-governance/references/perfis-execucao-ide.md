@@ -166,3 +166,55 @@ deve estar no `PATH` (ou em `DAC_PYTHON`); se faltar, a ferramenta responde
 ### Lifecycle versionado no MCP
 
 A versão é optativa na criação do trace por `assess_execution_profile(lifecycle_version: 1)`. A omissão mantém o protocolo legado. `dispatch_query` continua consultivo. Na versão 1, `validate_step_receipt` aceita `prepare_step: true` e `expected_state_revision`, e a conclusão inclui `step_attempt_id` e a revisão corrente. Replay retorna apenas a conclusão histórica e o estado diagnóstico da tentativa atual. Nunca redistribui uma reserva; confirme o resultado pelos controles existentes do host. Um recibo de deriva exige replanejamento na revisão retornada. Em caso de resultado incerto, use `reconcile_step: suspend`; `confirmed_not_run` requer a confirmação externa e encerra a tentativa, sem despachar. Gates e controles de ferramentas continuam no host.
+
+### Recibo da etapa vigente
+
+Consulte os [campos do recibo](../../agent-contracts/references/receipt-step-delta-schema.yaml)
+e o [envelope do lifecycle](../../agent-contracts/references/dispatch-envelope-schema.yaml).
+
+O bootstrap do Router precede o registro do workflow. Para Q&A sem pipeline, use
+`validate_advisory_receipt`. Após o registro, a leitura `dispatch_query` mantém a
+revisão e nunca reserva. Para escolher alternativa autorizada no legado, consulte
+com `requested_agent`. No v1, proponha o agente ao `prepare_step` com
+`expected_state_revision` quando a resposta original trouxer só candidato. A
+alternativa precisa ser vinculada antes da reserva. Uma tentativa preparada já
+emitida é usada diretamente, respeitando os gates. Consulta de tentativa ativa e
+replay histórico v1 são diagnóstico, sem novo despacho ou molde executável.
+Replay legado pode confirmar conclusão e projetar a próxima etapa, sem autorizar
+repetição do efeito.
+
+O Router reentra pelo mesmo trace, revisão de pipeline, etapa e capability
+efetiva para preparar as fases técnicas nas ferramentas existentes. Em v1,
+faz a entrega para a mesma tentativa e atualiza o digest e a revisão de estado.
+Isso não inicia novo assessment. Fase `resultado` complementa contexto e recibo
+do mesmo especialista após o efeito; o Root não executa novamente a mutação nem
+preenche o recibo pelo especialista. A conclusão v1 usa a revisão corrente; o
+runtime tolera uma revisão anterior apenas no intervalo de hidratações permitidas
+da mesma tentativa, com digest vigente e sem suspensão. Sem evidência ou em
+efeito incerto, preserve os controles de bloqueio, retry e reconciliação.
+
+O molde pode marcar uma informação aplicável como pendente. Preencha os dados
+observados e preserve os identificadores da etapa. Um `done` exige
+`step_delta.plan_conformance` válido, inclusive em leitura. Em `blocked` ou
+`failed`, os campos opcionais `block_reason_code` e `block_reason_detail` expressam
+declaração e explicação. O runtime mantém separada a decisão de transição;
+`failed` legado continua admitindo diagnóstico livre não vazio, sem avançar.
+
+
+Para `alvo_divergente`, o Root prioriza `block_reason_code` validado e só usa
+o prefixo do motivo na forma legada. Encaminha ao Router sem promover
+`delegate_declared` a evidência verificada. Um molde de revisão de plano, mutação,
+teste pós-execução ou conformidade usa a referência conhecida pelo runtime,
+quando disponível, e marca pendência nos demais casos aplicáveis. Na etapa
+de materialização, a referência é à entrega DRAFT efetiva; não confirma
+aprovação. Em etapa mutativa com condição canônica, se a condição não se aplicar,
+use o código `step_delta.condition_not_applicable` indicado no molde e registre
+o que foi verificado em `verification_command_output`. Informe `artefato: N/A`
+e mantenha ambas as listas vazias. Plano, gate, conformidade e entregas
+aplicáveis continuam obrigatórios. Etapa obrigatória não admite esse atalho.
+
+Para Graph-First, acrescente `graph_evidence_ref` ou `graph_evidence` ao delta,
+sem combinar as formas. A lista segue a ordem canônica de modos ou projetos.
+Em requisito opcional, `graph_skip_reason` comprovadamente aplicável substitui a
+evidência. Digests, IDs consumidos e guardas do kernel permanecem obrigatórios
+conforme o despacho.

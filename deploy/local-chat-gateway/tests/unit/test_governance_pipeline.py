@@ -796,6 +796,53 @@ def test_preparar_turno_consumes_intencao_e_preserva_deriva_no_grafo_real():
     assert not continued.roteou_novamente
 
 
+def test_gateway_graph_receipt_attributes_completion_to_authorized_alternative():
+    import json
+    from pathlib import Path
+
+    root = next(parent for parent in Path(__file__).resolve().parents if (parent / ".github/agents/workflows").is_dir())
+    state, stage = governance_pipeline.gateway_graph_dispatch(
+        root, "WORKFLOW-TECHNICAL-ANALYSIS", "FAST", {"kind": "conceptual"},
+        "gateway-alternative-receipt", dispatch_id="test-dispatch",
+    )
+    alternative = "@code-review"
+    assert alternative in stage["alternativas"]
+    receipt = {
+        "status": "done", "workflow_trace_id": state["trace"], "step_id": stage["step_id"],
+        "n": stage["n"], "handoff_seq": stage["n"], "agent": alternative,
+        "agent_mode": stage["agent_modes"][alternative], "agent_mode_contract": stage["agent_mode_contract"],
+        "step_delta": {
+            "mode": "readonly_analysis", "plan_conformance": {"within_allowed_files": True, "out_of_scope_files": []},
+        },
+    }
+
+    def accept(fields):
+        return governance_pipeline.gateway_graph_receipt(
+            root, state, stage, "```yaml\nreceipt: " + json.dumps(fields) + "\n```",
+        )
+
+    assert accept(receipt | {"agent": "@developer"}) is None
+    assert accept(receipt | {"status": "blocked", "block_reason_code": "alvo_divergente",
+                             "block_reason_detail": "Alvo mudou"}) is None
+    structured = {"block_reason_code": "alvo_divergente", "block_reason_detail": "Alvo mudou"}
+    for invalid in (
+        structured,
+        {"block_reason_code": "alvo_divergente"},
+        {"block_reason_detail": "Sem código"},
+        {"block_reason_code": [], "block_reason_detail": "Inválido"},
+        {"block_reason_code": "alvo_divergente", "block_reason_detail": ""},
+    ):
+        assert accept(receipt | invalid) is None
+    assert accept(receipt | {"status": "failed"} | structured) is None
+    assert not state["completed"]
+    accepted = accept(receipt)
+    assert accepted is not None
+    completed = accepted["completed"][stage["step_id"]]
+    assert completed["agent"] == alternative
+    assert completed["agent_mode"] == receipt["agent_mode"]
+    assert accepted["pipeline"]["etapas"][0]["agent"] == stage["agent"] == "@arch-advisor"
+
+
 def test_gateway_graph_dispatch_uses_canonical_next_stage_and_checks_receipt():
     from pathlib import Path
 

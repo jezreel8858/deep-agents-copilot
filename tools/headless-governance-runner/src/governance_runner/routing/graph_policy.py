@@ -332,8 +332,20 @@ def receipt_plan_conformance_reason(conformance):
     return "allowed" if allowed and not outside else "plan_drift_detected"
 
 
+def receipt_block_reason_fields_valid(receipt):
+    if "block_reason_code" not in receipt and "block_reason_detail" not in receipt:
+        return True
+    code = receipt.get("block_reason_code")
+    detail = receipt.get("block_reason_detail")
+    return (receipt.get("status") in ("blocked", "failed")
+            and isinstance(code, str) and re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", code) is not None
+            and isinstance(detail, str) and bool(detail.strip()))
+
+
 def receipt_matches_dispatch(receipt, stage, trace):
     """The required mode comes from the compiled, recorded stage, never the receipt."""
+    if not receipt_block_reason_fields_valid(receipt):
+        return False
     version = stage.get("agent_mode_contract")
     if version is None:
         return "agent_mode" not in receipt and "agent_mode_contract" not in receipt

@@ -60,17 +60,17 @@ schema:
     artefato:
       type: string
       required: true
-      description: "Caminho do artefato principal gerado/alterado ou 'N/A'"
+      description: "Caminho do artefato principal gerado/alterado. N/A só quando a etapa não exigir um artefato."
       example: "src/main/java/com/projeto/service/PedidoService.java"
     plan_ref:
       type: string
       required: true
-      description: "Caminho do plano aprovado (R-064) ou 'N/A'"
+      description: "Referência de plano aplicável à etapa. Na materialização, identifica o DRAFT gravado e não indica aprovação. N/A só quando o plano for inaplicável."
       example: "docs/plans/implementation/20261118-180000-feature-pedidos.md"
     gate_resolucao:
       type: string
       required: true
-      description: "Resposta explícita via ask_questions ou 'none'"
+      description: "Resposta explícita via ask_questions quando houver gate humano. none só quando o gate for inaplicável."
       example: "none"
     verdict_from_agent:
       type: string
@@ -82,6 +82,14 @@ schema:
       required: true
       values: ["done", "failed", "blocked"]
 
+    block_reason_code:
+      type: string
+      required: false
+      description: "Declaração opcional em blocked/failed; o MCP verifica código e contexto. Não substitui reasonCode observado pelo runtime."
+    block_reason_detail:
+      type: string
+      required: false
+      description: "Explicação não vazia quando block_reason_code estiver presente. Failed legado pode usar diagnóstico textual sem código fechado."
     step_delta:
       required_when: "status == 'done'"
       fields:
@@ -106,6 +114,9 @@ schema:
           description: "Subconjunto estrito de allowed_files declarado para a micro-tarefa T-NN ativa"
           example:
             - "src/main/java/com/projeto/service/PedidoService.java"
+        condition_not_applicable:
+          type: string
+          description: "Código oferecido no molde somente para etapa mutativa com condição canônica. Em done sem novo artefato, exige verificação registrada, listas de alterações vazias e preserva plano, gate e demais guardas."
         verification_command_output:
           type: string
           description: "Saída resumida e exit code do verification_command exato da micro-tarefa T-NN"
@@ -113,12 +124,14 @@ schema:
         files_modified:
           type: list[object]
           max_items: 10
+          description: "Usar registros canônicos. Caminhos relativos em string continuam aceitos por compatibilidade legada."
           item_schema:
             path: "string (caminho relativo)"
             summary: "string (resumo objetivo em 1 linha, sem diff inline)"
         files_created:
           type: list[object]
           max_items: 10
+          description: "Usar registros canônicos. Caminhos relativos em string continuam aceitos por compatibilidade legada."
           item_schema:
             path: "string (caminho relativo)"
             purpose: "string (finalidade do arquivo criado)"

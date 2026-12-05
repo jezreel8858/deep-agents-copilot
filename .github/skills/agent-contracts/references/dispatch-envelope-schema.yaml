@@ -11,7 +11,9 @@ properties:
     description: A reconferência FAST mutativa ainda bloqueia a reserva da etapa.
   policy_revision: {$ref: '#/$defs/digest'}
   state_revision: {type: integer, minimum: 1}
-  dispatch_id: {$ref: '#/$defs/digest'}
+  dispatch_id:
+    $ref: '#/$defs/digest'
+    description: Identidade da projeção reservada. Inclui destinatário e modo efetivos, sem substituir os digests de hidratação.
   step_attempt_id: {type: string, format: uuid}
   next_dispatch:
     type: object
@@ -19,7 +21,9 @@ properties:
     properties:
       step_id: {type: string}
       n: {type: integer, minimum: 1}
-      agent: {type: string}
+      agent: {type: string, pattern: '^@[a-z0-9-]+$'}
+      agent_mode: {type: string}
+      agent_mode_contract: {type: integer}
   receipt_template: {type: object}
   receipt_yaml: {type: string}
   can_invoke: {const: false}

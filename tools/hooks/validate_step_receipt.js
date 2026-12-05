@@ -520,6 +520,17 @@ function receiptPlanConformanceReason(conformance) {
     : 'allowed';
 }
 
+function structuredBlockReasonErrors(receipt) {
+  const hasCode = Object.hasOwn(receipt, 'block_reason_code');
+  const hasDetail = Object.hasOwn(receipt, 'block_reason_detail');
+  if (!hasCode && !hasDetail) return [];
+  const errors = [];
+  if (!['blocked', 'failed'].includes(receipt.status) || !isText(receipt.block_reason_code)
+      || !/^[A-Za-z][A-Za-z0-9_]*$/.test(receipt.block_reason_code)) errors.push('block_reason_code');
+  if (!isText(receipt.block_reason_detail)) errors.push('block_reason_detail');
+  return errors;
+}
+
 function validateReceiptPayload({ receipt, cwd, gitChangedFiles }) {
   const errors = [];
 
@@ -557,6 +568,9 @@ function validateReceiptPayload({ receipt, cwd, gitChangedFiles }) {
     );
   }
 
+  for (const field of structuredBlockReasonErrors(receipt)) {
+    errors.push(`R-068: Campo estruturado 'receipt.${field}' inválido.`);
+  }
   let driftDetected = false;
   const hasDeltaObj = isRecord(receipt.step_delta);
   const delta = hasDeltaObj ? receipt.step_delta : {};
@@ -973,6 +987,8 @@ module.exports = {
   getTurnChangedFiles,
   checkAllowedFiles,
   validateReceiptPayload,
+  structuredBlockReasonErrors,
+  normalizeProjectPath,
   receiptDispatchModeReason,
   receiptPlanConformanceReason,
   validateDispatchReceipt,
