@@ -167,7 +167,7 @@ def test_missing_sdk_delegation_is_reported_without_registering_a_tool(
     assert "task" in options["excluded_tools"]
 
 
-@pytest.mark.parametrize("case", ["read_only", "insufficient", "mutation", "technical", "technical-developer", "technical-test-engineer", "technical-unbound", "technical-wrong-root"])
+@pytest.mark.parametrize("case", ["read_only", "insufficient", "mutation", "plan_materialization", "technical", "technical-developer", "technical-test-engineer", "technical-unbound", "technical-wrong-root"])
 def test_sdk_transports_graph_facts_and_keeps_read_only_permissions(monkeypatch, tmp_path, case):
     import json
 
@@ -182,6 +182,8 @@ def test_sdk_transports_graph_facts_and_keeps_read_only_permissions(monkeypatch,
                 "graph_requirement": {"level": "required", "mode": "architecture_analysis", "project": "api"}}
     stage = {"n": 2, "step_id": "parecer", "nome": "parecer", "agent": "@" + role, "gate": "none",
              "graph_inputs": ["grounding"], "mutates": case == "mutation"}
+    if case == "plan_materialization":
+        stage["effect_class"] = "plan_materialization"
     claim = {"evidence_id": evidence_id, "mode": "architecture_analysis",
              "scope": {"project": "api", "workflow_trace_id": trace, "target_files": ["service.py"]},
              "facts": {"service.py": {"dependencies": ["policy.py"]}}, "provenance": {"verbose": "x" * 8000}}
@@ -250,8 +252,8 @@ def test_sdk_transports_graph_facts_and_keeps_read_only_permissions(monkeypatch,
                              tmp_path if technical and case != "technical-unbound" else None
                          ))
     client = sdk_adapter._ClienteSDKReal("test-token")
-    if case in {"insufficient", "mutation", "technical-unbound", "technical-wrong-root"}:
-        reason = {"insufficient": "graph_context_facts_missing", "mutation": "graph_headless_read_only",
+    if case in {"insufficient", "mutation", "plan_materialization", "technical-unbound", "technical-wrong-root"}:
+        reason = {"insufficient": "graph_context_facts_missing", "mutation": "graph_headless_read_only", "plan_materialization": "graph_headless_read_only",
                   "technical-unbound": "technical_project_binding_required",
                   "technical-wrong-root": "technical_project_binding_required"}[case]
         with pytest.raises(sdk_adapter.SDKAdapterUnavailableError, match=reason):

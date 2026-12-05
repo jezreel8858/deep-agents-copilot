@@ -1028,16 +1028,31 @@ def test_stop_conforms_to_applicable_shared_cases(case: dict, tmp_path: Path) ->
 
 
 @pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível no ambiente")
-def test_stop_accounts_for_both_sides_of_rename(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("source", "destination", "outside_scope"),
+    [
+        (OTHER_FILE, "src/dto/Renamed.java", OTHER_FILE),
+        (SCOPED_FILE, "src/service/Renamed.java", "src/service/Renamed.java"),
+        (SCOPED_FILE, "src/dto/Renamed.java", None),
+    ],
+    ids=["outside-source", "outside-destination", "both-in-scope"],
+)
+def test_observable_rename_rejects_unauthorized_target(
+    tmp_path: Path, source: str, destination: str, outside_scope: str | None,
+) -> None:
     repo = _init_temp_git_repo(tmp_path)
-    destination = "src/dto/Renamed.java"
-    subprocess.run(["git", "mv", "--", OTHER_FILE, destination], cwd=repo, check=True)
-
+    subprocess.run(["git", "mv", "--", source, destination], cwd=repo, check=True)
+    # Declare the permitted side. The decision must include both observed paths.
+    declared = source if outside_scope == destination else destination
     code, out = _run_hook(
-        repo, {"cwd": str(repo), "last_assistant_message": _receipt(declared_file=destination)}
+        repo, {"cwd": str(repo), "last_assistant_message": _receipt(declared_file=declared)}
     )
-    assert (code, out["reason_code"], out["git_observation"]) == (2, "outside_allowed_files", "changed")
-    assert OTHER_FILE in out["reason"]
+    assert out["git_observation"] == "changed"
+    if outside_scope:
+        assert (code, out["decision"], out["reason_code"]) == (2, "block", "outside_allowed_files")
+        assert outside_scope in out["reason"]
+    else:
+        assert (code, out["decision"]) == (0, "approve")
 
 
 @pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível no ambiente")
@@ -2647,13 +2662,45 @@ require(process.argv[1]);
     ("WORKFLOW-RELEASE-READINESS", "documentacao_release", "documentacao_atualizada"),
     ("WORKFLOW-FEATURE-DEVELOPMENT", "implementacao", None),
 ])
-def test_conditional_stage_without_new_artifact_uses_canonical_condition(tmp_path, lifecycle, workflow, stage_id, reason):
+def test_conditional_stage_without_new_artifact_uses_canonical_condition(tmp_path, monkeypatch, lifecycle, workflow, stage_id, reason):
     stages = ["testes_red", stage_id] if stage_id == "testes_pos_implementacao" else [stage_id]
     plan_ref = "docs/plans/implementation/20261205-020200-no-op-test.md"
-    with _mcp_stdio(tmp_path, node_setup=_canonical_stages_only(*stages, preceding_scope_verified=True)) as call:
+    scope = {"kind": "documentary", "plan_ref": plan_ref}
+    if stage_id == "testes_red":
+        (tmp_path / "package.json").write_text('{"dependencies":{"react":"^18.0.0"}}', encoding="utf-8")
+        registry = tmp_path / "project-registry.yaml"
+        registry.write_text(
+            "projetos:\n  - id: fixture\n    stack: react\n    path_externo: " + json.dumps(str(tmp_path)) + "\n",
+            encoding="utf-8",
+        )
+        monkeypatch.setenv("DAC_PROJECTS_FILE", str(registry))
+        scope.update(project="fixture", source="binding")
+
+    setup = _canonical_stages_only(*stages, preceding_scope_verified=True)
+    if stage_id == "testes_red":
+        # Exercise the real resolver/manifest with its larger context-phase
+        # budget in this fixture. The production default budget is unchanged.
+        setup = setup.replace("  if (args.at(-1).endsWith('graph_policy.py')) {", r"""
+  if (args[2]?.endsWith('stack_context.py')) {
+    const runner = `
+import runpy, sys
+script, *rest = sys.argv[1:]
+sys.argv = [script, *rest]
+main = runpy.run_path(script)["main"]
+main.__globals__["MAX_REQUIRED_BYTES"] = main.__globals__["MAX_MODE_BYTES"]
+raise SystemExit(main())
+`;
+    return spawn(exe, ['-I', '-B', '-c', runner, ...args.slice(2)], options);
+  }
+  if (args.at(-1).endsWith('graph_policy.py')) {""")
+    with _mcp_stdio(tmp_path, node_setup=setup) as call:
         evidence = LEITURA_VERIFICADA | {"mutates": True}
-        assess = {"workflow": workflow, "evidence": evidence, "structural": {"kind": "documentary", "plan_ref": plan_ref}}
-        first = call("assess_execution_profile", assess | ({"lifecycle_version": 1} if lifecycle else {}))
+        assess = {"workflow": workflow, "evidence": evidence, "structural": scope}
+        negotiated = {"lifecycle_version": 1} if lifecycle else {}
+        if lifecycle and stage_id == "testes_red":
+            binding = call("resolve_target_project", {"id": "fixture"})["project_binding"]
+            negotiated.update(trace=binding["trace"], project_binding=binding["project_binding"])
+        first = call("assess_execution_profile", assess | negotiated)
         if first.get("pipeline_error") == "lifecycle_store_unavailable":
             pytest.skip("node:sqlite indisponível")
         assert first.get("pipeline_error") is None, first
@@ -2716,12 +2763,25 @@ def test_conditional_stage_without_new_artifact_uses_canonical_condition(tmp_pat
         assert submit(candidate, raw | {"step_delta": no_op, "plan_ref": "N/A"})["reasonCode"] == "receipt_invalid"
         if candidate["next_dispatch"]["gate"] == "human_explicit":
             assert submit(candidate, raw | {"gate_resolucao": "none", "step_delta": no_op})["reasonCode"] == "receipt_invalid"
+        if stage_id == "testes_red":
+            # A delegate's result alone cannot establish the module's test order.
+            unknown_order = submit(candidate, raw | {"step_delta": no_op})
+            assert unknown_order["reasonCode"] == "receipt_invalid"
+            delivery = call("resolve_target_project", {
+                "id": "fixture", "module": ".", "role": "test-engineer",
+                "mode": candidate["next_dispatch"]["agent_mode"], "phase": "autoria",
+                "trace": trace, "step_id": stage_id, "load_required": True,
+                **({"step_attempt_id": candidate["step_attempt_id"]} if lifecycle else {}),
+            })
+            technical = delivery["technical_context"]
+            assert technical["context_status"] == "resolved" and technical["test_order"] == "test-last", technical
         result = submit(candidate, raw | {"step_delta": no_op})
         if reason is None:
             assert result["reasonCode"] == "receipt_invalid" and not result["canAdvance"]
         else:
             assert ("condition_not_applicable: " + reason) in candidate["receipt_yaml"]
             assert result["canAdvance"] is True, result
+            assert result["condition_evidence_source"] == "delegate_declared"
             assert step(dispatch_query=True)["status"] == "no_pending_stage"
 
 
@@ -3900,3 +3960,88 @@ def test_stop_hook_critical_wire_corpus(case, tmp_path):
         assert outcome["decision"] == "approve", outcome
         assert outcome["reason_code"] == "allowed"
         assert parsed["receipt"]["plan_ref"] == PLAN_REF
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
+def test_dispatch_effect_projection_preserves_gate(mcp_session):
+    assessment = mcp_session("assess_execution_profile", {
+        "workflow": "WORKFLOW-GOVERNANCE-MAINTENANCE", "structural": {"kind": "documentary"},
+        "evidence": LEITURA_VERIFICADA | {"mutates": True},
+        "lifecycle_version": 1, "prepare_first": True,
+    })
+    if assessment.get("pipeline_error") == "lifecycle_store_unavailable":
+        pytest.skip("node:sqlite indisponível")
+    trace = assessment["trace"]
+
+    def submit(envelope, receipt):
+        return mcp_session("validate_step_receipt", {
+            "trace": trace, "n": receipt["n"], "agent": receipt["agent"], "handoff_seq": receipt["handoff_seq"],
+            "expected_state_revision": envelope["state_revision"], "step_attempt_id": envelope["step_attempt_id"],
+            "text": "```yaml\nreceipt: " + json.dumps(receipt) + "\n```",
+        })
+
+    assert assessment["step_attempt_id"]
+    assert assessment["next_dispatch"]["effect_class"] == "read_only"
+    complete = submit(assessment, _filled_readonly_receipt(assessment, assessment["profile_note"]))
+    assert complete["canAdvance"] is True
+    assert complete["advance_status"] == "candidate" and "step_attempt_id" not in complete
+    materialize = complete["next_dispatch"]
+    assert materialize["effect_class"] == "plan_materialization"
+    assert materialize["mutates"] is False and materialize["gate"] == "none"
+    prepared = mcp_session("validate_step_receipt", {
+        "trace": trace, "prepare_step": True, "expected_state_revision": complete["state_revision"],
+    })
+    assert prepared["status"] == "prepared"
+    receipt = _filled_readonly_receipt(prepared, assessment["profile_note"]) | {"status": "failed"}
+    receipt["step_delta"]["notes_for_next_step"] += " Escrita do plano sem resultado confirmado."
+    failed = submit(prepared, receipt)
+    assert failed["canAdvance"] is False and failed["advance_status"] == "reconciliation_required", failed
+    assert failed["attempt_state"]["step_attempt_id"] == prepared["step_attempt_id"]
+    assert failed["attempt_state"]["status"] == "suspended"
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
+def test_compiled_effect_blocks_fast_reservation(tmp_path):
+    with _mcp_stdio(tmp_path, node_setup=_canonical_stages_only("plano_materializacao")) as call:
+        initial = call("assess_execution_profile", {
+            "workflow": "WORKFLOW-GOVERNANCE-MAINTENANCE",
+            "structural": {"kind": "documentary"},
+            "evidence": LEITURA_VERIFICADA,
+            "lifecycle_version": 1, "prepare_first": True,
+        })
+        if initial.get("pipeline_error") == "lifecycle_store_unavailable":
+            pytest.skip("node:sqlite indisponível")
+        assert initial["execution_profile"] == "FAST"
+        assert initial["profile_recheck_required"]
+        assert initial["next_dispatch"]["effect_class"] == "plan_materialization"
+        assert not initial["next_dispatch"]["mutates"] and "step_attempt_id" not in initial
+        args = {"trace": initial["trace"], "prepare_step": True,
+                "expected_state_revision": initial["state_revision"]}
+        blocked = call("validate_step_receipt", args)
+        assert blocked["reasonCode"] == "fast_profile_recheck_required"
+        assert "step_attempt_id" not in blocked
+        assert call("validate_step_receipt", args)["reasonCode"] == "fast_profile_recheck_required"
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
+def test_new_compiled_effect_cannot_inherit_readonly_dispatch_authority(tmp_path):
+    setup = _canonical_stages_only("preparacao_pr").replace(
+        "if (workflow.stages.length",
+        "workflow.stages[0].effect_class = 'external_operation'; if (workflow.stages.length",
+    )
+    with _mcp_stdio(tmp_path, node_setup=setup) as call:
+        result = call("assess_execution_profile", {
+            "workflow": "WORKFLOW-FEATURE-DEVELOPMENT", "structural": {"kind": "documentary"},
+            "evidence": LEITURA_VERIFICADA | {"mutates": True, "impacts": ["SECURITY"]},
+            "lifecycle_version": 1, "prepare_first": True,
+        })
+        if result.get("pipeline_error") == "lifecycle_store_unavailable":
+            pytest.skip("node:sqlite indisponível")
+        assert result["next_dispatch"]["effect_class"] == "external_operation"
+        assert result["next_dispatch"]["mutates"] is False
+        assert "step_attempt_id" not in result
+        refused = call("validate_step_receipt", {
+            "trace": result["trace"], "prepare_step": True,
+            "expected_state_revision": result["state_revision"],
+        })
+        assert refused["reasonCode"] == "host_effect_authority_required"
+        assert "step_attempt_id" not in refused

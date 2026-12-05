@@ -554,8 +554,9 @@ class SessionStore:
         agent: str,
         revision: str,
         nonce: str,
+        expected_graph: dict[str, Any] | None = None,
     ) -> bool:
-        """Replace the current authorization revision while no checkpoint is open."""
+        """Consume a revision only while the bound session and dispatch remain current."""
         if not revision or not nonce or nonce == revision:
             return False
         open_checkpoint = (
@@ -564,6 +565,13 @@ class SessionStore:
             .exists()
         )
         with self._engine.begin() as conn:
+            if expected_graph is not None:
+                conn.exec_driver_sql("BEGIN IMMEDIATE")
+                current = conn.execute(
+                    select(sessions_table.c.graph_workflow).where(sessions_table.c.session_id == session_id)
+                ).scalar()
+                if current != expected_graph:
+                    return False
             result = conn.execute(
                 update(sessions_table)
                 .where(

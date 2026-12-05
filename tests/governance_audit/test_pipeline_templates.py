@@ -16,7 +16,7 @@ GRAPH = yaml.safe_load((REPO_ROOT / ".github" / "agents" / "routing-graph.yaml")
 PERFIS = {"FAST", "STANDARD", "STRICT"}
 CAMPOS = {
     "agent_mode", "alternative_agent_modes", "selectable_agent_modes", "output_contracts", "nome", "agent", "mutates", "min_profile", "impacts", "condicao", "alternativas"}
-CAMPOS = CAMPOS | {"graph_mode", "graph_when", "graph_optional", "graph_inputs"}
+CAMPOS = CAMPOS | {"effect_class", "graph_mode", "graph_when", "graph_optional", "graph_inputs"}
 
 
 def _nomes(workflow: str) -> list[str]:

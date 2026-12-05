@@ -16,7 +16,6 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
-import hashlib
 import logging
 import time
 import uuid
@@ -31,7 +30,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.exc import SQLAlchemyError
 
 from governance_runner.execution_profile import Impact
-from governance_runner.routing.graph_policy import execution_tool_kind
+from governance_runner.routing.graph_policy import compiled_effect_class, execution_tool_kind, graph_json
 from governance_runner.routing.stack_context import (
     operation_phase,
     StackContextError,
@@ -824,6 +823,7 @@ def _build_write_authorizer(
     project_root: Path,
     workflow: str,
     agent: str,
+    dispatch_id: str | None = None,
 ) -> WriteAuthorizer:
     project_scope = f"{project_id}:{project_root}"
     initial_workspace = Path(read_settings().gateway_workspace_dir).resolve()
@@ -888,7 +888,26 @@ def _build_write_authorizer(
                 or tuple(sorted(graph.get("scope", {}).get("allowed_files", []))) != tuple(sorted(attestation.allowed_files))
             ):
                 return None
-            current = WriteAuthorization(attestation, operator, revision)
+            dispatch_binding = {}
+            if dispatch_id is not None:
+                if not graph or graph.get("dispatch_id") != dispatch_id or graph.get("workflow") != workflow:
+                    return None
+                stage = next((item for item in graph["pipeline"]["etapas"]
+                              if item["step_id"] not in graph["completed"]), None)
+                recipient = "@" + agent.lstrip("@")
+                if (not stage or stage["n"] != session.etapa or stage["agent"] != recipient
+                        or not graph.get("trace")):
+                    return None
+                effect_class = compiled_effect_class(stage)
+                if graph.get("profile") == "FAST" and effect_class not in {"read_only", "verification"}:
+                    return None
+                dispatch_binding = {
+                    "dispatch_id": dispatch_id, "workflow_trace_id": graph["trace"],
+                    "pipeline_revision": hashlib.sha256(graph_json(graph["pipeline"]).encode("ascii")).hexdigest(),
+                    "step_id": stage["step_id"], "agent_mode": stage.get("agent_mode"),
+                    "effect_class": effect_class, "relative_target": relative,
+                }
+            current = WriteAuthorization(attestation, operator, revision, **dispatch_binding)
             if expected is None:
                 return current
             if nonce is None or expected != current or not store.consume_write_revision(
@@ -898,11 +917,12 @@ def _build_write_authorizer(
                 agent=agent,
                 revision=revision,
                 nonce=nonce,
+                expected_graph=graph if dispatch_id is not None else None,
             ):
                 return None
             revision = nonce
             return current
-        except (OSError, RuntimeError, ValueError, SQLAlchemyError):
+        except (KeyError, OSError, RuntimeError, TypeError, ValueError, SQLAlchemyError):
             logger.warning("write_decision: allowed=False reason=adapter_unavailable")
             return None
 
@@ -945,7 +965,11 @@ def _build_verification_authorizer(
         for approval in set(approvals.values()):
             for task in approval.plan.verification_commands:
                 if (task.owner_agent == approval.plan.agent == agent and task.command == command
-                        and all(approvals.get(target) == approval for target in task.target_files)):
+                        and all(
+                            (target_approval := approvals.get(target)) is not None
+                            and replace(target_approval, relative_target=approval.relative_target) == approval
+                            for target in task.target_files
+                        )):
                     return True
         return False
 
@@ -1208,7 +1232,11 @@ async def _preparar_turno_de_governanca(
                 sessao_transicao_aprovacoes = sessao_atual.aprovacoes | {step_key}
             else:
                 sessao_transicao_aprovacoes = sessao_atual.aprovacoes
-            if graph_stage.get("mutates") and not graph_state["locked"]:
+            effect_class = compiled_effect_class(graph_stage)
+            requires_authorized_effect = effect_class not in {"read_only", "verification", "plan_materialization"}
+            if graph_state["profile"] == "FAST" and requires_authorized_effect:
+                return "[GRAPH-FIRST] Despacho bloqueado: fast_profile_recheck_required."
+            if requires_authorized_effect and not graph_state["locked"]:
                 return "[GRAPH-FIRST] A etapa mutativa precisa de aprova??o e baseline retida."
             preflight = await asyncio.to_thread(
                 governance_pipeline.gateway_graph_preflight, graph_root, graph_state, graph_stage, graph_roots,
@@ -1429,7 +1457,11 @@ async def _preparar_turno_de_governanca(
             "step_delta.plan_conformance (within_allowed_files e out_of_scope_files)."
         )
     project_root = Path(projeto.path_container).resolve() if projeto is not None else None
-    compiled_write_ready = graph_stage is not None and graph_stage.get("mutates", False) and graph_state["locked"]
+    compiled_write_ready = (
+        graph_stage is not None and compiled_effect_class(graph_stage)
+        in {"workspace_write", "configuration_write", "test_write", "documentation_write"}
+        and graph_state["locked"]
+    )
     phases = frozenset(technical_delivery["context"]["operation_phases"]) if technical_rule is not None else None
     verification_ready = bool(phases and "terminal" in phases and role in {"developer", "test-engineer"}
                               and graph_state["locked"] and not checkpoint_aberto)
@@ -1455,6 +1487,7 @@ async def _preparar_turno_de_governanca(
             project_root=project_root,
             workflow=sessao_nova.workflow.value,
             agent=sessao_nova.agente_ativo,
+            dispatch_id=graph_dispatch_id,
         )
 
     authorize_verification = None

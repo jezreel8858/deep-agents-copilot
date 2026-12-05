@@ -33,6 +33,7 @@
         },
         {
           "nome": "red_test_caracterizacao",
+          "effect_class": "test_write",
           "graph_inputs": ["graph_grounding"],
           "agent": "@test-engineer",
           "agent_mode": "default",
@@ -58,6 +59,7 @@
         },
         {
           "nome": "validacao_green",
+          "effect_class": "verification",
           "agent": "@test-engineer",
           "agent_mode": "default"
         },
@@ -129,6 +131,7 @@
         },
         {
           "nome": "characterization_tests",
+          "effect_class": "test_write",
           "graph_inputs": ["dependency_blast_radius"],
           "agent": "@test-engineer",
           "agent_mode": "default",
@@ -283,6 +286,7 @@
         },
         {
           "nome": "testes_red",
+          "effect_class": "test_write",
           "graph_inputs": ["graph_grounding"],
           "agent": "@test-engineer",
           "agent_mode": "default",
@@ -309,6 +313,7 @@
         },
         {
           "nome": "testes_pos_implementacao",
+          "effect_class": "test_write",
           "agent": "@test-engineer",
           "agent_mode": "default",
           "mutates": true,
@@ -316,6 +321,7 @@
         },
         {
           "nome": "validacao_runtime",
+          "effect_class": "verification",
           "agent": "@test-engineer",
           "agent_mode": "default"
         },
@@ -432,6 +438,7 @@
         },
         {
           "nome": "bump_manifesto",
+          "effect_class": "configuration_write",
           "graph_inputs": ["blast_radius_dependencia"],
           "agent": "@developer",
           "agent_mode": "default",
@@ -447,6 +454,7 @@
         },
         {
           "nome": "validacao_regressao",
+          "effect_class": "verification",
           "graph_inputs": ["blast_radius_dependencia"],
           "agent": "@test-engineer",
           "agent_mode": "default"
@@ -466,6 +474,7 @@
         },
         {
           "nome": "gate_sca",
+          "effect_class": "verification",
           "graph_inputs": ["structural_impact_gate"],
           "agent": "@security-reviewer",
           "agent_mode": "default"
@@ -513,6 +522,7 @@
         },
         {
           "nome": "testes_caracterizacao",
+          "effect_class": "test_write",
           "graph_inputs": ["inventario_dependencias"],
           "agent": "@test-engineer",
           "agent_mode": "default",
@@ -553,6 +563,7 @@
         },
         {
           "nome": "testes_paridade",
+          "effect_class": "test_write",
           "graph_inputs": ["validacao_incremental_lote"],
           "agent": "@test-engineer",
           "agent_mode": "default",
@@ -579,6 +590,7 @@
         },
         {
           "nome": "validacao_runtime",
+          "effect_class": "verification",
           "graph_inputs": ["structural_impact_gate"],
           "agent": "@test-engineer",
           "agent_mode": "default"
@@ -616,6 +628,7 @@
         },
         {
           "nome": "preflight_banco",
+          "effect_class": "verification",
           "graph_inputs": ["structural_impact_gate"],
           "agent": "@code-review",
           "agent_mode": "geral",
@@ -644,6 +657,7 @@
         },
         {
           "nome": "documentacao_release",
+          "effect_class": "documentation_write",
           "graph_inputs": ["structural_impact_gate"],
           "agent": "@docs-engineer",
           "agent_mode": "author",
@@ -719,6 +733,7 @@
         },
         {
           "nome": "setup_auth",
+          "effect_class": "test_write",
           "graph_inputs": ["graph_grounding"],
           "agent": "@test-engineer",
           "agent_mode": "default",

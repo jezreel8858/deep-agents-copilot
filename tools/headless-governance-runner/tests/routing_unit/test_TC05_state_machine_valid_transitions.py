@@ -410,6 +410,46 @@ def test_capability_completion_is_bound_to_headless_dispatch(tmp_path, monkeypat
         state_machine._advance_compiled(advanced, event(replace(valid, delta={"different": True})))
 
 
+@pytest.mark.parametrize(
+    ("effect_class", "blocked_reason"),
+    [
+        ("read_only", None),
+        ("documentation_write", "fast_profile_recheck_required"),
+        ("unexpected_effect", "stage_effect_unavailable"),
+    ],
+)
+def test_runner_fast_cannot_dispatch_compiled_effect(tabela_real, effect_class, blocked_reason):
+    from dataclasses import replace
+    from pathlib import Path
+
+    from governance_runner.routing.model import GraphCompletion
+    from governance_runner.routing.state_machine import TransicaoInvalidaError
+
+    root = next(parent for parent in Path(__file__).resolve().parents if (parent / ".github/agents/workflows").is_dir())
+    session = transicionar(Sessao(Fase.ROUTER, None, 0, "agent-router"), Evento(
+        origem="fixture", tipo=TipoEvento.DECISAO_ROTEAMENTO, workflow_solicitado=Workflow.BUG_FIX,
+        workflow_root=root, execution_profile="FAST", workflow_trace_id="fast-effect",
+    ), tabela_real)
+    dispatch = session.graph_dispatch
+    first, *remaining = dispatch.pipeline["etapas"]
+    assert not first.get("mutates")
+    stage = {**first, "effect_class": effect_class}
+    pipeline = {**dispatch.pipeline, "etapas": [stage, *remaining]}
+    session = replace(session, graph_dispatch=replace(dispatch, pipeline=pipeline))
+    event = Evento(origem="fixture", agente_solicitado=session.agente_ativo, graph_completion=GraphCompletion(
+        1, stage["agent"], {}, handoff_seq=1, agent_mode=stage["agent_mode"],
+        agent_mode_contract=stage["agent_mode_contract"], step_id=stage["step_id"],
+        workflow_trace_id=dispatch.trace,
+    ))
+    if blocked_reason is None:
+        assert transicionar(session, event, tabela_real).graph_progress == 1
+    else:
+        with pytest.raises(TransicaoInvalidaError, match=blocked_reason):
+            transicionar(session, event, tabela_real)
+        assert session.graph_progress == 0
+        assert session.graph_completed == ()
+
+
 def test_runner_critical_completion_corpus(tabela_real):
     import json
     from dataclasses import asdict

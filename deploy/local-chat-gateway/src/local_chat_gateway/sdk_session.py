@@ -445,6 +445,13 @@ class WriteAuthorization:
     plan: PlanAttestation
     operator_fingerprint: str
     session_revision: str
+    dispatch_id: str | None = None
+    workflow_trace_id: str | None = None
+    pipeline_revision: str | None = None
+    step_id: str | None = None
+    agent_mode: str | None = None
+    effect_class: str | None = None
+    relative_target: str | None = None
 
 
 WriteAuthorizer = Callable[[Path, WriteAuthorization | None, str | None], WriteAuthorization | None]

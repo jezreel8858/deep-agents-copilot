@@ -1056,7 +1056,7 @@ function normalizeGraphDispatch(result, stage, trace, page) {
       || next.trace !== trace || !Number.isSafeInteger(next.n) || next.n < 1 || next.n !== stage.n
       || !matches(validateProperties.agent, next.agent) || next.agent !== stage.agent
       || typeof next.gate !== 'string' || !next.gate || next.gate !== stage.gate
-      || next.mutates !== (stage.mutates === true)
+      || next.mutates !== (stage.mutates === true) || next.effect_class !== stage.effect_class
       || !Array.isArray(alternatives) || !Array.isArray(next.alternativas)
       || next.alternativas.length !== alternatives.length
       || !next.alternativas.every((agent, i) => matches(validateProperties.agent, agent) && agent === alternatives[i])
@@ -1113,13 +1113,12 @@ function graphDispatch(stored, page, precomputed) {
       && matches(token, stage.step_id) && Number.isSafeInteger(stage.n) && stage.n > 0)) {
     return { reasonCode: 'graph_policy_invalid' };
   }
-  const last = stages.findLast((item) => stored.completed.has(item.step_id))?.n || 0;
-  const stage = stages.find((item) => item.n > last && !stored.completed.has(item.step_id));
+  const stage = pendingPipelineStage(stored, stages);
   if (page && stage?.step_id !== page.step_id) return { reasonCode: 'graph_evidence_not_dispatched' };
   if (!stage) return { noPendingStage: true };
   // Only a projection with no project, graph or technical input can outlive this request.
   const pure = stored.lifecycleVersion && !page && !stored.projectBinding && !stored.structural?.project
-    && stored.pipeline.etapas.every((item) => !item.graph_requirement && !item.technical_context && !item.mutates);
+    && stored.pipeline.etapas.every((item) => !item.graph_requirement && !item.technical_context && !hasPossibleStageEffect(item));
   const key = pure ? canonicalDigest([RUNTIME_FINGERPRINT, stored.trace,
     stored.pipelineRevision, stage.step_id, [...stored.completed.keys()]]) : undefined;
   const cached = key ? getProjection(key) : undefined;
@@ -1233,7 +1232,7 @@ function validConditionalNoOp(stored, stage, agent, delta, requirements) {
 
   const technical = stored.technicalDelivery;
   const testOrder = technical?.step === stage.step_id && technical.role === agent ? technical.testOrder : undefined;
-  if (stage.step_id === 'testes_red' && testOrder && testOrder !== 'test-last') return false;
+  if (stage.step_id === 'testes_red' && testOrder !== 'test-last') return false;
   if (stage.step_id === 'testes_pos_implementacao') {
     return testOrder !== 'test-last' && stored.completed.get('testes_red')?.authoredRedTests === true;
   }
@@ -1402,6 +1401,17 @@ function prepareLifecycleStep(args) {
   if ((next.mutates || next.gate === 'human_explicit') && !stored.locked) {
     return lifecycleFailure('workflow_gate_required');
   }
+  const materializes = next.effect_class === 'plan_materialization'
+    || (next.effect_class === undefined && next.output_contracts?.[next.agent] === 'materialized_plan');
+  if (materializes && (next.output_contracts?.[next.agent] !== 'materialized_plan'
+      || next.output_scope?.trace !== stored.trace || next.output_scope?.workflow !== stored.workflow
+      || !next.output_scope?.plan_types?.length)) {
+    return lifecycleFailure('plan_materialization_scope_required');
+  }
+  if (!materializes && !next.mutates && hasPossibleStageEffect(next)) {
+    // A new effect class cannot acquire authority through an old read-only dispatch.
+    return lifecycleFailure('host_effect_authority_required');
+  }
   if (stored.attempt) {
     // An observation cannot grant another caller the right to dispatch an active attempt.
     return lifecycleFailure('step_attempt_active');
@@ -1415,7 +1425,7 @@ function prepareLifecycleStep(args) {
 }
 
 function validatePreparationDependencies(stored, next) {
-  if (!next.mutates && !next.structural_context.evidence?.length) return null;
+  if (!hasPossibleStageEffect(next) && !next.structural_context.evidence?.length) return null;
   const result = pythonJson(['-I', '-B', GRAPH_POLICY], {
     action: 'preflight_step', pipeline: stored.pipeline, completed: Object.fromEntries(stored.completed),
     receipts: Object.fromEntries([...stored.completed].filter(([, entry]) => entry.claim)
@@ -1425,13 +1435,28 @@ function validatePreparationDependencies(stored, next) {
   return result?.reasonCode === 'allowed' ? null : result?.reasonCode || 'graph_evidence_unavailable';
 }
 
+function pendingPipelineStage(stored, stages = stored.pipeline?.etapas) {
+  if (!Array.isArray(stages)) return undefined;
+  const last = stages.findLast((item) => stored.completed.has(item.step_id))?.n || 0;
+  return stages.find((item) => item.n > last && !stored.completed.has(item.step_id));
+}
+
 function needsFastRecheck(stored) {
-  return stored.assessment.execution_profile === 'FAST' && stored.evidence?.mutates === true
-    && !stored.fastProfileRechecked;
+  if (stored.assessment.execution_profile !== 'FAST') return false;
+  const pending = pendingPipelineStage(stored);
+  return (stored.evidence?.mutates === true && !stored.fastProfileRechecked)
+    || Boolean(pending && hasPossibleStageEffect(pending));
+}
+
+function hasPossibleStageEffect(stage) {
+  if (stage.effect_class === undefined) {
+    return stage.mutates === true || Object.values(stage.output_contracts ?? {}).includes('materialized_plan');
+  }
+  return stage.effect_class !== 'read_only' && stage.effect_class !== 'verification';
 }
 
 function canAutoPrepare(stored, next) {
-  return Boolean(next && !next.alternativas.length && !needsFastRecheck(stored) && !next.mutates && next.gate === 'none' && !next.technical_context
+  return Boolean(next && !next.alternativas.length && !needsFastRecheck(stored) && !hasPossibleStageEffect(next) && next.gate === 'none' && !next.technical_context
     && !next.structural_context.evidence?.length && !stored.pendingScope && !stored.replanRequired);
 }
 
@@ -1440,7 +1465,7 @@ function reserveLifecycleStep(stored, next) {
   stored.finishedAt = undefined;
   stored.attempt = { id: randomUUID(), step: next.step_id, number: next.n,
     dispatchId, agent: next.agent, agentMode: next.agent_mode, pipelineRevision: stored.pipelineRevision,
-    status: 'prepared', mutates: next.mutates,
+    status: 'prepared', mutates: next.mutates, effect_class: next.effect_class,
     issuedRevision: stored.stateRevision === undefined ? 1 : stored.stateRevision + 1 };
 }
 
@@ -1548,11 +1573,12 @@ function completeLifecycleStep(args) {
 
   const updatedRevision = currentRevision + 1;
   const record = { receiptDigest, step: stored.attempt.step, agent: args.agent, number: args.n,
+    ...(live.effect_class ? { effect_class: live.effect_class } : {}),
     handoffSeq: args.handoff_seq, result, stateRevision: updatedRevision,
     ...(stored.technicalDelivery ? { technicalEvidence: {
       phases: stored.technicalDelivery.phases, superseded: stored.technicalDelivery.history,
     } } : {}) };
-  if (!result.canAdvance && !drift && (live.mutates || result.tracking_status === 'blocked')) {
+  if (!result.canAdvance && !drift && (hasPossibleStageEffect(live) || result.tracking_status === 'blocked')) {
     stored.attempt.status = 'suspended';
     stored.attempt.suspension = { ...record, reasonCode: 'step_outcome_unknown' };
     const failure = persistWorkflowState(stored, { stateRevision: currentRevision });
@@ -1802,6 +1828,7 @@ function checkStepReceipt({ text, ...expected }, lifecycleState) {
   }
   const projected = stored.workflow ? graphDispatch(stored, undefined, graphOutput?.projection) : {};
   return { canAdvance: true, tracking_status: 'done', reasonCode: 'allowed',
+     ...(noOp ? { condition_evidence_source: 'delegate_declared' } : {}),
     ...(strict ? { reported_agent_mode: receipt.agent_mode, agent_mode_contract: stage.agent_mode_contract,
       mode_provenance: 'contract_validated' } : {}),
     ...(projected.next_dispatch ? { next_dispatch: projected.next_dispatch,
