@@ -21,3 +21,11 @@ As diferenças de p50 observadas na coleta anterior de Q&A, avaliação e partid
 ## Revisão complementar do PR #114
 
 A consolidação une a validação do receipt e a próxima projeção em um subprocesso nas conclusões sem observação estrutural a recompilar. Os demais caminhos continuam usando a política validada e a revalidação apropriada. A série de 32 conclusões confirma a redução de 48 para 32 subprocessos frente a `5169c51`, mas o p50 do workflow total aumentou nessa comparação. Os picos e quantis da [amostra](governance-receipt-baseline.md#revisão-complementar--conclusão-consolidada) não substituem os regimes e os budgets aprovados. Não foi estabelecida causalidade para a variação em Q&A, Assess ou partida a frio. O worker permanece condicionado aos critérios da ADR e o cutover segue pendente.
+
+## Decisão de implementação após a campanha do PR #114
+
+**Manter B na implementação.** A implementação aprovada reduz a quantidade de processos na avaliação e permite reserva inicial e projeção da etapa seguinte pelo mesmo contrato. Na comparação consultiva de 500 avaliações por lado, B preservou 100% de sucesso e entregou 104,4% do throughput da referência. Essa coleta consultiva mede o caminho tradicional que continua suportado. O cold p95 ficou em +5,6% e o p99 em +73,9%, acima do limite de +10%. O init observado fez zero subprocessos e zero trabalho SQLite instrumentado. As medições disponíveis não atribuem a cauda fria ao custo de processo Python, nem isolam a variação no Complete final. [Resultados e reprodução](governance-receipt-baseline.md#campanha-de-fechamento-do-pr-114).
+
+**C segue condicional.** Um experimento com worker só se justifica se os regimes equivalentes mostrarem que startups repetidos respondem por um desvio material que a alternativa pode resolver nos termos desta ADR. A cauda fria observada não demonstra essa condição. Preservar B também evita incorporar fila, cancelamento e recuperação de worker sem esse ganho demonstrado.
+
+**Cutover pendente.** A decisão de implementação preserva compatibilidade e guardrails. A autorização do cutover depende de resolver o desvio ou de um parecer explícito nos termos do plano, completar o corpus e confirmar a compatibilidade e a retenção nos hosts aplicáveis.

@@ -2460,3 +2460,192 @@ def test_legacy_marker_never_opens_v1_database_after_restart_or_eviction(tmp_pat
                                  })], node_setup=stub)
     assert _tool_result(replies[0])["pipeline"]
     assert _tool_result(replies[-1])["reasonCode"] == "trace_authority_unavailable"
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
+@pytest.mark.parametrize("unexpected_file", [False, True])
+def test_approved_dependency_manifest_and_lockfile_changes_remain_on_disk(tmp_path, unexpected_file):
+    repo = _init_temp_git_repo(tmp_path)
+    plan = "docs/plans/implementation/20261120-020000-feature-demo.md"
+    with (repo / plan).open(encoding="utf-8") as stream:
+        body = stream.read()
+    (repo / plan).write_text(body.replace('  - "src/dto/*"', '  - "package.json"\n  - "package-lock.json"'),
+                             encoding="utf-8")
+    manifest = repo / "package.json"
+    lockfile = repo / "package-lock.json"
+    manifest.write_text('{"name":"fixture","dependencies":{"sample":"1.0.0"}}', encoding="utf-8")
+    lockfile.write_text('{"name":"fixture","lockfileVersion":3,"packages":{"":{"dependencies":{"sample":"1.0.0"}}}}',
+                        encoding="utf-8")
+    subprocess.run(["git", "add", "--", plan, manifest.name, lockfile.name], cwd=repo, check=True)
+    subprocess.run(["git", "commit", "-q", "-m", "pin approved dependency scope"], cwd=repo, check=True)
+
+    for path in (manifest, lockfile):
+        path.write_text(path.read_text(encoding="utf-8").replace("1.0.0", "1.1.0"), encoding="utf-8")
+    if unexpected_file:
+        (repo / "src/service/OutroService.java").write_text("class OutroService { int outside; }", encoding="utf-8")
+    verification = subprocess.run([NODE_EXECUTABLE, "-e",
+        'const fs = require("node:fs"); const dep = p => JSON.parse(fs.readFileSync(p));'
+        'if (dep("package.json").dependencies.sample !== dep("package-lock.json").packages[""].dependencies.sample)'
+        'process.exit(1);'], cwd=repo, check=True)
+
+    message = f"""Agente Ativo: developer
+```yaml
+receipt:
+  receipt_id: dependency-change-1
+  n: 1
+  agent: "@developer"
+  banner_ref: developer
+  handoff_seq: 1
+  artefato: package-lock.json
+  plan_ref: {plan}
+  gate_resolucao: none
+  verdict_from_agent: IMPLEMENTED
+  status: done
+  step_delta:
+    mode: mutation
+    task_id: T-01
+    target_files: [package.json, package-lock.json]
+    verification_command_output: "dependency and lock match -> EXIT {verification.returncode}"
+    files_modified:
+      - path: package.json
+        summary: Atualiza a dependência aprovada
+      - path: package-lock.json
+        summary: Atualiza a versão travada
+    files_created: []
+    exports_and_signatures: []
+    plan_conformance:
+      within_allowed_files: true
+      out_of_scope_files: []
+    overflow_ref: N/A
+    notes_for_next_step: Validar a atualização
+```
+"""
+    code, result = _run_hook(repo, {"cwd": str(repo), "workflow_trace_id": "fixture-dependencies",
+                                    "last_assistant_message": message})
+    if unexpected_file:
+        assert code == 2 and result["decision"] == "block"
+        assert "PLAN_DRIFT" in result["reason"]
+    else:
+        assert code == 0 and result["decision"] == "approve"
+    assert json.loads(manifest.read_text(encoding="utf-8"))["dependencies"]["sample"] == "1.1.0"
+    assert json.loads(lockfile.read_text(encoding="utf-8"))["packages"][""]["dependencies"]["sample"] == "1.1.0"
+
+
+def test_lifecycle_rollback_compatible_snapshot_retains_cas_and_completed_history(receipt_lifecycle, tmp_path):
+    from contextlib import closing
+    import sqlite3
+
+    step, prepare, complete, _ = receipt_lifecycle
+    first = prepare(1)
+    completed = complete(first)
+    next_attempt = completed["step_attempt_id"]
+    database = tmp_path.parent / f"{tmp_path.name}-audit" / "governance-receipt" / "state.sqlite3"
+    backup = tmp_path / "snapshot.sqlite3"
+    with closing(sqlite3.connect(database)) as source, closing(sqlite3.connect(backup)) as target:
+        source.backup(target)
+    with closing(sqlite3.connect(backup)) as source, closing(sqlite3.connect(database)) as target:
+        source.backup(target)
+
+    restored = step(dispatch_query=True)
+    assert restored["state_revision"] == completed["state_revision"]
+    assert restored["attempt_state"]["step_attempt_id"] == next_attempt
+    assert restored["status"] == "reconciliation_required" and "next_dispatch" not in restored
+    assert prepare(first["state_revision"])["reasonCode"] == "state_revision_mismatch"
+    replay = complete(first)
+    assert replay["replayed"] and not replay["canAdvance"]
+    assert replay["completion_state_revision"] == completed["completion_state_revision"]
+    assert complete(completed)["tracking_status"] == "done"
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
+def test_lifecycle_preserves_native_graph_evidence_after_rejected_scope_and_restart(tmp_path, capsys, monkeypatch):
+    import sys
+
+    from tools.bootstrap.graph_evidence import result_for, verify
+    from tools.bootstrap.projects import graph_command
+
+    if not graph_command() or subprocess.run(
+        [NODE_EXECUTABLE, "-e", "require('node:sqlite')"], capture_output=True, timeout=15,
+    ).returncode:
+        pytest.skip("CodeGraph nativo e node:sqlite são necessários")
+
+    monkeypatch.syspath_prepend(str(REPO_ROOT / "tests" / "bootstrap"))
+    from test_ecosystem import fixture_root, invoke, repo
+    from test_graph_first import install_fixture_mcp
+
+    root = fixture_root(tmp_path)
+    # A chain of real imports and calls across files gives the native producer multiple facts to verify.
+    files = {f"part{i}.ts": f"export function part{i}(x: number) {{ return x + {i}; }}\n"
+             for i in range(24)}
+    files["main.ts"] = "".join(f'import {{ part{i} }} from "./part{i}";\n' for i in range(24))
+    files["main.ts"] += "export function run() { return " + " + ".join(f"part{i}(1)" for i in range(24)) + "; }\n"
+    project = repo(tmp_path / "project", files)
+    command = ("add", "--allow-root", str(tmp_path), "--id", "api", "--path", str(project))
+    proposal = invoke(root, capsys, *command)
+    approval = proposal["pending_actions"][0]["approval_token"]
+    published = invoke(root, capsys, *command, "--confirmed", "--approval-token", approval)
+    assert published["projects"]["graphs_ready"] == 1
+    node = install_fixture_mcp(root)
+    assert node
+
+    def call(tool, arguments):
+        request = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                   "params": {"name": tool, "arguments": arguments}}
+        process = subprocess.run([node, str(root / "tools/hooks/receipt_mcp.js")], cwd=root,
+                                 input=json.dumps(request) + "\n", text=True, encoding="utf-8",
+                                 env=os.environ | {"DAC_PYTHON": sys.executable,
+                                                   "DAC_AUDIT_DIR": str(root / ".context" / "audit-fixture"),
+                                                   "DAC_PROJECTS_FILE": str(root / ".github" / "projects.local.yaml")},
+                                 capture_output=True, timeout=45, check=True)
+        return _tool_result(json.loads(process.stdout))
+
+    assessment = call("assess_execution_profile", {
+        "workflow": "WORKFLOW-TECHNICAL-ANALYSIS", "lifecycle_version": 1,
+        "evidence": LEITURA_VERIFICADA,
+        "structural": {"kind": "local", "project": "api", "facts_only": True, "target_files": ["main.ts"]},
+    })
+    trace = assessment["trace"]
+    attempt = call("validate_step_receipt", {"trace": trace, "prepare_step": True,
+                                            "expected_state_revision": assessment["state_revision"]})
+    step = attempt["next_dispatch"]
+    assert step["agent"] == "@codegraph-engine" and step["agent_mode"] == "architecture_analysis"
+
+    def proof(target):
+        return result_for(root, "api", "architecture_analysis", (), roots=(tmp_path,),
+                          workflow_trace_id=trace, selectors={"target_files": [target]}, persist=True)
+
+    evidence = proof("main.ts")
+    assert evidence["status"] == "complete"
+    assert verify(root, evidence, {"project": "api", "mode": "architecture_analysis",
+                                  "target_files": ["main.ts"], "selector_status": "pending_graph_confirmation",
+                                  "replay": True}) == "allowed"
+
+    def submit(claim):
+        receipt = {
+            "receipt_id": "native-lifecycle", "n": step["n"], "agent": step["agent"],
+            "banner_ref": "codegraph-engine", "workflow_trace_id": trace,
+            "step_id": step["step_id"], "agent_mode_contract": step["agent_mode_contract"],
+            "agent_mode": step["agent_mode"], "handoff_seq": step["handoff_seq"],
+            "artefato": "N/A", "plan_ref": "N/A", "gate_resolucao": "none",
+            "verdict_from_agent": "graph complete", "status": "done",
+            "step_delta": {"mode": "readonly_analysis", "graph_evidence_ref": claim["evidence_ref"],
+                           "notes_for_next_step": NOTA_FAST,
+                           "plan_conformance": {"within_allowed_files": True, "out_of_scope_files": []}},
+        }
+        return call("validate_step_receipt", {
+            "trace": trace, "n": step["n"], "agent": step["agent"], "handoff_seq": step["handoff_seq"],
+            "step_attempt_id": attempt["step_attempt_id"], "expected_state_revision": attempt["state_revision"],
+            "text": "```yaml\nreceipt: " + json.dumps(receipt) + "\n```",
+        })
+
+    unrelated = proof("part0.ts")
+    assert unrelated["status"] == "complete"
+    rejected = submit(unrelated)
+    assert rejected["canAdvance"] is False
+    assert rejected["reasonCode"] == "graph_evidence_scope_mismatch"
+    current = call("validate_step_receipt", {"trace": trace, "dispatch_query": True})
+    assert current["state_revision"] == attempt["state_revision"]
+    accepted = submit(evidence)
+    assert accepted["canAdvance"], accepted
+    replay = submit(evidence)
+    assert replay["replayed"] and replay["completion_state_revision"] == accepted["completion_state_revision"]
+    assert not replay["canAdvance"] and "next_dispatch" not in replay

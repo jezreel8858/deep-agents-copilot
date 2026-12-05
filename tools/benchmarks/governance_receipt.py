@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -17,12 +18,13 @@ import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
-from threading import Thread
+from threading import Event, Lock, Thread
 import time
 
 ROOT = Path(__file__).resolve().parents[2]
 SERVER = Path("tools/hooks/receipt_mcp.js")
 CORPUS = "receipt-stdio-v1"
+RSS_PROCESS_API = ContextVar("receipt_benchmark_rss_process_api", default=None)
 EVIDENCE = {"mutates": False, "scope_verified": True, "high_confidence": True, "impacts": []}
 PROBE = """
 const fs = require('node:fs');
@@ -97,10 +99,52 @@ def benchmark_record(*, fixture, operation, repetition, sample, elapsed_ms,
     }
 
 
+class ProcessTreeSampler:
+    """Sample RSS of acknowledged live processes in each RPC window."""
+
+    def __init__(self, pid, process_api):
+        self.root = process_api.Process(pid)
+        self.process_error = process_api.Error
+        self.stop = Event()
+        self.guard = Lock()
+        self.measurements = []
+        self.worker = Thread(target=self._sample, daemon=True)
+        self.worker.start()
+
+    def _sample(self):
+        while not self.stop.is_set():
+            try:
+                processes = [self.root, *self.root.children(recursive=True)]
+                total = 0
+                for process in processes:
+                    try:
+                        total += process.memory_info().rss
+                    except self.process_error:
+                        continue
+                measured = time.perf_counter_ns()
+                if total:
+                    with self.guard:
+                        self.measurements.append((measured, total))
+            except self.process_error:
+                pass
+            self.stop.wait(0.015)
+
+    def read_window(self, start, end):
+        with self.guard:
+            values = [rss for when, rss in self.measurements if start <= when <= end]
+            self.measurements = [(when, rss) for when, rss in self.measurements if when > end]
+        return {"aggregate_rss_bytes": max(values, default=None), "aggregate_rss_samples": len(values)}
+
+    def close(self):
+        self.stop.set()
+        self.worker.join(timeout=3)
+
+
 class Stdio:
-    def __init__(self, process, probe, records, repetition, timeout):
+    def __init__(self, process, probe, records, repetition, timeout, rss_sampler):
         self.process = process
         self.probe = probe
+        self.rss_sampler = rss_sampler
         self.records = records
         self.repetition = repetition
         self.timeout = timeout
@@ -142,7 +186,8 @@ class Stdio:
             outcome = "timeout"
         except (OSError, ValueError, KeyError, IndexError, TypeError):
             outcome = "protocol_error"
-        elapsed = (time.perf_counter_ns() - start) / 1e6
+        end = time.perf_counter_ns()
+        elapsed = (end - start) / 1e6
         spawns = sqlite_ms = rss = costs = None
         if self.probe is not None:
             with self.probe.open("rb") as probe:
@@ -153,11 +198,14 @@ class Stdio:
             sqlite_ms = round(sum(value for event, value in events if event == "sqlite"), 4)
             rss = max((value for event, value in events if event == "rss"), default=None)
             costs = next((value for event, value in events if event == "costs"), None)
-        self.records.append(benchmark_record(
+        record = benchmark_record(
             fixture=fixture, operation=operation, repetition=self.repetition, sample=sample,
             elapsed_ms=elapsed, outcome=outcome, request_bytes=len(wire),
             response_bytes=len(reply), spawns=spawns, sqlite_ms=sqlite_ms, rss=rss, costs=costs,
-        ))
+        )
+        if self.rss_sampler is not None:
+            record.update(self.rss_sampler.read_window(start, end))
+        self.records.append(record)
         if outcome != "ok":
             raise RuntimeError(f"{fixture}/{operation}: {outcome}")
         return result
@@ -195,7 +243,9 @@ def run_server(node, root, records, repetition, timeout, instrument, *, shared=N
         start = time.perf_counter_ns()
         with subprocess.Popen(command, cwd=isolated, env=env, stdin=subprocess.PIPE,
                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as process:
-            client = Stdio(process, probe, records, repetition, timeout)
+            api = RSS_PROCESS_API.get()
+            sampler = ProcessTreeSampler(process.pid, api) if api is not None else None
+            client = Stdio(process, probe, records, repetition, timeout, sampler)
             try:
                 client.call("cold", "initialize", repetition, "initialize",
                             {"protocolVersion": "2025-03-26"}, start=start,
@@ -207,8 +257,11 @@ def run_server(node, root, records, repetition, timeout, instrument, *, shared=N
                                                 if t["name"] == "assess_execution_profile")
                 client.resolution_schema = next(t["inputSchema"]["properties"] for t in listed["tools"]
                                                 if t["name"] == "resolve_target_project")
+                client.fixture_root = shared
                 yield client
             finally:
+                if sampler is not None:
+                    sampler.close()
                 process.stdin.close()
                 try:
                     process.wait(timeout=3)
@@ -354,20 +407,23 @@ def _concurrent_sample(node, root, records, repetition, timeout, instrument):
                            and r.get("can_invoke") is False)
 
 
-def benchmark_lifecycle(node, root, records, *, samples, repetitions, timeout, instrument, core_only=False):
+def benchmark_lifecycle(node, root, records, *, samples, repetitions, timeout, instrument, core_only=False, replay=True):
     """Exercise equal lifecycle operations; distinguish coverage of assessment from completion."""
     for repetition in range(repetitions):
         with run_server(node, root, records, repetition, timeout, instrument, fixture_register=True) as client:
-            for sample in range(samples):
-                client.tool("advisory", "assessment", sample, "assess_execution_profile",
-                            {"evidence": EVIDENCE}, lambda r: r.get("execution_profile") == "FAST")
+            for sample in range(0 if replay else -1, samples):
+                if replay:
+                    client.tool("advisory", "assessment", sample, "assess_execution_profile",
+                                {"evidence": EVIDENCE}, lambda r: r.get("execution_profile") == "FAST")
                 start = len(records)
-                first = _lifecycle_assessment(client, "prompt_lifecycle", sample)
+                first = _lifecycle_assessment(client, "prompt_lifecycle", sample, prepare_first=not replay)
                 trace = first["trace"]
-                prepared = _lifecycle_prepare(client, "prompt_lifecycle", sample, trace, first)
+                prepared = first if first.get("step_attempt_id") else _lifecycle_prepare(
+                    client, "prompt_lifecycle", sample, trace, first)
                 result, original = _lifecycle_complete(client, "prompt_lifecycle", sample, trace, prepared)
-                client.tool("prompt_lifecycle", "replay", sample, "validate_step_receipt", original,
-                            lambda r: r.get("replayed") is True and r.get("tracking_status") == "done")
+                if replay:
+                    client.tool("prompt_lifecycle", "replay", sample, "validate_step_receipt", original,
+                                lambda r: r.get("replayed") is True and r.get("tracking_status") == "done")
                 second = result if result.get("step_attempt_id") else _lifecycle_prepare(
                     client, "prompt_lifecycle", sample, trace, result)
                 _lifecycle_complete(client, "prompt_lifecycle", sample, trace, second)
@@ -378,6 +434,9 @@ def benchmark_lifecycle(node, root, records, *, samples, repetitions, timeout, i
                     request_bytes=sum(row["request_bytes"] for row in calls),
                     response_bytes=sum(row["response_bytes"] for row in calls), spawns=None,
                 ), "calls": len(calls)})
+                if sample == -1:
+                    for row in records[start:]:
+                        row["operation"] += "_warmup"
 
                 if core_only:
                     continue
@@ -405,13 +464,14 @@ def benchmark_lifecycle(node, root, records, *, samples, repetitions, timeout, i
         _concurrent_sample(node, root, records, repetition, timeout, instrument)
 
 
-def benchmark_legacy_transitions(node, root, records, *, samples, repetitions, timeout, instrument):
+def benchmark_legacy_transitions(node, root, records, *, samples, repetitions, timeout, instrument, replay=True):
     """Run the same two workflow steps on the original, unversioned public contract."""
     for repetition in range(repetitions):
         with run_server(node, root, records, repetition, timeout, instrument) as client:
-            for sample in range(samples):
-                client.tool("advisory", "assessment", sample, "assess_execution_profile",
-                            {"evidence": EVIDENCE}, lambda r: r.get("execution_profile") == "FAST")
+            for sample in range(0 if replay else -1, samples):
+                if replay:
+                    client.tool("advisory", "assessment", sample, "assess_execution_profile",
+                                {"evidence": EVIDENCE}, lambda r: r.get("execution_profile") == "FAST")
                 start = len(records)
                 evaluation = client.tool(
                     "prompt_lifecycle", "assess", sample, "assess_execution_profile",
@@ -427,7 +487,7 @@ def benchmark_legacy_transitions(node, root, records, *, samples, repetitions, t
                     args = {"trace": trace, **_safe_receipt(dispatch)}
                     client.tool("prompt_lifecycle", "complete", sample, "validate_step_receipt", args,
                                 lambda r: r.get("canAdvance") is True)
-                    if number == 1:
+                    if replay and number == 1:
                         client.tool("prompt_lifecycle", "replay", sample, "validate_step_receipt", args,
                                     lambda r: r.get("replayed") is True)
                 calls = records[start:]
@@ -437,6 +497,139 @@ def benchmark_legacy_transitions(node, root, records, *, samples, repetitions, t
                     request_bytes=sum(r["request_bytes"] for r in calls),
                     response_bytes=sum(r["response_bytes"] for r in calls), spawns=None,
                 ), "calls": len(calls)})
+                if sample == -1:
+                    for row in records[start:]:
+                        row["operation"] += "_warmup"
+
+
+def benchmark_technical_phases(node, root, records, *, samples, repetitions, timeout, instrument,
+                               lifecycle_version=None):
+    """Keep the same attempt while its real, synthetic lockfile changes."""
+    for repetition in range(repetitions):
+        with run_server(node, root, records, repetition, timeout, instrument, fixture_register=True) as client:
+            for sample in range(samples):
+                bound = client.tool("registered_phases", "resolve_project", sample, "resolve_target_project",
+                                    {"id": "fixture"}, lambda r: bool(r.get("project_binding")))["project_binding"]
+                arguments = {"workflow": "WORKFLOW-TECHNICAL-ANALYSIS", "evidence": EVIDENCE, **bound,
+                             "structural": {"project": "fixture", "kind": "runtime", "source": "binding",
+                                            "target_files": ["api/service.py"]}}
+                if lifecycle_version is not None:
+                    arguments["lifecycle_version"] = lifecycle_version
+                resolved = client.tool("registered_phases", "assess", sample, "assess_execution_profile",
+                                       arguments, lambda r: bool(r.get("next_dispatch")))
+                trace = resolved["trace"]
+                envelope = (_lifecycle_prepare(client, "registered_phases", sample, trace, resolved)
+                            if lifecycle_version else resolved)
+                stage = envelope["next_dispatch"]
+                required = stage["technical_context"][stage["agent"]]["phases"]
+                request = {"id": "fixture", "trace": trace, "step_id": stage["step_id"], "load_required": True,
+                           "module": "api", "role": stage["agent"].removeprefix("@"), "mode": stage["agent_mode"]}
+                if lifecycle_version:
+                    request["step_attempt_id"] = envelope["step_attempt_id"]
+
+                def phase(name, regime):
+                    return client.tool("registered_phases", f"{regime}_{name}", sample, "resolve_target_project",
+                                       {**request, "phase": name},
+                                       lambda r: r.get("technical_context", {}).get("context_status") == "resolved")
+
+                for name in required:
+                    phase(name, "cold")
+                primary = stage["technical_context"][stage["agent"]]["phase"]
+                previous = phase(primary, "warm")["technical_context"]["technical_context_digest"]
+                lockfile = client.fixture_root / "api" / "uv.lock"
+                lockfile.write_text(f'version = 1\n[[package]]\nname = "pytest"\nversion = "8.{sample + 1}.0"\n',
+                                    encoding="utf-8")
+                for name in required:
+                    result = phase(name, "invalidated")
+                    if name == primary and result["technical_context"]["technical_context_digest"] == previous:
+                        raise RuntimeError("registered_phases: lockfile update did not change delivery digest")
+
+
+def benchmark_receipt_hook(node, root, records, *, samples, repetitions, timeout):
+    """Measure the existing stop-hook process against a clean, temporary real repository."""
+    script = str(root / "tools/hooks/validate_step_receipt.js")
+    with TemporaryDirectory(prefix="dac-receipt-hook-") as directory:
+        subprocess.run(["git", "init", "-q", directory], check=True, capture_output=True)
+        for repetition in range(repetitions):
+            for sample in range(samples):
+                trace = f"receipt-bench-{repetition}-{sample}"
+                receipt = {
+                    "receipt_id": trace, "n": 1, "agent": "@arch-advisor", "banner_ref": "arch-advisor",
+                    "handoff_seq": 1, "artefato": "N/A", "plan_ref": "N/A", "gate_resolucao": "none",
+                    "verdict_from_agent": "PASS", "status": "done",
+                    "step_delta": {"mode": "readonly_analysis",
+                                   "plan_conformance": {"within_allowed_files": True, "out_of_scope_files": []},
+                                   "notes_for_next_step": "Perfil: FAST | Risco: LOW | Status: CONFIRMED"},
+                }
+                text = 'Agente Ativo: arch-advisor\n```yaml\nreceipt: ' + json.dumps(receipt) + '\n```'
+                wire = json.dumps({"cwd": directory, "workflow_trace_id": trace,
+                                   "last_assistant_message": text}).encode()
+                start = time.perf_counter_ns()
+                reply = b""
+                outcome = "ok"
+                try:
+                    process = subprocess.run([node, script], cwd=directory, input=wire,
+                                             capture_output=True, timeout=timeout)
+                    reply = process.stdout
+                    if process.returncode != 0 or json.loads(reply).get("decision") != "approve":
+                        outcome = "unexpected_result"
+                except subprocess.TimeoutExpired:
+                    outcome = "timeout"
+                except (OSError, ValueError):
+                    outcome = "protocol_error"
+                records.append(benchmark_record(
+                    fixture="standalone_hook", operation="hook", repetition=repetition, sample=sample,
+                    elapsed_ms=(time.perf_counter_ns() - start) / 1e6, outcome=outcome,
+                    request_bytes=len(wire), response_bytes=len(reply), spawns=None,
+                ))
+
+
+def benchmark_startup(node, root, records, *, samples, repetitions, timeout, instrument):
+    for repetition in range(repetitions):
+        for sample in range(samples):
+            start = len(records)
+            with run_server(node, root, records, repetition, timeout, instrument):
+                pass
+            for row in records[start:]:
+                row["sample"] = sample
+
+
+def benchmark_assessments(node, root, records, *, samples, repetitions, timeout, instrument,
+                          fixture, lifecycle_version=None):
+    """Measure one class per process so throughput isn't diluted by other fixtures."""
+    expected_profiles = {"advisory": "FAST", "bug_fast": "FAST",
+                         "bug_standard": "STANDARD", "bug_strict": "STRICT"}
+    for repetition in range(repetitions):
+        with run_server(node, root, records, repetition, timeout, instrument) as client:
+            arguments = {"evidence": EVIDENCE}
+            if fixture != "advisory":
+                workflow, evidence, kind = LIFECYCLE_FIXTURES[fixture]
+                arguments = {"workflow": workflow, "evidence": evidence, "structural": {"kind": kind}}
+                if lifecycle_version is not None:
+                    arguments["lifecycle_version"] = lifecycle_version
+            expected = expected_profiles.get(fixture)
+
+            def valid(result):
+                return (not expected or result.get("execution_profile") == expected) and (
+                    fixture == "advisory" or bool(result.get("trace") and result.get("pipeline"))
+                )
+
+            client.tool(fixture, "assessment_warmup", 0, "assess_execution_profile", arguments, valid)
+            start = time.perf_counter_ns()
+            offset = len(records)
+            try:
+                for sample in range(samples):
+                    client.tool(fixture, "assessment", sample, "assess_execution_profile", arguments, valid)
+            finally:
+                elapsed_ms = (time.perf_counter_ns() - start) / 1e6
+                received = records[offset:]
+                records.append({**benchmark_record(
+                    fixture=fixture, operation="batch_wall", repetition=repetition, sample=0,
+                    elapsed_ms=elapsed_ms, outcome="ok" if len(received) == samples
+                    and all(row["outcome"] == "ok" for row in received) else "incomplete",
+                    request_bytes=sum(row["request_bytes"] for row in received),
+                    response_bytes=sum(row["response_bytes"] for row in received), spawns=None,
+                ), "calls": len(received)})
 
 
 def summarize(records):
@@ -453,10 +646,15 @@ def summarize(records):
                for percent in (50, 95, 99)},
             "sqlite_ms": round(sum(r["sqlite_ms"] or 0 for r in rows), 3) if rows[0]["sqlite_ms"] is not None else None,
             "calls": sum(r.get("calls", 1) for r in rows),
+            "throughput_per_second": round(1000 * sum(r.get("calls", 1) for r in rows)
+                                           / sum(r["elapsed_ms"] for r in rows), 3)
+            if operation == "batch_wall" and sum(r["elapsed_ms"] for r in rows) > 0 else None,
             "hash_ms": round(sum(r.get("hash_ms") or 0 for r in rows), 3) if rows[0].get("hash_ms") is not None else None,
             "serialize_ms": round(sum(r.get("serialize_ms") or 0 for r in rows), 3)
             if rows[0].get("serialize_ms") is not None else None,
             "node_rss_max_bytes": max((r["node_rss_bytes"] for r in rows if r["node_rss_bytes"]), default=None),
+            "aggregate_rss_max_bytes": max((r["aggregate_rss_bytes"] for r in rows if r.get("aggregate_rss_bytes")), default=None),
+            "aggregate_rss_samples": sum(r.get("aggregate_rss_samples", 0) for r in rows),
             "request_bytes": sum(r["request_bytes"] for r in rows),
             "response_bytes": sum(r["response_bytes"] for r in rows),
             "python_spawns": (sum(r["python_spawns"] for r in rows)
@@ -475,9 +673,19 @@ def main():
     parser.add_argument("--repetitions", type=int, default=5)
     parser.add_argument("--timeout", type=float, default=195)
     parser.add_argument("--instrument", action="store_true")
+    parser.add_argument("--aggregate-rss", action="store_true", help="sample Node and descendants; requires psutil")
     parser.add_argument("--lifecycle-version", type=int)
-    parser.add_argument("--corpus", choices=("stdio", "lifecycle", "transitions", "legacy-transitions"), default="stdio")
+    parser.add_argument("--corpus", choices=("stdio", "lifecycle", "transitions", "legacy-transitions",
+                                            "startup", "assessments", "technical-phases", "hooks"), default="stdio")
+    parser.add_argument("--fixture", choices=("advisory", *LIFECYCLE_FIXTURES), default="advisory")
+    parser.add_argument("--ordinary", action="store_true", help="exclude deliberate replay from transition totals")
     args = parser.parse_args()
+    if args.aggregate_rss:
+        try:
+            import psutil
+        except ImportError:
+            parser.error("--aggregate-rss requires psutil in the benchmark Python environment")
+        RSS_PROCESS_API.set(psutil)
     if not (1 <= args.samples <= 120 and 1 <= args.repetitions <= 500 and args.timeout > 0):
         parser.error("invalid sample, repetition or timeout budget")
     root = args.root.resolve()
@@ -501,19 +709,33 @@ def main():
         "node": subprocess.check_output([node, "--version"], text=True).strip(),
         "samples": args.samples, "repetitions": args.repetitions, "timeout_s": args.timeout,
         "instrument": args.instrument, "lifecycle_version": args.lifecycle_version,
+        "fixture": args.fixture, "ordinary": args.ordinary,
+        "aggregate_rss_sample_interval_ms": 15 if args.aggregate_rss else None,
         "started_at": datetime.now(timezone.utc).isoformat(),
     }
     output.mkdir(parents=True)
     (output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     records = []
     try:
-        if args.corpus == "legacy-transitions":
+        if args.corpus == "hooks":
+            benchmark_receipt_hook(node, root, records, samples=args.samples, repetitions=args.repetitions, timeout=args.timeout)
+        elif args.corpus == "startup":
+            benchmark_startup(node, root, records, samples=args.samples, repetitions=args.repetitions,
+                              timeout=args.timeout, instrument=args.instrument)
+        elif args.corpus == "technical-phases":
+            benchmark_technical_phases(node, root, records, samples=args.samples, repetitions=args.repetitions,
+                                       timeout=args.timeout, instrument=args.instrument, lifecycle_version=args.lifecycle_version)
+        elif args.corpus == "assessments":
+            benchmark_assessments(node, root, records, samples=args.samples, repetitions=args.repetitions,
+                                  timeout=args.timeout, instrument=args.instrument, fixture=args.fixture,
+                                  lifecycle_version=args.lifecycle_version)
+        elif args.corpus == "legacy-transitions":
             benchmark_legacy_transitions(node, root, records, samples=args.samples, repetitions=args.repetitions,
-                                         timeout=args.timeout, instrument=args.instrument)
+                                         timeout=args.timeout, instrument=args.instrument, replay=not args.ordinary)
         elif args.corpus != "stdio":
             benchmark_lifecycle(node, root, records, samples=args.samples, repetitions=args.repetitions,
                                 timeout=args.timeout, instrument=args.instrument,
-                                core_only=args.corpus == "transitions")
+                                core_only=args.corpus == "transitions", replay=not args.ordinary)
         else:
             benchmark_stdio(node, root, records, samples=args.samples, repetitions=args.repetitions,
                             timeout=args.timeout, instrument=args.instrument, lifecycle_version=args.lifecycle_version)

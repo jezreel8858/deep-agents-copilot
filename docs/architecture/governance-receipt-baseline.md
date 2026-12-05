@@ -77,3 +77,46 @@ python tools/benchmarks/governance_receipt.py --root <revisado-ou-candidato> --o
 SHA-256 dos JSONL: original `f98ac956dff03ee2d8caaa0a0fcfcbbeeeee8f32929085c1b1cd1a19047b36de`; revisado `4da6e87bc8716e9de9243b680ae7cb4e84f77420cd689ae16eaee8fd09e75f7f`; candidato `ab953e4adc9b3bba45682b4d6274499175dd5f3904b79b08cb3a4c9035ede5d8`.
 
 **Estado da evidência.** Os budgets e tamanho amostral do plano aprovado continuam inalterados: p95 aquecido de 50 ms para consulta simples, 250 ms para preparação comum, cold p95 e p99 até +10%, throughput de pelo menos 95% da referência e RSS agregado limitado por +64 MiB e +25%. Esta coleta não cumpre a meta amostral. A campanha ampla ainda precisa provar throughput, timings por classe sob contenção, invalidação de cache sob carga, RSS dos filhos e hooks, tokens observáveis e Graph-First positivo nos runtimes aplicáveis. O smoke confirma funcionamento do corpus, sem inferência de performance. Os resultados não autorizam cutover nem obrigam a adoção de um worker.
+
+## Campanha de fechamento do PR #114
+
+A referência é `16ae39bafa96ea96b9707ed7dda66d3bab1926da`. O candidato medido é `8663feed09ae71e2f8c9e45233855b122afe2328`. O commit de validação acrescenta harness, testes e documentação. A implementação medida permanece idêntica. Windows AMD64, 4 CPUs lógicas, Node 24.15.0 com `node:sqlite` e Python 3.12.4. Cada lote usa checkout explícito e diretório de saída novo fora dele. `manifest.json` fixa revisão, hash do servidor, runtime, flags e amostragem. `samples.jsonl` conserva somente operações, resultados e medidas sanitizadas. Os quantis usam a posição `ceil(q × n)`, com as amostras válidas agrupadas por versão e regime. Conservar também o resultado de cada lote, pois o agrupamento esconde a variância entre execuções.
+
+| Regime | n por versão | Referência p50 / p95 / p99 (ms) | Candidato p50 / p95 / p99 (ms) | Sucesso / timeout |
+| --- | ---: | ---: | ---: | --- |
+| Inicialização fria até resposta de `initialize` | 100 (2 × 50 processos) | 112,9 / 202,4 / 229,7 | 101,3 / 213,8 / 399,3 | 100% / 0 nos dois |
+| Assess consultivo aquecido, separado do lifecycle | 500 (5 × 100, mais 1 aquecimento excluído por lote) | 257,2 / 481,7 / 923,5 | 249,6 / 447,5 / 668,5 | 100% / 0 nos dois |
+
+O p95 frio ficou **5,6%** acima da referência e o p99 ficou **73,9%** acima, frente ao teto de +10%. O p95 do candidato variou de 146,6 a 377,4 ms entre os dois lotes. No original, variou de 177,4 a 211,8 ms. A segunda execução concentrou a cauda do candidato. A instrumentação contou zero subprocessos e 0 ms de SQLite durante `initialize` nos dois lados. O resultado exige exame do ambiente de partida, do probe e de novas repetições. A precisão de p99 com 100 partidas é baixa. O ensaio não estabelece a causa nem autoriza uma exceção ao teto.
+
+No consultivo, throughput de lote **3,271 → 3,416 avaliações/s** (+4,4%) em **152,85 → 146,39 s** de tempo agregado observado. Cada lado fez 500 chamadas e 500 subprocessos síncronos, sem SQLite. Picos RSS apenas do Node, com probe, de 58,36 → 58,16 MiB em cold e 60,15 → 59,72 MiB no consultivo. Esses picos não representam a soma de processos dos budgets. O p95 por lote consultivo variou de 333,0 a 881,2 ms na referência e 321,1 a 583,4 ms no candidato. A melhora do consultivo não se estende por inferência a Assess estrutural nem a Complete final.
+
+SHA-256 do conteúdo concatenado dos JSONL válidos na ordem dos nomes dos lotes:
+
+| Regime | Referência | Candidato |
+| --- | --- | --- |
+| Cold | `e733dc3e04df0bbae81b7aaa7dfd86ceab5a2dcee6128dfd68e8a53ea77186ca` | `e8b105c9c6fb78219b43b0485b97cbad07e57156cb29c1b142c030a303869add` |
+| Consultivo | `e019597f2648f977dd43f3bec9eeb94fc4ce832457951d051c7e9b924b7d3e76` | `2e9246befe07cef93683bad563b7dc51a44e2f866de2986e99ad34b57e337f57` |
+
+### Execução por lotes
+
+Usar o mesmo harness para os dois checkouts. Alternar a ordem dos lados entre lotes, registrar todos os resultados e repetir um lote interrompido por falha do executor com destino novo. Para o consultivo e demais fixtures aquecidos, fazer cinco lotes de 100 por lado. Para processos frios, o primeiro par usou dois lotes de 50 por lado.
+
+```powershell
+python -B tools/benchmarks/governance_receipt.py --root <checkout> --output <saida> --corpus startup --samples 50 --repetitions 1 --instrument
+python -B tools/benchmarks/governance_receipt.py --root <checkout> --output <saida> --corpus assessments --fixture advisory --samples 100 --repetitions 1 --instrument
+python -B tools/benchmarks/governance_receipt.py --root <original> --output <saida> --corpus legacy-transitions --ordinary --samples 100 --repetitions 1 --instrument --aggregate-rss
+python -B tools/benchmarks/governance_receipt.py --root <candidato> --output <saida> --corpus transitions --ordinary --samples 100 --repetitions 1 --instrument --aggregate-rss
+python -B tools/benchmarks/governance_receipt.py --root <checkout> --output <saida> --corpus technical-phases --samples 100 --repetitions 1 --instrument --aggregate-rss
+python -B tools/benchmarks/governance_receipt.py --root <checkout> --output <saida> --corpus hooks --samples 100 --repetitions 1
+```
+
+Em avaliações vinculadas por fixture, usar `assessments --fixture bug_fast|bug_standard|bug_strict|feature|governance|technical_analysis` com um fixture por execução. Passar `--lifecycle-version 1` nas avaliações vinculadas e em `technical-phases` se o checkout for o candidato. `--ordinary` exclui replay do número de chamadas e do tempo por workflow e marca a primeira observação como aquecimento. Para replay provocado, rodar os mesmos corpora de transições sem `--ordinary`. Para restart, replanejamento e escrita concorrente no mesmo banco, usar `--corpus lifecycle` no candidato. Esses resultados representam caminhos de exceção. A referência não oferece o mesmo contrato SQLite, CAS ou de reconciliação após restart.
+
+`--aggregate-rss` requer `psutil` instalado no Python de medição. Amostra Node e descendentes aproximadamente a cada 15 ms. Processos abaixo desse intervalo podem escapar à medição. Hooks externos ao processo MCP não entram nessa soma. O corpus `hooks` mede execução direta do Stop hook, com Git real em projeto temporário e receipt íntegro, incluindo a inicialização do processo. Não observa hooks simultâneos de um host nem uso de tokens. O probe de SQLite soma operações instrumentadas, incluindo espera quando contida no trecho, sem medir fsync separadamente. Bytes do protocolo são observáveis, tokens de modelo e tempo fim a fim dos clientes não são observáveis no stdio local.
+
+### Evidência funcional e limites de cutover
+
+O teste Graph-First publica grafo nativo em projeto com 25 arquivos TypeScript, verifica uma referência persistida, rejeita outra prova válida para o escopo errado e conclui com a prova esperada após nova invocação do MCP. Ele demonstra preservação de prova e não fornece amostra de carga do grafo. O teste do Stop hook verifica mudança real e aprovada em manifesto e lockfile e rejeita alteração adicional fora do plano. O teste de contexto v1 verifica reidratação na mesma tentativa após alteração de lockfile. O teste de recuperação usa backup e restauração SQLite compatíveis com o estado corrente, verifica CAS obsoleto e replay diagnóstico e permite concluir com a tentativa restaurada. Os resultados locais não cobrem interoperabilidade do cliente real, recuperação de perda de energia nem a série sustentada de RSS e retenção.
+
+O cutover permanece pendente enquanto houver teto excedido, séries obrigatórias incompletas ou evidência de host indisponível. Para rollout, reaplicar os critérios do plano integralmente, incluindo 30 min de RSS agregado, budgets de consulta e preparação, cauda por classe, throughput, sucesso e redução de tokens onde observáveis.
