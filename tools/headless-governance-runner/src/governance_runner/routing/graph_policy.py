@@ -1484,6 +1484,23 @@ def main():
                     result = {"reasonCode": "structural_observation_invalid"}
                 except PermissionError as error:
                     result = {"reasonCode": str(error)}
+            if result["reasonCode"] == "allowed" and request.get("project_next") and "observed_scope" not in result:
+                pipeline = request["pipeline"]
+                stages = pipeline["etapas"]
+                completed = dict(request["completed"])
+                stage = next(item for item in stages if item["n"] == request["number"])
+                completed[stage["step_id"]] = {"agent": request["agent"], "claim": result.get("claim"),
+                                               "skip": result.get("skip"), "inconclusive": result.get("inconclusive"),
+                                               "inconclusive_evidence_ids": result.get("inconclusive_evidence_ids"),
+                                               "graph_dependencies": result.get("graph_dependencies")}
+                last = max((item["n"] for item in stages if item["step_id"] in completed), default=0)
+                pending = next((item for item in stages if item["n"] > last and item["step_id"] not in completed), None)
+                if pending:
+                    try:
+                        dispatch, _ = graph_dispatch_context(pipeline, completed, pending, request.get("trace"))
+                        result["projection"] = {"next_dispatch": dispatch}
+                    except (KeyError, PermissionError, TypeError, ValueError):
+                        result["projection"] = {"reasonCode": "graph_context_unavailable"}
         elif request.get("action") == "preflight_step":
             result = validate_step(Path.cwd(), request["pipeline"], request["receipts"], request["number"],
                                    request["agent"], {}, completed=request["completed"], preflight=True)

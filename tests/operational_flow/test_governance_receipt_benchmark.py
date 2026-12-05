@@ -12,7 +12,7 @@ def test_benchmark_record_keeps_only_sanitized_metrics():
     )
     assert set(record) == {
         "schema_version", "fixture", "operation", "repetition", "sample", "elapsed_ms", "outcome",
-        "request_bytes", "response_bytes", "python_spawns", "python_sync_ms", "sqlite_ms", "node_rss_bytes",
+        "request_bytes", "response_bytes", "python_spawns", "python_sync_ms", "sqlite_ms", "node_rss_bytes", "hash_ms", "serialize_ms",
     }
     assert record["python_spawns"] == 2
     assert record["python_sync_ms"] == 12

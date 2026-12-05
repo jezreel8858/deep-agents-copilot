@@ -1772,6 +1772,16 @@ def test_mcp_requires_prepared_technical_context_for_the_bound_dispatch(tmp_path
                 "trace": trace, "prepare_step": True, "expected_state_revision": assessment["state_revision"],
             }) if lifecycle else {}
             assert not lifecycle or attempt["status"] == "prepared", attempt
+            if lifecycle:
+                query = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
+                    "name": "validate_step_receipt", "arguments": {"trace": trace, "dispatch_query": True},
+                }}
+                restarted = subprocess.run([NODE_EXECUTABLE, str(HOOK_SCRIPT.with_name("receipt_mcp.js"))],
+                    cwd=tmp_path, env=env, input=json.dumps(query) + "\n", capture_output=True,
+                    encoding="utf-8", timeout=20, check=True)
+                resumed = _tool_result(json.loads(restarted.stdout))
+                assert resumed["status"] == "reconciliation_required"
+                assert resumed["attempt_state"]["step_attempt_id"] == attempt["step_attempt_id"]
             stage = assessment["next_dispatch"]
             role = stage["agent"]
             mode = stage["agent_mode"]
@@ -1829,7 +1839,16 @@ def test_mcp_requires_prepared_technical_context_for_the_bound_dispatch(tmp_path
                 assert prepare("resultado")["state_revision"] == result_delivery["state_revision"]
                 (tmp_path / "api" / "uv.lock").write_text("version = 1\n", encoding="utf-8")
                 assert receipt(digest)["reasonCode"] == "technical_dependencies_changed"
-                (tmp_path / "api" / "uv.lock").unlink()
+                assert prepare("resultado")["reason"] == "technical_phase_prerequisite_missing"
+                assert prepare("entrada")["context_status"] == "resolved"
+                assert prepare("seguranca")["context_status"] == "resolved"
+                refreshed = prepare(rule["phase"])
+                assert refreshed["state_revision"] > result_delivery["state_revision"]
+                assert refreshed["technical_context_digest"] != digest
+                assert prepare("resultado")["context_status"] == "resolved"
+                assert receipt(digest)["reasonCode"] == "technical_delivery_mismatch"
+                digest = refreshed["technical_context_digest"]
+                assert (tmp_path / "api" / "uv.lock").is_file()
             assert receipt(digest)["canAdvance"] is True
             assert receipt(digest)["replayed"] is True
 
@@ -2326,3 +2345,117 @@ def test_lifecycle_rejects_write_above_per_trace_budget(tmp_path):
     assert _tool_result(replies[0])["reasonCode"] == "trace_state_limit"
     with sqlite3.connect(database) as connection:
         assert connection.execute("SELECT revision FROM workflow_step_state WHERE trace=?", (trace,)).fetchone() == (1,)
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
+def test_fast_mutative_profile_is_rechecked_before_initial_reservation(tmp_path):
+    evidence = {**LEITURA_VERIFICADA, "mutates": True, "light_eligible": True}
+    args = {"workflow": "WORKFLOW-BUG-FIX", "lifecycle_version": 1,
+            "structural": {"kind": "unknown"}, "prepare_first": True, "evidence": evidence}
+
+    def call(tool, payload):
+        replies, _ = _mcp(tmp_path, [(tool, payload)])
+        return _tool_result(replies[0])
+
+    first = call("assess_execution_profile", args)
+    if first.get("pipeline_error") == "lifecycle_store_unavailable":
+        pytest.skip("node:sqlite indisponível")
+    assert first["execution_profile"] == "FAST"
+    assert first["next_dispatch"]["mutates"] is False
+    assert first["profile_recheck_required"] and "step_attempt_id" not in first
+    trace = first["trace"]
+    prepare = {"trace": trace, "prepare_step": True, "expected_state_revision": first["state_revision"]}
+    assert call("validate_step_receipt", prepare)["reasonCode"] == "fast_profile_recheck_required"
+    recheck = {**args, "trace": trace, "prepare_first": False,
+               "expected_state_revision": first["state_revision"]}
+    promoted = call("assess_execution_profile", {
+        **recheck, "evidence": {**evidence, "impacts": ["SECURITY"]},
+    })
+    assert promoted["execution_profile"] == "STRICT"
+    assert "profile_recheck_required" not in promoted
+    attempt = call("validate_step_receipt", {**prepare, "expected_state_revision": promoted["state_revision"]})
+    assert attempt["status"] == "prepared"
+    recheck["expected_state_revision"] = attempt["state_revision"]
+    assert call("assess_execution_profile", recheck)["pipeline_error"] == "step_attempt_active"
+
+    second = call("assess_execution_profile", args)
+    same = call("assess_execution_profile", {
+        **recheck, "trace": second["trace"], "expected_state_revision": second["state_revision"],
+    })
+    assert same["execution_profile"] == "FAST" and "profile_recheck_required" not in same
+    assert call("validate_step_receipt", {**prepare, "trace": second["trace"],
+                "expected_state_revision": same["state_revision"]})["status"] == "prepared"
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
+@pytest.mark.parametrize(("evidence", "profile"), [
+    (LEITURA_VERIFICADA, "FAST"),
+    ({**LEITURA_VERIFICADA, "mutates": True}, "STANDARD"),
+    ({**LEITURA_VERIFICADA, "mutates": True, "impacts": ["SECURITY"]}, "STRICT"),
+])
+def test_profile_without_pending_recheck_can_prepare_readonly_step(tmp_path, evidence, profile):
+    replies, _ = _mcp(tmp_path, [("assess_execution_profile", {
+        "workflow": "WORKFLOW-BUG-FIX" if evidence["mutates"] else "WORKFLOW-PROMPT-SYNTHESIS",
+        "lifecycle_version": 1, "prepare_first": True, "evidence": evidence,
+        "structural": {"kind": "unknown" if evidence["mutates"] else "conceptual"},
+    })])
+    result = _tool_result(replies[0])
+    if result.get("pipeline_error") == "lifecycle_store_unavailable":
+        pytest.skip("node:sqlite indisponível")
+    assert result["execution_profile"] == profile
+    assert result["next_dispatch"]["mutates"] is False
+    assert result["advance_status"] == "prepared" and result["step_attempt_id"]
+    assert "profile_recheck_required" not in result
+
+
+@pytest.mark.skipif(not NODE_AVAILABLE, reason="Node.js não disponível")
+def test_legacy_marker_never_opens_v1_database_after_restart_or_eviction(tmp_path):
+    import hashlib
+
+    args = {"workflow": "WORKFLOW-PROMPT-SYNTHESIS", "evidence": LEITURA_VERIFICADA,
+            "structural": {"kind": "conceptual"}}
+    replies, _ = _mcp(tmp_path, [("assess_execution_profile", args)])
+    trace = _tool_result(replies[0])["trace"]
+    audit = tmp_path.parent / f"{tmp_path.name}-audit"
+    marker = audit / "trace-starts" / hashlib.sha256(trace.encode()).hexdigest()
+    assert marker.is_file() and not marker.with_suffix(".v1").exists()
+    database = audit / "governance-receipt" / "state.sqlite3"
+    database.parent.mkdir()
+    database.write_text("not a SQLite database")
+    setup = """
+      const Module = require('node:module'); const load = Module._load;
+      Module._load = function(name, ...args) {
+        if (name === 'node:sqlite') throw new Error('legacy path opened SQLite');
+        return load.call(this, name, ...args);
+      };
+      require(process.argv[1]);
+    """
+    calls = [("validate_step_receipt", {"trace": trace, "dispatch_query": True})]
+    # More traces than the per-process cache with no graph dispatch subprocesses.
+    calls.extend(("assess_execution_profile", {"trace": f"advisory-{index}", "evidence": LEITURA_VERIFICADA})
+                 for index in range(256))
+    # Use real SQLite absence on restart and the same lookup path as an evicted trace;
+    # the eviction itself is covered below using an in-process classifier stub.
+    replies, _ = _mcp(tmp_path, calls[:1] + [("assess_execution_profile", {**args, "trace": trace})],
+                      node_setup=setup)
+    query, reopen = map(_tool_result, replies)
+    assert query["reasonCode"] == "trace_authority_unavailable"
+    assert reopen["pipeline_error"] == "trace_authority_unavailable"
+    stub = setup.replace("require(process.argv[1]);", """
+      const cp = require('node:child_process'); const spawn = cp.spawnSync;
+      cp.spawnSync = (command, args, options) => {
+        const input = JSON.parse(options.input || '{}');
+        if (input.evidence && args.some(v => v.endsWith('execution_profile.py'))) {
+          return {status: 0, stdout: JSON.stringify({execution_profile: 'FAST', risk_level: 'LOW',
+            assessment_status: 'CONFIRMED', reason_codes: [], requested_profile: null,
+            policy_version: 'test', confirmed_floor: null})};
+        }
+        return spawn(command, args, options);
+      };
+      require(process.argv[1]);
+    """)
+    replies, _ = _mcp(tmp_path, [("assess_execution_profile", {**args, "trace": "eviction-legacy"}),
+                                 *calls[1:], ("validate_step_receipt", {
+                                     "trace": "eviction-legacy", "dispatch_query": True,
+                                 })], node_setup=stub)
+    assert _tool_result(replies[0])["pipeline"]
+    assert _tool_result(replies[-1])["reasonCode"] == "trace_authority_unavailable"

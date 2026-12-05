@@ -28,7 +28,25 @@ PROBE = """
 const fs = require('node:fs');
 const cp = require('node:child_process');
 const Module = require('node:module');
-const emit = (type, value) => fs.appendFileSync(process.argv[2], JSON.stringify([type, value]) + '\\n');
+const crypto = require('node:crypto');
+const stringify = JSON.stringify;
+const counters = { hash_ms: 0, serialize_ms: 0 };
+const emit = (type, value) => fs.appendFileSync(process.argv[2], stringify([type, value]) + '\\n');
+const count = (name, fn) => {
+  const start = performance.now();
+  try { return fn(); }
+  finally { counters[name] += performance.now() - start; }
+};
+JSON.stringify = (...args) => count('serialize_ms', () => stringify(...args));
+const createHash = crypto.createHash;
+crypto.createHash = (...args) => {
+  const hash = createHash(...args);
+  for (const name of ['update', 'digest']) {
+    const original = hash[name].bind(hash);
+    hash[name] = (...values) => count('hash_ms', () => original(...values));
+  }
+  return hash;
+};
 const timed = (type, fn) => {
   const start = performance.now();
   try { return fn(); }
@@ -56,6 +74,8 @@ Module._load = function (name, ...args) {
 const write = process.stdout.write;
 process.stdout.write = function (...args) {
   emit('rss', process.memoryUsage.rss());
+  emit('costs', counters);
+  counters.hash_ms = counters.serialize_ms = 0;
   return write.apply(this, args);
 };
 require(process.argv[1]);
@@ -63,7 +83,7 @@ require(process.argv[1]);
 
 
 def benchmark_record(*, fixture, operation, repetition, sample, elapsed_ms,
-                     outcome, request_bytes, response_bytes, spawns=(), sqlite_ms=None, rss=None):
+                     outcome, request_bytes, response_bytes, spawns=(), sqlite_ms=None, rss=None, costs=None):
     """Build the allowlisted record. Request/response payloads never reach this boundary."""
     return {
         "schema_version": 1, "fixture": fixture, "operation": operation,
@@ -72,6 +92,8 @@ def benchmark_record(*, fixture, operation, repetition, sample, elapsed_ms,
         "python_spawns": len(spawns) if spawns is not None else None,
         "python_sync_ms": round(sum(spawns), 4) if spawns is not None else None,
         "sqlite_ms": sqlite_ms, "node_rss_bytes": rss,
+        "hash_ms": costs["hash_ms"] if costs else None,
+        "serialize_ms": costs["serialize_ms"] if costs else None,
     }
 
 
@@ -121,7 +143,7 @@ class Stdio:
         except (OSError, ValueError, KeyError, IndexError, TypeError):
             outcome = "protocol_error"
         elapsed = (time.perf_counter_ns() - start) / 1e6
-        spawns = sqlite_ms = rss = None
+        spawns = sqlite_ms = rss = costs = None
         if self.probe is not None:
             with self.probe.open("rb") as probe:
                 probe.seek(self.instrument_offset)
@@ -130,10 +152,11 @@ class Stdio:
             spawns = [value for event, value in events if event == "python"]
             sqlite_ms = round(sum(value for event, value in events if event == "sqlite"), 4)
             rss = max((value for event, value in events if event == "rss"), default=None)
+            costs = next((value for event, value in events if event == "costs"), None)
         self.records.append(benchmark_record(
             fixture=fixture, operation=operation, repetition=self.repetition, sample=sample,
             elapsed_ms=elapsed, outcome=outcome, request_bytes=len(wire),
-            response_bytes=len(reply), spawns=spawns, sqlite_ms=sqlite_ms, rss=rss,
+            response_bytes=len(reply), spawns=spawns, sqlite_ms=sqlite_ms, rss=rss, costs=costs,
         ))
         if outcome != "ok":
             raise RuntimeError(f"{fixture}/{operation}: {outcome}")
@@ -382,6 +405,40 @@ def benchmark_lifecycle(node, root, records, *, samples, repetitions, timeout, i
         _concurrent_sample(node, root, records, repetition, timeout, instrument)
 
 
+def benchmark_legacy_transitions(node, root, records, *, samples, repetitions, timeout, instrument):
+    """Run the same two workflow steps on the original, unversioned public contract."""
+    for repetition in range(repetitions):
+        with run_server(node, root, records, repetition, timeout, instrument) as client:
+            for sample in range(samples):
+                client.tool("advisory", "assessment", sample, "assess_execution_profile",
+                            {"evidence": EVIDENCE}, lambda r: r.get("execution_profile") == "FAST")
+                start = len(records)
+                evaluation = client.tool(
+                    "prompt_lifecycle", "assess", sample, "assess_execution_profile",
+                    {"workflow": "WORKFLOW-PROMPT-SYNTHESIS", "evidence": EVIDENCE,
+                     "structural": {"kind": "conceptual"}},
+                    lambda r: bool(r.get("pipeline") and r.get("trace")),
+                )
+                trace = evaluation["trace"]
+                for number in (1, 2):
+                    dispatch = client.tool("prompt_lifecycle", "legacy_dispatch_query", sample,
+                                           "validate_step_receipt", {"trace": trace, "dispatch_query": True},
+                                           lambda r: r.get("next_dispatch", {}).get("n") == number)
+                    args = {"trace": trace, **_safe_receipt(dispatch)}
+                    client.tool("prompt_lifecycle", "complete", sample, "validate_step_receipt", args,
+                                lambda r: r.get("canAdvance") is True)
+                    if number == 1:
+                        client.tool("prompt_lifecycle", "replay", sample, "validate_step_receipt", args,
+                                    lambda r: r.get("replayed") is True)
+                calls = records[start:]
+                records.append({**benchmark_record(
+                    fixture="prompt_lifecycle", operation="workflow_total", repetition=repetition,
+                    sample=sample, elapsed_ms=sum(r["elapsed_ms"] for r in calls), outcome="ok",
+                    request_bytes=sum(r["request_bytes"] for r in calls),
+                    response_bytes=sum(r["response_bytes"] for r in calls), spawns=None,
+                ), "calls": len(calls)})
+
+
 def summarize(records):
     groups = {}
     for record in records:
@@ -396,6 +453,9 @@ def summarize(records):
                for percent in (50, 95, 99)},
             "sqlite_ms": round(sum(r["sqlite_ms"] or 0 for r in rows), 3) if rows[0]["sqlite_ms"] is not None else None,
             "calls": sum(r.get("calls", 1) for r in rows),
+            "hash_ms": round(sum(r.get("hash_ms") or 0 for r in rows), 3) if rows[0].get("hash_ms") is not None else None,
+            "serialize_ms": round(sum(r.get("serialize_ms") or 0 for r in rows), 3)
+            if rows[0].get("serialize_ms") is not None else None,
             "node_rss_max_bytes": max((r["node_rss_bytes"] for r in rows if r["node_rss_bytes"]), default=None),
             "request_bytes": sum(r["request_bytes"] for r in rows),
             "response_bytes": sum(r["response_bytes"] for r in rows),
@@ -416,7 +476,7 @@ def main():
     parser.add_argument("--timeout", type=float, default=195)
     parser.add_argument("--instrument", action="store_true")
     parser.add_argument("--lifecycle-version", type=int)
-    parser.add_argument("--corpus", choices=("stdio", "lifecycle", "transitions"), default="stdio")
+    parser.add_argument("--corpus", choices=("stdio", "lifecycle", "transitions", "legacy-transitions"), default="stdio")
     args = parser.parse_args()
     if not (1 <= args.samples <= 120 and 1 <= args.repetitions <= 500 and args.timeout > 0):
         parser.error("invalid sample, repetition or timeout budget")
@@ -447,7 +507,10 @@ def main():
     (output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     records = []
     try:
-        if args.corpus != "stdio":
+        if args.corpus == "legacy-transitions":
+            benchmark_legacy_transitions(node, root, records, samples=args.samples, repetitions=args.repetitions,
+                                         timeout=args.timeout, instrument=args.instrument)
+        elif args.corpus != "stdio":
             benchmark_lifecycle(node, root, records, samples=args.samples, repetitions=args.repetitions,
                                 timeout=args.timeout, instrument=args.instrument,
                                 core_only=args.corpus == "transitions")

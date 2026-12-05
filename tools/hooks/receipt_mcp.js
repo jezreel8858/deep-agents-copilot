@@ -450,11 +450,21 @@ function traceStarted(trace) {
   }
 }
 
-function reserveTrace(trace) {
+function markLifecycleTrace(trace) {
+  const marker = traceStartPath(trace) + '.v1';
+  try {
+    fs.writeFileSync(marker, '', { flag: 'wx' });
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+  }
+}
+
+function reserveTrace(trace, lifecycle = false) {
   const target = traceStartPath(trace);
   try {
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target, '', { flag: 'wx' });
+    if (lifecycle) markLifecycleTrace(trace);
     return true;
   } catch {
     return false;
@@ -505,11 +515,12 @@ function lifecycleDatabase(create = false) {
   }
 }
 
-function loadWorkflowState(trace) {
+function loadWorkflowState(trace, explicitLifecycle = false) {
   if (!trace) return undefined;
   const legacy = assessments.get(trace);
   if (legacy) return legacy;
-  if (!trace.startsWith(TRACE_PREFIX) && !traceStarted(trace)) return undefined;
+  const versioned = trace.startsWith(TRACE_PREFIX) || fs.existsSync(traceStartPath(trace) + '.v1');
+  if (!versioned && !(explicitLifecycle && traceStarted(trace))) return undefined;
   const row = lifecycleDatabase()?.prepare(
     'SELECT revision, snapshot, digest FROM workflow_step_state WHERE trace = ?',
   ).get(trace);
@@ -521,6 +532,9 @@ function loadWorkflowState(trace) {
       || snapshot.pipeline && canonicalDigest(snapshot.pipeline) !== snapshot.pipelineRevision) {
     throw new Error('Invalid workflow state');
   }
+  // Older registered bindings used an untyped start marker. Only a validated v1 row
+  // reached through an explicit v1 operation can promote that marker.
+  if (!versioned) markLifecycleTrace(trace);
   return { ...snapshot, completed: new Map(snapshot.completed) };
 }
 
@@ -571,6 +585,7 @@ function candidateReceipt(stored, next) {
 function lifecycleFields(stored) {
   return {
     lifecycle_version: LIFECYCLE_VERSION,
+    ...(needsFastRecheck(stored) ? { profile_recheck_required: true } : {}),
     policy_revision: stored.policyRevision,
     pipeline_revision: stored.pipelineRevision,
     state_revision: stored.stateRevision,
@@ -596,7 +611,7 @@ function assess({ trace: suppliedTrace, evidence, locked = false, workflow, stru
   lifecycle_version: version, expected_state_revision: revision, prepare_first: prepareFirst = false,
   project_binding: proof, requested_capability: requestedCapability }) {
   const trace = suppliedTrace || (version === LIFECYCLE_VERSION ? TRACE_PREFIX + randomUUID() : newTrace());
-  const previous = suppliedTrace ? loadWorkflowState(trace) : undefined;
+  const previous = suppliedTrace ? loadWorkflowState(trace, version === LIFECYCLE_VERSION) : undefined;
   const pending = pendingProjectBindings.get(trace);
   if (version !== undefined && (version !== LIFECYCLE_VERSION || !workflow ||
       (suppliedTrace && !previous && !pending) || previous && previous.lifecycleVersion !== version)) {
@@ -682,7 +697,7 @@ function assess({ trace: suppliedTrace, evidence, locked = false, workflow, stru
   if (lifecycle && (!compiled.pipeline || !versioned || assessment.policy_version === 'unavailable')) {
     return { trace, ...assessment, pipeline: null, pipeline_error: compiled.pipeline_error || 'lifecycle_pipeline_unavailable' };
   }
-  if (versioned && !previous?.traceReserved && !reserveTrace(trace)) {
+  if (versioned && !previous?.traceReserved && !reserveTrace(trace, lifecycle)) {
     return { trace, pipeline: null, pipeline_error: 'trace_authority_unavailable' };
   }
   if (pending && !compiled.pipeline) return { trace, ...assessment, ...compiled };
@@ -701,7 +716,11 @@ function assess({ trace: suppliedTrace, evidence, locked = false, workflow, stru
     pendingScope: compiled.pipeline ? undefined : prior?.pendingScope,
     completed: completed ? new Map(Object.entries(completed)) : prior?.completed || new Map(),
     ...(lifecycle ? { lifecycleVersion: LIFECYCLE_VERSION, policyRevision: RUNTIME_FINGERPRINT,
-      riskLocked: lockedNow, history: previous?.history || {}, finishedAt: previous?.finishedAt } : {}),
+      riskLocked: lockedNow, history: previous?.history || {}, finishedAt: previous?.finishedAt,
+      fastProfileRechecked: Boolean(previous && revision === previous.stateRevision
+        && !previous.replanRequired && (needsFastRecheck(previous)
+          || previous.fastProfileRechecked && canonicalDigest(previous.evidence) === canonicalDigest(evidence)
+            && previous.pipelineRevision === pipelineRevision)) } : {}),
   };
   const computed = lifecycle && effectiveWorkflow ? graphDispatch(stored, undefined,
     bundleValid ? bundled.projection : undefined) : undefined;
@@ -828,8 +847,24 @@ function rememberTechnical(key, value) {
   }
 }
 
+function currentTechnicalPhases(delivery, root, primaryPhase) {
+  const phases = {};
+  const manifests = {};
+  const history = { ...delivery.history };
+  for (const [phase, digest] of Object.entries(delivery.phases || {})) {
+    const manifest = delivery.manifests?.[phase];
+    if (technicalManifestCurrent(manifest, root)) {
+      phases[phase] = digest;
+      manifests[phase] = manifest;
+    } else {
+      history[digest] = { phase, manifest_digest: manifest ? canonicalDigest(manifest) : null };
+    }
+  }
+  return { ...delivery, phases, manifests, history, digest: phases[primaryPhase] };
+}
+
 function resolveTechnicalContext(project, args) {
-  const stored = loadWorkflowState(args.trace);
+  const stored = loadWorkflowState(args.trace, args.step_attempt_id !== undefined);
   const lifecycle = stored?.lifecycleVersion === LIFECYCLE_VERSION;
   if (lifecycle && (!stored.attempt || stored.attempt.id !== args.step_attempt_id
       || stored.attempt.status === 'suspended')) {
@@ -852,9 +887,10 @@ function resolveTechnicalContext(project, args) {
   const recorded = stored?.technicalDelivery;
   const matchingDelivery = recorded?.step === args.step_id && recorded?.role === '@' + args.role
     && recorded?.module === args.module && recorded?.mode === args.mode;
-  const prior = matchingDelivery && (!lifecycle || recorded.attemptId === stored.attempt.id
-    && Object.values(recorded.manifests || {}).every((manifest) => technicalManifestCurrent(manifest, project.path_externo)))
+  const previousDelivery = matchingDelivery && (!lifecycle || recorded.attemptId === stored.attempt.id)
     ? recorded : null;
+  const prior = lifecycle && previousDelivery
+    ? currentTechnicalPhases(previousDelivery, project.path_externo, rule?.phase ?? args.phase) : previousDelivery;
   if (rule && args.phase === 'resultado' && rule.phases.some((phase) => phase !== 'resultado' && !prior?.phases[phase])) {
     return { context_status: 'blocked', reason: 'technical_phase_prerequisite_missing' };
   }
@@ -910,11 +946,12 @@ function resolveTechnicalContext(project, args) {
           project: args.id, phases: { ...prior?.phases, [args.phase]: value.technical_context_digest },
           digest: args.phase === (rule?.phase ?? args.phase) ? value.technical_context_digest : prior?.digest,
           ...(lifecycle ? { attemptId: stored.attempt.id,
-            manifests: { ...prior?.manifests, [args.phase]: value.dependency_manifest } } : {}),
+            manifests: { ...prior?.manifests, [args.phase]: value.dependency_manifest },
+            history: prior?.history || {} } : {}),
         };
         if (lifecycle) {
           if (key && !cached) rememberTechnical(key, value);
-          if (!prior || canonicalDigest(prior) !== canonicalDigest(stored.technicalDelivery)) {
+          if (!previousDelivery || canonicalDigest(previousDelivery) !== canonicalDigest(stored.technicalDelivery)) {
             stored.attempt.hydratedThrough = stored.stateRevision + 1;
             const failure = persistWorkflowState(stored, stored);
             if (failure) return { context_status: 'blocked', reason: failure };
@@ -1188,7 +1225,7 @@ function readGraphEvidence(args) {
   return graphDispatch(loadWorkflowState(args.trace), page);
 }
 
-function validateGraphReceipt(stored, expected, delta) {
+function validateGraphReceipt(stored, expected, delta, output) {
   if (!stored.workflow) return null;
   if (!stored.pipeline) return 'graph_policy_unavailable';
   if (runtimeFingerprint() !== RUNTIME_FINGERPRINT) return 'graph_runtime_restart_required';
@@ -1209,8 +1246,10 @@ function validateGraphReceipt(stored, expected, delta) {
   const verdict = pythonJson(['-I', '-B', GRAPH_POLICY], {
     action: 'validate_step', pipeline: stored.pipeline, receipts, completed, previous_scope: stored.structural,
     number: expected.n, agent: expected.agent, handoff_seq: expected.handoff_seq, delta,
+    ...(output ? { project_next: true, trace: stored.trace } : {}),
   }, GRAPH_RECEIPT_TIMEOUT_MS);
   if (verdict?.reasonCode !== 'allowed') return verdict?.reasonCode || 'graph_evidence_unavailable';
+  if (output) output.projection = verdict.projection;
   const stage = stored.pipeline.etapas.find((item) => item.n === expected.n);
   const update = verdict.observed_scope;
   if (update) {
@@ -1243,9 +1282,10 @@ function prepareLifecycleStep(args) {
       || !matches(token, args.trace) || !matches(stateRevisionSpec, args.expected_state_revision)) {
     return null;
   }
-  const stored = loadWorkflowState(args.trace);
+  const stored = loadWorkflowState(args.trace, true);
   if (stored?.lifecycleVersion !== LIFECYCLE_VERSION) return lifecycleFailure('lifecycle_trace_required');
   if (stored.stateRevision !== args.expected_state_revision) return lifecycleFailure('state_revision_mismatch');
+  if (needsFastRecheck(stored)) return lifecycleFailure('fast_profile_recheck_required');
   if (stored.policyRevision !== runtimeFingerprint()) return lifecycleFailure('graph_revalidation_required');
   const { next_dispatch: next, reasonCode } = graphDispatch(stored);
   if (!next) return lifecycleFailure(reasonCode || 'no_pending_stage');
@@ -1275,8 +1315,13 @@ function validatePreparationDependencies(stored, next) {
   return result?.reasonCode === 'allowed' ? null : result?.reasonCode || 'graph_evidence_unavailable';
 }
 
+function needsFastRecheck(stored) {
+  return stored.assessment.execution_profile === 'FAST' && stored.evidence?.mutates === true
+    && !stored.fastProfileRechecked;
+}
+
 function canAutoPrepare(stored, next) {
-  return Boolean(next && !next.mutates && next.gate === 'none' && !next.technical_context
+  return Boolean(next && !needsFastRecheck(stored) && !next.mutates && next.gate === 'none' && !next.technical_context
     && !next.structural_context.evidence?.length && !stored.pendingScope && !stored.replanRequired);
 }
 
@@ -1316,7 +1361,7 @@ function reconcileLifecycleStep(args) {
       || !matches(token, trace) || !matches(token, id) || !matches(stateRevisionSpec, revision)
       || !['suspend', 'confirmed_not_run'].includes(disposition)
       || (disposition === 'confirmed_not_run' ? !matches(token, confirmation) : confirmation !== undefined)) return null;
-  const stored = loadWorkflowState(trace);
+  const stored = loadWorkflowState(trace, true);
   if (stored?.lifecycleVersion !== LIFECYCLE_VERSION) return lifecycleFailure('lifecycle_trace_required');
   if (stored.stateRevision !== revision) return lifecycleFailure('state_revision_mismatch');
   const attempt = stored.attempt;
@@ -1348,7 +1393,7 @@ function completeLifecycleStep(args) {
   const { expected_state_revision: revision, step_attempt_id: id, ...receiptArgs } = args;
   if (!validArguments(receiptArgs) || !matches(stateRevisionSpec, revision)
       || !matches(token, id)) return null;
-  const stored = loadWorkflowState(args.trace);
+  const stored = loadWorkflowState(args.trace, true);
   if (stored?.lifecycleVersion !== LIFECYCLE_VERSION) return lifecycleFailure('lifecycle_trace_required');
   const prior = Object.hasOwn(stored.history, id) ? stored.history[id] : undefined;
   const receiptDigest = stepReceiptDigest(receiptArgs.text);
@@ -1389,7 +1434,10 @@ function completeLifecycleStep(args) {
 
   const updatedRevision = currentRevision + 1;
   const record = { receiptDigest, step: stored.attempt.step, agent: args.agent, number: args.n,
-    handoffSeq: args.handoff_seq, result, stateRevision: updatedRevision };
+    handoffSeq: args.handoff_seq, result, stateRevision: updatedRevision,
+    ...(stored.technicalDelivery ? { technicalEvidence: {
+      phases: stored.technicalDelivery.phases, superseded: stored.technicalDelivery.history,
+    } } : {}) };
   if (!result.canAdvance && !drift && (live.mutates || result.tracking_status === 'blocked')) {
     stored.attempt.status = 'suspended';
     stored.attempt.suspension = { ...record, reasonCode: 'step_outcome_unknown' };
@@ -1403,6 +1451,7 @@ function completeLifecycleStep(args) {
   stored.technicalDelivery = undefined;
   if (drift) {
     stored.replanRequired = true;
+    stored.fastProfileRechecked = false;
     stored.riskLocked = Boolean(stored.riskLocked || stored.locked);
     stored.locked = false;
     stored.preparedStep = undefined;
@@ -1548,7 +1597,8 @@ function checkStepReceipt({ text, ...expected }, lifecycleState) {
     return { canAdvance: false, tracking_status: 'blocked', reasonCode: conformance,
       motivo: conformance };
   }
-  const graphError = validateGraphReceipt(stored, expected, delta);
+  const graphOutput = lifecycleState ? {} : undefined;
+  const graphError = validateGraphReceipt(stored, expected, delta, graphOutput);
   if (graphError) return fail(graphError);
   if (strict) {
     const completed = stored.completed.get(stage.step_id);
@@ -1557,7 +1607,7 @@ function checkStepReceipt({ text, ...expected }, lifecycleState) {
     completed.agent_mode = receipt.agent_mode;
     if (matchesStage && technical.digest) completed.technical_context_digest = technical.digest;
   }
-  const projected = stored.workflow ? graphDispatch(stored) : {};
+  const projected = stored.workflow ? graphDispatch(stored, undefined, graphOutput?.projection) : {};
   return { canAdvance: true, tracking_status: 'done', reasonCode: 'allowed',
     ...(strict ? { reported_agent_mode: receipt.agent_mode, agent_mode_contract: stage.agent_mode_contract,
       mode_provenance: 'contract_validated' } : {}),
