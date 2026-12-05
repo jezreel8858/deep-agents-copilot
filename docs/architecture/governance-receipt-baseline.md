@@ -320,3 +320,15 @@ E   assert 500 == 200
 FAILED deploy\local-chat-gateway\tests\integration\test_governance_phase5.py::test_bound_gateway_dispatches_graph_then_rca_and_keeps_trace
 1 failed, 1 warning in 4.43s
 ```
+
+
+### P1 — Efeitos compilados e autoridade no Gateway
+
+Baseline de execução: merge `6e35a84e482a63747570bcd7b42d2252fd7214e6` do PR #116 em develop. O [PR #116](https://github.com/jezreel8858/deep-agents-copilot/pull/116) registra as provas corrigidas de P0. O plano APPROVED continua apontando para o SHA-256 físico `6d62331e88c5b52acb8db2c796646c758c23dde2e05ede03f723676a95a6f2c1`.
+
+- T-16 a T-20: a classe compilada diferencia efeitos possíveis do bit `mutates` legado. DRAFT continua materializável pelo contrato e destino registrados, apenas por preparo explícito. Resultado incerto conserva tentativa suspensa no v1. FAST retém um efeito compilado incompatível mesmo quando o bit legado é falso. Proposta de PR não recebe efeito externo por inferência; o modo administrativo reconhecido continua dependente do cliente autorizado.
+- Progresso em T-94/T-95/T-97: nova classe de efeito em etapa antes tratada como leitura não herda a reserva executável. O Runner read-only nega materialização, mesmo com o bit legado falso. Esses testes provam a guarda de software, não um verificador autenticado do host.
+- T-23/T-24: no-op de `testes_red` exige test-last do contexto técnico vinculado ao despacho; ordem ausente não satisfaz a condição. A prova React no fixture usa orçamento de conteúdo ampliado para exercitar o resolvedor e manifestos reais. A declaração de no-op é rotulada `delegate_declared`; prova de RED observado para pós-implementação permanece no ponto previsto.
+- T-25–T-33 e T-98, alcance desta entrega: a autorização do Gateway preserva a atestação existente e vincula trace, etapa, destinatário, modo, despacho, digest do pipeline, efeito, alvo e revisão da sessão. O consumo compara o despacho persistido dentro da transação e preserva a aprovação reutilizável do plano para uma próxima operação autorizada. Exercitados digest alterado, revogação da atestação, troca de operador/projeto/alvo/modo/pipeline/despacho, FAST incompatível, checkpoint e mudança entre emissão e CAS. A prova documental mantém o hash integral do APPROVED quando o índice externo é atualizado e rejeita a atestação antiga após a alteração do arquivo.
+- Verificação focada em Windows: 138 testes Gateway, 99 do kernel/Runner e 20 do MCP. A auditoria documental passou sem bloqueios.
+- F33/P1: a disposição sobre autoridade nativa no VS Code e IntelliJ continua pendente. Vinculação da autoridade fora do Gateway, homologação das IDEs, observação final de efeitos por host e demais oráculos do gate P1 devem permanecer visíveis antes da promoção. P2–P5 permanecem nos pontos do plano.

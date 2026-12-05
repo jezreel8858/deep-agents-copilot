@@ -243,3 +243,73 @@ def test_headless_handoff_adapter_uses_host_actor_and_target(case: dict) -> None
     else:
         with pytest.raises(DelegacaoNaoAutorizadaError, match=case["expected"]["reason_code"]):
             delegate(data["requested_target"], payload)
+
+
+def test_compiled_effect_is_independent_of_legacy_mutates():
+    from governance_runner.routing.graph_policy import compile_for_root, graph_dispatch_context
+
+    root = FIXTURES.parents[2]
+    workflow = "WORKFLOW-BUG-FIX"
+    compiled = compile_for_root(root, workflow, "STANDARD", [], {
+        "kind": "documentary", "non_code_basis": "documentation_only",
+    }, workflow_trace_id="effect-class-fixture", verified_non_code_basis="documentation_only")
+    pipeline = compiled["pipeline"]
+    stages = {stage["step_id"]: stage for stage in pipeline["etapas"]}
+    draft = stages["plano_materializacao"]
+    red = stages["red_test_caracterizacao"]
+    assert stages["triagem_rca"]["effect_class"] == "read_only"
+    assert draft["effect_class"] == "plan_materialization"
+    assert not draft.get("mutates") and draft["gate"] == "none"
+    assert red["effect_class"] == "test_write"
+    assert red["mutates"] is True and red["gate"] == "human_explicit"
+    assert stages["correcao_minima"]["effect_class"] == "workspace_write"
+    assert stages["validacao_green"]["effect_class"] == "verification"
+
+    dispatch, _ = graph_dispatch_context(pipeline, {}, draft, "effect-class-fixture")
+    assert dispatch["effect_class"] == "plan_materialization"
+    assert dispatch["mutates"] is False
+
+def test_draft_creation_uses_materialization_dispatch(tmp_path):
+    import yaml
+
+    from governance_runner.routing.graph_policy import compile_for_root, validate_output_contract
+
+    root = FIXTURES.parents[2]
+    workflow = "WORKFLOW-BUG-FIX"
+    trace = "draft-effect-fixture"
+    pipeline = compile_for_root(root, workflow, "STANDARD", [], {
+        "kind": "documentary", "non_code_basis": "documentation_only",
+    }, workflow_trace_id=trace, verified_non_code_basis="documentation_only")["pipeline"]
+    stage = next(item for item in pipeline["etapas"] if item["step_id"] == "plano_materializacao")
+    assert stage["effect_class"] == "plan_materialization" and not stage.get("mutates")
+    assert stage["gate"] == "none"
+
+    allowed = tmp_path / "docs/plans/implementation/20261205-020202-effect-fixture.md"
+    allowed.parent.mkdir(parents=True)
+    data = {
+        "status": "DRAFT", "approved": False, "author": "@arch-advisor",
+        "plan_type": "implementation", "workflow_id": workflow, "workflow_trace_id": trace,
+        "session_id": "draft-effect", "parent_plan_ref": "N/A — plano raiz", "critic_rubric_gaps": [],
+        "allowed_files": ["docs/example.md"],
+        "critic_findings_summary": {"rounds": 0, "blockers": 0, "majors": 0, "minors": 0, "nits": 0,
+                                   "last_verdict": None, "author_ref": "@arch-advisor"},
+    }
+    text = "---\n" + yaml.safe_dump(data) + "---\n"
+    allowed.write_text(text, encoding="utf-8")
+    other = tmp_path / "docs/plans/governance" / allowed.name
+    other.parent.mkdir()
+    other.write_text(text, encoding="utf-8")
+
+    for path, accepted in [(allowed, True), (other, False), (allowed.with_name("absent.md"), False)]:
+        delta = {"materialized_plan_ref": path.relative_to(tmp_path).as_posix()}
+        assert validate_output_contract(tmp_path, stage, stage["agent"], delta) is accepted
+
+def test_external_effect_requires_registered_authority():
+    from governance_runner.routing.graph_policy import compiled_effect_class, stage_has_possible_effect
+
+    proposal = {"agent": "@pr-gatekeeper", "agent_mode": "default", "mutates": False}
+    administrative = {**proposal, "agent_mode": "jira_write"}
+    assert compiled_effect_class(proposal) == "read_only"
+    assert compiled_effect_class(administrative) == "external_operation"
+    assert stage_has_possible_effect(administrative)
+    assert not stage_has_possible_effect({**administrative, "agent": "@arch-advisor"})

@@ -771,14 +771,16 @@ def _compor_prompt(request: SDKRequest, *, delivery_metadata: dict | None = None
     """
     prompt = request.prompt
     if request.graph_session is not None:
-        from governance_runner.routing.graph_policy import format_graph_dispatch, technical_stage_requirement
+        from governance_runner.routing.graph_policy import (
+            format_graph_dispatch, stage_has_possible_effect, technical_stage_requirement,
+        )
 
         dispatch = request.graph_session.next_dispatch
         if not dispatch:
             raise PermissionError("graph_dispatch_unavailable")
         if dispatch.get("reasonCode"):
             raise PermissionError(dispatch["reasonCode"])
-        if dispatch.get("mutates") or request.delegar is not None:
+        if stage_has_possible_effect(dispatch) or request.delegar is not None:
             raise PermissionError("graph_headless_read_only")
         agent = "@" + request.graph_session.agente_ativo.lstrip("@")
         prompt += format_graph_dispatch(dispatch, agent)

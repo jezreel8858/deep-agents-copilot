@@ -209,10 +209,10 @@ def test_rejects_plan_attestation_and_target_symlinks(evidence, tmp_path) -> Non
     assert evidence.load() is None
 
 
-def test_reports_stable_reason_without_trusted_record_contents(evidence, caplog) -> None:
+def test_attestation_rejects_after_approval_digest_change(evidence, caplog) -> None:
     caplog.set_level("INFO", logger="local_chat_gateway.plan_attestation")
-    evidence.record["plan_sha256"] = "0" * 64
-    evidence.write_provider()
+    assert evidence.load() is not None
+    evidence.plan.write_bytes(evidence.plan.read_bytes() + b"\nMaterial scope changed.\n")
     assert evidence.load() is None
     assert "reason_code=plan_digest_mismatch" in caplog.text
     assert "revision-1" not in caplog.text
@@ -240,7 +240,11 @@ def test_scope_contains_only_configured_path_segments(evidence) -> None:
         assert evidence.load(relative_target=target) is None
 
 
-@pytest.mark.parametrize("drift", [None, "rotated_operator", "revoked_plan", "another_project", "checkpoint"])
+@pytest.mark.parametrize("drift", [
+    None, "rotated_operator", "revoked_plan", "changed_plan_after_binding", "another_project", "checkpoint",
+    "different_target", "different_capability", "different_pipeline", "different_dispatch",
+    "dispatch_changed_at_consume", "fast_effect",
+])
 def test_gateway_authorizer_revalidates_trusted_state(
     evidence: Evidence, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, drift: str | None
 ) -> None:
@@ -262,19 +266,45 @@ def test_gateway_authorizer_revalidates_trusted_state(
     monkeypatch.setattr(routes, "carregar_projetos", lambda **_: projects)
     store = SessionStore(tmp_path / "write-guard.db")
     session = store.create_session("live-session")
-    assert store.persistir_estado_turno(
-        session, checkpoint_id=None, fase="workflow", workflow=WORKFLOW, etapa=4,
-        agente_ativo=AGENT, aprovacoes={}, projeto_escopo=f"project:{evidence.project}",
-        write_revision="turn-one",
-    )
+    graph = {
+        "dispatch_id": "dispatch-one", "trace": "trace-one", "workflow": WORKFLOW,
+        "profile": "FAST" if drift == "fast_effect" else "STANDARD",
+        "locked": True, "scope": {"plan_ref": PLAN_REF, "allowed_files": evidence.metadata["allowed_files"]},
+        "pipeline": {"etapas": [{
+            "n": 4, "step_id": "implementacao", "agent": "@" + AGENT, "agent_mode": "default",
+            "effect_class": "workspace_write", "mutates": False, "gate": "none",
+        }]}, "completed": {},
+    }
+
+    def save_dispatch(state):
+        previous = store.get_session(session.session_id)
+        assert previous is not None
+        assert store.persistir_estado_turno(
+            previous, checkpoint_id=None, fase="workflow", workflow=WORKFLOW, etapa=4,
+            agente_ativo=AGENT, aprovacoes={}, projeto_escopo=f"project:{evidence.project}",
+            write_revision="turn-one", graph_workflow=state,
+        )
+
+    save_dispatch(graph)
     authorize = routes._build_write_authorizer(
         lambda: settings, store, session_id=session.session_id, revision="turn-one",
         project_id="project", project_root=evidence.project, workflow=WORKFLOW, agent=AGENT,
+        dispatch_id="dispatch-one",
     )
     target = evidence.project / TARGET
     assert authorize(evidence.project / "docs/not-allowed.md", None, None) is None
     binding = authorize(target, None, None)
+    if drift == "fast_effect":
+        assert binding is None
+        assert store.get_session(session.session_id).write_revision == "turn-one"
+        return
     assert binding is not None
+    assert (binding.dispatch_id, binding.workflow_trace_id, binding.step_id, binding.agent_mode) == (
+        "dispatch-one", "trace-one", "implementacao", "default",
+    )
+    assert binding.relative_target == TARGET and binding.effect_class == "workspace_write"
+    assert binding.plan == evidence.load()
+    assert binding.plan.plan_sha256 == hashlib.sha256(evidence.plan.read_bytes()).hexdigest()
 
     if drift == "rotated_operator":
         from pydantic import SecretStr
@@ -283,13 +313,43 @@ def test_gateway_authorizer_revalidates_trusted_state(
         )
     elif drift == "revoked_plan":
         evidence.provider.unlink()
+    elif drift == "changed_plan_after_binding":
+        evidence.plan.write_bytes(evidence.plan.read_bytes() + b"\nMaterial scope changed.\n")
     elif drift == "another_project":
         projects[:] = [ProjetoRegistrado("other", "Other", str(evidence.project))]
     elif drift == "checkpoint":
         store.record_checkpoint("new", session.session_id, "Review project change")
 
+    elif drift == "different_target":
+        target = evidence.project / "src/other.py"
+        assert authorize(target, None, None) is not None
+    elif drift == "different_capability":
+        save_dispatch({**graph, "pipeline": {"etapas": [
+            {**graph["pipeline"]["etapas"][0], "agent_mode": "database"},
+        ]}})
+    elif drift == "different_pipeline":
+        save_dispatch({**graph, "pipeline": {**graph["pipeline"], "graph_generation": 2}})
+    elif drift == "different_dispatch":
+        save_dispatch({**graph, "dispatch_id": "dispatch-two"})
+    elif drift == "dispatch_changed_at_consume":
+        consume = store.consume_write_revision
+
+        def swap_dispatch(**kwargs):
+            save_dispatch({**graph, "dispatch_id": "dispatch-two"})
+            return consume(**kwargs)
+
+        monkeypatch.setattr(store, "consume_write_revision", swap_dispatch)
+
     assert authorize(target, binding, "approved-nonce") == (binding if drift is None else None)
     assert authorize(target, binding, "approved-nonce") is None
+    saved = store.get_session(session.session_id)
+    expected_revision = {None: "approved-nonce", "checkpoint": None}.get(drift, "turn-one")
+    assert saved.write_revision == expected_revision
+    if drift is None:
+        followup = authorize(target, None, None)
+        assert followup is not None
+        assert authorize(target, followup, "followup-nonce") == followup
+        assert store.get_session(session.session_id).write_revision == "followup-nonce"
 
 def test_provider_rejects_unverified_source(tmp_path: Path, caplog) -> None:
     caplog.set_level("INFO", logger="local_chat_gateway.plan_attestation")
@@ -521,3 +581,33 @@ def test_attested_verification_through_the_gateway_sdk_bridge(evidence, verifica
 def test_gateway_rejects_unbound_verification(verification_gateway, scenario):
     _, _, native = verification_gateway("developer", "npm run build", scenario=scenario)
     assert not native()
+
+def test_approved_snapshot_promotion_and_document_transition(evidence, tmp_path):
+    approved = evidence.plan.read_bytes()
+    approved_digest = hashlib.sha256(approved).hexdigest()
+    draft = approved.replace(b"approved: true", b"approved: false").replace(
+        b"status: APPROVED", b"status: DRAFT",
+    )
+    assert draft != approved
+    draft_digest = hashlib.sha256(draft).hexdigest()
+
+    # A review hash identifies the DRAFT, not the physically approved plan.
+    evidence.record["plan_sha256"] = draft_digest
+    evidence.write_provider()
+    assert evidence.load() is None
+    evidence.record["plan_sha256"] = approved_digest
+    evidence.write_provider()
+    attested = evidence.load()
+    assert attested is not None and attested.plan_sha256 == approved_digest
+
+    index = tmp_path / "execution-index.json"
+    index.write_text(json.dumps({"point": "P1", "draft": draft_digest, "approved": approved_digest}))
+    assert evidence.plan.read_bytes() == approved
+    assert evidence.load() == attested
+
+    # Keep the execution digest historical when a documentary transition occurs.
+    reviewed = approved.replace(b"status: APPROVED", b"status: REVIEW_PENDING")
+    evidence.plan.write_bytes(reviewed)
+    assert evidence.load() is None
+    assert json.loads(index.read_text())["approved"] == approved_digest
+    assert hashlib.sha256(evidence.plan.read_bytes()).hexdigest() != approved_digest

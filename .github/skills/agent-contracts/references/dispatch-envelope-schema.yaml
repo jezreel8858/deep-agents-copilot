@@ -22,6 +22,9 @@ properties:
       step_id: {type: string}
       n: {type: integer, minimum: 1}
       agent: {type: string, pattern: '^@[a-z0-9-]+$'}
+      effect_class:
+        enum: [read_only, verification, plan_materialization, document_state_transition, workspace_write, configuration_write, test_write, documentation_write, external_operation]
+        description: Classe de efeito possível da etapa compilada. Não representa autorização, consumo ou observação física.
       agent_mode: {type: string}
       agent_mode_contract: {type: integer}
   receipt_template: {type: object}

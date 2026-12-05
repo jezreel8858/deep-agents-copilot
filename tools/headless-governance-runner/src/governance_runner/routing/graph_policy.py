@@ -755,6 +755,33 @@ def technical_stage_requirement(stage, scope, workflow, agent, mode, *, tools=()
     }
 
 
+EFFECT_CLASSES = frozenset({
+    "read_only", "verification", "plan_materialization", "document_state_transition",
+    "workspace_write", "configuration_write", "test_write", "documentation_write",
+    "external_operation",
+})
+
+
+def compiled_effect_class(stage):
+    """Classify possible effects separately from the legacy mutates projection."""
+    if "materialized_plan" in stage.get("output_contracts", {}).values():
+        return "plan_materialization"
+    if stage.get("agent") == "@pr-gatekeeper" and stage.get("agent_mode") == "jira_write":
+        return "external_operation"
+    effect = stage.get("effect_class")
+    if effect is None:
+        return "workspace_write" if stage.get("mutates") else "read_only"
+    if not isinstance(effect, str) or effect not in EFFECT_CLASSES:
+        raise PermissionError("stage_effect_unavailable")
+    if stage.get("mutates") and effect in {"read_only", "verification"}:
+        raise PermissionError("stage_effect_unavailable")
+    return effect
+
+
+def stage_has_possible_effect(stage):
+    return compiled_effect_class(stage) not in {"read_only", "verification"}
+
+
 def compile_pipeline(templates, workflow, profile, impacts, scope=None, *,
                      previous_scope=None, locked=False, locking=False, completed=None, previous_pipeline=None,
                      workflow_trace_id=None, capability_catalog=None, capability_root=None, requested_capability=None,
@@ -887,6 +914,7 @@ def compile_pipeline(templates, workflow, profile, impacts, scope=None, *,
                 if initial is not None:
                     graph["federation_start"] = initial
             entry["graph_requirement"] = graph
+        entry["effect_class"] = compiled_effect_class({**stage, **entry})
         resolve_graph_inputs(entry, selected, stage.get("graph_inputs", []))
         selected.append(entry)
     if locked and previous_pipeline:
@@ -1188,6 +1216,8 @@ def graph_dispatch_context(pipeline, completed, stage, trace, budget=GRAPH_CONTE
     dispatch = {"trace": trace, "step_id": identity, "n": stage["n"], "agent": stage["agent"],
                 "gate": stage.get("gate"), "alternativas": stage.get("alternativas", []),
                 "mutates": bool(stage.get("mutates")), "structural_context": context}
+    if "effect_class" in stage:
+        dispatch["effect_class"] = stage["effect_class"]
     if stage.get("technical_context"):
         dispatch["technical_context"] = stage["technical_context"]
     if stage.get("agent_mode_contract") is not None:
